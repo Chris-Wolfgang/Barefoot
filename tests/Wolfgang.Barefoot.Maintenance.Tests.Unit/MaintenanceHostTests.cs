@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Wolfgang.Barefoot.Core.Hosting;
 using Wolfgang.Barefoot.Data;
 
@@ -71,16 +72,17 @@ public sealed class MaintenanceHostTests
 
 
     [Fact]
-    public async Task RunAsync_when_a_verb_throws_writes_one_line_and_exits_Failed()
+    public async Task RunAsync_when_a_verb_throws_logs_one_error_and_exits_Failed()
     {
         var run = await HostRun.StartAsync(["migrate", "--status"], Configuration, NeverOpened);
 
         Assert.Equal(ExitCode.Failed, run.ExitCode);
         Assert.Empty(run.Output);
+        Assert.Empty(run.Error);
         Assert.Equal
         (
-            $"bf-maint failed: No test here opens a database, and one asked for Server=db.example.com.{Environment.NewLine}",
-            run.Error
+            "bf-maint failed: No test here opens a database, and one asked for Server=db.example.com.",
+            run.LoggedError
         );
     }
 
@@ -146,10 +148,14 @@ public sealed class MaintenanceHostTests
     {
         var run = await HostRun.StartAsync(["--help"], Configuration, NeverOpened);
 
-        var lines = LogLines(run);
-        Assert.Equal(2, lines.Count);
-        Assert.EndsWith("Z [INF] bf-maint: bf-maint --help", lines[0], StringComparison.Ordinal);
-        Assert.EndsWith("Z [INF] bf-maint: exit code 0 (Ok)", lines[1], StringComparison.Ordinal);
+        Assert.Equal
+        (
+            [
+                new LoggedLine(LogLevel.Information, "bf-maint --help", null),
+                new LoggedLine(LogLevel.Information, "exit code 0 (Ok)", null),
+            ],
+            run.Logged
+        );
     }
 
 
@@ -162,50 +168,32 @@ public sealed class MaintenanceHostTests
         var told = run
             .Error
             .Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
-        var lines = LogLines(run);
 
         Assert.NotEmpty(told);
-        Assert.Equal(told.Length + 2, lines.Count);
-        Assert.EndsWith("Z [INF] bf-maint: bf-maint migrate --status extra", lines[0], StringComparison.Ordinal);
-        Assert.All
+        Assert.Equal
         (
-            told.Zip(lines.Skip(1)),
-            pair => Assert.EndsWith($"Z [INF] bf-maint: stderr: {pair.First}", pair.Second, StringComparison.Ordinal)
+            [
+                new LoggedLine(LogLevel.Information, "bf-maint migrate --status extra", null),
+                .. told.Select(line => new LoggedLine(LogLevel.Information, $"stderr: {line}", null)),
+                new LoggedLine(LogLevel.Information, "exit code 4 (Usage)", null),
+            ],
+            run.Logged
         );
-        Assert.EndsWith("Z [INF] bf-maint: exit code 4 (Usage)", lines[^1], StringComparison.Ordinal);
     }
 
 
 
     [Fact]
-    public async Task RunAsync_when_a_verb_throws_logs_the_stack_trace_to_the_file_only()
+    public async Task RunAsync_when_a_verb_throws_logs_the_exception_and_then_the_exit_code()
     {
         var run = await HostRun.StartAsync(["migrate", "--status"], Configuration, NeverOpened);
 
-        var lines = LogLines(run);
-        Assert.EndsWith
-        (
-            "Z [ERR] bf-maint: bf-maint failed: No test here opens a database, and one asked for Server=db.example.com.",
-            lines[1],
-            StringComparison.Ordinal
-        );
-        Assert.Equal
-        (
-            "System.InvalidOperationException: No test here opens a database, and one asked for Server=db.example.com.",
-            lines[2]
-        );
-        Assert.StartsWith("   at ", lines[3], StringComparison.Ordinal);
-        Assert.EndsWith("Z [INF] bf-maint: exit code 1 (Failed)", lines[^1], StringComparison.Ordinal);
-        Assert.DoesNotContain("   at ", run.Error, StringComparison.Ordinal);
-    }
-
-
-
-    private static IReadOnlyList<string> LogLines(HostRun run)
-    {
-        return run
-            .Log
-            .Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+        Assert.Equal(3, run.Logged.Count);
+        Assert.Equal(LogLevel.Error, run.Logged[1].Level);
+        var exception = Assert.IsType<InvalidOperationException>(run.Logged[1].Exception);
+        Assert.Equal("No test here opens a database, and one asked for Server=db.example.com.", exception.Message);
+        Assert.NotNull(exception.StackTrace);
+        Assert.Equal(new LoggedLine(LogLevel.Information, "exit code 1 (Failed)", null), run.Logged[2]);
     }
 
 

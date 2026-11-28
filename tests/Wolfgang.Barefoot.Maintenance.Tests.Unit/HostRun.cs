@@ -1,17 +1,18 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Wolfgang.Barefoot.Core.Hosting;
 using Wolfgang.Barefoot.Data;
-using Wolfgang.Barefoot.Hosting;
-using Wolfgang.Barefoot.TestKit;
+using Wolfgang.Extensions.Logging.InMemoryLogger;
 
 namespace Wolfgang.Barefoot.Maintenance.Tests.Unit;
 
 /// <summary>
 /// One run of <c>bf-maint</c> in this process: its exit code, what it wrote to each stream, and what
-/// it wrote to its log file.
+/// it logged, in order. The log is held in memory; where a logged line ends up is the business of
+/// <c>HostLog</c> and its own tests.
 /// </summary>
-internal sealed record HostRun(ExitCode ExitCode, string Output, string Error, string Log)
+internal sealed record HostRun(ExitCode ExitCode, string Output, string Error, IReadOnlyList<LoggedLine> Logged)
 {
     /// <summary>
     /// A role script for a server that cannot make the user: it asks, is told no, and runs nothing.
@@ -22,8 +23,17 @@ internal sealed record HostRun(ExitCode ExitCode, string Output, string Error, s
 
 
     /// <summary>
-    /// Runs <see cref="MaintenanceHost"/> with <paramref name="args"/> and captures both streams. The
-    /// log file goes in a folder of its own under the temporary directory, which is removed afterwards.
+    /// The message of the one error the run logged.
+    /// </summary>
+    public string LoggedError => Logged
+        .Single(line => line.Level == LogLevel.Error)
+        .Message;
+
+
+
+    /// <summary>
+    /// Runs <see cref="MaintenanceHost"/> with <paramref name="args"/> and captures both streams and
+    /// the log.
     /// </summary>
     public static async Task<HostRun> StartAsync
     (
@@ -39,42 +49,31 @@ internal sealed record HostRun(ExitCode ExitCode, string Output, string Error, s
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         using var error = new StringWriter(CultureInfo.InvariantCulture);
 
-        var folder = Path.Combine(Path.GetTempPath(), $"barefoot-{Guid.NewGuid():N}");
-        try
-        {
-            int exitCode;
-            string logFile;
-            using (var log = HostLog.Start(new HostLogOptions(Program.HostName, folder, error, TestClock.Create())))
-            {
-                logFile = log.FilePath!;
-                exitCode = await MaintenanceHost.RunAsync
-                (
-                    args,
-                    output,
-                    error,
-                    log
-                        .Factory
-                        .CreateLogger(Program.HostName),
-                    configuration,
-                    openContext,
-                    offlineContext ?? SqlServerDatabase.Offline,
-                    roles ?? NoRoles,
-                    scriptPreamble,
-                    cancellationToken
-                );
-            }
+        using var provider = new InMemoryLoggerProvider();
 
-            return new HostRun
-            (
-                (ExitCode)exitCode,
-                output.ToString(),
-                error.ToString(),
-                await File.ReadAllTextAsync(logFile, CancellationToken.None)
-            );
-        }
-        finally
-        {
-            Directory.Delete(folder, recursive: true);
-        }
+        var exitCode = await MaintenanceHost.RunAsync
+        (
+            args,
+            output,
+            error,
+            provider.CreateLogger(Program.HostName),
+            configuration,
+            openContext,
+            offlineContext ?? SqlServerDatabase.Offline,
+            roles ?? NoRoles,
+            scriptPreamble,
+            cancellationToken
+        );
+
+        return new HostRun
+        (
+            (ExitCode)exitCode,
+            output.ToString(),
+            error.ToString(),
+            provider
+                .LogEntries
+                .Select(entry => new LoggedLine(entry.LogLevel, entry.Formatter(entry.State, entry.Exception), entry.Exception))
+                .ToList()
+        );
     }
 }
