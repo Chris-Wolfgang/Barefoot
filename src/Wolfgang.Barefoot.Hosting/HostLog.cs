@@ -3,7 +3,6 @@ using Microsoft.Extensions.Logging;
 using Serilog;
 using Serilog.Events;
 using Serilog.Extensions.Logging;
-using Serilog.Formatting.Display;
 
 namespace Wolfgang.Barefoot.Hosting;
 
@@ -65,14 +64,12 @@ public sealed class HostLog : IDisposable
             .MinimumLevel
             .Information()
             .WriteTo
-            .Sink
+            .TextWriter
             (
-                new WriterSink
-                (
-                    options.Error,
-                    new MessageTemplateTextFormatter(ErrorTemplate, CultureInfo.InvariantCulture)
-                ),
-                LogEventLevel.Warning
+                options.Error,
+                LogEventLevel.Warning,
+                ErrorTemplate,
+                CultureInfo.InvariantCulture
             );
 
         if (filePath is not null)
