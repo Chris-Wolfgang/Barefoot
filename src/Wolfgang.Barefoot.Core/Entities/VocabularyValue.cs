@@ -1,3 +1,4 @@
+using Wolfgang.AuditTrail;
 using Wolfgang.Barefoot.Contracts.Catalog;
 
 namespace Wolfgang.Barefoot.Core.Entities;
@@ -30,5 +31,6 @@ public sealed class VocabularyValue
 
 
     /// <summary>When a result last showed the value.</summary>
+    [NotAudited]
     public DateTimeOffset LastSeenUtc { get; set; }
 }

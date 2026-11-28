@@ -1,3 +1,4 @@
+using Wolfgang.AuditTrail;
 using Wolfgang.Barefoot.Contracts.Users;
 
 namespace Wolfgang.Barefoot.Core.Entities;
@@ -39,6 +40,7 @@ public sealed class AppUser
 
 
     /// <summary>When the person last signed in.</summary>
+    [NotAudited]
     public DateTimeOffset LastSeenUtc { get; set; }
 
 

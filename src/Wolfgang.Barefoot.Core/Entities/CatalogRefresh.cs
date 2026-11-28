@@ -1,3 +1,4 @@
+using Wolfgang.AuditTrail;
 using Wolfgang.Barefoot.Contracts.Catalog;
 
 namespace Wolfgang.Barefoot.Core.Entities;
@@ -7,6 +8,7 @@ namespace Wolfgang.Barefoot.Core.Entities;
 /// every snapshot, also for one that changed nothing and for one that was refused, so "reference
 /// data last refreshed" can be read from here. A row is never changed after it is written.
 /// </summary>
+[NotAudited]
 public sealed class CatalogRefresh
 {
     /// <summary>The row's key.</summary>

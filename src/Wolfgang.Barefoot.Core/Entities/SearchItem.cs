@@ -1,3 +1,4 @@
+using Wolfgang.AuditTrail;
 using Wolfgang.Barefoot.Contracts.Searches;
 
 namespace Wolfgang.Barefoot.Core.Entities;
@@ -6,6 +7,7 @@ namespace Wolfgang.Barefoot.Core.Entities;
 /// The link that says one search wants one lookup in one run (ADR 0004 §2). Several searches may
 /// link to the same <see cref="SearchRequest"/>; a search links to it at most once.
 /// </summary>
+[NotAudited]
 public sealed class SearchItem
 {
     /// <summary>The row's key.</summary>

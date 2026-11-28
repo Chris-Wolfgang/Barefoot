@@ -1,9 +1,12 @@
+using Wolfgang.AuditTrail;
+
 namespace Wolfgang.Barefoot.Core.Entities;
 
 /// <summary>
 /// One way to fly there and back that the site offered for a <see cref="FlightSet"/>: an outbound
 /// and a return <see cref="FlightDirection"/>, and what they cost.
 /// </summary>
+[NotAudited]
 public sealed class FlightOption
 {
     /// <summary>The row's key.</summary>

@@ -1,9 +1,12 @@
+using Wolfgang.AuditTrail;
+
 namespace Wolfgang.Barefoot.Core.Entities;
 
 /// <summary>
 /// One flight of a <see cref="FlightDirection"/>, as the site gave it. The times are local to each
 /// airport and carry no zone; converting them needs the airports' time zones.
 /// </summary>
+[NotAudited]
 public sealed class FlightLeg
 {
     /// <summary>The row's key.</summary>

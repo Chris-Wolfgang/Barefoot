@@ -1,9 +1,12 @@
+using Wolfgang.AuditTrail;
+
 namespace Wolfgang.Barefoot.Core.Entities;
 
 /// <summary>
 /// One room lookup of a run: a resort, a stay and who travels (ADR 0004 §1). It is looked up once
 /// however many searches want it, and its results hang off it. Within a run the lookup is unique.
 /// </summary>
+[NotAudited]
 public sealed class SearchRequest
 {
     /// <summary>The row's key.</summary>

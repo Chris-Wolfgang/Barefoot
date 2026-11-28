@@ -1,3 +1,4 @@
+using Wolfgang.AuditTrail;
 using Wolfgang.Barefoot.Contracts.Issues;
 
 namespace Wolfgang.Barefoot.Core.Entities;
@@ -6,6 +7,7 @@ namespace Wolfgang.Barefoot.Core.Entities;
 /// Something that needs one person's attention until it is put right (ADR 0008 §7). Acknowledging
 /// an issue stops the pop-up; only what resolves it removes it from the list.
 /// </summary>
+[NotAudited]
 public sealed class OpenIssue
 {
     /// <summary>The row's key.</summary>

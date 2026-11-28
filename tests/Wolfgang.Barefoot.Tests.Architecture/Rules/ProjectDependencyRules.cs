@@ -4,7 +4,7 @@ namespace Wolfgang.Barefoot.Tests.Architecture.Rules;
 
 /// <summary>
 /// The dependency rules of DESIGN §2: every client reaches the database through the API, and
-/// <c>Core</c>, <c>Contracts</c> and <c>Presentation</c> reference no framework. A rule applies to what a project
+/// <c>Core</c>, <c>Contracts</c> and <c>Presentation</c> reference no framework and no data-access package. A rule applies to what a project
 /// references directly and to everything it reaches through other projects.
 /// </summary>
 internal static class ProjectDependencyRules
@@ -66,6 +66,18 @@ internal static class ProjectDependencyRules
         "System.Data.SqlClient",
         "Wolfgang.AuditTrail",
         "Wolfgang.DbContextBuilder",
+    ];
+
+
+
+    /// <summary>
+    /// Packages of a data family that open no database, by their exact id. <c>Core</c> marks an entity
+    /// that is not audited with an attribute from the audit library's abstractions (ADR 0017 §8), and
+    /// every client reaches <c>Core</c>.
+    /// </summary>
+    public static readonly IReadOnlyList<string> AllowedDataPackages =
+    [
+        "Wolfgang.AuditTrail.Abstractions",
     ];
 
 
@@ -146,6 +158,7 @@ internal static class ProjectDependencyRules
             if (FrameworkFreeProjects.Contains(project.Name, StringComparer.Ordinal))
             {
                 violations.AddRange(PackagesIn(project, reached, FrameworkPackageFamilies));
+                violations.AddRange(PackagesIn(project, reached, DataPackageFamilies));
                 violations.AddRange(FrameworkUseIn(project, reached));
             }
         }
@@ -206,7 +219,11 @@ internal static class ProjectDependencyRules
     {
         return reached
             .SelectMany(other => other.PackageReferences)
-            .Where(id => families.Any(family => IsInFamily(id, family)))
+            .Where
+            (
+                id => families.Any(family => IsInFamily(id, family))
+                    && !AllowedDataPackages.Contains(id, StringComparer.OrdinalIgnoreCase)
+            )
             .Select(id => $"{project.Name}: package {id}");
     }
 
