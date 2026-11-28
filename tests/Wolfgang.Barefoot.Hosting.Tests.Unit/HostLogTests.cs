@@ -7,7 +7,10 @@ namespace Wolfgang.Barefoot.Hosting.Tests.Unit;
 /// <summary>
 /// The log of a command-line host, on a folder of its own under the temporary directory (ADR 0016,
 /// decisions 17 to 22).
+/// The log writes to the stderr of the process, so the tests replace it and run apart from every other test.
 /// </summary>
+#pragma warning disable RS0030 // The console sink writes to the stderr of the process and to nothing else, so these tests replace it and put it back.
+[Collection("Process console")]
 public sealed class HostLogTests : IDisposable
 {
     private const string Host = "bf-maint";
@@ -20,6 +23,8 @@ public sealed class HostLogTests : IDisposable
 
     private readonly string _folder;
 
+    private readonly TextWriter _processError = Console.Error;
+
     private readonly StringWriter _error = new();
 
 
@@ -28,6 +33,7 @@ public sealed class HostLogTests : IDisposable
     {
         Directory.CreateDirectory(_root);
         _folder = Path.Combine(_root, "Barefoot", "logs");
+        Console.SetError(_error);
     }
 
 
@@ -35,6 +41,7 @@ public sealed class HostLogTests : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        Console.SetError(_processError);
         _error.Dispose();
         Directory.Delete(_root, recursive: true);
     }
@@ -97,7 +104,7 @@ public sealed class HostLogTests : IDisposable
 
         var line = Assert.Single(await LinesAsync());
         Assert.EndsWith("Z [WRN] Wolfgang.Barefoot.Sample: the grant was skipped", line, StringComparison.Ordinal);
-        Assert.Equal($"the grant was skipped{Environment.NewLine}", _error.ToString());
+        Assert.Equal($"[WRN] the grant was skipped{Environment.NewLine}", _error.ToString());
     }
 
 
@@ -127,7 +134,7 @@ public sealed class HostLogTests : IDisposable
         var lines = await LinesAsync();
         Assert.EndsWith("Z [ERR] Wolfgang.Barefoot.Sample: bf-maint failed", lines[0], StringComparison.Ordinal);
         Assert.Equal("System.InvalidOperationException: the inner reason", lines[1]);
-        Assert.Equal($"bf-maint failed{Environment.NewLine}", _error.ToString());
+        Assert.Equal($"[ERR] bf-maint failed{Environment.NewLine}", _error.ToString());
     }
 
 
@@ -142,7 +149,7 @@ public sealed class HostLogTests : IDisposable
 
         var line = Assert.Single(await LinesAsync());
         Assert.EndsWith(": free 1234.5", line, StringComparison.Ordinal);
-        Assert.Equal($"free 1234.5{Environment.NewLine}", _error.ToString());
+        Assert.Equal($"[WRN] free 1234.5{Environment.NewLine}", _error.ToString());
     }
 
 
@@ -237,9 +244,9 @@ public sealed class HostLogTests : IDisposable
         Assert.Null(log.FilePath);
         var lines = ErrorLines();
         Assert.Equal(2, lines.Count);
-        Assert.StartsWith($"Cannot write the log file in '{_folder}': ", lines[0], StringComparison.Ordinal);
+        Assert.StartsWith($"[WRN] Cannot write the log file in '{_folder}': ", lines[0], StringComparison.Ordinal);
         Assert.EndsWith(" Logging to stderr only.", lines[0], StringComparison.Ordinal);
-        Assert.Equal("still shown", lines[1]);
+        Assert.Equal("[WRN] still shown", lines[1]);
     }
 
 
@@ -253,7 +260,7 @@ public sealed class HostLogTests : IDisposable
 
         Assert.Null(log.FilePath);
         var line = Assert.Single(ErrorLines());
-        Assert.StartsWith($"Cannot write the log file in '{_folder}': ", line, StringComparison.Ordinal);
+        Assert.StartsWith($"[WRN] Cannot write the log file in '{_folder}': ", line, StringComparison.Ordinal);
         Assert.EndsWith(" Logging to stderr only.", line, StringComparison.Ordinal);
     }
 
@@ -270,7 +277,7 @@ public sealed class HostLogTests : IDisposable
         Assert.Null(log.FilePath);
         Assert.Equal
         (
-            ["There is no log folder for this user. Logging to stderr only.", "still shown"],
+            ["[WRN] There is no log folder for this user. Logging to stderr only.", "[ERR] still shown"],
             ErrorLines()
         );
         Assert.False(Directory.Exists(_folder));
@@ -315,7 +322,7 @@ public sealed class HostLogTests : IDisposable
 
     private HostLogOptions Options()
     {
-        return new HostLogOptions(Host, _folder, _error, TestClock.AtUtc(2026, 11, 26, 9, 30));
+        return new HostLogOptions(Host, _folder, TestClock.AtUtc(2026, 11, 26, 9, 30));
     }
 
 
@@ -352,3 +359,4 @@ public sealed class HostLogTests : IDisposable
         }
     }
 }
+#pragma warning restore RS0030

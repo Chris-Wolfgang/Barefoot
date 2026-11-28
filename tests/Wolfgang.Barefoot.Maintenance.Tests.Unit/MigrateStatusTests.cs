@@ -149,7 +149,7 @@ public sealed class MigrateStatusTests
 
         Assert.Equal(ExitCode.Failed, run.ExitCode);
         Assert.Empty(run.Output);
-        Assert.StartsWith("bf-maint failed: ", run.Error, StringComparison.Ordinal);
+        Assert.StartsWith("bf-maint failed: ", run.LoggedError, StringComparison.Ordinal);
     }
 
 
