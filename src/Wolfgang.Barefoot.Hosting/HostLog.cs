@@ -8,7 +8,7 @@ namespace Wolfgang.Barefoot.Hosting;
 
 /// <summary>
 /// The log of one run of a command-line host (ADR 0016, decisions 17 to 22). Warnings and errors go
-/// to stderr; information and above goes to the host's file of the day. Code logs through
+/// to stderr, each with its level in front, coloured when stderr is a terminal; information and above goes to the host's file of the day. Code logs through
 /// <see cref="Microsoft.Extensions.Logging.ILogger"/> only, from <see cref="Factory"/>.
 /// </summary>
 public sealed class HostLog : IDisposable
@@ -20,8 +20,8 @@ public sealed class HostLog : IDisposable
     internal const string FileTemplate =
         "{UtcTimestamp:yyyy-MM-dd HH:mm:ss.fff}Z [{Level:u3}] {SourceContext}: {Message:lj}{NewLine}{Exception}";
 
-    /// <summary>What one line on stderr looks like: the message alone, with no stack trace.</summary>
-    internal const string ErrorTemplate = "{Message:lj}{NewLine}";
+    /// <summary>What one line on stderr looks like: the level and the message, with no stack trace.</summary>
+    internal const string ErrorTemplate = "[{Level:u3}] {Message:lj}{NewLine}";
 
     private readonly SerilogLoggerFactory _factory;
 
@@ -50,7 +50,7 @@ public sealed class HostLog : IDisposable
     /// <summary>
     /// Starts the log of one run. It makes the folder, opens the file of the day and removes the
     /// host's files beyond the newest <see cref="KeptFiles"/>. When the folder cannot be written it
-    /// says so in one line on <see cref="HostLogOptions.Error"/> and the run logs to stderr only; it
+    /// says so in one warning and the run logs to stderr only; it
     /// never throws for that.
     /// </summary>
     /// <param name="options">The host's name, its log folder, its stderr and its clock.</param>
@@ -58,18 +58,19 @@ public sealed class HostLog : IDisposable
     {
         ArgumentNullException.ThrowIfNull(options);
 
-        var filePath = PrepareFile(options);
+        var (filePath, problem) = PrepareFile(options);
 
+        // The console sink writes to the stderr of the process and colours the level on a terminal.
         var configuration = new LoggerConfiguration()
             .MinimumLevel
             .Information()
             .WriteTo
-            .TextWriter
+            .Console
             (
-                options.Error,
                 LogEventLevel.Warning,
                 ErrorTemplate,
-                CultureInfo.InvariantCulture
+                CultureInfo.InvariantCulture,
+                standardErrorFromLevel: LogEventLevel.Verbose
             );
 
         if (filePath is not null)
@@ -85,9 +86,16 @@ public sealed class HostLog : IDisposable
                 );
         }
 
+        var logger = configuration.CreateLogger();
+
+        if (problem is not null)
+        {
+            logger.Warning("{Problem:l} Logging to stderr only.", problem);
+        }
+
         return new HostLog
         (
-            new SerilogLoggerFactory(configuration.CreateLogger(), dispose: true),
+            new SerilogLoggerFactory(logger, dispose: true),
             filePath
         );
     }
@@ -95,7 +103,7 @@ public sealed class HostLog : IDisposable
 
 
     /// <summary>
-    /// Closes the file. The stderr writer is left open.
+    /// Closes the file. The stderr of the process is left open.
     /// </summary>
     public void Dispose()
     {
@@ -105,18 +113,14 @@ public sealed class HostLog : IDisposable
 
 
     /// <summary>
-    /// The path of the file of the day, ready to be appended to, or <see langword="null"/> when there
+    /// The path of the file of the day, ready to be appended to, or no path and the reason when there
     /// is no folder or it cannot be written.
     /// </summary>
-    private static string? PrepareFile(HostLogOptions options)
+    private static (string? FilePath, string? Problem) PrepareFile(HostLogOptions options)
     {
         if (string.IsNullOrWhiteSpace(options.Folder))
         {
-            options
-                .Error
-                .WriteLine("There is no log folder for this user. Logging to stderr only.");
-
-            return null;
+            return (null, "There is no log folder for this user.");
         }
 
         try
@@ -136,15 +140,11 @@ public sealed class HostLog : IDisposable
 
             RemoveExpired(options);
 
-            return filePath;
+            return (filePath, null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            options
-                .Error
-                .WriteLine($"Cannot write the log file in '{options.Folder}': {exception.Message} Logging to stderr only.");
-
-            return null;
+            return (null, $"Cannot write the log file in '{options.Folder}': {exception.Message}");
         }
     }
 
