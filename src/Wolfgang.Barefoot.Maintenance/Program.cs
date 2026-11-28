@@ -36,7 +36,7 @@ internal static class Program
 #pragma warning disable RS0030 // Only Program names Console and the system clock: it passes them to the log and the host, which use what they are handed.
         using var log = HostLog.Start
         (
-            new HostLogOptions(HostName, logFolder, Console.Error, TimeProvider.System)
+            new HostLogOptions(HostName, logFolder, TimeProvider.System)
         );
 
         return await MaintenanceHost
