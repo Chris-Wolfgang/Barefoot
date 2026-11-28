@@ -14,8 +14,6 @@ public sealed class LoggedWriterTests : IDisposable
 
     private readonly string _folder = Path.Combine(Path.GetTempPath(), $"barefoot-{Guid.NewGuid():N}");
 
-    private readonly StringWriter _logError = new();
-
     private readonly CountingWriter _inner = new();
 
     private readonly HostLog _log;
@@ -24,7 +22,7 @@ public sealed class LoggedWriterTests : IDisposable
 
     public LoggedWriterTests()
     {
-        _log = HostLog.Start(new HostLogOptions("bf-maint", _folder, _logError, TestClock.Create()));
+        _log = HostLog.Start(new HostLogOptions("bf-maint", _folder, TestClock.Create()));
     }
 
 
@@ -33,7 +31,6 @@ public sealed class LoggedWriterTests : IDisposable
     public void Dispose()
     {
         _log.Dispose();
-        _logError.Dispose();
         _inner.Dispose();
         Directory.Delete(_folder, recursive: true);
     }
@@ -52,7 +49,6 @@ public sealed class LoggedWriterTests : IDisposable
 
         Assert.Equal($"first{Environment.NewLine}second\n", _inner.ToString());
         Assert.Equal(["first", "second"], await LoggedAsync());
-        Assert.Equal(string.Empty, _logError.ToString());
     }
 
 
