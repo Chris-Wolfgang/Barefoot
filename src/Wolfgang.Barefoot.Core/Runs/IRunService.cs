@@ -48,11 +48,11 @@ public interface IRunService
 
 
     /// <summary>
-    /// Reports what a room lookup found, or that it failed.
+    /// Reports what a room lookup found, that the site does not offer the stay, or that it failed.
     /// </summary>
     /// <param name="runId">The run.</param>
     /// <param name="requestId">The request that was claimed.</param>
-    /// <param name="result">The rooms or the error, with the attempt token of the claim.</param>
+    /// <param name="result">The rooms, the error or what the site said, with the attempt token of the claim.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     Task ReportRoomsAsync
     (
@@ -80,11 +80,11 @@ public interface IRunService
 
 
     /// <summary>
-    /// Reports the round trips a flight-set lookup found, or that it failed.
+    /// Reports the round trips a flight-set lookup found, that the site offers none, or that it failed.
     /// </summary>
     /// <param name="runId">The run.</param>
     /// <param name="flightSetId">The flight set that was claimed.</param>
-    /// <param name="result">The round trips or the error, with the attempt token of the claim.</param>
+    /// <param name="result">The round trips, the error or what the site said, with the attempt token of the claim.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     Task ReportFlightsAsync
     (

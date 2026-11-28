@@ -17,4 +17,10 @@ public enum WorkStatus
 
     /// <summary>The worker reported an error instead of a result.</summary>
     Failed = 3,
+
+    /// <summary>
+    /// The site said it does not offer what was asked: a resort that is offline, or flights beyond
+    /// the booking horizon. The work is done and has not failed (ADR 0017 §9).
+    /// </summary>
+    NotAvailable = 4,
 }

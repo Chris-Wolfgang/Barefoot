@@ -178,6 +178,7 @@ public sealed class RunEntitiesTests
     [InlineData(WorkStatus.Pending, 1)]
     [InlineData(WorkStatus.Succeeded, 2)]
     [InlineData(WorkStatus.Failed, 3)]
+    [InlineData(WorkStatus.NotAvailable, 4)]
     public void WorkStatus_when_cast_to_a_number_keeps_its_declared_value(WorkStatus status, int expected)
     {
         Assert.Equal(expected, (int)status);
