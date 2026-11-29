@@ -191,7 +191,7 @@ public sealed class SqlServerDatabaseTests
         // test does not depend on which number the client gives the error.
         await using var connection = new SqlConnection
         (
-            "Server=tcp:127.0.0.1,1;Database=none;User Id=nobody;Password=none;Connect Timeout=2;ConnectRetryCount=0;Encrypt=False"
+            "Server=tcp:127.0.0.1,1;Database=none;User Id=nobody;Password=none;Connect Timeout=2;ConnectRetryCount=0;Encrypt=True"
         );
         var refused = await Assert.ThrowsAsync<SqlException>(() => connection.OpenAsync());
 
