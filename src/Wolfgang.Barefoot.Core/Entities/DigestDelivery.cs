@@ -1,3 +1,4 @@
+using Wolfgang.AuditTrail;
 using Wolfgang.Barefoot.Contracts.Digests;
 
 namespace Wolfgang.Barefoot.Core.Entities;
@@ -6,6 +7,7 @@ namespace Wolfgang.Barefoot.Core.Entities;
 /// One digest for one recipient (ADR 0006). The digest is built and stored when a search's run
 /// completes, and sent later from the stored row; a resend mails the same body again.
 /// </summary>
+[NotAudited]
 public sealed class DigestDelivery
 {
     /// <summary>The row's key.</summary>

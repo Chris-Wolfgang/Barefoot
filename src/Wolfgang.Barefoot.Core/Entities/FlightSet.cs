@@ -1,3 +1,4 @@
+using Wolfgang.AuditTrail;
 using Wolfgang.Barefoot.Contracts.Searches;
 
 namespace Wolfgang.Barefoot.Core.Entities;
@@ -7,6 +8,7 @@ namespace Wolfgang.Barefoot.Core.Entities;
 /// for one party (DESIGN §6). It is not tied to a resort, because resorts on one island share a
 /// gateway. Within a run the lookup is unique, and its options hang off it.
 /// </summary>
+[NotAudited]
 public sealed class FlightSet
 {
     /// <summary>The row's key.</summary>

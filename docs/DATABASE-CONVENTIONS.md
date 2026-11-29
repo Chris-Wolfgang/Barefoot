@@ -213,8 +213,12 @@ collation, or when the list in `OrdinalCollation` misses such a column.
 - `Wolfgang.AuditTrail` audits **configuration and reference entities**. DESIGN §8 marks as audited:
   `SearchMatrix`, `Recipient`, `Setting`, `Resort`, `ResortSpan`, `Airport`, `RoomCategory` and the
   vocabularies.
-- **Results and execution tables are `[NotAudited]`** *(open: gap D-7 — the full list is not written
-  down)*.
+- **Results and execution tables are `[NotAudited]`**: `Run`, `MatrixRun`, `SearchRequest`,
+  `SearchItem`, `SearchItemFlightSet`, `RoomResult`, `RoomResultFeature`, `FlightSet`, `FlightOption`,
+  `FlightDirection`, `FlightLeg`, `DigestDelivery`, `OpenIssue` and `CatalogRefresh`. So are the
+  `LastSeenUtc` columns of `AppUser`, `RoomCategory` and `VocabularyValue`. `NotAuditedTests` in the
+  `Core` tests holds both lists. The attribute comes from `Wolfgang.AuditTrail.Abstractions`, the one
+  package of the audit family `Core` may reference (ADR 0017 §8).
 - `user_id` names the calling application (web, scraper, `bf`). `on_behalf_of` is the signed-in person's
   `oid` when there is one.
 - `HttpContextAuditUserProvider` records the user's `oid` and display name, or the service principal's name

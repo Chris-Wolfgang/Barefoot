@@ -1,3 +1,4 @@
+using Wolfgang.AuditTrail;
 using Wolfgang.Barefoot.Contracts.Runs;
 
 namespace Wolfgang.Barefoot.Core.Entities;
@@ -6,6 +7,7 @@ namespace Wolfgang.Barefoot.Core.Entities;
 /// One pass over every active search (DESIGN §5). At most one run is in progress at a time; a run
 /// knows all its work when it is created.
 /// </summary>
+[NotAudited]
 public sealed class Run
 {
     /// <summary>The row's key.</summary>

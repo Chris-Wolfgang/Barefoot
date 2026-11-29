@@ -168,6 +168,7 @@ through the API; `Core`, `Contracts` and `Presentation` reference no framework.
 | `Scraper`, `Admin` and `Web` reference neither `Data` nor an EF Core or database package | `ProjectDependencyTests` |
 | `Admin` never references `Obe`; `Maintenance` never references `ApiClient` or `Obe`; `Api` never references `Obe` | `ProjectDependencyTests` |
 | `Core`, `Contracts` and `Presentation` reference no framework: no ASP.NET Core, no EF Core, no Playwright, no UI package | `ProjectDependencyTests` |
+| `Core`, `Contracts` and `Presentation` reference no database package. The one exception is `Wolfgang.AuditTrail.Abstractions`, for `[NotAudited]` (ADR 0017 §8) | `ProjectDependencyTests` |
 | `Contracts` references no project; `Core` references only `Contracts` (ADR 0002 §4) | `ProjectDependencyTests` |
 | Every project under `src/` is one the design names | `ProjectLayoutTests` |
 | Services are registered explicitly; nothing scans an assembly for types to register | review |

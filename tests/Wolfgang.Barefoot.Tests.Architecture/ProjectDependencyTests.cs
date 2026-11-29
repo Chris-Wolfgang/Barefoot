@@ -8,7 +8,8 @@ namespace Wolfgang.Barefoot.Tests.Architecture;
 /// package; <c>Admin</c> never references <c>Obe</c>; <c>Maintenance</c> never references
 /// <c>ApiClient</c> or <c>Obe</c>; <c>Api</c> never references <c>Obe</c>; <c>Api</c> and <c>Web</c> never
 /// reference <c>Hosting</c>; <c>Core</c>,
-/// <c>Contracts</c> and <c>Presentation</c> reference no framework; <c>Contracts</c> references no
+/// <c>Contracts</c> and <c>Presentation</c> reference no framework and no data-access package, except
+/// that <c>Core</c> may hold <c>Wolfgang.AuditTrail.Abstractions</c> (ADR 0017 §8); <c>Contracts</c> references no
 /// project and <c>Core</c> only <c>Contracts</c>.
 /// </summary>
 public sealed class ProjectDependencyTests
@@ -78,6 +79,43 @@ public sealed class ProjectDependencyTests
             [
                 "Wolfgang.Barefoot.Admin: package Microsoft.EntityFrameworkCore.SqlServer",
                 "Wolfgang.Barefoot.Web: package dapper",
+            ],
+            ProjectDependencyRules.ViolationsIn(projects)
+        );
+    }
+
+
+
+    [Fact]
+    public void ViolationsIn_when_Core_has_the_audit_abstractions_reports_nothing_for_Core_or_a_client()
+    {
+        var projects = new[]
+        {
+            Project("Wolfgang.Barefoot.Core", projects: ["Wolfgang.Barefoot.Contracts"], packages: ["Wolfgang.AuditTrail.Abstractions"]),
+            Project("Wolfgang.Barefoot.Contracts"),
+            Project("Wolfgang.Barefoot.Web", projects: ["Wolfgang.Barefoot.Core"]),
+        };
+
+        Assert.Empty(ProjectDependencyRules.ViolationsIn(projects));
+    }
+
+
+
+    [Fact]
+    public void ViolationsIn_when_Core_has_another_package_of_the_audit_family_reports_it_for_Core_and_each_client()
+    {
+        var projects = new[]
+        {
+            Project("Wolfgang.Barefoot.Core", projects: ["Wolfgang.Barefoot.Contracts"], packages: ["Wolfgang.AuditTrail.EntityFrameworkCore"]),
+            Project("Wolfgang.Barefoot.Contracts"),
+            Project("Wolfgang.Barefoot.Admin", projects: ["Wolfgang.Barefoot.Core"]),
+        };
+
+        Assert.Equal
+        (
+            [
+                "Wolfgang.Barefoot.Admin: package Wolfgang.AuditTrail.EntityFrameworkCore",
+                "Wolfgang.Barefoot.Core: package Wolfgang.AuditTrail.EntityFrameworkCore",
             ],
             ProjectDependencyRules.ViolationsIn(projects)
         );

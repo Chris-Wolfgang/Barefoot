@@ -1,3 +1,4 @@
+using Wolfgang.AuditTrail;
 using Wolfgang.Barefoot.Contracts.Runs;
 
 namespace Wolfgang.Barefoot.Core.Entities;
@@ -6,6 +7,7 @@ namespace Wolfgang.Barefoot.Core.Entities;
 /// One search's part in one run (DESIGN §8): the check-in window as it resolved on the day, how far
 /// the search has come, and how it ended.
 /// </summary>
+[NotAudited]
 public sealed class MatrixRun
 {
     /// <summary>The row's key.</summary>

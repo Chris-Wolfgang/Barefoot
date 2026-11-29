@@ -1,9 +1,12 @@
+using Wolfgang.AuditTrail;
+
 namespace Wolfgang.Barefoot.Core.Entities;
 
 /// <summary>
 /// One direction of a <see cref="FlightOption"/>: the way out or the way back, as one or more
 /// <see cref="FlightLeg"/> rows.
 /// </summary>
+[NotAudited]
 public sealed class FlightDirection
 {
     /// <summary>The row's key.</summary>

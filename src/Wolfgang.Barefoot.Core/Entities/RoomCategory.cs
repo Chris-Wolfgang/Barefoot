@@ -1,3 +1,5 @@
+using Wolfgang.AuditTrail;
+
 namespace Wolfgang.Barefoot.Core.Entities;
 
 /// <summary>
@@ -32,5 +34,6 @@ public sealed class RoomCategory
 
 
     /// <summary>When a result last showed the room.</summary>
+    [NotAudited]
     public DateTimeOffset LastSeenUtc { get; set; }
 }

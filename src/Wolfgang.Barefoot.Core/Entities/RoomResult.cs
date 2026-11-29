@@ -1,9 +1,12 @@
+using Wolfgang.AuditTrail;
+
 namespace Wolfgang.Barefoot.Core.Entities;
 
 /// <summary>
 /// One room the site offered for one lookup (DESIGN §8). It is stored once per
 /// <see cref="SearchRequest"/> and shared by every search that wanted the lookup.
 /// </summary>
+[NotAudited]
 public sealed class RoomResult
 {
     /// <summary>The row's key.</summary>

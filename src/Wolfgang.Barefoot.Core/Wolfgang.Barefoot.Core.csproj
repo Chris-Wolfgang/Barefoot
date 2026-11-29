@@ -8,7 +8,7 @@
     <Description>Barefoot's domain: entities, typed keys, service interfaces and the pure services, with no framework under them.</Description>
   </PropertyGroup>
 
-  <!-- The service interfaces take and return the Contracts records (ADR 0002 §4). Core references nothing else. -->
+  <!-- The service interfaces take and return the Contracts records (ADR 0002 §4). Core references no other project. -->
   <ItemGroup>
     <ProjectReference Include="..\Wolfgang.Barefoot.Contracts\Wolfgang.Barefoot.Contracts.csproj" />
   </ItemGroup>
@@ -16,6 +16,8 @@
   <ItemGroup>
     <!-- Range checks read as what they mean: IsInRange (bounds included), IsBetween (bounds excluded). -->
     <PackageReference Include="Wolfgang.Extensions.IComparable" Version="1.1.2" />
+    <!-- Only the attribute that marks an entity or a column as not audited (ADR 0017 §8). Nothing here opens a database. -->
+    <PackageReference Include="Wolfgang.AuditTrail.Abstractions" Version="0.4.1" />
   </ItemGroup>
 
   <ItemGroup>
