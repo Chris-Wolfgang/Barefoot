@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Wolfgang.Barefoot.Data.Readiness;
 
 namespace Wolfgang.Barefoot.Maintenance.Tests.Unit;
 
@@ -166,5 +167,45 @@ public sealed class SqlServerDatabaseTests
 
         Assert.Equal("Microsoft.EntityFrameworkCore.SqlServer", context.Database.ProviderName);
         Assert.Null(context.Database.GetConnectionString());
+    }
+
+
+
+    [Fact]
+    public void Open_when_called_puts_a_recorder_of_connection_failures_in_the_options()
+    {
+        using var context = SqlServerDatabase.Open(ConnectionString);
+
+        var recorder = ConnectionFailureRecorder.Of(context);
+
+        Assert.NotNull(recorder);
+        Assert.Null(recorder.Last);
+    }
+
+
+
+    [Fact]
+    public async Task ErrorNumbers_when_the_exception_is_SQL_Servers_lists_the_number_of_each_error()
+    {
+        // What the client throws when nothing listens on the port. No server is involved, and the
+        // test does not depend on which number the client gives the error.
+        await using var connection = new SqlConnection
+        (
+            "Server=tcp:127.0.0.1,1;Database=none;User Id=nobody;Password=none;Connect Timeout=2;ConnectRetryCount=0;Encrypt=False"
+        );
+        var refused = await Assert.ThrowsAsync<SqlException>(() => connection.OpenAsync());
+
+        var numbers = SqlServerDatabase.ErrorNumbers(refused).ToList();
+
+        Assert.Equal(refused.Errors.Count, numbers.Count);
+        Assert.Contains(refused.Number, numbers);
+    }
+
+
+
+    [Fact]
+    public void ErrorNumbers_when_the_exception_is_not_SQL_Servers_lists_none()
+    {
+        Assert.Empty(SqlServerDatabase.ErrorNumbers(new InvalidOperationException("42119")));
     }
 }

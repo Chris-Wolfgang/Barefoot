@@ -48,8 +48,10 @@ internal static class Program
                 log
                     .Factory
                     .CreateLogger(HostName),
+                TimeProvider.System,
                 configuration,
                 SqlServerDatabase.Open,
+                SqlServerDatabase.ErrorNumbers,
                 SqlServerDatabase.Offline,
                 SqlServerDatabase.Roles,
                 SqlServerDatabase.ScriptPreamble,

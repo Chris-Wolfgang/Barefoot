@@ -1,7 +1,6 @@
 using System.CommandLine;
 using System.Globalization;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Wolfgang.Barefoot.Core.Entities;
 using Wolfgang.Barefoot.Core.Hosting;
 using Wolfgang.Barefoot.Data;
@@ -18,9 +17,8 @@ internal static class AssignOwnerCommand
     /// <summary>
     /// Makes the verb.
     /// </summary>
-    /// <param name="configuration">Holds the connection string <see cref="MigrateCommand.ConnectionStringName"/>.</param>
-    /// <param name="openContext">Makes a context on the database a connection string names.</param>
-    public static Command Create(IConfiguration configuration, Func<string, BarefootDbContext> openContext)
+    /// <param name="database">Where the connection string is, how a context is made on it, the clock and the log.</param>
+    public static Command Create(DatabaseAccess database)
     {
         var oid = new Argument<string>("oid")
         {
@@ -53,8 +51,7 @@ internal static class AssignOwnerCommand
                 return MigrateCommand.OnDatabaseAsync
                 (
                     parsed.InvocationConfiguration,
-                    configuration,
-                    openContext,
+                    database,
                     (context, streams, cancellation) => AssignAsync(context, streams, target, cancellation),
                     cancellationToken
                 );

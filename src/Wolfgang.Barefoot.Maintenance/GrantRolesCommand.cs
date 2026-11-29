@@ -1,5 +1,4 @@
 using System.CommandLine;
-using Microsoft.Extensions.Configuration;
 using Wolfgang.Barefoot.Core.Hosting;
 using Wolfgang.Barefoot.Data;
 
@@ -14,13 +13,11 @@ internal static class GrantRolesCommand
     /// <summary>
     /// Makes the verb.
     /// </summary>
-    /// <param name="configuration">Holds the connection string <see cref="MigrateCommand.ConnectionStringName"/>.</param>
-    /// <param name="openContext">Makes a context on the database a connection string names.</param>
+    /// <param name="database">Where the connection string is, how a context is made on it, the clock and the log.</param>
     /// <param name="roles">The SQL that makes the user and adds it to its roles.</param>
     public static Command Create
     (
-        IConfiguration configuration,
-        Func<string, BarefootDbContext> openContext,
+        DatabaseAccess database,
         RoleScript roles
     )
     {
@@ -31,8 +28,7 @@ internal static class GrantRolesCommand
             (parsed, cancellationToken) => MigrateCommand.OnDatabaseAsync
             (
                 parsed.InvocationConfiguration,
-                configuration,
-                openContext,
+                database,
                 (context, streams, cancellation) => GrantAsync(context, streams, roles, cancellation),
                 cancellationToken
             )

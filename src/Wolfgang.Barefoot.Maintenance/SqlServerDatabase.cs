@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Wolfgang.Barefoot.Data;
+using Wolfgang.Barefoot.Data.Readiness;
 
 namespace Wolfgang.Barefoot.Maintenance;
 
@@ -113,7 +114,7 @@ internal static class SqlServerDatabase
 
     /// <summary>
     /// Makes a context on the database <paramref name="connectionString"/> names. It opens no
-    /// connection.
+    /// connection. Its options hold a <see cref="ConnectionFailureRecorder"/>.
     /// </summary>
     /// <param name="connectionString">
     /// A SQL Server connection string. Its connect timeout is replaced, and the connection is always
@@ -138,9 +139,27 @@ internal static class SqlServerDatabase
                     .EnableRetryOnFailure(MaxRetryCount, TimeSpan.FromSeconds(MaxRetryDelaySeconds), AdditionalTransientErrorNumbers)
                     .CommandTimeout(CommandTimeoutSeconds)
             )
+            .AddInterceptors(new ConnectionFailureRecorder())
             .Options;
 
         return new BarefootDbContext(options);
+    }
+
+
+
+    /// <summary>
+    /// The SQL Server error numbers <paramref name="exception"/> carries. An exception that is not SQL
+    /// Server's carries none.
+    /// </summary>
+    /// <param name="exception">One exception of a failure.</param>
+    public static IEnumerable<int> ErrorNumbers(Exception exception)
+    {
+        return exception is SqlException sqlServer
+            ? sqlServer
+                .Errors
+                .Cast<SqlError>()
+                .Select(error => error.Number)
+            : [];
     }
 
 
