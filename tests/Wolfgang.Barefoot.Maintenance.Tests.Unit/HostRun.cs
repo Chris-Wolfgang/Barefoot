@@ -42,7 +42,8 @@ internal sealed record HostRun(ExitCode ExitCode, string Output, string Error, I
         Func<string, BarefootDbContext> openContext,
         CancellationToken cancellationToken = default,
         Func<BarefootDbContext>? offlineContext = null,
-        RoleScript? roles = null
+        RoleScript? roles = null,
+        string scriptPreamble = ""
     )
     {
         using var output = new StringWriter(CultureInfo.InvariantCulture);
@@ -60,6 +61,7 @@ internal sealed record HostRun(ExitCode ExitCode, string Output, string Error, I
             openContext,
             offlineContext ?? SqlServerDatabase.Offline,
             roles ?? NoRoles,
+            scriptPreamble,
             cancellationToken
         );
 
