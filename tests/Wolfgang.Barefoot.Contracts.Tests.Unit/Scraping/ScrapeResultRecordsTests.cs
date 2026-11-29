@@ -112,5 +112,32 @@ public sealed class ScrapeResultRecordsTests
         Assert.Equal(Attempt, result.Attempt);
         Assert.Null(result.Options);
         Assert.Equal("The itineraries did not load.", result.Error);
+        Assert.Null(result.NotAvailable);
+    }
+
+
+
+    [Fact]
+    public void RoomsResult_when_the_site_does_not_offer_the_stay_carries_what_the_site_said_and_nothing_else()
+    {
+        var result = new RoomsResult(Attempt, null, null, "The resort is closed for these dates.");
+
+        Assert.Equal(Attempt, result.Attempt);
+        Assert.Null(result.Rooms);
+        Assert.Null(result.Error);
+        Assert.Equal("The resort is closed for these dates.", result.NotAvailable);
+    }
+
+
+
+    [Fact]
+    public void FlightsResult_when_the_site_does_not_offer_flights_carries_what_the_site_said_and_nothing_else()
+    {
+        var result = new FlightsResult(Attempt, null, null, "Flights are not on sale yet.");
+
+        Assert.Equal(Attempt, result.Attempt);
+        Assert.Null(result.Options);
+        Assert.Null(result.Error);
+        Assert.Equal("Flights are not on sale yet.", result.NotAvailable);
     }
 }
