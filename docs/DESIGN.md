@@ -177,6 +177,10 @@ snapshot never fails the refresh**: identical entries collapse to one; entries t
 that one resort (or airport) untouched and are named in the response's `warnings`, which the
 scraper logs and reports with exit code 2 (partial). Every other entry is applied.
 
+**The safety rule** (`SnapshotSafety`): a snapshot is refused as a whole when it names no entry, or
+when applying it would take more than 50 % of the active airports (or resorts) offline. A code left
+untouched with a warning counts as named. What a refused snapshot answers is ADR 0017 §6.
+
 ## 6. Flights
 
 - Airfare is bookable only ~6 months out; beyond the horizon room-only prices are stored and airfare
