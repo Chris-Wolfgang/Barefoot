@@ -22,6 +22,11 @@ internal sealed record HostRun(ExitCode ExitCode, string Output, string Error, I
 
 
 
+    /// <summary>A catalog query that finds nothing in the database.</summary>
+    public const string NoCatalog = "SELECT 'nothing' AS \"Value\" WHERE 1 = 0";
+
+
+
     /// <summary>
     /// The message of the one error the run logged.
     /// </summary>
@@ -43,7 +48,8 @@ internal sealed record HostRun(ExitCode ExitCode, string Output, string Error, I
         CancellationToken cancellationToken = default,
         Func<BarefootDbContext>? offlineContext = null,
         RoleScript? roles = null,
-        string scriptPreamble = ""
+        string scriptPreamble = "",
+        string catalogQuery = NoCatalog
     )
     {
         using var output = new StringWriter(CultureInfo.InvariantCulture);
@@ -62,6 +68,7 @@ internal sealed record HostRun(ExitCode ExitCode, string Output, string Error, I
             offlineContext ?? SqlServerDatabase.Offline,
             roles ?? NoRoles,
             scriptPreamble,
+            catalogQuery,
             cancellationToken
         );
 
