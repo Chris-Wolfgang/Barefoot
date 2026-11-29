@@ -1,14 +1,18 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Wolfgang.Barefoot.Core.Hosting;
 using Wolfgang.Barefoot.Data;
+using Wolfgang.Extensions.Logging.InMemoryLogger;
 
 namespace Wolfgang.Barefoot.Maintenance.Tests.Unit;
 
 /// <summary>
-/// One run of <c>bf-maint</c> in this process: its exit code and what it wrote to each stream.
+/// One run of <c>bf-maint</c> in this process: its exit code, what it wrote to each stream, and what
+/// it logged, in order. The log is held in memory; where a logged line ends up is the business of
+/// <c>HostLog</c> and its own tests.
 /// </summary>
-internal sealed record HostRun(ExitCode ExitCode, string Output, string Error)
+internal sealed record HostRun(ExitCode ExitCode, string Output, string Error, IReadOnlyList<LoggedLine> Logged)
 {
     /// <summary>
     /// A role script for a server that cannot make the user: it asks, is told no, and runs nothing.
@@ -19,7 +23,17 @@ internal sealed record HostRun(ExitCode ExitCode, string Output, string Error)
 
 
     /// <summary>
-    /// Runs <see cref="MaintenanceHost"/> with <paramref name="args"/> and captures both streams.
+    /// The message of the one error the run logged.
+    /// </summary>
+    public string LoggedError => Logged
+        .Single(line => line.Level == LogLevel.Error)
+        .Message;
+
+
+
+    /// <summary>
+    /// Runs <see cref="MaintenanceHost"/> with <paramref name="args"/> and captures both streams and
+    /// the log.
     /// </summary>
     public static async Task<HostRun> StartAsync
     (
@@ -34,11 +48,14 @@ internal sealed record HostRun(ExitCode ExitCode, string Output, string Error)
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         using var error = new StringWriter(CultureInfo.InvariantCulture);
 
+        using var provider = new InMemoryLoggerProvider();
+
         var exitCode = await MaintenanceHost.RunAsync
         (
             args,
             output,
             error,
+            provider.CreateLogger(Program.HostName),
             configuration,
             openContext,
             offlineContext ?? SqlServerDatabase.Offline,
@@ -46,6 +63,15 @@ internal sealed record HostRun(ExitCode ExitCode, string Output, string Error)
             cancellationToken
         );
 
-        return new HostRun((ExitCode)exitCode, output.ToString(), error.ToString());
+        return new HostRun
+        (
+            (ExitCode)exitCode,
+            output.ToString(),
+            error.ToString(),
+            provider
+                .LogEntries
+                .Select(entry => new LoggedLine(entry.LogLevel, entry.Formatter(entry.State, entry.Exception), entry.Exception))
+                .ToList()
+        );
     }
 }

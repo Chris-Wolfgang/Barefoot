@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Wolfgang.Barefoot.Core.Hosting;
 using Wolfgang.Barefoot.Data;
 
@@ -70,27 +72,103 @@ public sealed class MaintenanceHostTests
 
 
     [Fact]
-    public async Task RunAsync_when_a_verb_throws_writes_one_line_and_exits_Failed()
+    public async Task RunAsync_when_a_verb_throws_logs_one_error_and_exits_Failed()
     {
         var run = await HostRun.StartAsync(["migrate", "--status"], Configuration, NeverOpened);
 
         Assert.Equal(ExitCode.Failed, run.ExitCode);
         Assert.Empty(run.Output);
+        Assert.Empty(run.Error);
         Assert.Equal
         (
-            $"bf-maint failed: No test here opens a database, and one asked for Server=db.example.com.{Environment.NewLine}",
-            run.Error
+            "bf-maint failed: No test here opens a database, and one asked for Server=db.example.com.",
+            run.LoggedError
         );
     }
 
 
 
     [Fact]
-    public async Task Main_when_asked_for_help_exits_Ok()
+    public async Task RunAsync_when_run_from_Program_exits_Ok_and_writes_the_log_file_of_the_day()
     {
-        var exitCode = await Program.Main(["--help"]);
+        var folder = Path.Combine(Path.GetTempPath(), $"barefoot-{Guid.NewGuid():N}");
+        try
+        {
+            var exitCode = await Program.RunAsync(["--help"], folder);
 
-        Assert.Equal((int)ExitCode.Ok, exitCode);
+            Assert.Equal((int)ExitCode.Ok, exitCode);
+            var file = Assert.Single(Directory.EnumerateFiles(folder));
+            Assert.Matches
+            (
+                new Regex(@"\Abf-maint-\d{8}\.log\z", RegexOptions.None, TimeSpan.FromSeconds(1)),
+                Path.GetFileName(file)
+            );
+            Assert.EndsWith
+            (
+                $"Z [INF] bf-maint: exit code 0 (Ok){Environment.NewLine}",
+                await File.ReadAllTextAsync(file),
+                StringComparison.Ordinal
+            );
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+
+
+    [Fact]
+    public async Task RunAsync_when_a_run_succeeds_logs_the_command_line_and_the_exit_code()
+    {
+        var run = await HostRun.StartAsync(["--help"], Configuration, NeverOpened);
+
+        Assert.Equal
+        (
+            [
+                new LoggedLine(LogLevel.Information, "bf-maint --help", null),
+                new LoggedLine(LogLevel.Information, "exit code 0 (Ok)", null),
+            ],
+            run.Logged
+        );
+    }
+
+
+
+    [Fact]
+    public async Task RunAsync_when_the_arguments_do_not_parse_logs_what_stderr_was_told()
+    {
+        var run = await HostRun.StartAsync(["migrate", "--status", "extra"], Configuration, NeverOpened);
+
+        var told = run
+            .Error
+            .Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries);
+
+        Assert.NotEmpty(told);
+        Assert.Equal
+        (
+            [
+                new LoggedLine(LogLevel.Information, "bf-maint migrate --status extra", null),
+                .. told.Select(line => new LoggedLine(LogLevel.Information, $"stderr: {line}", null)),
+                new LoggedLine(LogLevel.Information, "exit code 4 (Usage)", null),
+            ],
+            run.Logged
+        );
+    }
+
+
+
+    [Fact]
+    public async Task RunAsync_when_a_verb_throws_logs_the_exception_and_then_the_exit_code()
+    {
+        var run = await HostRun.StartAsync(["migrate", "--status"], Configuration, NeverOpened);
+
+        Assert.Equal(3, run.Logged.Count);
+        Assert.Equal(LogLevel.Error, run.Logged[1].Level);
+        var exception = Assert.IsType<InvalidOperationException>(run.Logged[1].Exception);
+        Assert.Equal("No test here opens a database, and one asked for Server=db.example.com.", exception.Message);
+        Assert.NotNull(exception.StackTrace);
+        Assert.Equal(new LoggedLine(LogLevel.Information, "exit code 1 (Failed)", null), run.Logged[2]);
     }
 
 
