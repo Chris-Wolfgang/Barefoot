@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Wolfgang.Barefoot.Core.Entities;
+using Wolfgang.Barefoot.Data.Audit;
 
 namespace Wolfgang.Barefoot.Data.Conventions;
 
@@ -17,6 +18,8 @@ namespace Wolfgang.Barefoot.Data.Conventions;
 /// <item><description>Every <c>Version</c> is a <see cref="long"/> concurrency token.</description></item>
 /// <item><description>Every instant is a <see cref="DateTimeOffset"/>, stored in UTC to the millisecond.</description></item>
 /// </list>
+/// The two tables <see cref="AuditTables"/> names are not held to the rule of the key or to the rule of the
+/// instant: <c>Wolfgang.AuditTrail</c> owns their shape (ADR 0017 §7). Every other rule holds for them.
 /// </remarks>
 internal static class ModelConventions
 {
@@ -55,7 +58,7 @@ internal static class ModelConventions
             .Concat(KeyProblems(entity))
             .Concat(ForeignKeyProblems(entity))
             .Concat(VersionProblems(entity))
-            .Concat(entity.GetProperties().SelectMany(InstantProblems));
+            .Concat(InstantProblems(entity));
     }
 
 
@@ -119,6 +122,11 @@ internal static class ModelConventions
 
     private static IEnumerable<string> KeyProblems(IReadOnlyEntityType entity)
     {
+        if (AuditTables.Owns(entity))
+        {
+            yield break;
+        }
+
         var isOneGuid = entity.FindPrimaryKey() is { Properties: [var column] } && column.ClrType == typeof(Guid);
 
         // A setting is keyed by its name (docs/DATABASE-CONVENTIONS.md, Keys).
@@ -150,6 +158,13 @@ internal static class ModelConventions
         {
             yield return "Version is not a long concurrency token.";
         }
+    }
+
+
+
+    private static IEnumerable<string> InstantProblems(IReadOnlyEntityType entity)
+    {
+        return AuditTables.Owns(entity) ? [] : entity.GetProperties().SelectMany(InstantProblems);
     }
 
 

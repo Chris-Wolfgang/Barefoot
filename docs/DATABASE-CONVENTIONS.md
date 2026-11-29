@@ -72,6 +72,8 @@ Decided 2026-11-23, closing the enum part of gap D-1, gap D-11 and the money par
 | an enum | its number (`int`) | EF's default; renaming a member needs no migration |
 | text | a length from `ColumnLengths`, one length per kind of text; a digest's two bodies alone have no length | each configuration |
 
+The two audit tables are the library's own shape and follow its types, not these (Audit, below).
+
 An instant is stored without its offset because SQLite cannot sort or compare a `DateTimeOffset` column in
 SQL, and paging and lease expiry do both. The offset is always zero.
 
@@ -95,11 +97,13 @@ lengths and the hash column are still open *(gap D-12)*.
 - Hot tables use **sequential** Guids for clustered-index locality: `SearchRequest`, `RoomResult` and the
   flight rows *(open: gap D-3)*.
 - `Setting` is keyed by its `Key` (the setting's name).
+- `audit_detail` is keyed by a number the database gives it. `Wolfgang.AuditTrail` owns that table (Audit,
+  below).
 - `Guid.Empty` is the seeded "Unassigned" user (below). No real object id equals it, so no query treats it
   specially.
 
 **Enforced by:** `ModelConventions.Verify`, which fails a primary key that is not one `Guid` column on any
-table but `setting`; review checklist line: "a new hot table uses
+table but `setting` and the two audit tables; review checklist line: "a new hot table uses
 sequential Guids" (pr-gate skill, phase 0).
 
 ## Concurrency: the portable `Version` column
@@ -177,7 +181,8 @@ phase 3); the API contract tests for the `409`s (phase 4).
 
 **Enforced by:** the architecture test "no `DateTime` on a public surface" (phase 0); the ban on
 `DateTimeOffset.Now` / `UtcNow` (phase 0) *(open: gap D-6)*; `ModelConventions.Verify`, which fails a
-`DateTime` column and an instant not stored in UTC to the millisecond.
+`DateTime` column and an instant not stored in UTC to the millisecond, in every table but the two audit
+tables.
 
 ## Migrations
 
@@ -219,6 +224,16 @@ collation, or when the list in `OrdinalCollation` misses such a column.
   `LastSeenUtc` columns of `AppUser`, `RoomCategory` and `VocabularyValue`. `NotAuditedTests` in the
   `Core` tests holds both lists. The attribute comes from `Wolfgang.AuditTrail.Abstractions`, the one
   package of the audit family `Core` may reference (ADR 0017 §8).
+- **The audit trail is two tables, `audit_header` and `audit_detail`, created by `InitialCreate`** (ADR 0017
+  §7). `Wolfgang.AuditTrail.EntityFrameworkCore` maps them (`ApplyAuditing`), and `AuditTables` in `Data` adds
+  them to the model. The library's own schema installer and its version table are not used: one migration
+  history holds the whole schema.
+- The library owns the shape of the two tables. `ModelConventions.Verify` does not hold them to two rules,
+  and finds them by table name: `audit_detail` has a `bigint` key the database numbers, and
+  `audit_header.audited_at_utc` is a `DateTime` (`datetime2(6)`). Every other rule holds for them: the
+  names, the default schema, and `Restrict` on the one foreign key, which `AuditTables` sets in place of the
+  library's cascade. Nothing deletes an audit row.
+- Nothing writes the audit trail yet. The interceptor arrives with the Business services (phase 3).
 - `user_id` names the calling application (web, scraper, `bf`). `on_behalf_of` is the signed-in person's
   `oid` when there is one.
 - `HttpContextAuditUserProvider` records the user's `oid` and display name, or the service principal's name
@@ -227,7 +242,7 @@ collation, or when the list in `OrdinalCollation` misses such a column.
 - Catalog changes made from a snapshot are audited as the scraper's identity (DESIGN §5).
 - No secret is ever stored in an audited table: the audit trail shows values.
 
-**Enforced by:** review checklist line: "a new entity is audited or carries `[NotAudited]` with the reason"
+**Enforced by:** `AuditTablesTests` and `InitialCreateTests` (the two tables); review checklist line: "a new entity is audited or carries `[NotAudited]` with the reason"
 (pr-gate skill, phase 0); the Business tests that assert an audited change names its caller (phase 3)
 *(open: gap D-7)*.
 

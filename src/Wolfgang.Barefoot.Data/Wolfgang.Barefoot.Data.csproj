@@ -19,6 +19,8 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
     <!-- ToSnakeCase names the tables and columns (docs/DATABASE-CONVENTIONS.md, Names). -->
     <PackageReference Include="Wolfgang.Extensions.String" Version="0.2.0" />
+    <!-- The audit tables and, from phase 3, what writes them (docs/DATABASE-CONVENTIONS.md, Audit). -->
+    <PackageReference Include="Wolfgang.AuditTrail.EntityFrameworkCore" Version="0.4.1" />
     <!-- What `dotnet ef migrations` needs at design time. It is not distributed with the hosts. -->
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.15">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
