@@ -57,6 +57,25 @@ namespace Wolfgang.Barefoot.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "audit_header",
+                columns: table => new
+                {
+                    header_id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    transaction_id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    audited_at_utc = table.Column<DateTime>(type: "datetime2(6)", precision: 6, nullable: false),
+                    user_id = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false),
+                    on_behalf_of_user_id = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
+                    entity_type = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false),
+                    entity_table = table.Column<string>(type: "nvarchar(384)", maxLength: 384, nullable: false),
+                    entity_key = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false),
+                    operation = table.Column<string>(type: "nvarchar(1)", maxLength: 1, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_audit_header", x => x.header_id);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "catalog_refresh",
                 columns: table => new
                 {
@@ -242,6 +261,28 @@ namespace Wolfgang.Barefoot.Data.Migrations
                         column: x => x.updated_by_user_id,
                         principalTable: "app_user",
                         principalColumn: "oid",
+                        onDelete: ReferentialAction.Restrict);
+                });
+
+            migrationBuilder.CreateTable(
+                name: "audit_detail",
+                columns: table => new
+                {
+                    detail_id = table.Column<long>(type: "bigint", nullable: false)
+                        .Annotation("SqlServer:Identity", "1, 1"),
+                    header_id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    column_name = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false),
+                    value_text = table.Column<string>(type: "nvarchar(max)", nullable: true),
+                    value_type = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("pk_audit_detail", x => x.detail_id);
+                    table.ForeignKey(
+                        name: "fk_audit_detail_header_id",
+                        column: x => x.header_id,
+                        principalTable: "audit_header",
+                        principalColumn: "header_id",
                         onDelete: ReferentialAction.Restrict);
                 });
 
@@ -746,6 +787,31 @@ namespace Wolfgang.Barefoot.Data.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "ix_audit_detail_column_name",
+                table: "audit_detail",
+                column: "column_name");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_audit_detail_header_id",
+                table: "audit_detail",
+                column: "header_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_audit_header_audited_at_utc",
+                table: "audit_header",
+                column: "audited_at_utc");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_audit_header_entity_type_entity_key",
+                table: "audit_header",
+                columns: new[] { "entity_type", "entity_key" });
+
+            migrationBuilder.CreateIndex(
+                name: "ix_audit_header_transaction_id",
+                table: "audit_header",
+                column: "transaction_id");
+
+            migrationBuilder.CreateIndex(
                 name: "ix_catalog_refresh_kind_received_utc",
                 table: "catalog_refresh",
                 columns: new[] { "kind", "received_utc" });
@@ -984,6 +1050,9 @@ namespace Wolfgang.Barefoot.Data.Migrations
         protected override void Down(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.DropTable(
+                name: "audit_detail");
+
+            migrationBuilder.DropTable(
                 name: "catalog_refresh");
 
             migrationBuilder.DropTable(
@@ -1018,6 +1087,9 @@ namespace Wolfgang.Barefoot.Data.Migrations
 
             migrationBuilder.DropTable(
                 name: "setting");
+
+            migrationBuilder.DropTable(
+                name: "audit_header");
 
             migrationBuilder.DropTable(
                 name: "flight_direction");

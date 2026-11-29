@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Wolfgang.Barefoot.Data.Audit;
 using Wolfgang.Barefoot.Data.Configurations;
 using Wolfgang.Barefoot.Data.Conventions;
 
@@ -50,7 +51,7 @@ internal static class BarefootModel
 
 
     /// <summary>
-    /// Applies the configuration of each table, then names everything.
+    /// Applies the configuration of each table, adds the audit tables, then names everything.
     /// </summary>
     /// <param name="modelBuilder">The model being built.</param>
     public static void Configure(ModelBuilder modelBuilder)
@@ -85,6 +86,9 @@ internal static class BarefootModel
         modelBuilder.ApplyConfiguration(new FlightDirectionConfiguration());
         modelBuilder.ApplyConfiguration(new FlightLegConfiguration());
         modelBuilder.ApplyConfiguration(new DigestDeliveryConfiguration());
+
+        // The library maps its own two tables (ADR 0017 §7).
+        AuditTables.Configure(modelBuilder);
 
         SchemaNames.Apply(modelBuilder);
     }

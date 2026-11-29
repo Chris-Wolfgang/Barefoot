@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Wolfgang.AuditTrail.Entities;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Core.Entities;
 
@@ -34,6 +35,8 @@ public sealed class BarefootModelTests
             [
                 "airport: id",
                 "app_user: oid",
+                "audit_detail: detail_id",
+                "audit_header: header_id",
                 "catalog_refresh: id",
                 "digest_delivery: id",
                 "flight_direction: id",
@@ -71,7 +74,7 @@ public sealed class BarefootModelTests
 
 
     [Fact]
-    public async Task Configure_when_applied_never_generates_a_key_in_the_database()
+    public async Task Configure_when_applied_generates_no_key_in_the_database_but_the_number_of_an_audit_detail()
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.NewContext();
@@ -81,14 +84,19 @@ public sealed class BarefootModelTests
             .SelectMany(entity => entity.FindPrimaryKey()!.Properties)
             .ToList();
 
-        Assert.Equal(27, keys.Count);
-        Assert.All(keys, property => Assert.Equal(ValueGenerated.Never, property.ValueGenerated));
+        Assert.Equal(29, keys.Count);
+        Assert.All
+        (
+            keys.Where(property => !IsNumberOfAnAuditDetail(property)),
+            property => Assert.Equal(ValueGenerated.Never, property.ValueGenerated)
+        );
+        Assert.Equal(ValueGenerated.OnAdd, Assert.Single(keys, IsNumberOfAnAuditDetail).ValueGenerated);
     }
 
 
 
     [Fact]
-    public async Task Configure_when_applied_gives_every_text_column_its_length_and_only_a_digests_bodies_none()
+    public async Task Configure_when_applied_gives_every_text_column_its_length_and_only_a_digests_bodies_and_an_audited_value_none()
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.NewContext();
@@ -105,6 +113,14 @@ public sealed class BarefootModelTests
                 "app_user.display_name: 200",
                 "app_user.email: 320",
                 "app_user.time_zone_id: 64",
+                "audit_detail.column_name: 256",
+                "audit_detail.value_text: ",
+                "audit_detail.value_type: 256",
+                "audit_header.entity_key: 256",
+                "audit_header.entity_table: 384",
+                "audit_header.entity_type: 256",
+                "audit_header.on_behalf_of_user_id: 256",
+                "audit_header.user_id: 256",
                 "catalog_refresh.refusal_reason: 500",
                 "digest_delivery.html_body: ",
                 "digest_delivery.last_error: 2000",
@@ -167,6 +183,7 @@ public sealed class BarefootModelTests
         Assert.Equal
         (
             [
+                "audit_detail.header_id -> audit_header",
                 "digest_delivery.matrix_run_id -> matrix_run",
                 "digest_delivery.recipient_user_id -> app_user",
                 "flight_direction.flight_option_id -> flight_option",
@@ -228,7 +245,7 @@ public sealed class BarefootModelTests
         await using var context = database.NewContext();
         var indexes = context.Model.GetEntityTypes().SelectMany(entity => entity.GetIndexes()).ToList();
 
-        Assert.Equal(44, indexes.Count);
+        Assert.Equal(49, indexes.Count);
         Assert.All
         (
             indexes,
@@ -273,7 +290,14 @@ public sealed class BarefootModelTests
             .Concat(entities.SelectMany(entity => entity.GetKeys()).Select(key => key.GetName()!))
             .ToList();
 
-        Assert.Equal(109, names.Count);
+        Assert.Equal(117, names.Count);
         Assert.All(names, name => Assert.InRange(name.Length, 1, 128));
+    }
+
+
+
+    private static bool IsNumberOfAnAuditDetail(IReadOnlyProperty property)
+    {
+        return property.DeclaringType.ClrType == typeof(AuditDetail);
     }
 }

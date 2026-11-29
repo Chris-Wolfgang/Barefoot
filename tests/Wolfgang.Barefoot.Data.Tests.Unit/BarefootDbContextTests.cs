@@ -32,6 +32,8 @@ public sealed class BarefootDbContextTests
             [
                 "airport",
                 "app_user",
+                "audit_detail",
+                "audit_header",
                 "catalog_refresh",
                 "digest_delivery",
                 "flight_direction",
@@ -76,6 +78,8 @@ public sealed class BarefootDbContextTests
             [
                 "pk_airport",
                 "pk_app_user",
+                "pk_audit_detail",
+                "pk_audit_header",
                 "pk_catalog_refresh",
                 "pk_digest_delivery",
                 "pk_flight_direction",
@@ -107,6 +111,7 @@ public sealed class BarefootDbContextTests
         Assert.Equal
         (
             [
+                "fk_audit_detail_header_id",
                 "fk_digest_delivery_matrix_run_id",
                 "fk_digest_delivery_recipient_user_id",
                 "fk_flight_direction_flight_option_id",
@@ -151,6 +156,11 @@ public sealed class BarefootDbContextTests
         Assert.Equal
         (
             [
+                "ix_audit_detail_column_name",
+                "ix_audit_detail_header_id",
+                "ix_audit_header_audited_at_utc",
+                "ix_audit_header_entity_type_entity_key",
+                "ix_audit_header_transaction_id",
                 "ix_catalog_refresh_kind_received_utc",
                 "ix_digest_delivery_matrix_run_id",
                 "ix_digest_delivery_recipient_user_id",
