@@ -4,8 +4,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Wolfgang.Barefoot.Core.Hosting;
 using Wolfgang.Barefoot.Data;
+using Wolfgang.Barefoot.Data.Readiness;
 using Wolfgang.Barefoot.Data.Schema;
 
 namespace Wolfgang.Barefoot.Maintenance;
@@ -33,15 +35,13 @@ internal static class MigrateCommand
     /// <summary>
     /// Makes the verb.
     /// </summary>
-    /// <param name="configuration">Holds the connection string <see cref="ConnectionStringName"/>.</param>
-    /// <param name="openContext">Makes a context on the database a connection string names.</param>
+    /// <param name="database">Where the connection string is, how a context is made on it, the clock and the log.</param>
     /// <param name="offlineContext">Makes a context that names no database, for <c>--script</c>.</param>
     /// <param name="roles">The SQL that makes the API's database user and adds it to its roles.</param>
     /// <param name="scriptPreamble">What a script that is not empty starts with, before its first statement.</param>
     public static Command Create
     (
-        IConfiguration configuration,
-        Func<string, BarefootDbContext> openContext,
+        DatabaseAccess database,
         Func<BarefootDbContext> offlineContext,
         RoleScript roles,
         string scriptPreamble
@@ -92,8 +92,7 @@ internal static class MigrateCommand
                 return OnDatabaseAsync
                 (
                     parsed.InvocationConfiguration,
-                    configuration,
-                    openContext,
+                    database,
                     parsed.GetValue(options.Status)
                         ? StatusAsync
                         : (context, streams, cancellation) => MoveAsync(context, streams, new MoveRequest(target, confirmed, roles), cancellation),
@@ -273,25 +272,21 @@ internal static class MigrateCommand
 
 
     /// <summary>
-    /// Opens the configured database and runs <paramref name="work"/> on it. Without a usable
-    /// connection string it exits <see cref="ExitCode.Usage"/>; when the database cannot be reached it
-    /// exits <see cref="ExitCode.DatabaseUnavailable"/>. In both cases <paramref name="work"/> does not run.
-    /// </summary>
-    /// <summary>
     /// Opens the database the configuration names and runs <paramref name="work"/> on it. Without a
-    /// usable connection string it exits <see cref="ExitCode.Usage"/>; when the database cannot be
-    /// reached, <see cref="ExitCode.DatabaseUnavailable"/>. In both cases <paramref name="work"/> is not run.
+    /// usable connection string or with a free-allowance setting that is not valid it exits
+    /// <see cref="ExitCode.Usage"/>; when the month's free allowance is used up,
+    /// <see cref="ExitCode.QuotaExhausted"/>; when the database cannot be reached for another reason,
+    /// <see cref="ExitCode.DatabaseUnavailable"/>. In each of these cases <paramref name="work"/> is not run.
     /// </summary>
     internal static async Task<int> OnDatabaseAsync
     (
         InvocationConfiguration streams,
-        IConfiguration configuration,
-        Func<string, BarefootDbContext> openContext,
+        DatabaseAccess database,
         Func<BarefootDbContext, InvocationConfiguration, CancellationToken, Task<int>> work,
         CancellationToken cancellationToken
     )
     {
-        var connectionString = configuration.GetConnectionString(ConnectionStringName);
+        var connectionString = database.Configuration.GetConnectionString(ConnectionStringName);
         if (string.IsNullOrWhiteSpace(connectionString))
         {
             return await RefuseAsync
@@ -302,10 +297,16 @@ internal static class MigrateCommand
             ).ConfigureAwait(false);
         }
 
+        var quota = FreeQuota.Read(database.Configuration, database.ErrorNumbersOf);
+        if (quota is null)
+        {
+            return await RefuseAsync(streams, FreeQuota.NotValid, ExitCode.Usage).ConfigureAwait(false);
+        }
+
         BarefootDbContext context;
         try
         {
-            context = openContext(connectionString);
+            context = database.OpenContext(connectionString);
         }
         catch (ArgumentException)
         {
@@ -327,16 +328,55 @@ internal static class MigrateCommand
 
             if (!canConnect)
             {
-                return await RefuseAsync
-                (
-                    streams,
-                    "The database could not be reached. bf-maint never creates a database: check that it exists, and that the firewall rule allows this machine.",
-                    ExitCode.DatabaseUnavailable
-                ).ConfigureAwait(false);
+                return await UnreachableAsync(streams, database, context, quota).ConfigureAwait(false);
             }
 
             return await work(context, streams, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+
+
+    /// <summary>
+    /// Says why the database could not be opened: the month's free allowance is used up
+    /// (<see cref="ExitCode.QuotaExhausted"/>), or anything else (<see cref="ExitCode.DatabaseUnavailable"/>).
+    /// </summary>
+    private static Task<int> UnreachableAsync
+    (
+        InvocationConfiguration streams,
+        DatabaseAccess database,
+        BarefootDbContext context,
+        FreeQuotaClassifier quota
+    )
+    {
+        // EF's check drops what was thrown. The recorder in the context's options kept it.
+        if (ConnectionFailureRecorder.Of(context)?.Last is { } failure)
+        {
+            // The raw error is logged so that the first real pause shows whether the settings are right (ADR 0001 §2).
+            database.Log.LogWarning
+            (
+                "The database could not be opened. Error numbers: {Numbers}. {Message}",
+                FreeQuota.NumbersIn(failure, database.ErrorNumbersOf),
+                failure.Message
+            );
+
+            if (quota.IsExhausted(failure))
+            {
+                return RefuseAsync
+                (
+                    streams,
+                    FreeQuota.Sentence(database.Clock),
+                    ExitCode.QuotaExhausted
+                );
+            }
+        }
+
+        return RefuseAsync
+        (
+            streams,
+            "The database could not be reached. bf-maint never creates a database: check that it exists, and that the firewall rule allows this machine.",
+            ExitCode.DatabaseUnavailable
+        );
     }
 
 

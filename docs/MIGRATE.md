@@ -271,6 +271,26 @@ API and the tool cannot disagree about the schema version.
 | the database cannot be reached within the retry budget | exits `DatabaseUnavailable` (8) |
 | the monthly free allowance is used up | prints the quota sentence with the reset instant (00:00 UTC on the first day of the next month) and exits `QuotaExhausted` (9) |
 
+The sentence reads: "Monthly free database allowance used up. The database is paused until 1 December 2026
+00:00 UTC (7:00 PM 30 November, local time)."
+
+The tool takes a failure to open the database for a used-up allowance when one of its SQL Server errors has
+a number listed in `Database:FreeQuotaErrorNumbers`, or when its message matches
+`Database:FreeQuotaMessagePattern` (ADR 0001 §1). Neither setting has to be set: the defaults are `42119`
+and `monthly free allowance|free limit`. Microsoft documents neither signal, so both can be changed without
+a release:
+
+- `Database__FreeQuotaErrorNumbers` is a list of whole numbers separated by commas (or
+  `Database__FreeQuotaErrorNumbers__0`, `__1`, …).
+- `Database__FreeQuotaMessagePattern` is a regular expression, matched whatever the case of the letters.
+- A setting that is not valid makes the tool exit `Usage` (4) before it opens anything.
+
+Whenever the database cannot be opened, the tool logs the raw error numbers and the message as a warning,
+on stderr and in the log file. The first real pause shows there whether the defaults are right.
+
+**Enforced by:** `FreeQuotaTests`, with a failure of SQLite standing in for SQL Server's; `FreeQuotaClassifierTests`
+and `ConnectionFailureRecorderTests` in the `Data` tests.
+
 ## Before you run it: the firewall rule
 
 - The public IP of the machine that runs `bf-maint` is allow-listed on the Azure SQL server.

@@ -3,6 +3,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Wolfgang.Barefoot.Core.Hosting;
 using Wolfgang.Barefoot.Data;
+using Wolfgang.Barefoot.TestKit;
 using Wolfgang.Extensions.Logging.InMemoryLogger;
 
 namespace Wolfgang.Barefoot.Maintenance.Tests.Unit;
@@ -49,7 +50,9 @@ internal sealed record HostRun(ExitCode ExitCode, string Output, string Error, I
         Func<BarefootDbContext>? offlineContext = null,
         RoleScript? roles = null,
         string scriptPreamble = "",
-        string catalogQuery = NoCatalog
+        string catalogQuery = NoCatalog,
+        TimeProvider? clock = null,
+        Func<Exception, IEnumerable<int>>? errorNumbersOf = null
     )
     {
         using var output = new StringWriter(CultureInfo.InvariantCulture);
@@ -63,8 +66,10 @@ internal sealed record HostRun(ExitCode ExitCode, string Output, string Error, I
             output,
             error,
             provider.CreateLogger(Program.HostName),
+            clock ?? TestClock.Create(),
             configuration,
             openContext,
+            errorNumbersOf ?? SqlServerDatabase.ErrorNumbers,
             offlineContext ?? SqlServerDatabase.Offline,
             roles ?? NoRoles,
             scriptPreamble,

@@ -24,8 +24,10 @@ internal static class MaintenanceHost
     /// <param name="output">Where a verb writes its own output.</param>
     /// <param name="error">Where everything else is written.</param>
     /// <param name="log">The log of this run. Its warnings and errors reach the same stderr as <paramref name="error"/>.</param>
-    /// <param name="configuration">Holds the connection string <see cref="MigrateCommand.ConnectionStringName"/>.</param>
+    /// <param name="clock">The clock the reset of the free allowance is counted from.</param>
+    /// <param name="configuration">Holds the connection string <see cref="MigrateCommand.ConnectionStringName"/> and the <c>Database</c> settings.</param>
     /// <param name="openContext">Makes a context on the database a connection string names.</param>
+    /// <param name="errorNumbersOf">Gives the error numbers one exception of the provider carries.</param>
     /// <param name="offlineContext">Makes a context that names no database.</param>
     /// <param name="roles">The SQL that makes the API's database user and adds it to its roles.</param>
     /// <param name="scriptPreamble">What a script from <c>migrate --script</c> starts with.</param>
@@ -37,8 +39,10 @@ internal static class MaintenanceHost
         TextWriter output,
         TextWriter error,
         ILogger log,
+        TimeProvider clock,
         IConfiguration configuration,
         Func<string, BarefootDbContext> openContext,
+        Func<Exception, IEnumerable<int>> errorNumbersOf,
         Func<BarefootDbContext> offlineContext,
         RoleScript roles,
         string scriptPreamble,
@@ -49,6 +53,8 @@ internal static class MaintenanceHost
         log.LogInformation("bf-maint {Arguments}", string.Join(' ', args));
 
         using var errors = new LoggedWriter(error, log);
+
+        var database = new DatabaseAccess(configuration, openContext, errorNumbersOf, clock, log);
 
         var exitCode = await RunVerbAsync
             (
@@ -62,10 +68,10 @@ internal static class MaintenanceHost
                 log,
                 new RootCommand("Changes and reports the schema of Barefoot's database.")
                 {
-                    MigrateCommand.Create(configuration, openContext, offlineContext, roles, scriptPreamble),
-                    GrantRolesCommand.Create(configuration, openContext, roles),
-                    AssignOwnerCommand.Create(configuration, openContext),
-                    VerifySchemaCommand.Create(configuration, openContext, catalogQuery),
+                    MigrateCommand.Create(database, offlineContext, roles, scriptPreamble),
+                    GrantRolesCommand.Create(database, roles),
+                    AssignOwnerCommand.Create(database),
+                    VerifySchemaCommand.Create(database, catalogQuery),
                 },
                 cancellationToken
             )
