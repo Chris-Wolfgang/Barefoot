@@ -120,6 +120,53 @@ public sealed class SnapshotCodesTests
 
 
     [Fact]
+    public void Settle_when_airports_disagree_names_their_codes_as_untouched_in_code_order()
+    {
+        var settled = SnapshotCodes.Settle
+        (
+            new AirportSnapshot
+            (
+                [
+                    Bravo,
+                    Alpha,
+                    Bravo with { Name = "Other" },
+                    Alpha with { Code = " aaa ", Name = "Other" },
+                ]
+            )
+        );
+
+        Assert.Equal(["AAA", "BBB"], settled.UntouchedCodes);
+    }
+
+
+
+    [Fact]
+    public void Settle_when_airports_agree_or_have_no_code_names_no_code_as_untouched()
+    {
+        var settled = SnapshotCodes.Settle
+        (
+            new AirportSnapshot([Alpha, Alpha, Bravo, Bravo with { Code = "" }])
+        );
+
+        Assert.Empty(settled.UntouchedCodes);
+    }
+
+
+
+    [Fact]
+    public void Settle_when_resorts_disagree_names_their_codes_as_untouched()
+    {
+        var settled = SnapshotCodes.Settle
+        (
+            new ResortSnapshot([Cove, Dune, Dune with { Name = "Other" }])
+        );
+
+        Assert.Equal([Dune.Code], settled.UntouchedCodes);
+    }
+
+
+
+    [Fact]
     public void Settle_when_the_airport_snapshot_is_empty_keeps_nothing_and_warns_of_nothing()
     {
         var settled = SnapshotCodes.Settle(new AirportSnapshot([]));

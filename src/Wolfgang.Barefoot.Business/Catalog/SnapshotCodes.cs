@@ -75,6 +75,7 @@ public static class SnapshotCodes
     {
         var kept = new List<T>();
         var warnings = new List<string>();
+        var untouched = new List<string>();
 
         var byCode = entries
             .Select(entry => withCode(entry, Normalized(codeOf(entry))))
@@ -94,6 +95,7 @@ public static class SnapshotCodes
             else if (different.Count > 1)
             {
                 warnings.Add($"The {noun} {sameCode.Key} appears {sameCode.Count()} times with different details. It was left untouched.");
+                untouched.Add(sameCode.Key);
             }
             else
             {
@@ -101,6 +103,6 @@ public static class SnapshotCodes
             }
         }
 
-        return new SnapshotEntries<T>(kept, warnings);
+        return new SnapshotEntries<T>(kept, warnings, untouched);
     }
 }
