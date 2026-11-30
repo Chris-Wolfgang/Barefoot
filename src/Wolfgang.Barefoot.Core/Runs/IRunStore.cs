@@ -65,4 +65,23 @@ public interface IRunStore
     /// <param name="claim">Who claims, in which run and until when.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     Task<ClaimedFlightSet?> ClaimFlightSetAsync(WorkClaim claim, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// Where the work of a run stands. A run that does not exist has no work.
+    /// </summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<RunWork> ReadWorkAsync(Guid runId, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// Ends a run: its status, the outcome of each of its searches, and the release of every lease
+    /// still held in it, in one transaction.
+    /// </summary>
+    /// <param name="closure">How the run ends.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task CloseAsync(RunClosure closure, CancellationToken cancellationToken);
 }

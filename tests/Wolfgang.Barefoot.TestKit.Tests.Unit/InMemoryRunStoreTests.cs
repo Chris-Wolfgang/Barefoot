@@ -1,5 +1,6 @@
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Searches;
+using Wolfgang.Barefoot.Core.Entities;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
 
@@ -167,6 +168,62 @@ public sealed class InMemoryRunStoreTests
 
 
     [Fact]
+    public async Task ReadWorkAsync_when_no_work_was_set_gives_none_and_otherwise_what_was_set()
+    {
+        var empty = await _store.ReadWorkAsync(Mine, CancellationToken.None);
+        var work = new RunWork([Mine], [Theirs], [WorkStatus.Succeeded], [new SearchWork(Mine, WorkStatus.Succeeded)]);
+        _store.Work = work;
+
+        Assert.Empty(empty.CoveredSearchIds);
+        Assert.Empty(empty.SkippedSearchIds);
+        Assert.Empty(empty.Work);
+        Assert.Empty(empty.Wanted);
+        Assert.Same(work, await _store.ReadWorkAsync(Theirs, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task CloseAsync_when_the_run_is_the_last_run_keeps_the_ending_and_gives_the_last_run_its_status()
+    {
+        _store.LastRun = new RunState(Mine, RunStatus.InProgress, Instant);
+        var closure = Closure(Mine, RunStatus.Incomplete);
+
+        await _store.CloseAsync(closure, CancellationToken.None);
+
+        Assert.Equal([closure], _store.Closures);
+        Assert.Equal(new RunState(Mine, RunStatus.Incomplete, LatestLeaseExpiresUtc: null), _store.LastRun);
+    }
+
+
+
+    [Fact]
+    public async Task CloseAsync_when_the_run_is_not_the_last_run_keeps_the_ending_and_leaves_the_last_run()
+    {
+        var last = new RunState(Mine, RunStatus.InProgress, Instant);
+        _store.LastRun = last;
+
+        await _store.CloseAsync(Closure(Theirs, RunStatus.Failed), CancellationToken.None);
+
+        Assert.Single(_store.Closures);
+        Assert.Same(last, _store.LastRun);
+    }
+
+
+
+    [Fact]
+    public async Task CloseAsync_when_there_is_no_last_run_or_the_ending_is_null_changes_no_run()
+    {
+        await _store.CloseAsync(Closure(Mine, RunStatus.Failed), CancellationToken.None);
+
+        Assert.Null(_store.LastRun);
+        await Assert.ThrowsAsync<ArgumentNullException>("closure", () => _store.CloseAsync(null!, CancellationToken.None));
+        Assert.Single(_store.Closures);
+    }
+
+
+
+    [Fact]
     public async Task Calls_when_cancelled_throw_and_change_nothing()
     {
         using var cancelled = new CancellationTokenSource();
@@ -184,6 +241,12 @@ public sealed class InMemoryRunStoreTests
         (
             () => _store.ClaimFlightSetAsync(new WorkClaim(Mine, "worker-1", Instant, Instant), cancelled.Token)
         );
+        await Assert.ThrowsAsync<OperationCanceledException>(() => _store.ReadWorkAsync(Mine, cancelled.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>
+        (
+            () => _store.CloseAsync(Closure(Mine, RunStatus.Failed), cancelled.Token)
+        );
+        Assert.Empty(_store.Closures);
         Assert.Empty(_store.Claims);
         Assert.Empty(_store.Created);
         Assert.Null(_store.LastRun);
@@ -226,6 +289,19 @@ public sealed class InMemoryRunStoreTests
             0,
             0
         );
+    }
+
+
+
+    private static RunClosure Closure(Guid run, RunStatus status)
+    {
+        return new RunClosure
+        {
+            RunId = run,
+            Status = status,
+            FinishedUtc = Instant,
+            Outcomes = new Dictionary<Guid, RunStatus>(),
+        };
     }
 
 

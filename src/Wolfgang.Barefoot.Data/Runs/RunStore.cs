@@ -316,6 +316,144 @@ public sealed class RunStore : IRunStore
 
 
 
+    /// <inheritdoc />
+    public async Task<RunWork> ReadWorkAsync(Guid runId, CancellationToken cancellationToken)
+    {
+        var parts = await _context
+            .MatrixRuns
+            .AsNoTracking()
+            .Where(part => part.RunId == runId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var requests = await _context
+            .SearchRequests
+            .AsNoTracking()
+            .Where(request => request.RunId == runId)
+            .ToDictionaryAsync(request => request.Id, request => request.Status, cancellationToken)
+            .ConfigureAwait(false);
+        var flightSets = await _context
+            .FlightSets
+            .AsNoTracking()
+            .Where(flights => flights.RunId == runId)
+            .ToDictionaryAsync(flights => flights.Id, flights => flights.Status, cancellationToken)
+            .ConfigureAwait(false);
+        var partIds = parts
+            .Select(part => part.Id)
+            .ToList();
+        var items = await _context
+            .SearchItems
+            .AsNoTracking()
+            .Where(item => partIds.Contains(item.MatrixRunId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var itemIds = items
+            .Select(item => item.Id)
+            .ToList();
+        var links = await _context
+            .SearchItemFlightSets
+            .AsNoTracking()
+            .Where(link => itemIds.Contains(link.SearchItemId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var searchOfPart = parts.ToDictionary(part => part.Id, part => part.SearchMatrixId);
+        var searchOfItem = items.ToDictionary(item => item.Id, item => searchOfPart[item.MatrixRunId]);
+        var rooms = items.Select(item => new SearchWork(searchOfItem[item.Id], requests[item.SearchRequestId]));
+        var flights = links.Select(link => new SearchWork(searchOfItem[link.SearchItemId], flightSets[link.FlightSetId]));
+
+        return new RunWork
+        (
+            SearchIdsOf(parts, isSkipped: false),
+            SearchIdsOf(parts, isSkipped: true),
+            [.. requests.Values, .. flightSets.Values],
+            [.. rooms, .. flights]
+        );
+    }
+
+
+
+    private static List<Guid> SearchIdsOf(List<MatrixRun> parts, bool isSkipped)
+    {
+        return parts
+            .Where(part => part.SkipReason is not null == isSkipped)
+            .Select(part => part.SearchMatrixId)
+            .Order()
+            .ToList();
+    }
+
+
+
+    /// <inheritdoc />
+    /// <exception cref="InvalidOperationException">The run is not in the database.</exception>
+    public async Task CloseAsync(RunClosure closure, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(closure);
+
+        var run = await _context
+            .Runs
+            .SingleOrDefaultAsync(stored => stored.Id == closure.RunId, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"The run {closure.RunId} is not in the database.");
+        var parts = await _context
+            .MatrixRuns
+            .Where(part => part.RunId == closure.RunId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var leasedRequests = await _context
+            .SearchRequests
+            .Where(request => request.RunId == closure.RunId && request.LeaseExpiresUtc != null)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var leasedFlightSets = await _context
+            .FlightSets
+            .Where(flights => flights.RunId == closure.RunId && flights.LeaseExpiresUtc != null)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        End(run, parts, closure);
+        Release(leasedRequests, leasedFlightSets);
+
+        await _context
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+
+
+    private static void End(Run run, List<MatrixRun> parts, RunClosure closure)
+    {
+        run.Status = closure.Status;
+        run.FinishedUtc = closure.FinishedUtc;
+        run.AbortReason = closure.AbortReason;
+
+        foreach (var part in parts)
+        {
+            part.Outcome = closure.Outcomes[part.SearchMatrixId];
+        }
+    }
+
+
+
+    /// <summary>
+    /// Gives back every lease, so that a run that has ended never looks as if a worker were on it.
+    /// </summary>
+    private static void Release(List<SearchRequest> requests, List<FlightSet> flightSets)
+    {
+        foreach (var request in requests)
+        {
+            request.LeasedBy = null;
+            request.LeaseExpiresUtc = null;
+        }
+
+        foreach (var flights in flightSets)
+        {
+            flights.LeasedBy = null;
+            flights.LeaseExpiresUtc = null;
+        }
+    }
+
+
+
     /// <summary>
     /// Hands a flight set to a worker: a new attempt token, a lease, and the worker's mark on the
     /// run. A result stored for an earlier attempt no longer answers a repeat.
