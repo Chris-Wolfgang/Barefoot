@@ -1,5 +1,6 @@
 using Wolfgang.Barefoot.Business.Catalog;
 using Wolfgang.Barefoot.Contracts.Catalog;
+using Wolfgang.Barefoot.Core.Catalog;
 using Wolfgang.Barefoot.Contracts.Searches;
 
 namespace Wolfgang.Barefoot.Business.Tests.Unit.Catalog;

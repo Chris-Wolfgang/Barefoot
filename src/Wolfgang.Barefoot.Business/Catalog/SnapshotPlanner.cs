@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Contracts.Catalog;
+using Wolfgang.Barefoot.Core.Catalog;
 
 namespace Wolfgang.Barefoot.Business.Catalog;
 

@@ -1,0 +1,131 @@
+using Wolfgang.Barefoot.Contracts.Catalog;
+using Wolfgang.Barefoot.Core.Catalog;
+
+namespace Wolfgang.Barefoot.TestKit;
+
+/// <summary>
+/// The catalog of airports and resorts held in memory, for tests of code that refreshes it. It
+/// applies what it is given the way the real store does, and keeps every set of changes it was
+/// given, so a test can tell what was recorded about a snapshot.
+/// </summary>
+public sealed class InMemoryCatalogStore : ICatalogStore
+{
+    private readonly SortedDictionary<string, CatalogEntry<AirportSnapshotEntry>> _airports = new(StringComparer.Ordinal);
+
+    private readonly SortedDictionary<string, CatalogEntry<ResortSnapshotEntry>> _resorts = new(StringComparer.Ordinal);
+
+    private readonly List<CatalogChanges<AirportSnapshotEntry>> _airportRefreshes = [];
+
+    private readonly List<CatalogChanges<ResortSnapshotEntry>> _resortRefreshes = [];
+
+
+
+    /// <summary>Every set of airport changes the store was given, oldest first.</summary>
+    public IReadOnlyList<CatalogChanges<AirportSnapshotEntry>> AirportRefreshes => _airportRefreshes;
+
+
+
+    /// <summary>Every set of resort changes the store was given, oldest first.</summary>
+    public IReadOnlyList<CatalogChanges<ResortSnapshotEntry>> ResortRefreshes => _resortRefreshes;
+
+
+
+    /// <summary>
+    /// Puts an airport in the catalog, in place of the one with the same code.
+    /// </summary>
+    /// <param name="facts">The airport. Its code is taken as given.</param>
+    /// <param name="isActive">Whether one can fly from it.</param>
+    public void Hold(AirportSnapshotEntry facts, bool isActive = true)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+
+        _airports[facts.Code] = new CatalogEntry<AirportSnapshotEntry>(facts, isActive);
+    }
+
+
+
+    /// <summary>
+    /// Puts a resort in the catalog, in place of the one with the same code.
+    /// </summary>
+    /// <param name="facts">The resort. Its code is taken as given.</param>
+    /// <param name="isActive">Whether it is online.</param>
+    public void Hold(ResortSnapshotEntry facts, bool isActive = true)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+
+        _resorts[facts.Code] = new CatalogEntry<ResortSnapshotEntry>(facts, isActive);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<CatalogEntry<AirportSnapshotEntry>>> ReadAirportsAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        IReadOnlyList<CatalogEntry<AirportSnapshotEntry>> held = [.. _airports.Values];
+
+        return Task.FromResult(held);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<CatalogEntry<ResortSnapshotEntry>>> ReadResortsAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        IReadOnlyList<CatalogEntry<ResortSnapshotEntry>> held = [.. _resorts.Values];
+
+        return Task.FromResult(held);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task ApplyAsync(CatalogChanges<AirportSnapshotEntry> changes, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        Apply(_airports, changes, entry => entry.Code);
+        _airportRefreshes.Add(changes);
+
+        return Task.CompletedTask;
+    }
+
+
+
+    /// <inheritdoc />
+    public Task ApplyAsync(CatalogChanges<ResortSnapshotEntry> changes, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(changes);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        Apply(_resorts, changes, entry => entry.Code);
+        _resortRefreshes.Add(changes);
+
+        return Task.CompletedTask;
+    }
+
+
+
+    private static void Apply<T>
+    (
+        SortedDictionary<string, CatalogEntry<T>> held,
+        CatalogChanges<T> changes,
+        Func<T, string> codeOf
+    )
+        where T : notnull
+    {
+        foreach (var entry in changes.Added.Concat(changes.Updated))
+        {
+            held[codeOf(entry)] = new CatalogEntry<T>(entry, IsActive: true);
+        }
+
+        foreach (var code in changes.Deactivated)
+        {
+            held[code] = held[code] with { IsActive = false };
+        }
+    }
+}
