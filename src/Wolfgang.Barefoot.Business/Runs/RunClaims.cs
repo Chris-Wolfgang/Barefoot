@@ -62,6 +62,55 @@ public sealed class RunClaims
         CancellationToken cancellationToken
     )
     {
+        var claim = await ClaimOfAsync(runId, request, cancellationToken).ConfigureAwait(false);
+
+        return await _store
+            .ClaimLookupAsync(claim, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+
+
+    /// <summary>
+    /// Leases the next flight set of the run, or returns <see langword="null"/> when none is left
+    /// to claim.
+    /// </summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="request">Who claims.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <exception cref="ArgumentException">The request does not name the worker.</exception>
+    /// <exception cref="ErrorCodeException">
+    /// <see cref="RunErrors.NotFound"/>: there is no such run.
+    /// <see cref="RunErrors.NotInProgress"/>: the run is finished.
+    /// </exception>
+    public async Task<ClaimedFlightSet?> ClaimFlightSetAsync
+    (
+        Guid runId,
+        ClaimRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var claim = await ClaimOfAsync(runId, request, cancellationToken).ConfigureAwait(false);
+
+        return await _store
+            .ClaimFlightSetAsync(claim, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+
+
+    /// <summary>
+    /// The claim a request stands for, once the run is known to be in progress.
+    /// </summary>
+    /// <exception cref="ArgumentException">The request does not name the worker.</exception>
+    /// <exception cref="ErrorCodeException">There is no such run, or the run is finished.</exception>
+    private async Task<WorkClaim> ClaimOfAsync
+    (
+        Guid runId,
+        ClaimRequest request,
+        CancellationToken cancellationToken
+    )
+    {
         ArgumentNullException.ThrowIfNull(request);
 
         if (string.IsNullOrWhiteSpace(request.Worker))
@@ -84,12 +133,6 @@ public sealed class RunClaims
             .ConfigureAwait(false);
         var now = _clock.GetUtcNow();
 
-        return await _store
-            .ClaimLookupAsync
-            (
-                new WorkClaim(runId, request.Worker.Trim(), now, now.AddSeconds(leaseSeconds)),
-                cancellationToken
-            )
-            .ConfigureAwait(false);
+        return new WorkClaim(runId, request.Worker.Trim(), now, now.AddSeconds(leaseSeconds));
     }
 }

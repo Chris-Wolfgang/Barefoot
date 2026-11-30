@@ -15,6 +15,8 @@ public sealed class InMemoryRunStore : IRunStore
 
     private readonly Queue<ClaimedLookup> _lookups = new();
 
+    private readonly Queue<ClaimedFlightSet> _flightSets = new();
+
     private readonly List<WorkClaim> _claims = [];
 
 
@@ -44,6 +46,20 @@ public sealed class InMemoryRunStore : IRunStore
         ArgumentNullException.ThrowIfNull(lookup);
 
         _lookups.Enqueue(lookup);
+    }
+
+
+
+    /// <summary>
+    /// Adds a flight set that waits to be claimed. Flight sets are handed out in the order they
+    /// were added, whatever run the claim names.
+    /// </summary>
+    /// <param name="flightSet">The flight set. Its attempt and the end of its lease are replaced when it is claimed.</param>
+    public void Hold(ClaimedFlightSet flightSet)
+    {
+        ArgumentNullException.ThrowIfNull(flightSet);
+
+        _flightSets.Enqueue(flightSet);
     }
 
 
@@ -122,6 +138,23 @@ public sealed class InMemoryRunStore : IRunStore
         _claims.Add(claim);
 
         var claimed = _lookups.TryDequeue(out var next)
+            ? next with { Attempt = Guid.NewGuid(), LeaseExpiresUtc = claim.LeaseExpiresUtc }
+            : null;
+
+        return Task.FromResult(claimed);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<ClaimedFlightSet?> ClaimFlightSetAsync(WorkClaim claim, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(claim);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        _claims.Add(claim);
+
+        var claimed = _flightSets.TryDequeue(out var next)
             ? next with { Attempt = Guid.NewGuid(), LeaseExpiresUtc = claim.LeaseExpiresUtc }
             : null;
 

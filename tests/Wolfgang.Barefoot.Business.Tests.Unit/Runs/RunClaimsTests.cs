@@ -1,5 +1,6 @@
 using Wolfgang.Barefoot.Business.Runs;
 using Wolfgang.Barefoot.Contracts.Runs;
+using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Settings;
@@ -125,6 +126,65 @@ public sealed class RunClaimsTests
 
 
     [Fact]
+    public async Task ClaimFlightSetAsync_when_a_flight_set_waits_leases_it_for_the_set_length()
+    {
+        _settings.Set(RunSettings.LeaseSeconds, 120);
+        _store.Hold(Flights());
+
+        var claimed = await _claims.ClaimFlightSetAsync(RunId, new ClaimRequest(" worker-1 "), CancellationToken.None);
+
+        Assert.NotNull(claimed);
+        Assert.Equal("HHH", claimed.DepartureAirportCode);
+        Assert.Equal(Now.AddSeconds(120), claimed.LeaseExpiresUtc);
+        Assert.Equal(new WorkClaim(RunId, "worker-1", Now, Now.AddSeconds(120)), Assert.Single(_store.Claims));
+    }
+
+
+
+    [Fact]
+    public async Task ClaimFlightSetAsync_when_no_flight_set_is_left_returns_null()
+    {
+        _store.Hold(Lookup());
+
+        Assert.Null(await _claims.ClaimFlightSetAsync(RunId, Worker, CancellationToken.None));
+        Assert.Single(_store.Claims);
+    }
+
+
+
+    [Fact]
+    public async Task ClaimFlightSetAsync_when_the_run_is_unknown_or_finished_or_the_worker_unnamed_claims_nothing()
+    {
+        _store.Hold(Flights());
+
+        var unknown = await Assert.ThrowsAsync<ErrorCodeException>
+        (
+            () => _claims.ClaimFlightSetAsync(OtherRunId, Worker, CancellationToken.None)
+        );
+        await Assert.ThrowsAsync<ArgumentException>
+        (
+            "request",
+            () => _claims.ClaimFlightSetAsync(RunId, new ClaimRequest(" "), CancellationToken.None)
+        );
+        await Assert.ThrowsAsync<ArgumentNullException>
+        (
+            "request",
+            () => _claims.ClaimFlightSetAsync(RunId, null!, CancellationToken.None)
+        );
+        _store.LastRun = new RunState(RunId, RunStatus.Complete, LatestLeaseExpiresUtc: null);
+        var finished = await Assert.ThrowsAsync<ErrorCodeException>
+        (
+            () => _claims.ClaimFlightSetAsync(RunId, Worker, CancellationToken.None)
+        );
+
+        Assert.Same(RunErrors.NotFound, unknown.Code);
+        Assert.Same(RunErrors.NotInProgress, finished.Code);
+        Assert.Empty(_store.Claims);
+    }
+
+
+
+    [Fact]
     public async Task ClaimLookupAsync_when_the_request_is_null_throws()
     {
         await Assert.ThrowsAsync<ArgumentNullException>
@@ -148,6 +208,27 @@ public sealed class RunClaimsTests
         );
 
         Assert.Empty(_store.Claims);
+    }
+
+
+
+    private static ClaimedFlightSet Flights()
+    {
+        return new ClaimedFlightSet
+        (
+            Guid.NewGuid(),
+            Guid.Empty,
+            Now,
+            "RES1",
+            "HHH",
+            "GGG",
+            new DateOnly(2027, 3, 10),
+            new DateOnly(2027, 3, 17),
+            Cabin.Business,
+            2,
+            0,
+            0
+        );
     }
 
 
