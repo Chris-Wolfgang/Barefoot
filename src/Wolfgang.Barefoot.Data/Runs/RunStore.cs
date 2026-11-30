@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Entities;
 using Wolfgang.Barefoot.Core.Runs;
@@ -115,6 +116,202 @@ public sealed class RunStore : IRunStore
             .ConfigureAwait(false);
 
         return new RunState(last.Id, last.Status, Later(roomLease, flightLease));
+    }
+
+
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The rows are stored by one <c>SaveChanges</c>: all of them or none. A lookup is stored
+    /// waiting, and nothing is leased.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The earlier run to close is not in the database.</exception>
+    public async Task<Guid> CreateAsync(NewRun run, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(run);
+
+        if (run.EarlierRunToClose is { } earlierId)
+        {
+            var earlier = await _context
+                .Runs
+                .SingleOrDefaultAsync(stored => stored.Id == earlierId, cancellationToken)
+                .ConfigureAwait(false)
+                ?? throw new InvalidOperationException($"The run {earlierId} to close is not in the database.");
+
+            Close(earlier, run.StartedUtc);
+        }
+
+        var id = Add(run);
+
+        await _context
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return id;
+    }
+
+
+
+    /// <summary>
+    /// Ends a run that was left in progress as incomplete. A run that is finished stays as it is.
+    /// </summary>
+    private static void Close(Run earlier, DateTimeOffset closedUtc)
+    {
+        if (earlier.Status != RunStatus.InProgress)
+        {
+            return;
+        }
+
+        earlier.Status = RunStatus.Incomplete;
+        earlier.FinishedUtc = closedUtc;
+    }
+
+
+
+    private Guid Add(NewRun run)
+    {
+        var runId = Guid.NewGuid();
+
+        _context.Runs.Add
+        (
+            new Run
+            {
+                Id = runId,
+                Trigger = run.Trigger,
+                Status = RunStatus.InProgress,
+                StartedUtc = run.StartedUtc,
+            }
+        );
+
+        var matrixRuns = run
+            .Searches
+            .Select(search => MatrixRunOf(runId, search))
+            .ToList();
+        var requests = run
+            .Expansion
+            .Requests
+            .Select(request => RequestOf(runId, request))
+            .ToList();
+        var flightSets = run
+            .Expansion
+            .FlightSets
+            .Select(key => (Key: key, Row: FlightSetOf(runId, key)))
+            .ToList();
+
+        _context.MatrixRuns.AddRange(matrixRuns);
+        _context.SearchRequests.AddRange(requests.Select(request => request.Row));
+        _context.FlightSets.AddRange(flightSets.Select(flights => flights.Row));
+
+        AddItems
+        (
+            run.Expansion.Items,
+            matrixRuns
+                .Where(matrixRun => matrixRun.SkipReason is null)
+                .ToDictionary(matrixRun => matrixRun.SearchMatrixId, matrixRun => matrixRun.Id),
+            requests.ToDictionary(request => request.Key, request => request.Row.Id),
+            flightSets.ToDictionary(flights => flights.Key, flights => flights.Row.Id)
+        );
+
+        return runId;
+    }
+
+
+
+    private void AddItems
+    (
+        IReadOnlyList<PlannedItem> items,
+        Dictionary<Guid, Guid> matrixRunIds,
+        Dictionary<LookupKey, Guid> requestIds,
+        Dictionary<FlightSetKey, Guid> flightSetIds
+    )
+    {
+        foreach (var item in items)
+        {
+            var itemId = Guid.NewGuid();
+
+            _context.SearchItems.Add
+            (
+                new SearchItem
+                {
+                    Id = itemId,
+                    MatrixRunId = matrixRunIds[item.SearchId],
+                    SearchRequestId = requestIds[item.Request],
+                    Cabin = item.Cabin,
+                }
+            );
+            _context.SearchItemFlightSets.AddRange
+            (
+                item
+                    .FlightSets
+                    .Select
+                    (
+                        key => new SearchItemFlightSet
+                        {
+                            Id = Guid.NewGuid(),
+                            SearchItemId = itemId,
+                            FlightSetId = flightSetIds[key],
+                        }
+                    )
+            );
+        }
+    }
+
+
+
+    private static MatrixRun MatrixRunOf(Guid runId, NewRunSearch search)
+    {
+        return new MatrixRun
+        {
+            Id = Guid.NewGuid(),
+            RunId = runId,
+            SearchMatrixId = search.SearchId,
+            FirstCheckIn = search.FirstCheckIn,
+            LastCheckIn = search.LastCheckIn,
+            Stage = SearchRunStage.Exploded,
+            Outcome = RunStatus.InProgress,
+            SkipReason = search.SkipReason,
+        };
+    }
+
+
+
+    private static (LookupKey Key, SearchRequest Row) RequestOf(Guid runId, PlannedRequest request)
+    {
+        var row = new SearchRequest
+        {
+            Id = Guid.NewGuid(),
+            RunId = runId,
+            ResortId = request.Key.ResortId,
+            CheckIn = request.Key.CheckIn,
+            CheckOut = request.Key.CheckOut,
+            AdultCount = request.Key.AdultCount,
+            ChildCount = request.Key.ChildCount,
+            InfantCount = request.Key.InfantCount,
+            RunOrder = request.RunOrder,
+            Status = WorkStatus.Pending,
+        };
+
+        return (request.Key, row);
+    }
+
+
+
+    private static FlightSet FlightSetOf(Guid runId, FlightSetKey key)
+    {
+        return new FlightSet
+        {
+            Id = Guid.NewGuid(),
+            RunId = runId,
+            OriginAirportId = key.OriginAirportId,
+            GatewayAirportId = key.GatewayAirportId,
+            DepartDate = key.Depart,
+            ReturnDate = key.Return,
+            Cabin = key.Cabin,
+            AdultCount = key.AdultCount,
+            ChildCount = key.ChildCount,
+            InfantCount = key.InfantCount,
+            Status = WorkStatus.Pending,
+        };
     }
 
 
