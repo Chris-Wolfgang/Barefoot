@@ -1,7 +1,7 @@
-namespace Wolfgang.Barefoot.Business.Catalog;
+namespace Wolfgang.Barefoot.Core.Catalog;
 
 /// <summary>
-/// What the catalog holds for one code when a snapshot arrives (<see cref="SnapshotPlanner"/>).
+/// What the catalog holds for one code when a snapshot arrives (<see cref="ICatalogStore"/>).
 /// </summary>
 /// <typeparam name="T">The type of a snapshot entry.</typeparam>
 /// <param name="Facts">

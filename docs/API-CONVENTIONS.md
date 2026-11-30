@@ -35,6 +35,7 @@ Codes the ADRs name:
 | `auth.forbidden` | 403 | the caller lacks the permission the endpoint declares |
 | `search.name_taken` | 409 | a search with that name already exists for the owner |
 | `search.active_limit_reached` | 422 | the owner is at `run.max_active_searches_per_user` |
+| `catalog.snapshot_refused` | 422 | the safety rule refused a whole catalog snapshot; nothing was changed (ADR 0017 §6) |
 | `run.attempt_superseded` | 409 | a `result` for an expired or superseded attempt |
 | `database.waking` | 503 | readiness, below |
 | `database.quota_exhausted` | 503 | readiness, below |
