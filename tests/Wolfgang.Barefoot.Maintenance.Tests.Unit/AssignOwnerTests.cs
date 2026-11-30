@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Wolfgang.AuditTrail;
+using Wolfgang.AuditTrail.Entities;
 using Wolfgang.Barefoot.Contracts.Issues;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Searches;
@@ -67,6 +69,83 @@ public sealed class AssignOwnerTests
         await using var context = schema.NewContext();
         Assert.Equal(2, (await context.SearchMatrices.SingleAsync()).Version);
         Assert.Equal(2, (await context.Recipients.SingleAsync()).Version);
+    }
+
+
+
+    [Fact]
+    public async Task RunAsync_when_the_context_writes_the_audit_trail_audits_the_searches_and_recipients_as_the_tool()
+    {
+        await using var schema = await SeededAsync();
+        var searchId = await AddSearchAsync(schema, AppUser.UnassignedOid, "Winter week");
+        await AddRecipientAsync(schema, AppUser.UnassignedOid, "pat@example.com");
+        await AddIssueAsync(schema, AppUser.UnassignedOid);
+        await AddDeliveryAsync(schema, searchId, AppUser.UnassignedOid);
+
+        var run = await HostRun.StartAsync(["assign-owner", Target.ToString()], Configuration, schema.OpenAsTheToolDoes);
+
+        Assert.Equal(ExitCode.Ok, run.ExitCode);
+        Assert.Equal($"searches: 1\nrecipients: 1\nissues: 1\ndeliveries: 1{Environment.NewLine}", run.Output);
+
+        await using var context = schema.NewContext();
+        var headers = await context.Set<AuditHeader>().ToListAsync();
+        Assert.Equal(["recipient", "search_matrix"], headers.Select(header => header.EntityTable).Order(StringComparer.Ordinal));
+        Assert.All(headers, header => Assert.Equal("bf-maint", header.UserId));
+        Assert.All(headers, header => Assert.Null(header.OnBehalfOfUserId));
+        Assert.All(headers, header => Assert.Equal(AuditOperation.Update, header.Operation));
+        Assert.Single(headers.Select(header => header.TransactionId).Distinct());
+
+        var search = headers.Single(header => string.Equals(header.EntityTable, "search_matrix", StringComparison.Ordinal));
+        var details = await context
+            .Set<AuditDetail>()
+            .Where(detail => detail.HeaderId == search.HeaderId)
+            .ToDictionaryAsync(detail => detail.ColumnName, detail => detail.ValueText);
+        Assert.Equal(searchId.ToString(), search.EntityKey, ignoreCase: true);
+        Assert.Equal(["owner_id", "version"], details.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(Target.ToString(), details["owner_id"], ignoreCase: true);
+        Assert.Equal("2", details["version"]);
+        Assert.Equal(0, await OwnedByAsync(context, AppUser.UnassignedOid));
+    }
+
+
+
+    [Fact]
+    public async Task RunAsync_when_the_save_fails_moves_nothing_and_writes_no_audit_row()
+    {
+        await using var schema = await SeededAsync();
+        var searchId = await AddSearchAsync(schema, AppUser.UnassignedOid, "Winter week");
+        await AddRecipientAsync(schema, AppUser.UnassignedOid, "pat@example.com");
+        await AddDeliveryAsync(schema, searchId, AppUser.UnassignedOid);
+        var nobody = new Guid("33333333-3333-3333-3333-333333333333");
+
+        await using (var tool = schema.OpenAsTheToolDoes("unused"))
+        {
+            await Assert.ThrowsAsync<DbUpdateException>(() => OwnerMove.RunAsync(tool, nobody));
+        }
+
+        await using var context = schema.NewContext();
+        Assert.Equal(3, await OwnedByAsync(context, AppUser.UnassignedOid));
+        Assert.Empty(await context.Set<AuditHeader>().ToListAsync());
+    }
+
+
+
+    [Fact]
+    public async Task RunAsync_when_the_context_tracks_rows_already_starts_from_the_rows_as_they_are_stored()
+    {
+        await using var schema = await SeededAsync();
+        await AddSearchAsync(schema, AppUser.UnassignedOid, "Winter week");
+        await using var tool = schema.OpenAsTheToolDoes("unused");
+        var tracked = await tool.SearchMatrices.SingleAsync();
+        tracked.Name = "Changed and never saved";
+
+        var moved = await OwnerMove.RunAsync(tool, Target);
+
+        Assert.Equal(1, moved.Searches);
+        await using var context = schema.NewContext();
+        var stored = await context.SearchMatrices.SingleAsync();
+        Assert.Equal("Winter week", stored.Name);
+        Assert.Equal(Target, stored.OwnerId);
     }
 
 
