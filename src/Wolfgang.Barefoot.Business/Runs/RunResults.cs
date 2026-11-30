@@ -1,0 +1,116 @@
+using Wolfgang.Barefoot.Contracts.Scraping;
+using Wolfgang.Barefoot.Core.Entities;
+using Wolfgang.Barefoot.Core.Keys;
+using Wolfgang.Barefoot.Core.Runs;
+
+namespace Wolfgang.Barefoot.Business.Runs;
+
+/// <summary>
+/// Takes what a worker reports for a piece of work it claimed (ADR 0003; DESIGN §5). Reporting is
+/// safe to repeat: the row itself is the record of what was reported (ADR 0012 §4).
+/// </summary>
+public sealed class RunResults
+{
+    private readonly IRunStore _store;
+
+    private readonly TimeProvider _clock;
+
+
+
+    /// <summary>
+    /// Makes the service.
+    /// </summary>
+    /// <param name="store">The runs.</param>
+    /// <param name="clock">The clock.</param>
+    public RunResults(IRunStore store, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(clock);
+
+        _store = store;
+        _clock = clock;
+    }
+
+
+
+    /// <summary>
+    /// Stores what a room lookup found, that the site does not offer the stay, or that it failed.
+    /// The same result reported again changes nothing.
+    /// </summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="requestId">The request that was claimed.</param>
+    /// <param name="result">The rooms, the error or what the site said, with the attempt token of the claim.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <exception cref="ErrorCodeException">
+    /// <see cref="RunErrors.ResultInvalid"/>: the result does not say exactly one thing.
+    /// <see cref="RunErrors.WorkNotFound"/>: the run has no such lookup.
+    /// <see cref="RunErrors.ResultConflict"/>: a different result is stored for the attempt.
+    /// <see cref="RunErrors.AttemptSuperseded"/>: the attempt is not the current one, or its lease ran out.
+    /// </exception>
+    public async Task ReportRoomsAsync
+    (
+        Guid runId,
+        Guid requestId,
+        RoomsResult result,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        var status = ResultBody.StatusOf(result) ?? throw new ErrorCodeException(RunErrors.ResultInvalid);
+        var hash = ResultBody.Sha256Of(result);
+        var now = _clock.GetUtcNow();
+        var row = await _store
+            .ReadLookupAttemptAsync(runId, requestId, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new ErrorCodeException(RunErrors.WorkNotFound, requestId, runId);
+        var verdict = ResultAcceptance.Decide
+        (
+            new AttemptState(row.Attempt, row.LeaseExpiresUtc, row.ResultSha256),
+            result.Attempt,
+            hash,
+            now
+        );
+
+        if (verdict == ResultVerdict.Repeat)
+        {
+            return;
+        }
+
+        if (verdict != ResultVerdict.Store)
+        {
+            throw new ErrorCodeException(verdict == ResultVerdict.Conflict ? RunErrors.ResultConflict : RunErrors.AttemptSuperseded);
+        }
+
+        await _store
+            .StoreRoomsAsync
+            (
+                new RoomsToStore
+                {
+                    RunId = runId,
+                    RequestId = requestId,
+                    Status = status,
+                    ResultSha256 = hash,
+                    CapturedUtc = now,
+                    Note = NoteOf(result.Error ?? result.NotAvailable),
+                    Rooms = status == WorkStatus.Succeeded ? result.Rooms! : [],
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+    }
+
+
+
+    /// <summary>
+    /// The note as the row keeps it: without the spaces around it, and no longer than the column.
+    /// </summary>
+    private static string? NoteOf(string? text)
+    {
+        var note = text?.Trim();
+
+        return note is { Length: > RoomsToStore.MaxNoteLength }
+            ? note[..RoomsToStore.MaxNoteLength]
+            : note;
+    }
+}

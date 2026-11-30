@@ -88,6 +88,32 @@ public interface IRunStore
 
 
     /// <summary>
+    /// What a room lookup of a run says about its attempt, or <see langword="null"/> when the run
+    /// has no such lookup.
+    /// </summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="requestId">The room lookup.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<WorkAttempt?> ReadLookupAttemptAsync
+    (
+        Guid runId,
+        Guid requestId,
+        CancellationToken cancellationToken
+    );
+
+
+
+    /// <summary>
+    /// Stores the result of a room lookup: where it stands, the hash of the result, the rooms with
+    /// their categories and vocabulary values, and the release of its lease. One transaction.
+    /// </summary>
+    /// <param name="rooms">The result.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task StoreRoomsAsync(RoomsToStore rooms, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
     /// Puts a run back in progress so that a worker can go on with it (ADR 0019): the work that
     /// failed waits again, every lease is given back, and each search is in progress again. One
     /// transaction.

@@ -27,4 +27,36 @@ public static class RunErrors
     /// </summary>
     public static readonly ErrorCode NotInProgress =
         new("run.not_in_progress", 409, "The run {0} is not in progress.");
+
+
+
+    /// <summary>The run has no room lookup or flight set with the id that was given.</summary>
+    public static readonly ErrorCode WorkNotFound =
+        new("run.work_not_found", 404, "There is no lookup {0} in the run {1}.");
+
+
+
+    /// <summary>
+    /// A reported result says none or several of: what was found, an error, "not available".
+    /// </summary>
+    public static readonly ErrorCode ResultInvalid =
+        new("run.result_invalid", 422, "A result says exactly one of: what was found, an error, or that the site does not offer it.");
+
+
+
+    /// <summary>
+    /// A result was reported again for an attempt with a different body than the first time
+    /// (ADR 0003). Nothing was changed.
+    /// </summary>
+    public static readonly ErrorCode ResultConflict =
+        new("run.result_conflict", 422, "A different result is already stored for this attempt.");
+
+
+
+    /// <summary>
+    /// A result was reported for an attempt that is not the current one, or whose lease ran out
+    /// (ADR 0003). Nothing was changed.
+    /// </summary>
+    public static readonly ErrorCode AttemptSuperseded =
+        new("run.attempt_superseded", 409, "The attempt is no longer the current one. The result was not stored.");
 }
