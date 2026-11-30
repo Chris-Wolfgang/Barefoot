@@ -21,6 +21,20 @@ public static class RunSettings
 
 
 
+    /// <summary>
+    /// How long a worker holds a claimed lookup, in seconds. The API sets every lease; a worker
+    /// does not choose it.
+    /// </summary>
+    public static readonly SettingKey<int> LeaseSeconds = new
+    (
+        "run.lease_seconds",
+        300,
+        "How long a worker holds a lookup it claimed before the lookup returns to the others, in seconds.",
+        value => value >= 60 ? null : "A lease lasts at least 60 seconds."
+    );
+
+
+
     /// <summary>The pause a worker makes between two lookups, in milliseconds.</summary>
     public static readonly SettingKey<int> PolitenessDelayMs = new
     (

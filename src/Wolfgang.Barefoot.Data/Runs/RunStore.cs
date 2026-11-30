@@ -152,6 +152,105 @@ public sealed class RunStore : IRunStore
 
 
 
+    /// <inheritdoc />
+    public async Task<RunStatus?> ReadStatusAsync(Guid runId, CancellationToken cancellationToken)
+    {
+        var statuses = await _context
+            .Runs
+            .AsNoTracking()
+            .Where(run => run.Id == runId)
+            .Select(run => run.Status)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return statuses.Count == 0 ? null : statuses[0];
+    }
+
+
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Among lookups of the same run order the earliest check-in goes first, then the lower id. The
+    /// lease, the new attempt token and the worker's mark on the run are stored by one
+    /// <c>SaveChanges</c>; the row version of the lookup makes a second claim of the same row fail.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The run is not in the database.</exception>
+    public async Task<ClaimedLookup?> ClaimLookupAsync(WorkClaim claim, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(claim);
+
+        var run = await _context
+            .Runs
+            .SingleOrDefaultAsync(stored => stored.Id == claim.RunId, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"The run {claim.RunId} is not in the database.");
+
+        var next = await _context
+            .SearchRequests
+            .Where(request => request.RunId == claim.RunId && request.Status == WorkStatus.Pending)
+            .Where(request => request.LeaseExpiresUtc == null || request.LeaseExpiresUtc <= claim.NowUtc)
+            .OrderByDescending(request => request.RunOrder)
+            .ThenBy(request => request.CheckIn)
+            .ThenBy(request => request.Id)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (next is null)
+        {
+            return null;
+        }
+
+        var resortCode = await _context
+            .Resorts
+            .Where(resort => resort.Id == next.ResortId)
+            .Select(resort => resort.Code)
+            .SingleAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var attempt = Lease(run, next, claim);
+
+        await _context
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return new ClaimedLookup
+        (
+            next.Id,
+            attempt,
+            claim.LeaseExpiresUtc,
+            resortCode,
+            next.CheckIn,
+            next.CheckOut,
+            next.AdultCount,
+            next.ChildCount,
+            next.InfantCount
+        );
+    }
+
+
+
+    /// <summary>
+    /// Hands a lookup to a worker: a new attempt token, a lease, and the worker's mark on the run.
+    /// A result stored for an earlier attempt no longer answers a repeat.
+    /// </summary>
+    private static Guid Lease(Run run, SearchRequest request, WorkClaim claim)
+    {
+        var attempt = Guid.NewGuid();
+
+        request.Attempt = attempt;
+        request.AttemptCount++;
+        request.LeasedBy = claim.Worker;
+        request.LeaseExpiresUtc = claim.LeaseExpiresUtc;
+        request.ResultSha256 = null;
+
+        run.WorkerName = claim.Worker;
+        run.LastClaimUtc = claim.NowUtc;
+
+        return attempt;
+    }
+
+
+
     /// <summary>
     /// Ends a run that was left in progress as incomplete. A run that is finished stays as it is.
     /// </summary>

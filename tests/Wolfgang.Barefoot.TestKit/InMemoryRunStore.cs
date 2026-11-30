@@ -13,6 +13,10 @@ public sealed class InMemoryRunStore : IRunStore
 
     private readonly List<NewRun> _created = [];
 
+    private readonly Queue<ClaimedLookup> _lookups = new();
+
+    private readonly List<WorkClaim> _claims = [];
+
 
 
     /// <summary>The run that was started last, or <see langword="null"/> when there is none.</summary>
@@ -22,6 +26,25 @@ public sealed class InMemoryRunStore : IRunStore
 
     /// <summary>Every run the store was asked to create, the first one first.</summary>
     public IReadOnlyList<NewRun> Created => _created;
+
+
+
+    /// <summary>Every claim the store was asked for, the first one first.</summary>
+    public IReadOnlyList<WorkClaim> Claims => _claims;
+
+
+
+    /// <summary>
+    /// Adds a room lookup that waits to be claimed. Lookups are handed out in the order they were
+    /// added, whatever run the claim names.
+    /// </summary>
+    /// <param name="lookup">The lookup. Its attempt and the end of its lease are replaced when it is claimed.</param>
+    public void Hold(ClaimedLookup lookup)
+    {
+        ArgumentNullException.ThrowIfNull(lookup);
+
+        _lookups.Enqueue(lookup);
+    }
 
 
 
@@ -73,5 +96,35 @@ public sealed class InMemoryRunStore : IRunStore
         LastRun = new RunState(id, RunStatus.InProgress, LatestLeaseExpiresUtc: null);
 
         return Task.FromResult(id);
+    }
+
+
+
+    /// <inheritdoc />
+    /// <remarks>Only the last run is known.</remarks>
+    public Task<RunStatus?> ReadStatusAsync(Guid runId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        RunStatus? status = LastRun?.Id == runId ? LastRun.Status : null;
+
+        return Task.FromResult(status);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<ClaimedLookup?> ClaimLookupAsync(WorkClaim claim, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(claim);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        _claims.Add(claim);
+
+        var claimed = _lookups.TryDequeue(out var next)
+            ? next with { Attempt = Guid.NewGuid(), LeaseExpiresUtc = claim.LeaseExpiresUtc }
+            : null;
+
+        return Task.FromResult(claimed);
     }
 }
