@@ -434,6 +434,91 @@ public sealed class RunStore : IRunStore
 
 
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// The time the run had worked before this resume is added up: from its start, or its last
+    /// resume, to the instant it ended. For a run that never ended (its worker crashed) the last
+    /// claim stands in for the end.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The run is not in the database.</exception>
+    public async Task ReopenAsync
+    (
+        Guid runId,
+        DateTimeOffset resumedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        var run = await _context
+            .Runs
+            .SingleOrDefaultAsync(stored => stored.Id == runId, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"The run {runId} is not in the database.");
+        var parts = await _context
+            .MatrixRuns
+            .Where(part => part.RunId == runId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var requests = await _context
+            .SearchRequests
+            .Where(request => request.RunId == runId)
+            .Where(request => request.Status == WorkStatus.Failed || request.LeaseExpiresUtc != null)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var flightSets = await _context
+            .FlightSets
+            .Where(flights => flights.RunId == runId)
+            .Where(flights => flights.Status == WorkStatus.Failed || flights.LeaseExpiresUtc != null)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        Reopen(run, parts, resumedUtc);
+        Requeue(requests, flightSets);
+        Release(requests, flightSets);
+
+        await _context
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+
+
+    private static void Reopen(Run run, List<MatrixRun> parts, DateTimeOffset resumedUtc)
+    {
+        var stretchStart = run.ResumedUtc ?? run.StartedUtc;
+        var stretchEnd = run.FinishedUtc ?? run.LastClaimUtc ?? stretchStart;
+
+        run.WorkedSecondsBeforeResume += Math.Max(0, (int)(stretchEnd - stretchStart).TotalSeconds);
+        run.Status = RunStatus.InProgress;
+        run.FinishedUtc = null;
+        run.AbortReason = null;
+        run.ResumedUtc = resumedUtc;
+
+        foreach (var part in parts)
+        {
+            part.Outcome = RunStatus.InProgress;
+        }
+    }
+
+
+
+    /// <summary>
+    /// Makes the work that failed wait again. The error it last reported stays on the row.
+    /// </summary>
+    private static void Requeue(List<SearchRequest> requests, List<FlightSet> flightSets)
+    {
+        foreach (var request in requests.Where(request => request.Status == WorkStatus.Failed))
+        {
+            request.Status = WorkStatus.Pending;
+        }
+
+        foreach (var flights in flightSets.Where(flights => flights.Status == WorkStatus.Failed))
+        {
+            flights.Status = WorkStatus.Pending;
+        }
+    }
+
+
+
     /// <summary>
     /// Gives back every lease, so that a run that has ended never looks as if a worker were on it.
     /// </summary>

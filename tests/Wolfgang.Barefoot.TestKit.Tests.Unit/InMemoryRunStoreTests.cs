@@ -224,6 +224,33 @@ public sealed class InMemoryRunStoreTests
 
 
     [Fact]
+    public async Task ReopenAsync_when_the_run_is_the_last_run_puts_it_back_in_progress_and_otherwise_only_notes_it()
+    {
+        _store.LastRun = new RunState(Mine, RunStatus.Incomplete, Instant);
+
+        await _store.ReopenAsync(Theirs, Instant, CancellationToken.None);
+        var untouched = _store.LastRun;
+        await _store.ReopenAsync(Mine, Instant.AddDays(1), CancellationToken.None);
+
+        Assert.Equal(new RunState(Mine, RunStatus.Incomplete, Instant), untouched);
+        Assert.Equal(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null), _store.LastRun);
+        Assert.Equal([(Theirs, Instant), (Mine, Instant.AddDays(1))], _store.Reopened);
+    }
+
+
+
+    [Fact]
+    public async Task ReopenAsync_when_there_is_no_last_run_only_notes_the_call()
+    {
+        await _store.ReopenAsync(Mine, Instant, CancellationToken.None);
+
+        Assert.Null(_store.LastRun);
+        Assert.Single(_store.Reopened);
+    }
+
+
+
+    [Fact]
     public async Task Calls_when_cancelled_throw_and_change_nothing()
     {
         using var cancelled = new CancellationTokenSource();
@@ -246,6 +273,8 @@ public sealed class InMemoryRunStoreTests
         (
             () => _store.CloseAsync(Closure(Mine, RunStatus.Failed), cancelled.Token)
         );
+        await Assert.ThrowsAsync<OperationCanceledException>(() => _store.ReopenAsync(Mine, Instant, cancelled.Token));
+        Assert.Empty(_store.Reopened);
         Assert.Empty(_store.Closures);
         Assert.Empty(_store.Claims);
         Assert.Empty(_store.Created);

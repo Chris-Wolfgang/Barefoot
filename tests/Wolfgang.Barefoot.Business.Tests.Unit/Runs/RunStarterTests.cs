@@ -235,6 +235,78 @@ public sealed class RunStarterTests
 
 
     [Fact]
+    public async Task ResumeAsync_when_there_is_no_run_returns_null_and_reopens_nothing()
+    {
+        Assert.Null(await _starter.ResumeAsync(CancellationToken.None));
+        Assert.Empty(_store.Reopened);
+    }
+
+
+
+    [Fact]
+    public async Task ResumeAsync_when_the_last_run_succeeded_returns_null_and_reopens_nothing()
+    {
+        _store.LastRun = new RunState(Earlier, RunStatus.Complete, LatestLeaseExpiresUtc: null);
+
+        Assert.Null(await _starter.ResumeAsync(CancellationToken.None));
+        Assert.Empty(_store.Reopened);
+        Assert.Equal(RunStatus.Complete, _store.LastRun.Status);
+    }
+
+
+
+    [Theory]
+    [InlineData(RunStatus.Incomplete)]
+    [InlineData(RunStatus.Failed)]
+    public async Task ResumeAsync_when_the_last_run_did_not_succeed_puts_it_back_in_progress(RunStatus status)
+    {
+        _store.LastRun = new RunState(Earlier, status, Now.AddMinutes(5));
+        _store.Work = new RunWork([Theirs, Mine], [Passed], [], []);
+        _settings.Set(RunSettings.PolitenessDelayMs, 4000);
+
+        var response = await _starter.ResumeAsync(CancellationToken.None);
+
+        Assert.NotNull(response);
+        Assert.Equal(Earlier, response.Id);
+        Assert.Equal(RunStatus.InProgress, response.Status);
+        Assert.Equal([Theirs, Mine], response.SearchIds);
+        Assert.Equal(new WorkerSettings(4000, 750), response.Worker);
+        Assert.Equal((Earlier, Now), Assert.Single(_store.Reopened));
+        Assert.Empty(_store.Created);
+    }
+
+
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    public async Task ResumeAsync_when_the_last_run_was_left_in_progress_and_nobody_holds_it_resumes_it(int? leaseTicksFromNow)
+    {
+        DateTimeOffset? lease = leaseTicksFromNow is { } ticks ? Now.AddTicks(ticks) : null;
+        _store.LastRun = new RunState(Earlier, RunStatus.InProgress, lease);
+
+        var response = await _starter.ResumeAsync(CancellationToken.None);
+
+        Assert.Equal(Earlier, response!.Id);
+        Assert.Equal((Earlier, Now), Assert.Single(_store.Reopened));
+    }
+
+
+
+    [Fact]
+    public async Task ResumeAsync_when_a_worker_holds_a_lease_on_the_run_is_refused_and_reopens_nothing()
+    {
+        _store.LastRun = new RunState(Earlier, RunStatus.InProgress, Now.AddTicks(1));
+
+        var exception = await Assert.ThrowsAsync<ErrorCodeException>(() => _starter.ResumeAsync(CancellationToken.None));
+
+        Assert.Same(RunErrors.InProgress, exception.Code);
+        Assert.Empty(_store.Reopened);
+    }
+
+
+
+    [Fact]
     public async Task StartAsync_when_the_request_is_null_throws()
     {
         await Assert.ThrowsAsync<ArgumentNullException>("request", () => _starter.StartAsync(null!, CancellationToken.None));

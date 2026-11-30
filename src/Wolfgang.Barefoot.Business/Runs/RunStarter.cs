@@ -116,6 +116,54 @@ public sealed class RunStarter
 
 
 
+    /// <summary>
+    /// Puts the last run back in progress when it did not succeed (ADR 0019 §1, §2 and §4), ready to
+    /// be continued with the work it still lacks. There is no time limit (§7).
+    /// </summary>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>
+    /// The run, or <see langword="null"/> when there is nothing to resume: the last run succeeded,
+    /// or there is no run.
+    /// </returns>
+    /// <exception cref="ErrorCodeException">
+    /// <see cref="RunErrors.InProgress"/>: a worker holds a lease on the run at this moment.
+    /// </exception>
+    public async Task<RunResponse?> ResumeAsync(CancellationToken cancellationToken)
+    {
+        var now = _clock.GetUtcNow();
+        var last = await _store
+            .ReadLastRunAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (last is null || !RunStart.CanResume(last.Status))
+        {
+            return null;
+        }
+
+        if (last.Status == RunStatus.InProgress && RunStart.IsLeaseLive(last.LatestLeaseExpiresUtc, now))
+        {
+            throw new ErrorCodeException(RunErrors.InProgress);
+        }
+
+        await _store
+            .ReopenAsync(last.Id, now, cancellationToken)
+            .ConfigureAwait(false);
+
+        var work = await _store
+            .ReadWorkAsync(last.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        return new RunResponse
+        (
+            last.Id,
+            RunStatus.InProgress,
+            work.CoveredSearchIds,
+            await WorkerSettingsAsync(cancellationToken).ConfigureAwait(false)
+        );
+    }
+
+
+
     private static List<NewRunSearch> SearchesOf(RunPlan plan)
     {
         var covered = plan
