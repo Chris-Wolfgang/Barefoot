@@ -43,7 +43,7 @@ public static class SnapshotCodes
             snapshot.Resorts,
             "resort",
             entry => entry.Code,
-            (entry, code) => entry with { Code = code }
+            (entry, code) => entry with { Code = code, GatewayAirportCode = Gateway(entry.GatewayAirportCode) }
         );
     }
 
@@ -60,6 +60,19 @@ public static class SnapshotCodes
         return code
             .Trim()
             .ToUpperInvariant();
+    }
+
+
+
+    /// <summary>
+    /// A resort's gateway code as the catalog stores an airport's code, or <see langword="null"/> when
+    /// the site gave none or only spaces.
+    /// </summary>
+    private static string? Gateway(string? code)
+    {
+        return string.IsNullOrWhiteSpace(code)
+            ? null
+            : Normalized(code);
     }
 
 

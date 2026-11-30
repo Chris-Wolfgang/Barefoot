@@ -214,6 +214,35 @@ public sealed class SnapshotCodesTests
 
 
     [Fact]
+    public void Settle_when_a_resort_names_its_gateway_in_another_case_stores_the_gateway_code()
+    {
+        var settled = SnapshotCodes.Settle
+        (
+            new ResortSnapshot([Cove with { GatewayAirportCode = " aaa " }, Cove])
+        );
+
+        Assert.Equal([Cove], settled.Entries);
+        Assert.Empty(settled.Warnings);
+    }
+
+
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void Settle_when_a_resort_names_an_empty_gateway_takes_it_for_none(string gateway)
+    {
+        var settled = SnapshotCodes.Settle
+        (
+            new ResortSnapshot([Dune with { GatewayAirportCode = gateway }])
+        );
+
+        Assert.Equal([Dune], settled.Entries);
+    }
+
+
+
+    [Fact]
     public void Settle_when_resorts_have_no_code_skips_them_and_warns()
     {
         var settled = SnapshotCodes.Settle(new ResortSnapshot([Cove with { Code = " " }, Dune]));
