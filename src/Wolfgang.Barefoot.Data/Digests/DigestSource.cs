@@ -71,6 +71,159 @@ public sealed class DigestSource : IDigestSource
 
 
 
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<FoundFare>> ReadFaresAsync
+    (
+        Guid runId,
+        Guid searchId,
+        CancellationToken cancellationToken
+    )
+    {
+        var wanted = WantedFlightSets(runId, searchId);
+        var setIds = wanted.Select(want => want.FlightSetId);
+        var options = _context
+            .FlightOptions
+            .AsNoTracking()
+            .Where(option => setIds.Contains(option.FlightSetId));
+        var directions = _context
+            .FlightDirections
+            .AsNoTracking()
+            .Where(direction => options.Select(option => option.Id).Contains(direction.FlightOptionId));
+
+        var wants = await wanted
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var foundOptions = await options
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var foundDirections = await directions
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var legs = await _context
+            .FlightLegs
+            .AsNoTracking()
+            .Where(leg => directions.Select(direction => direction.Id).Contains(leg.FlightDirectionId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var zones = await _context
+            .Airports
+            .AsNoTracking()
+            .Where(airport => airport.TimeZoneId != null)
+            .ToDictionaryAsync(airport => airport.Code, airport => airport.TimeZoneId, StringComparer.Ordinal, cancellationToken)
+            .ConfigureAwait(false);
+
+        var legsOf = legs
+            .OrderBy(leg => leg.Sequence)
+            .ToLookup(leg => leg.FlightDirectionId, leg => LegOf(leg, zones));
+        var flightsOf = foundDirections.ToLookup
+        (
+            direction => (direction.FlightOptionId, direction.IsReturn),
+            direction => legsOf[direction.Id]
+        );
+        var optionsOf = foundOptions.ToLookup(option => option.FlightSetId);
+
+        return wants
+            .SelectMany(want => optionsOf[want.FlightSetId].Select(option => FareOf(want, option, flightsOf)))
+            .OrderBy(fare => fare.OriginAirportCode, StringComparer.Ordinal)
+            .ThenBy(fare => fare.FareAmount)
+            .ThenBy(fare => fare.SearchItemId)
+            .ToList();
+    }
+
+
+
+    /// <summary>
+    /// The flight sets the search's stays want in the run, each with the stay and the airport it
+    /// leaves from.
+    /// </summary>
+    private IQueryable<WantedFlightSet> WantedFlightSets(Guid runId, Guid searchId)
+    {
+        return _context
+            .MatrixRuns
+            .AsNoTracking()
+            .Where(part => part.RunId == runId && part.SearchMatrixId == searchId)
+            .Join
+            (
+                _context.SearchItems,
+                part => part.Id,
+                item => item.MatrixRunId,
+                (_, item) => item.Id
+            )
+            .Join
+            (
+                _context.SearchItemFlightSets,
+                itemId => itemId,
+                link => link.SearchItemId,
+                (_, link) => link
+            )
+            .Join
+            (
+                _context.FlightSets,
+                link => link.FlightSetId,
+                flights => flights.Id,
+                (link, flights) => new { link.SearchItemId, FlightSetId = flights.Id, flights.OriginAirportId }
+            )
+            .Join
+            (
+                _context.Airports,
+                want => want.OriginAirportId,
+                airport => airport.Id,
+                (want, airport) => new WantedFlightSet
+                {
+                    SearchItemId = want.SearchItemId,
+                    FlightSetId = want.FlightSetId,
+                    OriginAirportCode = airport.Code,
+                }
+            );
+    }
+
+
+
+    private static FoundFare FareOf
+    (
+        WantedFlightSet want,
+        FlightOption option,
+        ILookup<(Guid OptionId, bool IsReturn), IEnumerable<FoundLeg>> flightsOf
+    )
+    {
+        return new FoundFare
+        {
+            SearchItemId = want.SearchItemId,
+            OriginAirportCode = want.OriginAirportCode,
+            FareAmount = option.FareAmount,
+            Outbound = LegsOf(flightsOf[(option.Id, false)]),
+            Return = LegsOf(flightsOf[(option.Id, true)]),
+        };
+    }
+
+
+
+    private static List<FoundLeg> LegsOf(IEnumerable<IEnumerable<FoundLeg>> directions)
+    {
+        return directions
+            .SelectMany(legs => legs)
+            .ToList();
+    }
+
+
+
+    private static FoundLeg LegOf(FlightLeg leg, Dictionary<string, string?> zones)
+    {
+        return new FoundLeg
+        (
+            leg.DepartureDate,
+            leg.DepartureTime,
+            leg.DepartureAirportCode,
+            zones.GetValueOrDefault(leg.DepartureAirportCode),
+            leg.ArrivalTime,
+            leg.ArrivalAirportCode,
+            zones.GetValueOrDefault(leg.ArrivalAirportCode),
+            leg.IsOvernight
+        );
+    }
+
+
+
     private Task<List<RoomRow>> ReadRowsAsync(Guid runId, Guid searchId, CancellationToken cancellationToken)
     {
         var wanted = _context
@@ -167,4 +320,22 @@ public sealed class DigestSource : IDigestSource
         string RoomName,
         RoomResult Result
     );
+
+
+    /// <summary>
+    /// One flight set a stay of the search wants, with the airport it leaves from. It has settable
+    /// members, not a constructor, so that a query built on it still translates to SQL.
+    /// </summary>
+    private sealed class WantedFlightSet
+    {
+        public required Guid SearchItemId { get; init; }
+
+
+
+        public required Guid FlightSetId { get; init; }
+
+
+
+        public required string OriginAirportCode { get; init; }
+    }
 }

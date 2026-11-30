@@ -19,4 +19,21 @@ public interface IDigestSource
         Guid searchId,
         CancellationToken cancellationToken
     );
+
+
+
+    /// <summary>
+    /// Every round trip the run found for the stays the search wanted, one entry per round trip
+    /// and stay, in the order of departure airport, then airfare. Empty when the search has no
+    /// flights, is not part of the run, or nothing was found.
+    /// </summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="searchId">The search.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<IReadOnlyList<FoundFare>> ReadFaresAsync
+    (
+        Guid runId,
+        Guid searchId,
+        CancellationToken cancellationToken
+    );
 }
