@@ -20,6 +20,23 @@ public sealed class RunSettingsTests
 
 
     [Fact]
+    public void LeaseSeconds_when_read_is_five_minutes_and_refuses_less_than_a_minute()
+    {
+        Assert.Equal("run.lease_seconds", RunSettings.LeaseSeconds.Name);
+        Assert.Equal(300, RunSettings.LeaseSeconds.Default);
+        Assert.False(RunSettings.LeaseSeconds.RequiresRestart);
+        Assert.Null(RunSettings.LeaseSeconds.Validate(60));
+        Assert.Equal("A lease lasts at least 60 seconds.", RunSettings.LeaseSeconds.Validate(59));
+        Assert.Equal
+        (
+            "How long a worker holds a lookup it claimed before the lookup returns to the others, in seconds.",
+            RunSettings.LeaseSeconds.Description
+        );
+    }
+
+
+
+    [Fact]
     public void PolitenessDelayMs_when_read_is_2500_and_refuses_less_than_a_second()
     {
         Assert.Equal("run.politeness_delay_ms", RunSettings.PolitenessDelayMs.Name);

@@ -1,3 +1,5 @@
+using Wolfgang.Barefoot.Contracts.Runs;
+
 namespace Wolfgang.Barefoot.Core.Runs;
 
 /// <summary>
@@ -33,4 +35,24 @@ public interface IRunStore
     /// <param name="cancellationToken">Stops the call.</param>
     /// <returns>The id of the new run.</returns>
     Task<Guid> CreateAsync(NewRun run, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// Where a run stands, or <see langword="null"/> when there is no such run.
+    /// </summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<RunStatus?> ReadStatusAsync(Guid runId, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// Leases the next room lookup of a run to a worker, or returns <see langword="null"/> when none
+    /// can be claimed. The lookup that is handed out is one that waits and that nobody holds a live
+    /// lease on; among those, the one with the highest run order.
+    /// </summary>
+    /// <param name="claim">Who claims, in which run and until when.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<ClaimedLookup?> ClaimLookupAsync(WorkClaim claim, CancellationToken cancellationToken);
 }

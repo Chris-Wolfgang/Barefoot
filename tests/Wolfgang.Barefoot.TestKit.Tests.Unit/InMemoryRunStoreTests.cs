@@ -42,7 +42,7 @@ public sealed class InMemoryRunStoreTests
     [Fact]
     public void Hold_when_the_search_is_null_throws()
     {
-        Assert.Throws<ArgumentNullException>("search", () => _store.Hold(null!));
+        Assert.Throws<ArgumentNullException>("search", () => _store.Hold((ActiveSearch)null!));
     }
 
 
@@ -84,6 +84,53 @@ public sealed class InMemoryRunStoreTests
 
 
     [Fact]
+    public async Task ReadStatusAsync_when_the_run_is_the_last_run_gives_its_status_and_otherwise_nothing()
+    {
+        Assert.Null(await _store.ReadStatusAsync(Mine, CancellationToken.None));
+
+        _store.LastRun = new RunState(Mine, RunStatus.Incomplete, LatestLeaseExpiresUtc: null);
+
+        Assert.Equal(RunStatus.Incomplete, await _store.ReadStatusAsync(Mine, CancellationToken.None));
+        Assert.Null(await _store.ReadStatusAsync(Theirs, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task ClaimLookupAsync_when_lookups_wait_hands_them_out_in_order_with_a_new_attempt_and_the_lease()
+    {
+        var first = Lookup("RES1");
+        var second = Lookup("RES2");
+        _store.Hold(first);
+        _store.Hold(second);
+        var claim = new WorkClaim(Mine, "worker-1", Instant, Instant.AddMinutes(5));
+
+        var one = await _store.ClaimLookupAsync(claim, CancellationToken.None);
+        var two = await _store.ClaimLookupAsync(claim, CancellationToken.None);
+        var none = await _store.ClaimLookupAsync(claim, CancellationToken.None);
+
+        Assert.NotNull(one);
+        Assert.NotNull(two);
+        Assert.Equal(first with { Attempt = one.Attempt, LeaseExpiresUtc = Instant.AddMinutes(5) }, one);
+        Assert.Equal("RES2", two.ResortCode);
+        Assert.NotEqual(Guid.Empty, one.Attempt);
+        Assert.NotEqual(one.Attempt, two.Attempt);
+        Assert.Null(none);
+        Assert.Equal([claim, claim, claim], _store.Claims);
+    }
+
+
+
+    [Fact]
+    public async Task ClaimLookupAsync_when_the_claim_is_null_throws_and_so_does_Hold_for_a_null_lookup()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>("claim", () => _store.ClaimLookupAsync(null!, CancellationToken.None));
+        Assert.Throws<ArgumentNullException>("lookup", () => _store.Hold((ClaimedLookup)null!));
+    }
+
+
+
+    [Fact]
     public async Task Calls_when_cancelled_throw_and_change_nothing()
     {
         using var cancelled = new CancellationTokenSource();
@@ -92,8 +139,32 @@ public sealed class InMemoryRunStoreTests
         await Assert.ThrowsAsync<OperationCanceledException>(() => _store.ReadActiveSearchesAsync(cancelled.Token));
         await Assert.ThrowsAsync<OperationCanceledException>(() => _store.ReadLastRunAsync(cancelled.Token));
         await Assert.ThrowsAsync<OperationCanceledException>(() => _store.CreateAsync(Run("schedule"), cancelled.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => _store.ReadStatusAsync(Mine, cancelled.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>
+        (
+            () => _store.ClaimLookupAsync(new WorkClaim(Mine, "worker-1", Instant, Instant), cancelled.Token)
+        );
+        Assert.Empty(_store.Claims);
         Assert.Empty(_store.Created);
         Assert.Null(_store.LastRun);
+    }
+
+
+
+    private static ClaimedLookup Lookup(string resortCode)
+    {
+        return new ClaimedLookup
+        (
+            Guid.NewGuid(),
+            Guid.Empty,
+            Instant,
+            resortCode,
+            new DateOnly(2027, 3, 10),
+            new DateOnly(2027, 3, 17),
+            2,
+            0,
+            0
+        );
     }
 
 
