@@ -19,6 +19,8 @@ public sealed class InMemoryRunStore : IRunStore
 
     private readonly List<WorkClaim> _claims = [];
 
+    private readonly List<RunClosure> _closures = [];
+
 
 
     /// <summary>The run that was started last, or <see langword="null"/> when there is none.</summary>
@@ -28,6 +30,16 @@ public sealed class InMemoryRunStore : IRunStore
 
     /// <summary>Every run the store was asked to create, the first one first.</summary>
     public IReadOnlyList<NewRun> Created => _created;
+
+
+
+    /// <summary>Where the work of a run stands, whatever run is asked for. Nothing, until a test sets it.</summary>
+    public RunWork Work { get; set; } = new([], [], [], []);
+
+
+
+    /// <summary>Every ending the store was asked to write, the first one first.</summary>
+    public IReadOnlyList<RunClosure> Closures => _closures;
 
 
 
@@ -142,6 +154,35 @@ public sealed class InMemoryRunStore : IRunStore
             : null;
 
         return Task.FromResult(claimed);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<RunWork> ReadWorkAsync(Guid runId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.FromResult(Work);
+    }
+
+
+
+    /// <inheritdoc />
+    /// <remarks>When the run is the last run, the last run takes the status of the ending and holds no lease.</remarks>
+    public Task CloseAsync(RunClosure closure, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(closure);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        _closures.Add(closure);
+
+        if (LastRun?.Id == closure.RunId)
+        {
+            LastRun = new RunState(closure.RunId, closure.Status, LatestLeaseExpiresUtc: null);
+        }
+
+        return Task.CompletedTask;
     }
 
 
