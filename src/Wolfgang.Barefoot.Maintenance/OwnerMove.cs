@@ -53,13 +53,30 @@ internal static class OwnerMove
     /// Moves every row the "Unassigned" user owns to <paramref name="target"/> in one transaction.
     /// A search and a recipient get their next <c>Version</c>.
     /// </summary>
+    /// <remarks>
+    /// The work runs inside the provider's execution strategy and opens its transaction there, so
+    /// that a context which retries on failure and writes the audit trail can do both (ADR 0016 §12).
+    /// An attempt that is retried starts again from the rows as they are stored.
+    /// </remarks>
     /// <param name="context">A context on the database, with nothing tracked.</param>
     /// <param name="target">The user the rows move to. Their <see cref="AppUser"/> row must exist.</param>
     /// <param name="cancellationToken">Cancels the work before it is saved.</param>
     /// <returns>How many rows of each kind moved.</returns>
-    public static async Task<OwnerMoveCount> RunAsync(BarefootDbContext context, Guid target, CancellationToken cancellationToken = default)
+    public static Task<OwnerMoveCount> RunAsync(BarefootDbContext context, Guid target, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(context);
+
+        return context
+            .Database
+            .CreateExecutionStrategy()
+            .ExecuteAsync(attempt => MoveAsync(context, target, attempt), cancellationToken);
+    }
+
+
+
+    private static async Task<OwnerMoveCount> MoveAsync(BarefootDbContext context, Guid target, CancellationToken cancellationToken)
+    {
+        context.ChangeTracker.Clear();
 
         var searches = await context
             .SearchMatrices
@@ -90,10 +107,22 @@ internal static class OwnerMove
         issues.ForEach(issue => issue.UserId = target);
         deliveries.ForEach(delivery => delivery.RecipientUserId = target);
 
-        // One save is one transaction: every row moves or none does.
-        await context
-            .SaveChangesAsync(cancellationToken)
+        // One transaction: every row moves, with its audit rows, or none does.
+        var transaction = await context
+            .Database
+            .BeginTransactionAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        await using (transaction.ConfigureAwait(false))
+        {
+            await context
+                .SaveChangesAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            await transaction
+                .CommitAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         return new OwnerMoveCount(searches.Count, recipients.Count, issues.Count, deliveries.Count);
     }
