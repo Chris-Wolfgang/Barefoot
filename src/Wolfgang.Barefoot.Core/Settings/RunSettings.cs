@@ -1,0 +1,43 @@
+using Wolfgang.Barefoot.Core.Keys;
+
+namespace Wolfgang.Barefoot.Core.Settings;
+
+/// <summary>
+/// The settings a run reads when it starts (ADR 0011 §9 to §11).
+/// </summary>
+public static class RunSettings
+{
+    /// <summary>
+    /// How many days ahead the earliest check-in of a run is. The API applies it when it resolves
+    /// check-in windows; it never reaches the worker.
+    /// </summary>
+    public static readonly SettingKey<int> MinLeadDays = new
+    (
+        "run.min_lead_days",
+        4,
+        "How many days ahead of the day of a run the earliest check-in is.",
+        value => value >= 0 ? null : "The lead time cannot be below 0 days."
+    );
+
+
+
+    /// <summary>The pause a worker makes between two lookups, in milliseconds.</summary>
+    public static readonly SettingKey<int> PolitenessDelayMs = new
+    (
+        "run.politeness_delay_ms",
+        2500,
+        "The pause between two lookups against the booking site, in milliseconds.",
+        value => value >= 1000 ? null : "The pause between two lookups is at least 1000 milliseconds."
+    );
+
+
+
+    /// <summary>The most a worker adds to the pause at random, in milliseconds.</summary>
+    public static readonly SettingKey<int> PolitenessJitterMs = new
+    (
+        "run.politeness_jitter_ms",
+        750,
+        "The most that is added at random to the pause between two lookups, in milliseconds.",
+        value => value >= 0 ? null : "The random part of the pause cannot be below 0 milliseconds."
+    );
+}
