@@ -84,4 +84,21 @@ public interface IRunStore
     /// <param name="closure">How the run ends.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     Task CloseAsync(RunClosure closure, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// Puts a run back in progress so that a worker can go on with it (ADR 0019): the work that
+    /// failed waits again, every lease is given back, and each search is in progress again. One
+    /// transaction.
+    /// </summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="resumedUtc">The instant of the resume.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task ReopenAsync
+    (
+        Guid runId,
+        DateTimeOffset resumedUtc,
+        CancellationToken cancellationToken
+    );
 }

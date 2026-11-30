@@ -21,6 +21,8 @@ public sealed class InMemoryRunStore : IRunStore
 
     private readonly List<RunClosure> _closures = [];
 
+    private readonly List<(Guid RunId, DateTimeOffset ResumedUtc)> _reopened = [];
+
 
 
     /// <summary>The run that was started last, or <see langword="null"/> when there is none.</summary>
@@ -40,6 +42,11 @@ public sealed class InMemoryRunStore : IRunStore
 
     /// <summary>Every ending the store was asked to write, the first one first.</summary>
     public IReadOnlyList<RunClosure> Closures => _closures;
+
+
+
+    /// <summary>Every run the store was asked to put back in progress, with the instant, the first one first.</summary>
+    public IReadOnlyList<(Guid RunId, DateTimeOffset ResumedUtc)> Reopened => _reopened;
 
 
 
@@ -180,6 +187,29 @@ public sealed class InMemoryRunStore : IRunStore
         if (LastRun?.Id == closure.RunId)
         {
             LastRun = new RunState(closure.RunId, closure.Status, LatestLeaseExpiresUtc: null);
+        }
+
+        return Task.CompletedTask;
+    }
+
+
+
+    /// <inheritdoc />
+    /// <remarks>When the run is the last run, the last run is in progress again and holds no lease.</remarks>
+    public Task ReopenAsync
+    (
+        Guid runId,
+        DateTimeOffset resumedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        _reopened.Add((runId, resumedUtc));
+
+        if (LastRun?.Id == runId)
+        {
+            LastRun = new RunState(runId, RunStatus.InProgress, LatestLeaseExpiresUtc: null);
         }
 
         return Task.CompletedTask;
