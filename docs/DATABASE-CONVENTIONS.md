@@ -233,11 +233,12 @@ collation, or when the list in `OrdinalCollation` misses such a column.
   `audit_header.audited_at_utc` is a `DateTime` (`datetime2(6)`). Every other rule holds for them: the
   names, the default schema, and `Restrict` on the one foreign key, which `AuditTables` sets in place of the
   library's cascade. Nothing deletes an audit row.
-- Nothing writes the audit trail yet. The interceptor arrives with the Business services (phase 3).
+- A context writes the audit trail when its options call `UseAuditTrail(userProvider, clock)` (`AuditTrailExtensions`
+  in `Data`). The audit rows are stored in the same transaction as the change. No host calls it yet.
 - `user_id` names the calling application (web, scraper, `bf`). `on_behalf_of` is the signed-in person's
   `oid` when there is one.
 - `HttpContextAuditUserProvider` records the user's `oid` and display name, or the service principal's name
-  for the scraper's and the digest sender's writes. `SystemAuditUserProvider` names the job for unattended
+  for the scraper's and the digest sender's writes. `SystemAuditUserProvider` (in `Data`) names the job for unattended
   work.
 - Catalog changes made from a snapshot are audited as the scraper's identity (DESIGN §5).
 - No secret is ever stored in an audited table: the audit trail shows values.

@@ -188,6 +188,6 @@ public sealed class MigrateScriptTests : IDisposable
             .AddInMemoryCollection([new KeyValuePair<string, string?>("ConnectionStrings:Barefoot", connectionString)])
             .Build();
 
-        return await HostRun.StartAsync(args, configuration, SqlServerDatabase.Open);
+        return await HostRun.StartAsync(args, configuration, TestSchema.OpenSqlServer);
     }
 }

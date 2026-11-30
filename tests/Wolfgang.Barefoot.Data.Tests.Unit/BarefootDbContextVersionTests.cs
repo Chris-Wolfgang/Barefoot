@@ -81,6 +81,89 @@ public sealed class BarefootDbContextVersionTests
 
 
     [Fact]
+    public async Task SaveChangesAsync_when_only_a_not_audited_column_changes_stores_it_and_keeps_the_version()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        await using (var context = database.NewContext())
+        {
+            var user = await context.AppUsers.SingleAsync(row => row.Oid == AppUser.UnassignedOid);
+            user.LastSeenUtc = Instant;
+            user.Version = 9;
+            await context.SaveChangesAsync();
+
+            Assert.Equal(1, user.Version);
+        }
+
+        await using var read = database.NewContext();
+        var stored = await read.AppUsers.SingleAsync(row => row.Oid == AppUser.UnassignedOid);
+        Assert.Equal(Instant, stored.LastSeenUtc);
+        Assert.Equal(1, stored.Version);
+    }
+
+
+
+    [Fact]
+    public async Task SaveChangesAsync_when_a_not_audited_column_changes_with_another_adds_one_to_the_version()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        await using (var context = database.NewContext())
+        {
+            var user = await context.AppUsers.SingleAsync(row => row.Oid == AppUser.UnassignedOid);
+            user.LastSeenUtc = Instant;
+            user.DisplayName = "Somebody";
+            await context.SaveChangesAsync();
+        }
+
+        await using var read = database.NewContext();
+        Assert.Equal(2, (await read.AppUsers.SingleAsync(row => row.Oid == AppUser.UnassignedOid)).Version);
+    }
+
+
+
+    [Fact]
+    public async Task SaveChangesAsync_when_only_a_not_audited_column_changes_on_a_stale_row_throws_DbUpdateConcurrencyException()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var stale = database.NewContext();
+        var seen = await stale.AppUsers.SingleAsync(row => row.Oid == AppUser.UnassignedOid);
+
+        await using (var context = database.NewContext())
+        {
+            var user = await context.AppUsers.SingleAsync(row => row.Oid == AppUser.UnassignedOid);
+            user.DisplayName = "Somebody";
+            await context.SaveChangesAsync();
+        }
+
+        seen.LastSeenUtc = Instant;
+
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => stale.SaveChangesAsync());
+    }
+
+
+
+    [Fact]
+    public async Task SaveChangesAsync_when_only_the_version_was_set_by_the_caller_keeps_the_version_it_was_read_with()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+
+        await using (var context = database.NewContext())
+        {
+            var user = await context.AppUsers.SingleAsync(row => row.Oid == AppUser.UnassignedOid);
+            user.Version = 9;
+            await context.SaveChangesAsync();
+
+            Assert.Equal(1, user.Version);
+        }
+
+        await using var read = database.NewContext();
+        Assert.Equal(1, (await read.AppUsers.SingleAsync(row => row.Oid == AppUser.UnassignedOid)).Version);
+    }
+
+
+
+    [Fact]
     public async Task SaveChangesAsync_when_one_row_is_changed_leaves_the_version_of_an_unchanged_row()
     {
         await using var database = await TestDatabase.CreateAsync();

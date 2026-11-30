@@ -31,6 +31,12 @@ public static class RunStart
     /// Whether the last run can be resumed: it did not succeed (ADR 0019 §1, §2 and §4). There is no
     /// time limit (§7).
     /// </summary>
+    /// <remarks>
+    /// A run that is still <see cref="RunStatus.InProgress"/> counts as one that did not succeed (§4):
+    /// its worker crashed and nothing closed it. This does not ask whether a worker is on that run
+    /// at this moment. The caller asks <see cref="IsLeaseLive"/> for that, and refuses the resume
+    /// while a lease is held.
+    /// </remarks>
     /// <param name="lastStatus">
     /// Where the run that was started last stands, or <see langword="null"/> when there is no run.
     /// </param>
