@@ -298,7 +298,7 @@ public sealed class MigrateScriptRangeTests : IDisposable
         (
             ["migrate", "--script", "--output", _output, .. range],
             configuration,
-            SqlServerDatabase.Open,
+            TestSchema.OpenSqlServer,
             offlineContext: offlineContext
         );
     }
@@ -313,7 +313,7 @@ public sealed class MigrateScriptRangeTests : IDisposable
         (
             ["migrate", "--script", "--output", _output, .. range],
             configuration,
-            SqlServerDatabase.Open,
+            TestSchema.OpenSqlServer,
             offlineContext: TestSchema.Offline,
             scriptPreamble: Preamble
         );

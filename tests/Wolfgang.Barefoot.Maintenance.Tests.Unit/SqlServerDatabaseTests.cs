@@ -1,6 +1,9 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Wolfgang.AuditTrail;
 using Wolfgang.Barefoot.Data.Readiness;
+using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Maintenance.Tests.Unit;
 
@@ -16,7 +19,7 @@ public sealed class SqlServerDatabaseTests
     [Fact]
     public void Open_when_given_a_connection_string_gives_a_context_on_SQL_Server()
     {
-        using var context = SqlServerDatabase.Open(ConnectionString);
+        using var context = SqlServerDatabase.Open(ConnectionString, TestClock.Create());
 
         Assert.Equal("Microsoft.EntityFrameworkCore.SqlServer", context.Database.ProviderName);
     }
@@ -26,7 +29,7 @@ public sealed class SqlServerDatabaseTests
     [Fact]
     public void Open_when_given_a_connection_string_keeps_its_server_and_database_and_waits_90_seconds_to_connect()
     {
-        using var context = SqlServerDatabase.Open(ConnectionString);
+        using var context = SqlServerDatabase.Open(ConnectionString, TestClock.Create());
 
         var connection = new SqlConnectionStringBuilder(context.Database.GetConnectionString());
 
@@ -43,7 +46,7 @@ public sealed class SqlServerDatabaseTests
     [InlineData(";Encrypt=Optional")]
     public void Open_when_given_a_connection_string_always_encrypts_the_connection(string encryption)
     {
-        using var context = SqlServerDatabase.Open(ConnectionString + encryption);
+        using var context = SqlServerDatabase.Open(ConnectionString + encryption, TestClock.Create());
 
         var connection = new SqlConnectionStringBuilder(context.Database.GetConnectionString());
 
@@ -114,7 +117,7 @@ public sealed class SqlServerDatabaseTests
     [Fact]
     public void Open_when_given_a_connection_string_gives_commands_60_seconds()
     {
-        using var context = SqlServerDatabase.Open(ConnectionString);
+        using var context = SqlServerDatabase.Open(ConnectionString, TestClock.Create());
 
         Assert.Equal(60, context.Database.GetCommandTimeout());
     }
@@ -124,7 +127,7 @@ public sealed class SqlServerDatabaseTests
     [Fact]
     public void Open_when_given_a_connection_string_retries_a_failed_command()
     {
-        using var context = SqlServerDatabase.Open(ConnectionString);
+        using var context = SqlServerDatabase.Open(ConnectionString, TestClock.Create());
 
         var strategy = Assert.IsType<SqlServerRetryingExecutionStrategy>(context.Database.CreateExecutionStrategy());
 
@@ -136,7 +139,7 @@ public sealed class SqlServerDatabaseTests
     [Fact]
     public void Open_when_the_connection_string_is_not_one_throws_ArgumentException()
     {
-        Assert.Throws<ArgumentException>(() => SqlServerDatabase.Open("NotAKeyword=1"));
+        Assert.Throws<ArgumentException>(() => SqlServerDatabase.Open("NotAKeyword=1", TestClock.Create()));
     }
 
 
@@ -174,12 +177,45 @@ public sealed class SqlServerDatabaseTests
     [Fact]
     public void Open_when_called_puts_a_recorder_of_connection_failures_in_the_options()
     {
-        using var context = SqlServerDatabase.Open(ConnectionString);
+        using var context = SqlServerDatabase.Open(ConnectionString, TestClock.Create());
 
         var recorder = ConnectionFailureRecorder.Of(context);
 
         Assert.NotNull(recorder);
         Assert.Null(recorder.Last);
+    }
+
+
+
+    [Fact]
+    public void Open_when_called_turns_the_audit_trail_on_once()
+    {
+        using var context = TestSchema.OpenSqlServer(ConnectionString);
+
+        var interceptors = context
+            .GetService<IDbContextOptions>()
+            .FindExtension<CoreOptionsExtension>()!
+            .Interceptors!;
+
+        Assert.Single(interceptors.OfType<AuditSaveChangesInterceptor>());
+    }
+
+
+
+    [Fact]
+    public void Open_when_given_no_clock_throws()
+    {
+        var thrown = Assert.Throws<ArgumentNullException>(() => SqlServerDatabase.Open(ConnectionString, null!));
+
+        Assert.Equal("clock", thrown.ParamName);
+    }
+
+
+
+    [Fact]
+    public void AuditName_when_read_is_the_name_of_the_tool()
+    {
+        Assert.Equal("bf-maint", SqlServerDatabase.AuditName);
     }
 
 

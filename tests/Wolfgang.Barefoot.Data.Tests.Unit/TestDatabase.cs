@@ -1,5 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Wolfgang.AuditTrail;
+using Wolfgang.Barefoot.Data.Audit;
 
 namespace Wolfgang.Barefoot.Data.Tests.Unit;
 
@@ -46,6 +48,23 @@ internal sealed class TestDatabase : IAsyncDisposable
     public BarefootDbContext NewContext()
     {
         return new BarefootDbContext(_options);
+    }
+
+
+    /// <summary>
+    /// A context on the same database that writes the audit trail (Barefoot#64).
+    /// </summary>
+    /// <param name="userProvider">Says who makes the changes.</param>
+    /// <param name="clock">Tells when a change was made.</param>
+    public BarefootDbContext NewAuditedContext(IAuditUserProvider userProvider, TimeProvider clock)
+    {
+        var options = new DbContextOptionsBuilder<BarefootDbContext>()
+            .UseSqlite(_connection)
+            .UseFreshModel()
+            .UseAuditTrail(userProvider, clock)
+            .Options;
+
+        return new BarefootDbContext(options);
     }
 
 
