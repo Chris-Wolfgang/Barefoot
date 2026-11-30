@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Contracts.Runs;
+using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
 
@@ -131,6 +132,41 @@ public sealed class InMemoryRunStoreTests
 
 
     [Fact]
+    public async Task ClaimFlightSetAsync_when_flight_sets_wait_hands_them_out_in_order_with_a_new_attempt_and_the_lease()
+    {
+        var first = Flights("AAA");
+        var second = Flights("BBB");
+        _store.Hold(first);
+        _store.Hold(second);
+        var claim = new WorkClaim(Mine, "worker-1", Instant, Instant.AddMinutes(5));
+
+        var one = await _store.ClaimFlightSetAsync(claim, CancellationToken.None);
+        var two = await _store.ClaimFlightSetAsync(claim, CancellationToken.None);
+        var none = await _store.ClaimFlightSetAsync(claim, CancellationToken.None);
+
+        Assert.NotNull(one);
+        Assert.NotNull(two);
+        Assert.Equal(first with { Attempt = one.Attempt, LeaseExpiresUtc = Instant.AddMinutes(5) }, one);
+        Assert.Equal("BBB", two.DepartureAirportCode);
+        Assert.NotEqual(Guid.Empty, one.Attempt);
+        Assert.NotEqual(one.Attempt, two.Attempt);
+        Assert.Null(none);
+        Assert.Equal([claim, claim, claim], _store.Claims);
+        Assert.Null(await _store.ClaimLookupAsync(claim, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task ClaimFlightSetAsync_when_the_claim_is_null_throws_and_so_does_Hold_for_a_null_flight_set()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>("claim", () => _store.ClaimFlightSetAsync(null!, CancellationToken.None));
+        Assert.Throws<ArgumentNullException>("flightSet", () => _store.Hold((ClaimedFlightSet)null!));
+    }
+
+
+
+    [Fact]
     public async Task Calls_when_cancelled_throw_and_change_nothing()
     {
         using var cancelled = new CancellationTokenSource();
@@ -143,6 +179,10 @@ public sealed class InMemoryRunStoreTests
         await Assert.ThrowsAsync<OperationCanceledException>
         (
             () => _store.ClaimLookupAsync(new WorkClaim(Mine, "worker-1", Instant, Instant), cancelled.Token)
+        );
+        await Assert.ThrowsAsync<OperationCanceledException>
+        (
+            () => _store.ClaimFlightSetAsync(new WorkClaim(Mine, "worker-1", Instant, Instant), cancelled.Token)
         );
         Assert.Empty(_store.Claims);
         Assert.Empty(_store.Created);
@@ -161,6 +201,27 @@ public sealed class InMemoryRunStoreTests
             resortCode,
             new DateOnly(2027, 3, 10),
             new DateOnly(2027, 3, 17),
+            2,
+            0,
+            0
+        );
+    }
+
+
+
+    private static ClaimedFlightSet Flights(string departureCode)
+    {
+        return new ClaimedFlightSet
+        (
+            Guid.NewGuid(),
+            Guid.Empty,
+            Instant,
+            "RES1",
+            departureCode,
+            "GGG",
+            new DateOnly(2027, 3, 10),
+            new DateOnly(2027, 3, 17),
+            Cabin.Business,
             2,
             0,
             0

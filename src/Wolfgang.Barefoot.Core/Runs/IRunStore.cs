@@ -55,4 +55,14 @@ public interface IRunStore
     /// <param name="claim">Who claims, in which run and until when.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     Task<ClaimedLookup?> ClaimLookupAsync(WorkClaim claim, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// Leases the next flight set of a run to a worker, or returns <see langword="null"/> when none
+    /// can be claimed: one that waits and that nobody holds a live lease on.
+    /// </summary>
+    /// <param name="claim">Who claims, in which run and until when.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<ClaimedFlightSet?> ClaimFlightSetAsync(WorkClaim claim, CancellationToken cancellationToken);
 }

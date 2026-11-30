@@ -229,6 +229,114 @@ public sealed class RunStore : IRunStore
 
 
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// The earliest departure goes first, then the lower id. The resort that is named is the one
+    /// with the lowest code among the resorts the flight set serves in this run.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// The run is not in the database, or the flight set serves no room lookup.
+    /// </exception>
+    public async Task<ClaimedFlightSet?> ClaimFlightSetAsync(WorkClaim claim, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(claim);
+
+        var run = await _context
+            .Runs
+            .SingleOrDefaultAsync(stored => stored.Id == claim.RunId, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"The run {claim.RunId} is not in the database.");
+
+        var next = await _context
+            .FlightSets
+            .Where(flights => flights.RunId == claim.RunId && flights.Status == WorkStatus.Pending)
+            .Where(flights => flights.LeaseExpiresUtc == null || flights.LeaseExpiresUtc <= claim.NowUtc)
+            .OrderBy(flights => flights.DepartDate)
+            .ThenBy(flights => flights.Id)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (next is null)
+        {
+            return null;
+        }
+
+        var airportCodes = await _context
+            .Airports
+            .Where(airport => airport.Id == next.OriginAirportId || airport.Id == next.GatewayAirportId)
+            .ToDictionaryAsync(airport => airport.Id, airport => airport.Code, cancellationToken)
+            .ConfigureAwait(false);
+        var resortCode = await ResortServedByAsync(next.Id, cancellationToken).ConfigureAwait(false);
+        var attempt = Lease(run, next, claim);
+
+        await _context
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return new ClaimedFlightSet
+        (
+            next.Id,
+            attempt,
+            claim.LeaseExpiresUtc,
+            resortCode,
+            airportCodes[next.OriginAirportId],
+            airportCodes[next.GatewayAirportId],
+            next.DepartDate,
+            next.ReturnDate,
+            next.Cabin,
+            next.AdultCount,
+            next.ChildCount,
+            next.InfantCount
+        );
+    }
+
+
+
+    /// <summary>
+    /// The code of a resort the flight set serves. The site shows flights only after a room is
+    /// chosen, so the worker needs one.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The flight set serves no room lookup.</exception>
+    private async Task<string> ResortServedByAsync(Guid flightSetId, CancellationToken cancellationToken)
+    {
+        var codes = await _context
+            .SearchItemFlightSets
+            .Where(link => link.FlightSetId == flightSetId)
+            .Join(_context.SearchItems, link => link.SearchItemId, item => item.Id, (_, item) => item.SearchRequestId)
+            .Join(_context.SearchRequests, requestId => requestId, request => request.Id, (_, request) => request.ResortId)
+            .Join(_context.Resorts, resortId => resortId, resort => resort.Id, (_, resort) => resort.Code)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return codes
+            .Order(StringComparer.Ordinal)
+            .FirstOrDefault()
+            ?? throw new InvalidOperationException($"The flight set {flightSetId} serves no room lookup.");
+    }
+
+
+
+    /// <summary>
+    /// Hands a flight set to a worker: a new attempt token, a lease, and the worker's mark on the
+    /// run. A result stored for an earlier attempt no longer answers a repeat.
+    /// </summary>
+    private static Guid Lease(Run run, FlightSet flights, WorkClaim claim)
+    {
+        var attempt = Guid.NewGuid();
+
+        flights.Attempt = attempt;
+        flights.LeasedBy = claim.Worker;
+        flights.LeaseExpiresUtc = claim.LeaseExpiresUtc;
+        flights.ResultSha256 = null;
+
+        run.WorkerName = claim.Worker;
+        run.LastClaimUtc = claim.NowUtc;
+
+        return attempt;
+    }
+
+
+
     /// <summary>
     /// Hands a lookup to a worker: a new attempt token, a lease, and the worker's mark on the run.
     /// A result stored for an earlier attempt no longer answers a repeat.
