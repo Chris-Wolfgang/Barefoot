@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
+using Wolfgang.AuditTrail;
 using Wolfgang.Barefoot.Core.Entities;
 
 namespace Wolfgang.Barefoot.Data.Conventions;
@@ -27,8 +28,15 @@ internal static class VersionStamp
     /// <c>Version</c>, are left alone.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// A changed row counts up from the version it was read with, not from the property's current
     /// value, so saving again after a failed save writes the same number and not one higher.
+    /// </para>
+    /// <para>
+    /// A row of which only columns marked <see cref="NotAuditedAttribute"/> changed keeps its version.
+    /// Such a column is a mark like "last seen": writing it is not an edit, must not make someone
+    /// else's edit of the row stale, and must not put a version change in the audit trail.
+    /// </para>
     /// </remarks>
     /// <param name="changeTracker">The tracker of the context that is about to save.</param>
     public static void Apply(ChangeTracker changeTracker)
@@ -48,8 +56,39 @@ internal static class VersionStamp
             }
             else if (entry.State == EntityState.Modified)
             {
-                version.CurrentValue = (long)version.OriginalValue! + 1;
+                var readWith = (long)version.OriginalValue!;
+
+                if (IsEdited(entry))
+                {
+                    version.CurrentValue = readWith + 1;
+                }
+                else
+                {
+                    version.CurrentValue = readWith;
+                    version.IsModified = false;
+                }
             }
         }
+    }
+
+
+
+    /// <summary>
+    /// Whether a changed row has a changed column that counts as an edit: one that is neither the
+    /// version itself nor marked <see cref="NotAuditedAttribute"/>.
+    /// </summary>
+    private static bool IsEdited(EntityEntry entry)
+    {
+        return entry
+            .Properties
+            .Any(property => property.IsModified && IsEditable(property));
+    }
+
+
+
+    private static bool IsEditable(PropertyEntry property)
+    {
+        return !string.Equals(property.Metadata.Name, PropertyName, StringComparison.Ordinal)
+            && property.Metadata.PropertyInfo?.IsDefined(typeof(NotAuditedAttribute), inherit: false) != true;
     }
 }
