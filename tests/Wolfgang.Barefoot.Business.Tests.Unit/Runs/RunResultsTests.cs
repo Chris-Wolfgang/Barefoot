@@ -17,6 +17,8 @@ public sealed class RunResultsTests
 
     private static readonly Guid RequestId = Guid.Parse("59607182-9aab-4b4c-80de-7f8091a2b3c4");
 
+    private static readonly Guid FlightSetId = Guid.Parse("6a718293-abbc-4c5d-91ef-8091a2b3c4d5");
+
     private static readonly Guid Attempt = Guid.Parse("aeb5c6d7-e8f9-4a01-9b23-c4d5e6f70819");
 
     private static readonly Guid EarlierAttempt = Guid.Parse("bfc6d7e8-f9a0-4b12-8c34-d5e6f708192a");
@@ -33,6 +35,7 @@ public sealed class RunResultsTests
     {
         _results = new RunResults(_store, TestClock.At(Now));
         _store.LookupAttempt = new WorkAttempt(Attempt, Now.AddMinutes(3), ResultSha256: null);
+        _store.FlightSetAttempt = new WorkAttempt(Attempt, Now.AddMinutes(3), ResultSha256: null);
     }
 
 
@@ -221,6 +224,158 @@ public sealed class RunResultsTests
         (
             "result",
             () => _results.ReportRoomsAsync(RunId, RequestId, null!, CancellationToken.None)
+        );
+    }
+
+
+
+    [Fact]
+    public async Task ReportFlightsAsync_when_round_trips_were_found_stores_them_as_succeeded()
+    {
+        var result = new FlightsResult(Attempt, [Itinerary()], Error: null);
+
+        await _results.ReportFlightsAsync(RunId, FlightSetId, result, CancellationToken.None);
+
+        var stored = Assert.Single(_store.StoredFlights);
+        Assert.Equal(RunId, stored.RunId);
+        Assert.Equal(FlightSetId, stored.FlightSetId);
+        Assert.Equal(WorkStatus.Succeeded, stored.Status);
+        Assert.Equal(ResultBody.Sha256Of(result), stored.ResultSha256);
+        Assert.Equal(Now, stored.CapturedUtc);
+        Assert.Null(stored.Note);
+        Assert.Same(result.Options, stored.Options);
+        Assert.Empty(_store.StoredRooms);
+    }
+
+
+
+    [Fact]
+    public async Task ReportFlightsAsync_when_the_lookup_failed_stores_the_error_cut_to_the_column_and_no_round_trip()
+    {
+        var result = new FlightsResult(Attempt, Options: null, " " + new string('x', 2001));
+
+        await _results.ReportFlightsAsync(RunId, FlightSetId, result, CancellationToken.None);
+
+        var stored = Assert.Single(_store.StoredFlights);
+        Assert.Equal(WorkStatus.Failed, stored.Status);
+        Assert.Equal(new string('x', 2000), stored.Note);
+        Assert.Empty(stored.Options);
+        Assert.Equal(2000, FlightsToStore.MaxNoteLength);
+    }
+
+
+
+    [Fact]
+    public async Task ReportFlightsAsync_when_the_site_offers_no_flights_stores_what_it_said()
+    {
+        var result = new FlightsResult(Attempt, Options: null, Error: null, "Flights are not on sale yet.");
+
+        await _results.ReportFlightsAsync(RunId, FlightSetId, result, CancellationToken.None);
+
+        var stored = Assert.Single(_store.StoredFlights);
+        Assert.Equal(WorkStatus.NotAvailable, stored.Status);
+        Assert.Equal("Flights are not on sale yet.", stored.Note);
+        Assert.Empty(stored.Options);
+    }
+
+
+
+    [Fact]
+    public async Task ReportFlightsAsync_when_the_same_result_is_reported_again_stores_it_once_and_a_different_one_is_a_conflict()
+    {
+        await _results.ReportFlightsAsync(RunId, FlightSetId, new FlightsResult(Attempt, [Itinerary()], Error: null), CancellationToken.None);
+        await _results.ReportFlightsAsync(RunId, FlightSetId, new FlightsResult(Attempt, [Itinerary()], Error: null), CancellationToken.None);
+
+        var exception = await Assert.ThrowsAsync<ErrorCodeException>
+        (
+            () => _results.ReportFlightsAsync(RunId, FlightSetId, new FlightsResult(Attempt, [], Error: null), CancellationToken.None)
+        );
+
+        Assert.Same(RunErrors.ResultConflict, exception.Code);
+        Assert.Single(_store.StoredFlights);
+    }
+
+
+
+    [Fact]
+    public async Task ReportFlightsAsync_when_the_attempt_is_not_the_current_one_or_its_lease_ran_out_is_superseded()
+    {
+        var earlier = await Assert.ThrowsAsync<ErrorCodeException>
+        (
+            () => _results.ReportFlightsAsync(RunId, FlightSetId, new FlightsResult(EarlierAttempt, [], Error: null), CancellationToken.None)
+        );
+        _store.FlightSetAttempt = new WorkAttempt(Attempt, Now, ResultSha256: null);
+        var late = await Assert.ThrowsAsync<ErrorCodeException>
+        (
+            () => _results.ReportFlightsAsync(RunId, FlightSetId, new FlightsResult(Attempt, [], Error: null), CancellationToken.None)
+        );
+
+        Assert.Same(RunErrors.AttemptSuperseded, earlier.Code);
+        Assert.Same(RunErrors.AttemptSuperseded, late.Code);
+        Assert.Empty(_store.StoredFlights);
+    }
+
+
+
+    [Fact]
+    public async Task ReportFlightsAsync_when_the_run_has_no_such_flight_set_is_refused_with_not_found()
+    {
+        _store.FlightSetAttempt = null;
+
+        var exception = await Assert.ThrowsAsync<ErrorCodeException>
+        (
+            () => _results.ReportFlightsAsync(RunId, FlightSetId, new FlightsResult(Attempt, [], Error: null), CancellationToken.None)
+        );
+
+        Assert.Same(RunErrors.WorkNotFound, exception.Code);
+        Assert.Equal($"There is no lookup {FlightSetId} in the run {RunId}.", exception.Message);
+        Assert.Empty(_store.StoredFlights);
+    }
+
+
+
+    [Fact]
+    public async Task ReportFlightsAsync_when_the_result_says_nothing_or_is_null_is_refused_and_stores_nothing()
+    {
+        var exception = await Assert.ThrowsAsync<ErrorCodeException>
+        (
+            () => _results.ReportFlightsAsync(RunId, FlightSetId, new FlightsResult(Attempt, Options: null, Error: null), CancellationToken.None)
+        );
+        await Assert.ThrowsAsync<ArgumentNullException>
+        (
+            "result",
+            () => _results.ReportFlightsAsync(RunId, FlightSetId, null!, CancellationToken.None)
+        );
+
+        Assert.Same(RunErrors.ResultInvalid, exception.Code);
+        Assert.Empty(_store.StoredFlights);
+    }
+
+
+
+    private static ScrapedItinerary Itinerary()
+    {
+        var leg = new ScrapedLeg
+        (
+            "XX",
+            "123",
+            "XX",
+            "Main Cabin",
+            "Y",
+            new DateOnly(2027, 3, 10),
+            new TimeOnly(8, 5),
+            "HHH",
+            new TimeOnly(12, 40),
+            "GGG",
+            IsOvernight: false
+        );
+
+        return new ScrapedItinerary
+        (
+            912.40m,
+            "BV",
+            new ScrapedDirection([leg], IsOvernight: false),
+            new ScrapedDirection([leg], IsOvernight: false)
         );
     }
 

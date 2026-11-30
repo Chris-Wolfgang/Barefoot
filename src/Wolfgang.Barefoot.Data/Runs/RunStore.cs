@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Wolfgang.Barefoot.Contracts.Runs;
+using Wolfgang.Barefoot.Contracts.Scraping;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Entities;
 using Wolfgang.Barefoot.Core.Runs;
@@ -563,6 +564,114 @@ public sealed class RunStore : IRunStore
         await _context
             .SaveChangesAsync(cancellationToken)
             .ConfigureAwait(false);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<WorkAttempt?> ReadFlightSetAttemptAsync
+    (
+        Guid runId,
+        Guid flightSetId,
+        CancellationToken cancellationToken
+    )
+    {
+        return _context
+            .FlightSets
+            .AsNoTracking()
+            .Where(flights => flights.Id == flightSetId && flights.RunId == runId)
+            .Select(flights => new WorkAttempt(flights.Attempt, flights.LeaseExpiresUtc, flights.ResultSha256))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// A round trip is stored as one option with a way out and a way back; the legs of each keep
+    /// their order, counted from 1. Everything is stored by one <c>SaveChanges</c>.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The run has no such flight set.</exception>
+    public async Task StoreFlightsAsync(FlightsToStore flights, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(flights);
+
+        var flightSet = await _context
+            .FlightSets
+            .SingleOrDefaultAsync(stored => stored.Id == flights.FlightSetId && stored.RunId == flights.RunId, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"The run {flights.RunId} has no flight set {flights.FlightSetId}.");
+
+        foreach (var option in flights.Options)
+        {
+            AddOption(flightSet.Id, option);
+        }
+
+        flightSet.Status = flights.Status;
+        flightSet.ResultSha256 = flights.ResultSha256;
+        flightSet.CapturedUtc = flights.CapturedUtc;
+        flightSet.LastError = flights.Note;
+        flightSet.LeasedBy = null;
+        flightSet.LeaseExpiresUtc = null;
+
+        await _context
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+
+
+    private void AddOption(Guid flightSetId, ScrapedItinerary itinerary)
+    {
+        var optionId = Guid.NewGuid();
+
+        _context.FlightOptions.Add(new FlightOption { Id = optionId, FlightSetId = flightSetId, FareAmount = itinerary.TotalAmount });
+
+        AddDirection(optionId, itinerary.Outbound, isReturn: false);
+        AddDirection(optionId, itinerary.Return, isReturn: true);
+    }
+
+
+
+    private void AddDirection(Guid optionId, ScrapedDirection direction, bool isReturn)
+    {
+        var directionId = Guid.NewGuid();
+
+        _context.FlightDirections.Add
+        (
+            new FlightDirection
+            {
+                Id = directionId,
+                FlightOptionId = optionId,
+                IsReturn = isReturn,
+                IsOvernight = direction.IsOvernight,
+            }
+        );
+        _context.FlightLegs.AddRange
+        (
+            direction
+                .Legs
+                .Select
+                (
+                    (leg, index) => new FlightLeg
+                    {
+                        Id = Guid.NewGuid(),
+                        FlightDirectionId = directionId,
+                        Sequence = index + 1,
+                        Carrier = leg.Carrier,
+                        FlightNumber = leg.FlightNumber,
+                        OperatingCarrier = leg.OperatingCarrier,
+                        CabinName = leg.CabinName,
+                        FareCode = leg.FareCode,
+                        DepartureDate = leg.DepartureDate,
+                        DepartureTime = leg.DepartureTime,
+                        DepartureAirportCode = leg.DepartureAirportCode,
+                        ArrivalTime = leg.ArrivalTime,
+                        ArrivalAirportCode = leg.ArrivalAirportCode,
+                        IsOvernight = leg.IsOvernight,
+                    }
+                )
+        );
     }
 
 
