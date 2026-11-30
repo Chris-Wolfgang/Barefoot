@@ -39,6 +39,9 @@ Codes the ADRs name:
 | `run.in_progress` | 409 | a new run was asked for while a worker holds a lease on the run before it (ADR 0019 §6) |
 | `run.not_found` | 404 | there is no run with that id |
 | `run.not_in_progress` | 409 | work was asked of a run that is finished |
+| `run.work_not_found` | 404 | the run has no room lookup or flight set with that id |
+| `run.result_invalid` | 422 | a `result` that says none or several of: findings, an error, "not available" |
+| `run.result_conflict` | 422 | a `result` repeated for an attempt with a different body |
 | `run.attempt_superseded` | 409 | a `result` for an expired or superseded attempt |
 | `database.waking` | 503 | readiness, below |
 | `database.quota_exhausted` | 503 | readiness, below |
@@ -175,7 +178,7 @@ repeat is safe because of state the model already holds:
 |---|---|
 | the current attempt, first time | stored; the body's hash is kept in `ResultSha256` |
 | the same attempt, the same body | the first outcome again; nothing is stored twice |
-| the same attempt, a different body | `422` |
+| the same attempt, a different body | `422 run.result_conflict` |
 | an expired or superseded attempt | `409 run.attempt_superseded`; nothing changes |
 
 - The check and the write are one `SaveChanges` under the retrying execution strategy (ADR 0001 §1). No

@@ -251,6 +251,45 @@ public sealed class InMemoryRunStoreTests
 
 
     [Fact]
+    public async Task ReadLookupAttemptAsync_when_nothing_was_set_gives_null_and_otherwise_what_was_set()
+    {
+        var none = await _store.ReadLookupAttemptAsync(Mine, Theirs, CancellationToken.None);
+        var attempt = new WorkAttempt(Mine, Instant, ResultSha256: null);
+        _store.LookupAttempt = attempt;
+
+        Assert.Null(none);
+        Assert.Same(attempt, await _store.ReadLookupAttemptAsync(Mine, Theirs, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task StoreRoomsAsync_when_given_a_result_keeps_it_and_the_attempt_carries_its_hash_and_no_lease()
+    {
+        _store.LookupAttempt = new WorkAttempt(Mine, Instant, ResultSha256: null);
+        var rooms = Rooms("abc");
+
+        await _store.StoreRoomsAsync(rooms, CancellationToken.None);
+
+        Assert.Equal([rooms], _store.StoredRooms);
+        Assert.Equal(new WorkAttempt(Mine, LeaseExpiresUtc: null, "abc"), _store.LookupAttempt);
+    }
+
+
+
+    [Fact]
+    public async Task StoreRoomsAsync_when_no_attempt_was_set_or_the_result_is_null_keeps_only_real_results()
+    {
+        await _store.StoreRoomsAsync(Rooms("abc"), CancellationToken.None);
+
+        Assert.Equal(new WorkAttempt(Attempt: null, LeaseExpiresUtc: null, "abc"), _store.LookupAttempt);
+        await Assert.ThrowsAsync<ArgumentNullException>("rooms", () => _store.StoreRoomsAsync(null!, CancellationToken.None));
+        Assert.Single(_store.StoredRooms);
+    }
+
+
+
+    [Fact]
     public async Task Calls_when_cancelled_throw_and_change_nothing()
     {
         using var cancelled = new CancellationTokenSource();
@@ -274,6 +313,13 @@ public sealed class InMemoryRunStoreTests
             () => _store.CloseAsync(Closure(Mine, RunStatus.Failed), cancelled.Token)
         );
         await Assert.ThrowsAsync<OperationCanceledException>(() => _store.ReopenAsync(Mine, Instant, cancelled.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>
+        (
+            () => _store.ReadLookupAttemptAsync(Mine, Theirs, cancelled.Token)
+        );
+        await Assert.ThrowsAsync<OperationCanceledException>(() => _store.StoreRoomsAsync(Rooms("abc"), cancelled.Token));
+        Assert.Empty(_store.StoredRooms);
+        Assert.Null(_store.LookupAttempt);
         Assert.Empty(_store.Reopened);
         Assert.Empty(_store.Closures);
         Assert.Empty(_store.Claims);
@@ -318,6 +364,20 @@ public sealed class InMemoryRunStoreTests
             0,
             0
         );
+    }
+
+
+
+    private static RoomsToStore Rooms(string hash)
+    {
+        return new RoomsToStore
+        {
+            RunId = Mine,
+            RequestId = Theirs,
+            Status = WorkStatus.Succeeded,
+            ResultSha256 = hash,
+            CapturedUtc = Instant,
+        };
     }
 
 

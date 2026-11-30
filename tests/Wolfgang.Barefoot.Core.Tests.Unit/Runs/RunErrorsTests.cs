@@ -37,6 +37,54 @@ public sealed class RunErrorsTests
 
 
     [Fact]
+    public void WorkNotFound_when_read_is_a_404_that_names_the_lookup_and_the_run()
+    {
+        Assert.Equal("run.work_not_found", RunErrors.WorkNotFound.Name);
+        Assert.Equal(404, RunErrors.WorkNotFound.Status);
+        Assert.Equal("There is no lookup 7 in the run 9.", RunErrors.WorkNotFound.Format(7, 9));
+    }
+
+
+
+    [Fact]
+    public void ResultInvalid_when_read_is_a_422()
+    {
+        Assert.Equal("run.result_invalid", RunErrors.ResultInvalid.Name);
+        Assert.Equal(422, RunErrors.ResultInvalid.Status);
+        Assert.Equal
+        (
+            "A result says exactly one of: what was found, an error, or that the site does not offer it.",
+            RunErrors.ResultInvalid.Format()
+        );
+    }
+
+
+
+    [Fact]
+    public void ResultConflict_when_read_is_a_422()
+    {
+        Assert.Equal("run.result_conflict", RunErrors.ResultConflict.Name);
+        Assert.Equal(422, RunErrors.ResultConflict.Status);
+        Assert.Equal("A different result is already stored for this attempt.", RunErrors.ResultConflict.Format());
+    }
+
+
+
+    [Fact]
+    public void AttemptSuperseded_when_read_is_the_409_of_ADR_0003()
+    {
+        Assert.Equal("run.attempt_superseded", RunErrors.AttemptSuperseded.Name);
+        Assert.Equal(409, RunErrors.AttemptSuperseded.Status);
+        Assert.Equal
+        (
+            "The attempt is no longer the current one. The result was not stored.",
+            RunErrors.AttemptSuperseded.Format()
+        );
+    }
+
+
+
+    [Fact]
     public void InProgress_when_formatted_says_that_a_worker_is_on_a_run()
     {
         Assert.Equal

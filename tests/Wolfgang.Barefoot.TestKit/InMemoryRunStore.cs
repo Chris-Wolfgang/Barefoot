@@ -21,6 +21,8 @@ public sealed class InMemoryRunStore : IRunStore
 
     private readonly List<RunClosure> _closures = [];
 
+    private readonly List<RoomsToStore> _storedRooms = [];
+
     private readonly List<(Guid RunId, DateTimeOffset ResumedUtc)> _reopened = [];
 
 
@@ -47,6 +49,19 @@ public sealed class InMemoryRunStore : IRunStore
 
     /// <summary>Every run the store was asked to put back in progress, with the instant, the first one first.</summary>
     public IReadOnlyList<(Guid RunId, DateTimeOffset ResumedUtc)> Reopened => _reopened;
+
+
+
+    /// <summary>
+    /// What the room lookup of every call says about its attempt, or <see langword="null"/> for "no
+    /// such lookup". Storing a result puts its hash here and gives the lease back.
+    /// </summary>
+    public WorkAttempt? LookupAttempt { get; set; }
+
+
+
+    /// <summary>Every result of a room lookup the store was asked to store, the first one first.</summary>
+    public IReadOnlyList<RoomsToStore> StoredRooms => _storedRooms;
 
 
 
@@ -211,6 +226,35 @@ public sealed class InMemoryRunStore : IRunStore
         {
             LastRun = new RunState(runId, RunStatus.InProgress, LatestLeaseExpiresUtc: null);
         }
+
+        return Task.CompletedTask;
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<WorkAttempt?> ReadLookupAttemptAsync
+    (
+        Guid runId,
+        Guid requestId,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.FromResult(LookupAttempt);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task StoreRoomsAsync(RoomsToStore rooms, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rooms);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        _storedRooms.Add(rooms);
+        LookupAttempt = new WorkAttempt(LookupAttempt?.Attempt, LeaseExpiresUtc: null, rooms.ResultSha256);
 
         return Task.CompletedTask;
     }

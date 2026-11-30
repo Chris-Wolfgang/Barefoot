@@ -519,6 +519,69 @@ public sealed class RunStore : IRunStore
 
 
 
+    /// <inheritdoc />
+    public Task<WorkAttempt?> ReadLookupAttemptAsync
+    (
+        Guid runId,
+        Guid requestId,
+        CancellationToken cancellationToken
+    )
+    {
+        return _context
+            .SearchRequests
+            .AsNoTracking()
+            .Where(request => request.Id == requestId && request.RunId == runId)
+            .Select(request => new WorkAttempt(request.Attempt, request.LeaseExpiresUtc, request.ResultSha256))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// A room category is found by the resort and its code, a vocabulary value by its vocabulary
+    /// and its text; one that is not known yet is added, and one that is known is marked as seen
+    /// again. Everything is stored by one <c>SaveChanges</c>.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">The run has no such room lookup.</exception>
+    public async Task StoreRoomsAsync(RoomsToStore rooms, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(rooms);
+
+        var request = await _context
+            .SearchRequests
+            .SingleOrDefaultAsync(stored => stored.Id == rooms.RequestId && stored.RunId == rooms.RunId, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"The run {rooms.RunId} has no room lookup {rooms.RequestId}.");
+
+        await new RoomResultWriter(_context)
+            .WriteAsync(request, rooms.Rooms, rooms.CapturedUtc, cancellationToken)
+            .ConfigureAwait(false);
+
+        Settle(request, rooms);
+
+        await _context
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+
+
+    /// <summary>
+    /// Marks a room lookup as answered: where it stands, what was reported, and no lease.
+    /// </summary>
+    private static void Settle(SearchRequest request, RoomsToStore rooms)
+    {
+        request.Status = rooms.Status;
+        request.ResultSha256 = rooms.ResultSha256;
+        request.CapturedUtc = rooms.CapturedUtc;
+        request.LastError = rooms.Note;
+        request.LeasedBy = null;
+        request.LeaseExpiresUtc = null;
+    }
+
+
+
     /// <summary>
     /// Gives back every lease, so that a run that has ended never looks as if a worker were on it.
     /// </summary>
