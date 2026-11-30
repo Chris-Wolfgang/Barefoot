@@ -2,7 +2,10 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
 using Wolfgang.Barefoot.Data;
+using Wolfgang.Barefoot.Data.Audit;
+using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Maintenance.Tests.Unit;
 
@@ -172,6 +175,37 @@ internal sealed class TestSchema : IAsyncDisposable
 
 
 
+    /// <summary>
+    /// A context on this database as <c>bf-maint</c> opens one on SQL Server: it writes the audit
+    /// trail under the name of the tool, and its provider says it retries on failure. SQLite has no
+    /// failure worth retrying, so the strategy here retries nothing; what matters is that it is a
+    /// retrying strategy, under which the audit trail needs the caller to open the transaction.
+    /// </summary>
+    public BarefootDbContext OpenAsTheToolDoes(string connectionString)
+    {
+        _connectionStrings.Add(connectionString);
+
+        var options = new DbContextOptionsBuilder<BarefootDbContext>()
+            .UseSqlite(_connection, sqlite => sqlite.ExecutionStrategy(dependencies => new RetriesNothing(dependencies)))
+            .UseAuditTrail(new SystemAuditUserProvider(SqlServerDatabase.AuditName), TestClock.Create())
+            .Options;
+
+        return new BarefootDbContext(options);
+    }
+
+
+
+    /// <summary>
+    /// A context as the tool makes one for SQL Server, on the database <paramref name="connectionString"/>
+    /// names. It opens no connection, so a test can read its options and script from its model.
+    /// </summary>
+    public static BarefootDbContext OpenSqlServer(string connectionString)
+    {
+        return SqlServerDatabase.Open(connectionString, TestClock.Create());
+    }
+
+
+
     /// <summary>A context of its own on this database, with nothing tracked.</summary>
     public BarefootDbContext NewContext()
     {
@@ -208,5 +242,15 @@ internal sealed class TestSchema : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _connection.DisposeAsync();
+    }
+
+
+    private sealed class RetriesNothing(ExecutionStrategyDependencies dependencies)
+        : ExecutionStrategy(dependencies, maxRetryCount: 2, maxRetryDelay: TimeSpan.FromMilliseconds(1))
+    {
+        protected override bool ShouldRetryOn(Exception exception)
+        {
+            return false;
+        }
     }
 }

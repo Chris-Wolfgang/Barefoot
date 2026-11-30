@@ -50,7 +50,7 @@ internal static class Program
                     .CreateLogger(HostName),
                 TimeProvider.System,
                 configuration,
-                SqlServerDatabase.Open,
+                connectionString => SqlServerDatabase.Open(connectionString, TimeProvider.System),
                 SqlServerDatabase.ErrorNumbers,
                 SqlServerDatabase.Offline,
                 SqlServerDatabase.Roles,
