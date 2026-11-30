@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Entities;
 
@@ -141,6 +142,50 @@ public sealed class DigestSource : IDigestSource
     )
     {
         return new DigestSearchReader(_context).ReadAsync(runId, searchId, cancellationToken);
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<Guid?> ReadPreviousRunAsync
+    (
+        Guid runId,
+        Guid searchId,
+        CancellationToken cancellationToken
+    )
+    {
+        var starts = await _context
+            .Runs
+            .AsNoTracking()
+            .Where(run => run.Id == runId)
+            .Select(run => run.StartedUtc)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (starts.Count == 0)
+        {
+            return null;
+        }
+
+        var earlier = await _context
+            .MatrixRuns
+            .AsNoTracking()
+            .Where(part => part.SearchMatrixId == searchId && part.Stage >= SearchRunStage.Aggregated)
+            .Join
+            (
+                _context.Runs,
+                part => part.RunId,
+                run => run.Id,
+                (_, run) => new { run.Id, run.StartedUtc }
+            )
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return earlier
+            .Where(run => run.StartedUtc < starts[0])
+            .OrderByDescending(run => run.StartedUtc)
+            .Select(run => (Guid?)run.Id)
+            .FirstOrDefault();
     }
 
 
