@@ -290,6 +290,47 @@ public sealed class InMemoryRunStoreTests
 
 
     [Fact]
+    public async Task ReadFlightSetAttemptAsync_when_nothing_was_set_gives_null_and_otherwise_what_was_set()
+    {
+        var none = await _store.ReadFlightSetAttemptAsync(Mine, Theirs, CancellationToken.None);
+        var attempt = new WorkAttempt(Mine, Instant, ResultSha256: null);
+        _store.FlightSetAttempt = attempt;
+
+        Assert.Null(none);
+        Assert.Same(attempt, await _store.ReadFlightSetAttemptAsync(Mine, Theirs, CancellationToken.None));
+        Assert.Null(await _store.ReadLookupAttemptAsync(Mine, Theirs, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task StoreFlightsAsync_when_given_a_result_keeps_it_and_the_attempt_carries_its_hash_and_no_lease()
+    {
+        _store.FlightSetAttempt = new WorkAttempt(Mine, Instant, ResultSha256: null);
+        var flights = FlightsResult("abc");
+
+        await _store.StoreFlightsAsync(flights, CancellationToken.None);
+
+        Assert.Equal([flights], _store.StoredFlights);
+        Assert.Equal(new WorkAttempt(Mine, LeaseExpiresUtc: null, "abc"), _store.FlightSetAttempt);
+        Assert.Empty(_store.StoredRooms);
+    }
+
+
+
+    [Fact]
+    public async Task StoreFlightsAsync_when_no_attempt_was_set_or_the_result_is_null_keeps_only_real_results()
+    {
+        await _store.StoreFlightsAsync(FlightsResult("abc"), CancellationToken.None);
+
+        Assert.Equal(new WorkAttempt(Attempt: null, LeaseExpiresUtc: null, "abc"), _store.FlightSetAttempt);
+        await Assert.ThrowsAsync<ArgumentNullException>("flights", () => _store.StoreFlightsAsync(null!, CancellationToken.None));
+        Assert.Single(_store.StoredFlights);
+    }
+
+
+
+    [Fact]
     public async Task Calls_when_cancelled_throw_and_change_nothing()
     {
         using var cancelled = new CancellationTokenSource();
@@ -318,6 +359,16 @@ public sealed class InMemoryRunStoreTests
             () => _store.ReadLookupAttemptAsync(Mine, Theirs, cancelled.Token)
         );
         await Assert.ThrowsAsync<OperationCanceledException>(() => _store.StoreRoomsAsync(Rooms("abc"), cancelled.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>
+        (
+            () => _store.ReadFlightSetAttemptAsync(Mine, Theirs, cancelled.Token)
+        );
+        await Assert.ThrowsAsync<OperationCanceledException>
+        (
+            () => _store.StoreFlightsAsync(FlightsResult("abc"), cancelled.Token)
+        );
+        Assert.Empty(_store.StoredFlights);
+        Assert.Null(_store.FlightSetAttempt);
         Assert.Empty(_store.StoredRooms);
         Assert.Null(_store.LookupAttempt);
         Assert.Empty(_store.Reopened);
@@ -364,6 +415,20 @@ public sealed class InMemoryRunStoreTests
             0,
             0
         );
+    }
+
+
+
+    private static FlightsToStore FlightsResult(string hash)
+    {
+        return new FlightsToStore
+        {
+            RunId = Mine,
+            FlightSetId = Theirs,
+            Status = WorkStatus.Succeeded,
+            ResultSha256 = hash,
+            CapturedUtc = Instant,
+        };
     }
 
 

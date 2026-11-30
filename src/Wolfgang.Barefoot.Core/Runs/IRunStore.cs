@@ -114,6 +114,32 @@ public interface IRunStore
 
 
     /// <summary>
+    /// What a flight set of a run says about its attempt, or <see langword="null"/> when the run
+    /// has no such flight set.
+    /// </summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="flightSetId">The flight set.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<WorkAttempt?> ReadFlightSetAttemptAsync
+    (
+        Guid runId,
+        Guid flightSetId,
+        CancellationToken cancellationToken
+    );
+
+
+
+    /// <summary>
+    /// Stores the result of a flight-set lookup: where it stands, the hash of the result, the round
+    /// trips with their two directions and legs, and the release of its lease. One transaction.
+    /// </summary>
+    /// <param name="flights">The result.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task StoreFlightsAsync(FlightsToStore flights, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
     /// Puts a run back in progress so that a worker can go on with it (ADR 0019): the work that
     /// failed waits again, every lease is given back, and each search is in progress again. One
     /// transaction.

@@ -23,6 +23,8 @@ public sealed class InMemoryRunStore : IRunStore
 
     private readonly List<RoomsToStore> _storedRooms = [];
 
+    private readonly List<FlightsToStore> _storedFlights = [];
+
     private readonly List<(Guid RunId, DateTimeOffset ResumedUtc)> _reopened = [];
 
 
@@ -62,6 +64,19 @@ public sealed class InMemoryRunStore : IRunStore
 
     /// <summary>Every result of a room lookup the store was asked to store, the first one first.</summary>
     public IReadOnlyList<RoomsToStore> StoredRooms => _storedRooms;
+
+
+
+    /// <summary>
+    /// What the flight set of every call says about its attempt, or <see langword="null"/> for "no
+    /// such flight set". Storing a result puts its hash here and gives the lease back.
+    /// </summary>
+    public WorkAttempt? FlightSetAttempt { get; set; }
+
+
+
+    /// <summary>Every result of a flight set the store was asked to store, the first one first.</summary>
+    public IReadOnlyList<FlightsToStore> StoredFlights => _storedFlights;
 
 
 
@@ -255,6 +270,35 @@ public sealed class InMemoryRunStore : IRunStore
 
         _storedRooms.Add(rooms);
         LookupAttempt = new WorkAttempt(LookupAttempt?.Attempt, LeaseExpiresUtc: null, rooms.ResultSha256);
+
+        return Task.CompletedTask;
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<WorkAttempt?> ReadFlightSetAttemptAsync
+    (
+        Guid runId,
+        Guid flightSetId,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.FromResult(FlightSetAttempt);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task StoreFlightsAsync(FlightsToStore flights, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(flights);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        _storedFlights.Add(flights);
+        FlightSetAttempt = new WorkAttempt(FlightSetAttempt?.Attempt, LeaseExpiresUtc: null, flights.ResultSha256);
 
         return Task.CompletedTask;
     }

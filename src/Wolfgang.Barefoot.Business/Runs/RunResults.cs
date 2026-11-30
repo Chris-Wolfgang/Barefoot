@@ -64,22 +64,10 @@ public sealed class RunResults
             .ReadLookupAttemptAsync(runId, requestId, cancellationToken)
             .ConfigureAwait(false)
             ?? throw new ErrorCodeException(RunErrors.WorkNotFound, requestId, runId);
-        var verdict = ResultAcceptance.Decide
-        (
-            new AttemptState(row.Attempt, row.LeaseExpiresUtc, row.ResultSha256),
-            result.Attempt,
-            hash,
-            now
-        );
 
-        if (verdict == ResultVerdict.Repeat)
+        if (!IsToBeStored(row, result.Attempt, hash, now))
         {
             return;
-        }
-
-        if (verdict != ResultVerdict.Store)
-        {
-            throw new ErrorCodeException(verdict == ResultVerdict.Conflict ? RunErrors.ResultConflict : RunErrors.AttemptSuperseded);
         }
 
         await _store
@@ -98,6 +86,97 @@ public sealed class RunResults
                 cancellationToken
             )
             .ConfigureAwait(false);
+    }
+
+
+
+    /// <summary>
+    /// Stores the round trips a flight-set lookup found, that the site offers none, or that it
+    /// failed. The same result reported again changes nothing.
+    /// </summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="flightSetId">The flight set that was claimed.</param>
+    /// <param name="result">The round trips, the error or what the site said, with the attempt token of the claim.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <exception cref="ErrorCodeException">
+    /// <see cref="RunErrors.ResultInvalid"/>: the result does not say exactly one thing.
+    /// <see cref="RunErrors.WorkNotFound"/>: the run has no such flight set.
+    /// <see cref="RunErrors.ResultConflict"/>: a different result is stored for the attempt.
+    /// <see cref="RunErrors.AttemptSuperseded"/>: the attempt is not the current one, or its lease ran out.
+    /// </exception>
+    public async Task ReportFlightsAsync
+    (
+        Guid runId,
+        Guid flightSetId,
+        FlightsResult result,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(result);
+
+        var status = ResultBody.StatusOf(result) ?? throw new ErrorCodeException(RunErrors.ResultInvalid);
+        var hash = ResultBody.Sha256Of(result);
+        var now = _clock.GetUtcNow();
+        var row = await _store
+            .ReadFlightSetAttemptAsync(runId, flightSetId, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new ErrorCodeException(RunErrors.WorkNotFound, flightSetId, runId);
+
+        if (!IsToBeStored(row, result.Attempt, hash, now))
+        {
+            return;
+        }
+
+        await _store
+            .StoreFlightsAsync
+            (
+                new FlightsToStore
+                {
+                    RunId = runId,
+                    FlightSetId = flightSetId,
+                    Status = status,
+                    ResultSha256 = hash,
+                    CapturedUtc = now,
+                    Note = NoteOf(result.Error ?? result.NotAvailable),
+                    Options = status == WorkStatus.Succeeded ? result.Options! : [],
+                },
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+    }
+
+
+
+    /// <summary>
+    /// Whether a result is the first for the current attempt. A repeat of the stored result is not
+    /// stored again; anything else is refused.
+    /// </summary>
+    /// <exception cref="ErrorCodeException">
+    /// A different result is stored for the attempt, or the attempt is not the current one.
+    /// </exception>
+    private static bool IsToBeStored
+    (
+        WorkAttempt row,
+        Guid attempt,
+        string hash,
+        DateTimeOffset now
+    )
+    {
+        var verdict = ResultAcceptance.Decide
+        (
+            new AttemptState(row.Attempt, row.LeaseExpiresUtc, row.ResultSha256),
+            attempt,
+            hash,
+            now
+        );
+
+        return verdict switch
+        {
+            ResultVerdict.Store => true,
+            ResultVerdict.Repeat => false,
+            ResultVerdict.Conflict => throw new ErrorCodeException(RunErrors.ResultConflict),
+            _ => throw new ErrorCodeException(RunErrors.AttemptSuperseded),
+        };
     }
 
 
