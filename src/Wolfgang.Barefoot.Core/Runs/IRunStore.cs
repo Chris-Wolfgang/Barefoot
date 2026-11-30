@@ -22,4 +22,15 @@ public interface IRunStore
     /// </summary>
     /// <param name="cancellationToken">Stops the call.</param>
     Task<RunState?> ReadLastRunAsync(CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// Creates a run in progress with its whole work list, and closes the earlier run it names, in
+    /// one transaction.
+    /// </summary>
+    /// <param name="run">What the run is created from.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>The id of the new run.</returns>
+    Task<Guid> CreateAsync(NewRun run, CancellationToken cancellationToken);
 }
