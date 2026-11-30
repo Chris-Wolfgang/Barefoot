@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Wolfgang.Barefoot.Data;
+using Wolfgang.Barefoot.Data.Audit;
 using Wolfgang.Barefoot.Data.Readiness;
 
 namespace Wolfgang.Barefoot.Maintenance;
@@ -33,6 +34,12 @@ internal static class SqlServerDatabase
     /// The name of the API's database user: the name of its user-assigned managed identity (ADR 0016).
     /// </summary>
     public const string ApiUserName = "barefoot-api";
+
+    /// <summary>
+    /// The name the tool's changes carry in the audit trail (<c>audit_header.user_id</c>): the tool
+    /// made them and no one was signed in (ADR 0016 §12).
+    /// </summary>
+    public const string AuditName = "bf-maint";
 
     /// <summary>
     /// What a script for SQL Server starts with. The schema has filtered indexes, which SQL Server
@@ -114,15 +121,19 @@ internal static class SqlServerDatabase
 
     /// <summary>
     /// Makes a context on the database <paramref name="connectionString"/> names. It opens no
-    /// connection. Its options hold a <see cref="ConnectionFailureRecorder"/>.
+    /// connection. Its options hold a <see cref="ConnectionFailureRecorder"/>, and turn the audit
+    /// trail on under the name <see cref="AuditName"/>.
     /// </summary>
     /// <param name="connectionString">
     /// A SQL Server connection string. Its connect timeout is replaced, and the connection is always
     /// encrypted, whatever the string says.
     /// </param>
+    /// <param name="clock">Tells when a change was made, for the audit trail.</param>
     /// <exception cref="ArgumentException"><paramref name="connectionString"/> is not a connection string.</exception>
-    public static BarefootDbContext Open(string connectionString)
+    public static BarefootDbContext Open(string connectionString, TimeProvider clock)
     {
+        ArgumentNullException.ThrowIfNull(clock);
+
         // The string is set first, so the two settings after it replace whatever it says.
         var connection = new SqlConnectionStringBuilder
         {
@@ -140,6 +151,7 @@ internal static class SqlServerDatabase
                     .CommandTimeout(CommandTimeoutSeconds)
             )
             .AddInterceptors(new ConnectionFailureRecorder())
+            .UseAuditTrail(new SystemAuditUserProvider(AuditName), clock)
             .Options;
 
         return new BarefootDbContext(options);
