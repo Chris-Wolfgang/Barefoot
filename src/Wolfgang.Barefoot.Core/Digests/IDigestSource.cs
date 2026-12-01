@@ -52,4 +52,20 @@ public interface IDigestSource
         Guid searchId,
         CancellationToken cancellationToken
     );
+
+
+
+    /// <summary>
+    /// The run a digest compares its prices with: the latest run started before this one in which
+    /// the search got a digest. <see langword="null"/> when there is none, or the run is not known.
+    /// </summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="searchId">The search.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<Guid?> ReadPreviousRunAsync
+    (
+        Guid runId,
+        Guid searchId,
+        CancellationToken cancellationToken
+    );
 }
