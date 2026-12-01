@@ -49,4 +49,14 @@ public interface IReferenceDataStore
         bool withSearchCounts,
         CancellationToken cancellationToken
     );
+
+
+
+    /// <summary>
+    /// When the reference data was last refreshed from the booking site: the latest snapshot that
+    /// was applied. A snapshot that was refused does not count. <see langword="null"/> when none
+    /// was ever applied.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<DateTimeOffset?> ReadLastRefreshAsync(CancellationToken cancellationToken);
 }
