@@ -93,4 +93,13 @@ public sealed class RunErrorsTests
             RunErrors.InProgress.Format()
         );
     }
+
+
+    [Fact]
+    public void SearchNotFound_when_formatted_names_the_search_and_the_run()
+    {
+        Assert.Equal("run.search_not_found", RunErrors.SearchNotFound.Name);
+        Assert.Equal(404, RunErrors.SearchNotFound.Status);
+        Assert.Equal("There is no search 7 in the run 9.", RunErrors.SearchNotFound.Format(7, 9));
+    }
 }
