@@ -142,6 +142,22 @@ public sealed class DigestSourceSearchTests
 
 
     [Fact]
+    public async Task ReadSearchAsync_when_the_owner_has_chosen_a_time_zone_gives_it_and_nothing_otherwise()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+        var source = new DigestSource(context);
+
+        var zoned = await source.ReadSearchAsync(RunId, Full, CancellationToken.None);
+        var unzoned = await source.ReadSearchAsync(RunId, Plain, CancellationToken.None);
+
+        Assert.Equal("America/New_York", zoned!.OwnerTimeZoneId);
+        Assert.Null(unzoned!.OwnerTimeZoneId);
+    }
+
+
+
+    [Fact]
     public async Task ReadSearchAsync_when_the_search_has_no_flights_filters_or_extras_leaves_them_empty()
     {
         await using var database = await SeededAsync();
@@ -190,7 +206,7 @@ public sealed class DigestSourceSearchTests
         await using var seed = database.NewContext();
         seed.AppUsers.AddRange
         (
-            new AppUser { Oid = Owner, DisplayName = "Pat Example", Email = "pat@example.com", LastSeenUtc = Now },
+            new AppUser { Oid = Owner, DisplayName = "Pat Example", Email = "pat@example.com", TimeZoneId = "America/New_York", LastSeenUtc = Now },
             new AppUser { Oid = Other, DisplayName = "Kim Example", Email = "other@example.com", LastSeenUtc = Now }
         );
         seed.Airports.AddRange(Airport(Gateway, "GGG"), Airport(HomeB, "BBB"), Airport(HomeA, "AAA"));

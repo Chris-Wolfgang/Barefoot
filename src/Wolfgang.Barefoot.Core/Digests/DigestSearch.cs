@@ -26,6 +26,9 @@ public sealed record DigestSearch
     /// <summary>The owner's sign-in address.</summary>
     public required string OwnerAddress { get; init; }
 
+    /// <summary>The owner's IANA time zone, or <see langword="null"/> when the owner has chosen none.</summary>
+    public string? OwnerTimeZoneId { get; init; }
+
 
 
     /// <summary>The addresses of the extra recipients the search mails, in the order of the addresses.</summary>
