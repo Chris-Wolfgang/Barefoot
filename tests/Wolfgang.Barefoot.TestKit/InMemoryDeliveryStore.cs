@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Contracts.Digests;
+using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Digests;
 
 namespace Wolfgang.Barefoot.TestKit;
@@ -21,9 +22,30 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
     /// <param name="delivery">The digest.</param>
     public void Hold(Guid runId, PendingDelivery delivery)
     {
+        Hold(runId, delivery, ownerId: Guid.Empty, createdUtc: DateTimeOffset.UnixEpoch);
+    }
+
+
+
+    /// <summary>
+    /// Adds a digest of a run that waits to be sent, saying whose search it is for and when it was
+    /// built.
+    /// </summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="delivery">The digest.</param>
+    /// <param name="ownerId">The owner of the digest's search.</param>
+    /// <param name="createdUtc">When the digest was built.</param>
+    public void Hold
+    (
+        Guid runId,
+        PendingDelivery delivery,
+        Guid ownerId,
+        DateTimeOffset createdUtc
+    )
+    {
         ArgumentNullException.ThrowIfNull(delivery);
 
-        _held.Add(new Held(runId, delivery));
+        _held.Add(new Held(runId, delivery, ownerId, createdUtc));
     }
 
 
@@ -135,6 +157,49 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
 
 
 
+    /// <inheritdoc />
+    public Task<StoredDelivery?> ReadAsync
+    (
+        Guid deliveryId,
+        Visibility visibility,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var found = _held.Find(held => held.Delivery.Id == deliveryId && visibility.Sees(held.OwnerId));
+
+        if (found is null)
+        {
+            return Task.FromResult<StoredDelivery?>(null);
+        }
+
+        var delivery = found.Delivery;
+
+        return Task.FromResult<StoredDelivery?>
+        (
+            new StoredDelivery
+            (
+                new DigestDeliveryResponse
+                (
+                    delivery.Id,
+                    delivery.SearchId,
+                    found.RunId,
+                    delivery.Address,
+                    delivery.Subject,
+                    found.Status,
+                    found.AttemptCount,
+                    found.CreatedUtc,
+                    found.SentUtc
+                ),
+                delivery.HtmlBody,
+                delivery.TextBody
+            )
+        );
+    }
+
+
+
     private Held Find(Guid deliveryId)
     {
         return _held.Find(held => held.Delivery.Id == deliveryId)
@@ -148,10 +213,18 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
     /// </summary>
     private sealed class Held
     {
-        public Held(Guid runId, PendingDelivery delivery)
+        public Held
+        (
+            Guid runId,
+            PendingDelivery delivery,
+            Guid ownerId,
+            DateTimeOffset createdUtc
+        )
         {
             RunId = runId;
             Delivery = delivery;
+            OwnerId = ownerId;
+            CreatedUtc = createdUtc;
         }
 
 
@@ -159,6 +232,10 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
         public Guid RunId { get; }
 
         public PendingDelivery Delivery { get; }
+
+        public Guid OwnerId { get; }
+
+        public DateTimeOffset CreatedUtc { get; }
 
         public DeliveryStatus Status { get; set; }
 

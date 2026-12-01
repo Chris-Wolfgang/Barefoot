@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Searches;
+using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Entities;
 using Wolfgang.Barefoot.Data.Digests;
 
@@ -15,9 +16,13 @@ public sealed class DeliveryStoreTests
 {
     private static readonly Guid Owner = Id(1);
 
+    private static readonly Guid Stranger = Id(2);
+
     private static readonly Guid Mine = Id(10);
 
     private static readonly Guid Theirs = Id(11);
+
+    private static readonly Guid Foreign = Id(12);
 
     private static readonly Guid RunId = Id(40);
 
@@ -28,6 +33,8 @@ public sealed class DeliveryStoreTests
     private static readonly Guid TheirPart = Id(51);
 
     private static readonly Guid OtherRunPart = Id(52);
+
+    private static readonly Guid ForeignPart = Id(53);
 
     private static readonly DateTimeOffset Now = new(2026, 11, 4, 6, 40, 0, 123, TimeSpan.Zero);
 
@@ -237,6 +244,56 @@ public sealed class DeliveryStoreTests
 
 
     [Fact]
+    public async Task ReadAsync_when_the_caller_owns_the_search_gives_the_delivery_whole()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+
+        var stored = await new DeliveryStore(context).ReadAsync(Id(64), Visibility.OnlyOf(Owner), CancellationToken.None);
+
+        Assert.NotNull(stored);
+        Assert.Equal(Id(64), stored.Delivery.Id);
+        Assert.Equal(Mine, stored.Delivery.SearchId);
+        Assert.Equal(RunId, stored.Delivery.RunId);
+        Assert.Equal("failed@example.com", stored.Delivery.RecipientAddress);
+        Assert.Equal("Winter week: 3 matches from $4,800", stored.Delivery.Subject);
+        Assert.Equal(DeliveryStatus.Failed, stored.Delivery.Status);
+        Assert.Equal(1, stored.Delivery.AttemptCount);
+        Assert.Equal(Now, stored.Delivery.CreatedUtc);
+        Assert.Null(stored.Delivery.SentUtc);
+        Assert.Equal("<p>failed@example.com</p>", stored.HtmlBody);
+        Assert.Equal("To failed@example.com", stored.TextBody);
+    }
+
+
+
+    [Fact]
+    public async Task ReadAsync_when_the_search_is_someone_elses_gives_it_to_an_admin_only()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+        var store = new DeliveryStore(context);
+
+        Assert.Null(await store.ReadAsync(Id(66), Visibility.OnlyOf(Owner), CancellationToken.None));
+        Assert.Null(await store.ReadAsync(Id(66), Visibility.Nothing, CancellationToken.None));
+        Assert.Equal(Now, (await store.ReadAsync(Id(66), Visibility.EveryOwner, CancellationToken.None))!.Delivery.SentUtc);
+        Assert.NotNull(await store.ReadAsync(Id(66), Visibility.OnlyOf(Stranger), CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task ReadAsync_when_there_is_no_such_delivery_gives_nothing()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+
+        Assert.Null(await new DeliveryStore(context).ReadAsync(Id(99), Visibility.EveryOwner, CancellationToken.None));
+    }
+
+
+
+    [Fact]
     public void Constructor_when_the_database_is_missing_throws()
     {
         Assert.Throws<ArgumentNullException>("context", () => new DeliveryStore(null!));
@@ -250,13 +307,20 @@ public sealed class DeliveryStoreTests
 
         await using var seed = database.NewContext();
         seed.AppUsers.Add(new AppUser { Oid = Owner, DisplayName = "Lee Example", Email = "lee@example.com", LastSeenUtc = Now });
-        seed.SearchMatrices.AddRange(Search(Mine, "Mine"), Search(Theirs, "Theirs"));
+        seed.AppUsers.Add(new AppUser { Oid = Stranger, DisplayName = "Kim Example", Email = "kim@example.com", LastSeenUtc = Now });
+        seed.SearchMatrices.AddRange(Search(Mine, "Mine"), Search(Theirs, "Theirs"), Search(Foreign, "Foreign", Stranger));
         seed.Runs.AddRange
         (
             new Run { Id = RunId, Trigger = "schedule", Status = RunStatus.InProgress, StartedUtc = Now },
             new Run { Id = OtherRunId, Trigger = "schedule", Status = RunStatus.Complete, StartedUtc = Now.AddDays(-1) }
         );
-        seed.MatrixRuns.AddRange(Part(MyPart, RunId, Mine), Part(TheirPart, RunId, Theirs), Part(OtherRunPart, OtherRunId, Mine));
+        seed.MatrixRuns.AddRange
+        (
+            Part(MyPart, RunId, Mine),
+            Part(TheirPart, RunId, Theirs),
+            Part(OtherRunPart, OtherRunId, Mine),
+            Part(ForeignPart, RunId, Foreign)
+        );
         seed.DigestDeliveries.AddRange
         (
             Delivery(Id(61), MyPart, "sam@example.com", DeliveryStatus.Pending, Now),
@@ -264,7 +328,8 @@ public sealed class DeliveryStoreTests
             Delivery(Id(62), TheirPart, "pat@example.com", DeliveryStatus.Pending, Now.AddMinutes(1)),
             Delivery(Id(63), MyPart, "sent@example.com", DeliveryStatus.Sent, Now),
             Delivery(Id(64), MyPart, "failed@example.com", DeliveryStatus.Failed, Now),
-            Delivery(Id(65), OtherRunPart, "lee@example.com", DeliveryStatus.Pending, Now.AddDays(-1))
+            Delivery(Id(65), OtherRunPart, "lee@example.com", DeliveryStatus.Pending, Now.AddDays(-1)),
+            Delivery(Id(66), ForeignPart, "kim@example.com", DeliveryStatus.Sent, Now)
         );
         await seed.SaveChangesAsync();
 
@@ -315,12 +380,12 @@ public sealed class DeliveryStoreTests
 
 
 
-    private static SearchMatrix Search(Guid id, string name)
+    private static SearchMatrix Search(Guid id, string name, Guid? ownerId = null)
     {
         return new SearchMatrix
         {
             Id = id,
-            OwnerId = Owner,
+            OwnerId = ownerId ?? Owner,
             Name = name,
             NormalizedName = SearchMatrix.NormalizeName(name),
             Brand = Brand.Sandals,

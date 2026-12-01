@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Contracts.Digests;
+using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Digests;
 
 namespace Wolfgang.Barefoot.TestKit.Tests.Unit;
@@ -113,6 +114,53 @@ public sealed class InMemoryDeliveryStoreTests
 
 
     [Fact]
+    public async Task ReadAsync_when_the_caller_may_see_the_owner_gives_the_delivery_as_it_stands()
+    {
+        var owner = Guid.Parse("bf26d7e8-f90a-4b1c-8c3d-4e5f60718293");
+        _store.Hold(RunId, Delivery(First), owner, Now.AddHours(-1));
+        await _store.RecordSentAsync(First, Now, CancellationToken.None);
+
+        var stored = await _store.ReadAsync(First, Visibility.OnlyOf(owner), CancellationToken.None);
+
+        Assert.NotNull(stored);
+        Assert.Equal
+        (
+            new DigestDeliveryResponse
+            (
+                First,
+                Guid.Parse("ae15c6d7-e8f9-4a0b-9b2c-3d4e5f607182"),
+                RunId,
+                "lee@example.com",
+                "Winter week: 3 matches from $4,800",
+                DeliveryStatus.Sent,
+                AttemptCount: 1,
+                Now.AddHours(-1),
+                Now
+            ),
+            stored.Delivery
+        );
+        Assert.Equal("<p>From $4,800.</p>", stored.HtmlBody);
+        Assert.Equal("From $4,800.", stored.TextBody);
+    }
+
+
+
+    [Fact]
+    public async Task ReadAsync_when_the_caller_may_not_see_the_owner_or_nothing_is_held_gives_nothing()
+    {
+        var owner = Guid.Parse("bf26d7e8-f90a-4b1c-8c3d-4e5f60718293");
+        _store.Hold(RunId, Delivery(First), owner, Now);
+        _store.Hold(RunId, Delivery(Second));
+
+        Assert.Null(await _store.ReadAsync(First, Visibility.OnlyOf(Unknown), CancellationToken.None));
+        Assert.Null(await _store.ReadAsync(Unknown, Visibility.EveryOwner, CancellationToken.None));
+        Assert.NotNull(await _store.ReadAsync(First, Visibility.EveryOwner, CancellationToken.None));
+        Assert.Equal(DateTimeOffset.UnixEpoch, (await _store.ReadAsync(Second, Visibility.EveryOwner, CancellationToken.None))!.Delivery.CreatedUtc);
+    }
+
+
+
+    [Fact]
     public async Task RecordFailedAsync_when_an_argument_is_wrong_or_a_call_is_cancelled_throws()
     {
         using var cancelled = new CancellationTokenSource();
@@ -121,6 +169,7 @@ public sealed class InMemoryDeliveryStoreTests
         Assert.Throws<ArgumentNullException>("delivery", () => _store.Hold(RunId, null!));
         await Assert.ThrowsAsync<ArgumentException>("error", () => _store.RecordFailedAsync(First, " ", CancellationToken.None));
         await Assert.ThrowsAsync<OperationCanceledException>(() => _store.ReadPendingAsync(RunId, cancelled.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => _store.ReadAsync(First, Visibility.EveryOwner, cancelled.Token));
         await Assert.ThrowsAsync<OperationCanceledException>(() => _store.RecordSentAsync(First, Now, cancelled.Token));
         await Assert.ThrowsAsync<OperationCanceledException>(() => _store.RecordFailedAsync(First, "The mailbox is full.", cancelled.Token));
     }
