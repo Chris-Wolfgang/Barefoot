@@ -1,0 +1,30 @@
+using Wolfgang.Barefoot.Contracts;
+using Wolfgang.Barefoot.Contracts.Catalog;
+using Wolfgang.Barefoot.Core.Paging;
+
+namespace Wolfgang.Barefoot.Core.Catalog;
+
+/// <summary>
+/// The reference data as the pickers and the Admin's Reference data page read it (DESIGN §7).
+/// </summary>
+public interface IReferenceDataStore
+{
+    /// <summary>
+    /// One page of the airports.
+    /// </summary>
+    /// <param name="find">
+    /// Text an airport's code or name must contain, or <see langword="null"/> to list them all.
+    /// </param>
+    /// <param name="query">Which page, ordered by one of <see cref="ReferenceLists.AirportFields"/>.</param>
+    /// <param name="withSearchCounts">
+    /// Whether each airport says how many searches depart from it. Only an Admin is told.
+    /// </param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<Page<AirportResponse>> ListAirportsAsync
+    (
+        string? find,
+        PageQuery query,
+        bool withSearchCounts,
+        CancellationToken cancellationToken
+    );
+}
