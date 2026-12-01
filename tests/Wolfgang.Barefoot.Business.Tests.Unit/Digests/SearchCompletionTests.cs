@@ -79,6 +79,19 @@ public sealed class SearchCompletionTests
 
 
     [Fact]
+    public async Task CompleteAsync_when_the_owner_has_a_time_zone_dates_the_digest_by_the_day_there()
+    {
+        Hold(Search() with { OwnerTimeZoneId = "Asia/Tokyo" }, SearchRunStage.Downloaded);
+        _source.HoldFound(RunId, SearchId, [Room(4800m)]);
+
+        await _completion.CompleteAsync(RunId, SearchId, CancellationToken.None);
+
+        Assert.Contains("Wednesday, November 4", Assert.Single(_store.Stored).TextBody, StringComparison.Ordinal);
+    }
+
+
+
+    [Fact]
     public async Task CompleteAsync_when_an_earlier_run_gave_the_search_a_digest_compares_the_price_with_it()
     {
         Hold(Search(), SearchRunStage.Downloaded);

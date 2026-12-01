@@ -99,7 +99,7 @@ public sealed class SearchCompletion
             Found = await ReadFoundAsync(runId, searchId, cancellationToken).ConfigureAwait(false),
             Previous = await ReadPreviousAsync(runId, searchId, cancellationToken).ConfigureAwait(false),
             Progress = progress,
-            SearchedOn = DateOnly.FromDateTime(search.RunStartedUtc.UtcDateTime),
+            SearchedOn = DigestDate.Of(search.RunStartedUtc, search.OwnerTimeZoneId),
         };
 
         var message = DigestRenderer.Render(DigestAssembly.Of(parts, _layout, _links));
