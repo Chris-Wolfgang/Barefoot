@@ -59,4 +59,11 @@ public static class RunErrors
     /// </summary>
     public static readonly ErrorCode AttemptSuperseded =
         new("run.attempt_superseded", 409, "The attempt is no longer the current one. The result was not stored.");
+
+
+    /// <summary>
+    /// A search was named that is not part of the run. Its arguments are the search and the run.
+    /// </summary>
+    public static readonly ErrorCode SearchNotFound =
+        new("run.search_not_found", 404, "There is no search {0} in the run {1}.");
 }

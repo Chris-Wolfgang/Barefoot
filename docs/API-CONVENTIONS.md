@@ -40,6 +40,7 @@ Codes the ADRs name:
 | `run.not_found` | 404 | there is no run with that id |
 | `run.not_in_progress` | 409 | work was asked of a run that is finished |
 | `run.work_not_found` | 404 | the run has no room lookup or flight set with that id |
+| `run.search_not_found` | 404 | `complete` named a search that is not part of the run |
 | `run.result_invalid` | 422 | a `result` that says none or several of: findings, an error, "not available" |
 | `run.result_conflict` | 422 | a `result` repeated for an attempt with a different body |
 | `run.attempt_superseded` | 409 | a `result` for an expired or superseded attempt |
