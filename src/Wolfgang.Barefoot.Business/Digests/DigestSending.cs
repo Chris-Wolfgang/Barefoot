@@ -1,6 +1,9 @@
+using Wolfgang.Barefoot.Business.Runs;
 using Wolfgang.Barefoot.Contracts.Digests;
+using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Mail;
+using Wolfgang.Barefoot.Core.Runs;
 
 namespace Wolfgang.Barefoot.Business.Digests;
 
@@ -16,6 +19,10 @@ public sealed class DigestSending
 
     private readonly TimeProvider _clock;
 
+    private readonly IRunStore _runs;
+
+    private readonly RunEnding _ending;
+
 
 
     /// <summary>
@@ -24,20 +31,28 @@ public sealed class DigestSending
     /// <param name="store">The stored digests.</param>
     /// <param name="client">The mail client.</param>
     /// <param name="clock">The clock.</param>
+    /// <param name="runs">The runs.</param>
+    /// <param name="ending">Finishes a run that was left in progress.</param>
     public DigestSending
     (
         IDeliveryStore store,
         ISmtpClient client,
-        TimeProvider clock
+        TimeProvider clock,
+        IRunStore runs,
+        RunEnding ending
     )
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(runs);
+        ArgumentNullException.ThrowIfNull(ending);
 
         _store = store;
         _client = client;
         _clock = clock;
+        _runs = runs;
+        _ending = ending;
     }
 
 
@@ -45,7 +60,9 @@ public sealed class DigestSending
     /// <summary>
     /// Mails every digest of the run that waits to be sent, oldest first, and records for each
     /// whether it was sent or failed. One failure does not stop the others. Safe to repeat: a
-    /// repeat finds nothing waiting.
+    /// repeat finds nothing waiting. A run that is still in progress when its digests have gone
+    /// out is finished here, with the outcome its work gives it: mailing is the last step of a
+    /// run, so nothing is left that could finish it (Barefoot#80).
     /// </summary>
     /// <param name="runId">The run.</param>
     /// <param name="cancellationToken">Stops the call.</param>
@@ -80,6 +97,25 @@ public sealed class DigestSending
             }
         }
 
+        await FinishIfLeftInProgressAsync(runId, cancellationToken).ConfigureAwait(false);
+
         return new DigestSendResponse(sentCount, failedCount);
+    }
+
+
+
+    /// <summary>
+    /// Finishes the run when it is still in progress.
+    /// </summary>
+    private async Task FinishIfLeftInProgressAsync(Guid runId, CancellationToken cancellationToken)
+    {
+        var status = await _runs.ReadStatusAsync(runId, cancellationToken).ConfigureAwait(false);
+
+        if (status != RunStatus.InProgress)
+        {
+            return;
+        }
+
+        await _ending.FinishAsync(runId, cancellationToken).ConfigureAwait(false);
     }
 }

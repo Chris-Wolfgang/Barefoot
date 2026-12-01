@@ -1,7 +1,11 @@
 using Wolfgang.Barefoot.Business.Digests;
+using Wolfgang.Barefoot.Business.Runs;
 using Wolfgang.Barefoot.Contracts.Digests;
+using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Core.Digests;
+using Wolfgang.Barefoot.Core.Entities;
 using Wolfgang.Barefoot.Core.Mail;
+using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Business.Tests.Unit.Digests;
@@ -24,13 +28,18 @@ public sealed class DigestSendingTests
 
     private readonly RecordingSmtpClient _client = new();
 
+    private readonly InMemoryRunStore _runs = new();
+
+    private readonly RunEnding _ending;
+
     private readonly DigestSending _sending;
 
 
 
     public DigestSendingTests()
     {
-        _sending = new DigestSending(_store, _client, TestClock.At(Now));
+        _ending = new RunEnding(_runs, new InMemorySettings(), TestClock.At(Now));
+        _sending = new DigestSending(_store, _client, TestClock.At(Now), _runs, _ending);
     }
 
 
@@ -111,13 +120,64 @@ public sealed class DigestSendingTests
 
 
     [Fact]
+    public async Task SendPendingAsync_when_the_run_was_left_in_progress_finishes_it_with_the_outcome_of_its_work()
+    {
+        var search = Guid.Parse("40000000-0000-4000-8000-000000000001");
+        _runs.LastRun = new RunState(RunId, RunStatus.InProgress, LatestLeaseExpiresUtc: null);
+        _runs.Work = new RunWork([search], [], [WorkStatus.Succeeded, WorkStatus.Failed], [new SearchWork(search, WorkStatus.Succeeded), new SearchWork(search, WorkStatus.Failed)]);
+        _store.Hold(RunId, Delivery(ToLee, "lee@example.com"));
+
+        var answer = await _sending.SendPendingAsync(RunId, CancellationToken.None);
+
+        var closure = Assert.Single(_runs.Closures);
+        Assert.Equal(new DigestSendResponse(SentCount: 1, FailedCount: 0), answer);
+        Assert.Equal(RunId, closure.RunId);
+        Assert.Equal(RunStatus.Incomplete, closure.Status);
+        Assert.Equal(Now, closure.FinishedUtc);
+    }
+
+
+
+    [Theory]
+    [InlineData(RunStatus.Complete)]
+    [InlineData(RunStatus.Incomplete)]
+    [InlineData(RunStatus.Failed)]
+    public async Task SendPendingAsync_when_the_run_is_already_finished_leaves_it_as_it_is(RunStatus status)
+    {
+        _runs.LastRun = new RunState(RunId, status, LatestLeaseExpiresUtc: null);
+        _store.Hold(RunId, Delivery(ToLee, "lee@example.com"));
+
+        await _sending.SendPendingAsync(RunId, CancellationToken.None);
+
+        Assert.Empty(_runs.Closures);
+        Assert.Single(_client.Sent);
+    }
+
+
+
+    [Fact]
+    public async Task SendPendingAsync_when_the_run_is_not_known_sends_what_waits_and_finishes_nothing()
+    {
+        _store.Hold(RunId, Delivery(ToLee, "lee@example.com"));
+
+        var answer = await _sending.SendPendingAsync(RunId, CancellationToken.None);
+
+        Assert.Equal(1, answer.SentCount);
+        Assert.Empty(_runs.Closures);
+    }
+
+
+
+    [Fact]
     public void Constructor_when_a_part_is_missing_throws()
     {
         var clock = TestClock.At(Now);
 
-        Assert.Throws<ArgumentNullException>("store", () => new DigestSending(null!, _client, clock));
-        Assert.Throws<ArgumentNullException>("client", () => new DigestSending(_store, null!, clock));
-        Assert.Throws<ArgumentNullException>("clock", () => new DigestSending(_store, _client, null!));
+        Assert.Throws<ArgumentNullException>("store", () => new DigestSending(null!, _client, clock, _runs, _ending));
+        Assert.Throws<ArgumentNullException>("client", () => new DigestSending(_store, null!, clock, _runs, _ending));
+        Assert.Throws<ArgumentNullException>("clock", () => new DigestSending(_store, _client, null!, _runs, _ending));
+        Assert.Throws<ArgumentNullException>("runs", () => new DigestSending(_store, _client, clock, null!, _ending));
+        Assert.Throws<ArgumentNullException>("ending", () => new DigestSending(_store, _client, clock, _runs, null!));
     }
 
 
