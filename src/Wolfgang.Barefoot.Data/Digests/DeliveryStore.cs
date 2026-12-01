@@ -1,6 +1,9 @@
 using Microsoft.EntityFrameworkCore;
 using Wolfgang.Barefoot.Contracts.Digests;
+using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Core.Digests;
+using Wolfgang.Barefoot.Core.Entities;
+using Wolfgang.Barefoot.Data.Configurations;
 
 namespace Wolfgang.Barefoot.Data.Digests;
 
@@ -61,5 +64,89 @@ public sealed class DeliveryStore : IDeliveryStore
                 }
             )
             .ToList();
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<bool> RecordSentAsync(Guid deliveryId, DateTimeOffset sentUtc, CancellationToken cancellationToken)
+    {
+        var delivery = await FindAsync(deliveryId, cancellationToken).ConfigureAwait(false);
+
+        if (delivery is null)
+        {
+            return false;
+        }
+
+        delivery.Status = DeliveryStatus.Sent;
+        delivery.AttemptCount++;
+        delivery.SentUtc = sentUtc;
+        delivery.LastError = null;
+
+        var othersWaiting = await _context
+            .DigestDeliveries
+            .AnyAsync
+            (
+                other => other.MatrixRunId == delivery.MatrixRunId
+                    && other.Id != delivery.Id
+                    && other.Status != DeliveryStatus.Sent,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+
+        if (!othersWaiting)
+        {
+            var part = await _context
+                .MatrixRuns
+                .SingleAsync(matrixRun => matrixRun.Id == delivery.MatrixRunId, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (part.Stage < SearchRunStage.Emailed)
+            {
+                part.Stage = SearchRunStage.Emailed;
+            }
+        }
+
+        await _context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return true;
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<bool> RecordFailedAsync(Guid deliveryId, string error, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(error);
+
+        var delivery = await FindAsync(deliveryId, cancellationToken).ConfigureAwait(false);
+
+        if (delivery is null)
+        {
+            return false;
+        }
+
+        if (delivery.Status != DeliveryStatus.Sent)
+        {
+            delivery.Status = DeliveryStatus.Failed;
+        }
+
+        delivery.AttemptCount++;
+        delivery.LastError = error.Length > ColumnLengths.ErrorText
+            ? error[..ColumnLengths.ErrorText]
+            : error;
+
+        await _context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+
+        return true;
+    }
+
+
+
+    private Task<DigestDelivery?> FindAsync(Guid deliveryId, CancellationToken cancellationToken)
+    {
+        return _context
+            .DigestDeliveries
+            .SingleOrDefaultAsync(delivery => delivery.Id == deliveryId, cancellationToken);
     }
 }
