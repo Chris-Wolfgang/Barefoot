@@ -1,3 +1,3 @@
 type: feature
 
-`Business` has the run lifecycle as one service (`RunService`, the implementation of `IRunService`): start, resume, claim, report, complete, abort and finish, each handed to the part that owns it. No host composes it yet.
+Add `IRunService` to `Core`, the run lifecycle a worker drives, with its records: the run, the worker's values, a claimed lookup and a claimed flight set.
