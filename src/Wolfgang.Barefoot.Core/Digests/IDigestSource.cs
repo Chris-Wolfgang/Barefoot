@@ -68,4 +68,19 @@ public interface IDigestSource
         Guid searchId,
         CancellationToken cancellationToken
     );
+
+
+    /// <summary>
+    /// How much of what the search wanted from the run is done: its room lookups, and its flight
+    /// lookups when it has flights. All zero when the search is not part of the run.
+    /// </summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="searchId">The search.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<DigestProgress> ReadProgressAsync
+    (
+        Guid runId,
+        Guid searchId,
+        CancellationToken cancellationToken
+    );
 }
