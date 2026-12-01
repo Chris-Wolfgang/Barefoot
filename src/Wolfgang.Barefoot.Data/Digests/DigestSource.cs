@@ -132,6 +132,19 @@ public sealed class DigestSource : IDigestSource
 
 
 
+    /// <inheritdoc />
+    public Task<DigestSearch?> ReadSearchAsync
+    (
+        Guid runId,
+        Guid searchId,
+        CancellationToken cancellationToken
+    )
+    {
+        return new DigestSearchReader(_context).ReadAsync(runId, searchId, cancellationToken);
+    }
+
+
+
     /// <summary>
     /// The flight sets the search's stays want in the run, each with the stay and the airport it
     /// leaves from.

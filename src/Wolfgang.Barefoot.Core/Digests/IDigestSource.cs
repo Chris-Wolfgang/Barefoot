@@ -36,4 +36,20 @@ public interface IDigestSource
         Guid searchId,
         CancellationToken cancellationToken
     );
+
+
+
+    /// <summary>
+    /// The search as the run took it: who its digest is for, what was looked up, its digest
+    /// filters and its resorts. <see langword="null"/> when the search is not part of the run.
+    /// </summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="searchId">The search.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<DigestSearch?> ReadSearchAsync
+    (
+        Guid runId,
+        Guid searchId,
+        CancellationToken cancellationToken
+    );
 }
