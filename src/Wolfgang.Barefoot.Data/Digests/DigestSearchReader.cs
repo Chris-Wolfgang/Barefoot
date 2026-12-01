@@ -55,13 +55,15 @@ internal sealed class DigestSearchReader
             .SingleAsync(stored => stored.Id == searchId, cancellationToken)
             .ConfigureAwait(false);
         var filters = await ReadFiltersAsync(searchId, cancellationToken).ConfigureAwait(false);
+        var owner = await ReadOwnerAsync(search.OwnerId, cancellationToken).ConfigureAwait(false);
 
         return new DigestSearch
         {
             SearchId = search.Id,
             Name = search.Name,
             OwnerId = search.OwnerId,
-            OwnerAddress = await ReadOwnerAddressAsync(search.OwnerId, cancellationToken).ConfigureAwait(false),
+            OwnerAddress = owner.Address,
+            OwnerTimeZoneId = owner.TimeZoneId,
             ExtraAddresses = await ReadExtraAddressesAsync(searchId, cancellationToken).ConfigureAwait(false),
             RunStartedUtc = await ReadStartAsync(runId, cancellationToken).ConfigureAwait(false),
             FirstCheckIn = part.FirstCheckIn,
@@ -101,13 +103,13 @@ internal sealed class DigestSearchReader
 
 
 
-    private Task<string> ReadOwnerAddressAsync(Guid ownerId, CancellationToken cancellationToken)
+    private Task<Owner> ReadOwnerAsync(Guid ownerId, CancellationToken cancellationToken)
     {
         return _context
             .AppUsers
             .AsNoTracking()
             .Where(user => user.Oid == ownerId)
-            .Select(user => user.Email)
+            .Select(user => new Owner { Address = user.Email, TimeZoneId = user.TimeZoneId })
             .SingleAsync(cancellationToken);
     }
 
@@ -233,5 +235,17 @@ internal sealed class DigestSearchReader
                 )
             )
             .ToList();
+    }
+
+
+
+    /// <summary>
+    /// What a digest needs of the owner of a search.
+    /// </summary>
+    private sealed class Owner
+    {
+        public required string Address { get; init; }
+
+        public string? TimeZoneId { get; init; }
     }
 }
