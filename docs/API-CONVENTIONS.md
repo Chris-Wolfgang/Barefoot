@@ -43,6 +43,7 @@ Codes the ADRs name:
 | `run.result_invalid` | 422 | a `result` that says none or several of: findings, an error, "not available" |
 | `run.result_conflict` | 422 | a `result` repeated for an attempt with a different body |
 | `run.attempt_superseded` | 409 | a `result` for an expired or superseded attempt |
+| `page.malformed` | 400 | a list was asked for a page with an invalid cursor, an unknown sort or a size below one |
 | `database.waking` | 503 | readiness, below |
 | `database.quota_exhausted` | 503 | readiness, below |
 | `database.missing_migration` | 503 | readiness, below |
