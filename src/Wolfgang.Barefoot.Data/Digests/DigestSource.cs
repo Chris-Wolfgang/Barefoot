@@ -190,6 +190,71 @@ public sealed class DigestSource : IDigestSource
 
 
 
+    /// <inheritdoc />
+    public async Task<DigestProgress> ReadProgressAsync
+    (
+        Guid runId,
+        Guid searchId,
+        CancellationToken cancellationToken
+    )
+    {
+        var items = _context
+            .MatrixRuns
+            .AsNoTracking()
+            .Where(part => part.RunId == runId && part.SearchMatrixId == searchId)
+            .Join
+            (
+                _context.SearchItems,
+                part => part.Id,
+                item => item.MatrixRunId,
+                (_, item) => item
+            );
+
+        var rooms = await _context
+            .SearchRequests
+            .AsNoTracking()
+            .Where(request => items.Select(item => item.SearchRequestId).Contains(request.Id))
+            .Select(request => request.Status)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var flightSetIds = items.Join
+        (
+            _context.SearchItemFlightSets,
+            item => item.Id,
+            link => link.SearchItemId,
+            (_, link) => link.FlightSetId
+        );
+
+        var flights = await _context
+            .FlightSets
+            .AsNoTracking()
+            .Where(flightSet => flightSetIds.Contains(flightSet.Id))
+            .Select(flightSet => flightSet.Status)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return new DigestProgress
+        (
+            rooms.Count(IsDone),
+            rooms.Count,
+            flights.Count(IsDone),
+            flights.Count
+        );
+    }
+
+
+
+    /// <summary>
+    /// A lookup is done when the site answered: with results, or that it has none to offer.
+    /// </summary>
+    private static bool IsDone(WorkStatus status)
+    {
+        return status is WorkStatus.Succeeded or WorkStatus.NotAvailable;
+    }
+
+
+
     /// <summary>
     /// The flight sets the search's stays want in the run, each with the stay and the airport it
     /// leaves from.
