@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Business.Issues;
+using Wolfgang.Barefoot.Contracts.Issues;
 using Wolfgang.Barefoot.Core.Issues;
 using Wolfgang.Barefoot.Core.Runs;
 
@@ -7,7 +8,8 @@ namespace Wolfgang.Barefoot.Business.Runs;
 /// <summary>
 /// What a run does about the searches it could not run in full (DESIGN §4): a search whose
 /// one-time window has passed is taken out of the runs and its owner is told; the owner of a
-/// search with a resort the booking site does not list is told that the resort is skipped.
+/// search with a resort the booking site does not list is told that the resort is skipped, until
+/// a later run finds the resort listed again.
 /// </summary>
 public sealed class RunNotices
 {
@@ -52,6 +54,8 @@ public sealed class RunNotices
         ArgumentNullException.ThrowIfNull(searches);
         ArgumentNullException.ThrowIfNull(plan);
 
+        await ResolveOnlineAsync(searches, now, cancellationToken).ConfigureAwait(false);
+
         var passed = plan
             .Skipped
             .Where(search => search.Kind == SkipKind.WindowPassed)
@@ -87,6 +91,33 @@ public sealed class RunNotices
         {
             await _store
                 .DeactivateAsync(passed, cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+
+
+    /// <summary>
+    /// A resort the booking site lists again puts right the issue that said it was skipped, for
+    /// everyone who has one.
+    /// </summary>
+    private async Task ResolveOnlineAsync
+    (
+        IReadOnlyList<ActiveSearch> searches,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        var online = searches
+            .SelectMany(search => search.Resorts)
+            .Where(resort => resort.IsOnline)
+            .Select(resort => resort.ResortId)
+            .Distinct();
+
+        foreach (var resortId in online)
+        {
+            await _issues
+                .ResolveAsync(IssueKind.ResortOffline, resortId, now, cancellationToken)
                 .ConfigureAwait(false);
         }
     }
