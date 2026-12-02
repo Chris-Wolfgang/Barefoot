@@ -69,6 +69,35 @@ public sealed class RunNoticesTests
 
 
     [Fact]
+    public async Task TellOwnersAsync_when_a_resort_is_listed_again_puts_its_issue_right_and_leaves_the_others()
+    {
+        await TellAsync(Search(Mine, bayOnline: false) with { Resorts = [new ActiveSearchResort(Bay, Gateway, IsOnline: false), new ActiveSearchResort(Cove, Gateway, IsOnline: false)] });
+
+        await TellAsync(Search(Mine, bayOnline: true) with { Resorts = [new ActiveSearchResort(Bay, Gateway, IsOnline: true), new ActiveSearchResort(Cove, Gateway, IsOnline: false)] });
+
+        var open = Assert.Single(_issues.Open);
+        Assert.Equal(IssueKind.ResortOffline, open.Kind);
+        Assert.Equal(Cove, open.TargetId);
+        Assert.Equal(2, _issues.Raised.Count);
+    }
+
+
+
+    [Fact]
+    public async Task TellOwnersAsync_when_a_resort_goes_offline_again_after_being_listed_raises_its_issue_anew()
+    {
+        await TellAsync(Search(Mine, bayOnline: false));
+        await TellAsync(Search(Mine, bayOnline: true));
+
+        await TellAsync(Search(Mine, bayOnline: false));
+
+        Assert.Equal(Bay, Assert.Single(_issues.Open).TargetId);
+        Assert.Equal(2, _issues.Raised.Count);
+    }
+
+
+
+    [Fact]
     public async Task TellOwnersAsync_when_a_one_time_window_has_passed_tells_the_owner_and_deactivates_the_search()
     {
         await TellAsync(Search(Mine, bayOnline: true), PassedSearch());
