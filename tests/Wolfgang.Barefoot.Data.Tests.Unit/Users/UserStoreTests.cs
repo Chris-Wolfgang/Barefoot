@@ -301,4 +301,71 @@ public sealed class UserStoreTests
         Assert.Null(await store.AcceptTermsAsync(Id(99), 4, Now, CancellationToken.None));
         Assert.Null(await store.FindAsync(Id(99), CancellationToken.None));
     }
+
+
+
+    [Fact]
+    public async Task UpdateProfileAsync_when_the_row_is_at_the_version_given_replaces_the_preferences()
+    {
+        await using var database = await SeededAsync();
+
+        StoredUser? updated;
+        await using (var context = database.NewContext())
+        {
+            updated = await new UserStore(context).UpdateProfileAsync(Pat, 1, new UserProfile("Europe/London", 3, 2, 1), CancellationToken.None);
+        }
+
+        await using var check = database.NewContext();
+        var pat = await new UserStore(check).FindAsync(Pat, CancellationToken.None);
+
+        Assert.NotNull(updated);
+        Assert.Equal("Europe/London", updated.TimeZoneId);
+        Assert.Equal(3, updated.DefaultAdultCount);
+        Assert.Equal(2, updated.DefaultChildCount);
+        Assert.Equal(1, updated.DefaultInfantCount);
+        Assert.Equal(2, updated.Version);
+        Assert.Equal(updated, pat);
+    }
+
+
+
+    [Fact]
+    public async Task UpdateProfileAsync_when_no_zone_is_chosen_clears_the_one_stored()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+
+        var pat = await new UserStore(context).UpdateProfileAsync(Pat, 1, new UserProfile(TimeZoneId: null, 2, 0, 0), CancellationToken.None);
+
+        Assert.NotNull(pat);
+        Assert.Null(pat.TimeZoneId);
+        Assert.Equal("Pat Example", pat.DisplayName);
+        Assert.Equal(3, pat.DisclaimerVersionAccepted);
+    }
+
+
+
+    [Fact]
+    public async Task UpdateProfileAsync_when_the_row_has_changed_since_or_is_not_known_stores_nothing()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+        var store = new UserStore(context);
+
+        Assert.Null(await store.UpdateProfileAsync(Pat, 7, new UserProfile("Europe/London", 3, 2, 1), CancellationToken.None));
+        Assert.Null(await store.UpdateProfileAsync(Id(99), 1, new UserProfile("Europe/London", 3, 2, 1), CancellationToken.None));
+        Assert.Equal("America/New_York", (await store.FindAsync(Pat, CancellationToken.None))!.TimeZoneId);
+    }
+
+
+
+    [Fact]
+    public async Task UpdateProfileAsync_when_the_preferences_are_missing_throws()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+        var store = new UserStore(context);
+
+        await Assert.ThrowsAsync<ArgumentNullException>("profile", () => store.UpdateProfileAsync(Pat, 1, null!, CancellationToken.None));
+    }
 }
