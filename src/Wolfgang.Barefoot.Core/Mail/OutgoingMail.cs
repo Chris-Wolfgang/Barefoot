@@ -1,0 +1,17 @@
+namespace Wolfgang.Barefoot.Core.Mail;
+
+/// <summary>
+/// One message to one address (DESIGN §9: one message per recipient, never CC or BCC across
+/// users). Who it is from is the mail client's own setting.
+/// </summary>
+/// <param name="ToAddress">The address the message goes to.</param>
+/// <param name="Subject">The subject line.</param>
+/// <param name="HtmlBody">The HTML part.</param>
+/// <param name="TextBody">The plain-text part, which is always present.</param>
+public sealed record OutgoingMail
+(
+    string ToAddress,
+    string Subject,
+    string HtmlBody,
+    string TextBody
+);
