@@ -10,11 +10,6 @@ namespace Wolfgang.Barefoot.Business.Users;
 /// </summary>
 public static class ProfileEntry
 {
-    /// <summary>The most characters of a time zone's id: the length of the column.</summary>
-    public const int MaxTimeZoneIdLength = 64;
-
-
-
     /// <summary>
     /// The preferences as they are stored: the time zone trimmed, and no time zone when none or
     /// only spaces were given.
@@ -59,14 +54,13 @@ public static class ProfileEntry
 
 
     /// <summary>
-    /// Whether the text is the IANA id of a time zone this machine knows and short enough to
-    /// store. A Windows id such as "Eastern Standard Time" is not one, even where the machine
-    /// would resolve it.
+    /// Whether the text is the IANA id of a time zone this machine knows. A Windows id such as
+    /// "Eastern Standard Time" is not one, even where the machine would resolve it. Every IANA id
+    /// is far shorter than the 64 characters that are stored.
     /// </summary>
     private static bool IsKnownZone(string id)
     {
-        return id.Length <= MaxTimeZoneIdLength
-            && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone)
+        return TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone)
             && zone.HasIanaId;
     }
 }
