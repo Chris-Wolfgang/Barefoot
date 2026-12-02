@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Searches;
@@ -7,7 +8,8 @@ using Wolfgang.Barefoot.Data.Digests;
 namespace Wolfgang.Barefoot.Data.Tests.Unit.Digests;
 
 /// <summary>
-/// The delivery store reads the digests of a run that wait to be sent (ADR 0006 §1). On SQLite.
+/// The delivery store reads the digests of a run that wait to be sent and records how sending each
+/// went (ADR 0006 §1). On SQLite.
 /// </summary>
 public sealed class DeliveryStoreTests
 {
@@ -91,6 +93,150 @@ public sealed class DeliveryStoreTests
 
 
     [Fact]
+    public async Task RecordSentAsync_when_the_digest_waits_marks_it_sent_with_one_more_attempt()
+    {
+        await using var database = await SeededAsync();
+        var sentUtc = Now.AddMinutes(5);
+
+        await using (var context = database.NewContext())
+        {
+            Assert.True(await new DeliveryStore(context).RecordSentAsync(Id(64), sentUtc, CancellationToken.None));
+        }
+
+        await using var check = database.NewContext();
+        var delivery = await check.DigestDeliveries.SingleAsync(row => row.Id == Id(64));
+        Assert.Equal(DeliveryStatus.Sent, delivery.Status);
+        Assert.Equal(2, delivery.AttemptCount);
+        Assert.Equal(sentUtc, delivery.SentUtc);
+        Assert.Null(delivery.LastError);
+    }
+
+
+
+    [Fact]
+    public async Task RecordSentAsync_when_other_digests_of_the_search_are_not_sent_leaves_the_stage()
+    {
+        await using var database = await SeededAsync();
+
+        await using (var context = database.NewContext())
+        {
+            await new DeliveryStore(context).RecordSentAsync(Id(60), Now, CancellationToken.None);
+        }
+
+        await using var check = database.NewContext();
+        Assert.Equal(SearchRunStage.Aggregated, (await check.MatrixRuns.SingleAsync(part => part.Id == MyPart)).Stage);
+    }
+
+
+
+    [Fact]
+    public async Task RecordSentAsync_when_it_is_the_last_digest_of_the_search_moves_the_search_to_emailed()
+    {
+        await using var database = await SeededAsync();
+
+        await using (var context = database.NewContext())
+        {
+            var store = new DeliveryStore(context);
+            await store.RecordSentAsync(Id(62), Now, CancellationToken.None);
+            await store.RecordSentAsync(Id(62), Now.AddHours(1), CancellationToken.None);
+            await store.RecordSentAsync(Id(65), Now, CancellationToken.None);
+        }
+
+        await using var check = database.NewContext();
+        Assert.Equal(SearchRunStage.Emailed, (await check.MatrixRuns.SingleAsync(part => part.Id == TheirPart)).Stage);
+        Assert.Equal(SearchRunStage.Emailed, (await check.MatrixRuns.SingleAsync(part => part.Id == OtherRunPart)).Stage);
+        Assert.Equal(SearchRunStage.Aggregated, (await check.MatrixRuns.SingleAsync(part => part.Id == MyPart)).Stage);
+    }
+
+
+
+    [Fact]
+    public async Task RecordFailedAsync_when_the_digest_waits_marks_it_failed_with_the_error()
+    {
+        await using var database = await SeededAsync();
+
+        await using (var context = database.NewContext())
+        {
+            Assert.True(await new DeliveryStore(context).RecordFailedAsync(Id(60), "The mailbox is full.", CancellationToken.None));
+        }
+
+        await using var check = database.NewContext();
+        var delivery = await check.DigestDeliveries.SingleAsync(row => row.Id == Id(60));
+        Assert.Equal(DeliveryStatus.Failed, delivery.Status);
+        Assert.Equal(1, delivery.AttemptCount);
+        Assert.Equal("The mailbox is full.", delivery.LastError);
+        Assert.Null(delivery.SentUtc);
+    }
+
+
+
+    [Fact]
+    public async Task RecordFailedAsync_when_the_digest_was_sent_before_keeps_it_sent_and_records_the_error()
+    {
+        await using var database = await SeededAsync();
+
+        await using (var context = database.NewContext())
+        {
+            await new DeliveryStore(context).RecordFailedAsync(Id(63), "The server refused the message.", CancellationToken.None);
+        }
+
+        await using var check = database.NewContext();
+        var delivery = await check.DigestDeliveries.SingleAsync(row => row.Id == Id(63));
+        Assert.Equal(DeliveryStatus.Sent, delivery.Status);
+        Assert.Equal(2, delivery.AttemptCount);
+        Assert.Equal("The server refused the message.", delivery.LastError);
+    }
+
+
+
+    [Theory]
+    [InlineData(2000, 2000)]
+    [InlineData(2001, 2000)]
+    public async Task RecordFailedAsync_when_the_error_is_at_or_over_the_stored_length_keeps_what_fits(int length, int kept)
+    {
+        await using var database = await SeededAsync();
+
+        await using (var context = database.NewContext())
+        {
+            await new DeliveryStore(context).RecordFailedAsync(Id(60), new string('x', length), CancellationToken.None);
+        }
+
+        await using var check = database.NewContext();
+        Assert.Equal(kept, (await check.DigestDeliveries.SingleAsync(row => row.Id == Id(60))).LastError!.Length);
+    }
+
+
+
+    [Fact]
+    public async Task RecordSentAsync_when_there_is_no_such_delivery_says_so_and_changes_nothing()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+        var store = new DeliveryStore(context);
+
+        Assert.False(await store.RecordSentAsync(Id(99), Now, CancellationToken.None));
+        Assert.False(await store.RecordFailedAsync(Id(99), "No such delivery.", CancellationToken.None));
+        Assert.Equal(3, (await store.ReadPendingAsync(RunId, CancellationToken.None)).Count);
+    }
+
+
+
+    [Fact]
+    public async Task RecordFailedAsync_when_the_error_is_blank_throws()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+
+        await Assert.ThrowsAsync<ArgumentException>
+        (
+            "error",
+            () => new DeliveryStore(context).RecordFailedAsync(Id(60), " ", CancellationToken.None)
+        );
+    }
+
+
+
+    [Fact]
     public void Constructor_when_the_database_is_missing_throws()
     {
         Assert.Throws<ArgumentNullException>("context", () => new DeliveryStore(null!));
@@ -145,6 +291,9 @@ public sealed class DeliveryStoreTests
             HtmlBody = $"<p>{address}</p>",
             TextBody = $"To {address}",
             Status = status,
+            AttemptCount = status == DeliveryStatus.Pending ? 0 : 1,
+            LastError = status == DeliveryStatus.Failed ? "The connection timed out." : null,
+            SentUtc = status == DeliveryStatus.Sent ? createdUtc : null,
             CreatedUtc = createdUtc,
         };
     }
