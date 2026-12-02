@@ -51,8 +51,6 @@ public sealed class UserAccounts
     /// <param name="cancellationToken">Stops the call.</param>
     public async Task<UserResponse> SignInAsync(SignIn signIn, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(signIn);
-
         var user = await _store
             .RecordSignInAsync(signIn, _clock.GetUtcNow(), cancellationToken)
             .ConfigureAwait(false);
