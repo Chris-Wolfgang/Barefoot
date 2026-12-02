@@ -89,6 +89,38 @@ public sealed class UserStore : IUserStore
 
 
 
+    /// <inheritdoc />
+    public async Task<StoredUser?> AcceptTermsAsync
+    (
+        Guid oid,
+        int version,
+        DateTimeOffset acceptedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        // Serves: one person by their key, to change.
+        var user = await _context
+            .AppUsers
+            .SingleOrDefaultAsync(stored => stored.Oid == oid, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (user is null)
+        {
+            return null;
+        }
+
+        user.DisclaimerVersionAccepted = version;
+        user.DisclaimerAcceptedUtc = acceptedUtc;
+
+        await _context
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return StoredOf(user, await CountActiveSearchesAsync(oid, cancellationToken).ConfigureAwait(false));
+    }
+
+
+
     private Task<int> CountActiveSearchesAsync(Guid oid, CancellationToken cancellationToken)
     {
         // Serves: how many of one person's searches are Active. Uses the unique index on

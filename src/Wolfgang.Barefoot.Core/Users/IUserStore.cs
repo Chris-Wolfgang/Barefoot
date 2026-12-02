@@ -28,4 +28,25 @@ public interface IUserStore
         DateTimeOffset seenUtc,
         CancellationToken cancellationToken
     );
+
+
+
+    /// <summary>
+    /// Records that a person accepted a version of the terms of use (ADR 0008 §6).
+    /// </summary>
+    /// <param name="oid">The person's object id in the directory.</param>
+    /// <param name="version">The version of the terms they accepted.</param>
+    /// <param name="acceptedUtc">When they accepted it.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>
+    /// The person as stored afterwards, or <see langword="null"/> when nobody with that id has
+    /// signed in: nothing is stored then.
+    /// </returns>
+    Task<StoredUser?> AcceptTermsAsync
+    (
+        Guid oid,
+        int version,
+        DateTimeOffset acceptedUtc,
+        CancellationToken cancellationToken
+    );
 }
