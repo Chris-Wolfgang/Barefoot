@@ -63,17 +63,7 @@ public sealed class UserStore : IUserStore
             .SingleOrDefaultAsync(stored => stored.Oid == signIn.Oid, cancellationToken)
             .ConfigureAwait(false);
 
-        if (user is null)
-        {
-            user = new AppUser
-            {
-                Oid = signIn.Oid,
-                DisplayName = signIn.DisplayName,
-                Email = signIn.Email,
-                DefaultAdultCount = SignIn.FirstDefaultAdultCount,
-            };
-            _context.AppUsers.Add(user);
-        }
+        user ??= Add(signIn);
 
         user.DisplayName = signIn.DisplayName;
         user.Email = signIn.Email;
@@ -187,6 +177,25 @@ public sealed class UserStore : IUserStore
             .ConfigureAwait(false);
 
         return StoredOf(user, await CountActiveSearchesAsync(oid, cancellationToken).ConfigureAwait(false));
+    }
+
+
+
+    /// <summary>
+    /// Puts a new person into the context; nothing is written until the context is saved.
+    /// </summary>
+    private AppUser Add(SignIn signIn)
+    {
+        var added = new AppUser
+        {
+            Oid = signIn.Oid,
+            DisplayName = signIn.DisplayName,
+            Email = signIn.Email,
+            DefaultAdultCount = SignIn.FirstDefaultAdultCount,
+        };
+        _context.AppUsers.Add(added);
+
+        return added;
     }
 
 
