@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Business.Runs;
+using Wolfgang.Barefoot.Contracts.Issues;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Runs;
@@ -40,13 +41,20 @@ public sealed class RunStarterTests
 
     private readonly InMemorySettings _settings = new();
 
+    private readonly InMemoryRunNoticeStore _names = new();
+
+    private readonly InMemoryIssueStore _issues = new();
+
+    private readonly RunNotices _notices;
+
     private readonly RunStarter _starter;
 
 
 
     public RunStarterTests()
     {
-        _starter = new RunStarter(_store, _settings, TestClock.At(Now));
+        _notices = new RunNotices(_names, _issues);
+        _starter = new RunStarter(_store, _settings, TestClock.At(Now), _notices);
     }
 
 
@@ -56,9 +64,10 @@ public sealed class RunStarterTests
     {
         var clock = TestClock.Create();
 
-        Assert.Throws<ArgumentNullException>("store", () => new RunStarter(null!, _settings, clock));
-        Assert.Throws<ArgumentNullException>("settings", () => new RunStarter(_store, null!, clock));
-        Assert.Throws<ArgumentNullException>("clock", () => new RunStarter(_store, _settings, null!));
+        Assert.Throws<ArgumentNullException>("store", () => new RunStarter(null!, _settings, clock, _notices));
+        Assert.Throws<ArgumentNullException>("settings", () => new RunStarter(_store, null!, clock, _notices));
+        Assert.Throws<ArgumentNullException>("clock", () => new RunStarter(_store, _settings, null!, _notices));
+        Assert.Throws<ArgumentNullException>("notices", () => new RunStarter(_store, _settings, clock, null!));
     }
 
 
@@ -151,7 +160,7 @@ public sealed class RunStarterTests
     public async Task StartAsync_when_the_clock_is_in_another_offset_takes_the_day_in_utc()
     {
         var east = new DateTimeOffset(2027, 3, 2, 4, 30, 0, TimeSpan.FromHours(5));
-        var starter = new RunStarter(_store, _settings, TestClock.At(east));
+        var starter = new RunStarter(_store, _settings, TestClock.At(east), _notices);
         _store.Hold(Search(Mine) with { Window = new OneTimeWindow(Today, Today.AddDays(4)) });
 
         await starter.StartAsync(Scheduled, CancellationToken.None);
@@ -322,6 +331,51 @@ public sealed class RunStarterTests
         await Assert.ThrowsAsync<ArgumentException>("request", () => _starter.StartAsync(new StartRunRequest(trigger), CancellationToken.None));
 
         Assert.Empty(_store.Created);
+    }
+
+
+
+    [Fact]
+    public async Task StartAsync_when_a_search_cannot_run_in_full_tells_its_owner_and_deactivates_a_passed_one()
+    {
+        var owner = Id(900);
+        _names.Hold(Passed, new SearchOwner(owner, "Last autumn"));
+        _names.Hold(Offline, new SearchOwner(owner, "Bay week"));
+        _names.HoldResort(Bay, "Example Bay Resort");
+        _store.Hold(Search(Mine));
+        _store.Hold(Search(Passed) with { Window = new OneTimeWindow(Today.AddDays(-9), Today.AddDays(3)) });
+        _store.Hold(Search(Offline) with { Resorts = [new ActiveSearchResort(Bay, Gateway, IsOnline: false)] });
+
+        await _starter.StartAsync(Scheduled, CancellationToken.None);
+
+        Assert.Equal([IssueKind.WindowPassed, IssueKind.ResortOffline], _issues.Raised.Select(issue => issue.Kind));
+        Assert.Equal([Passed, Bay], _issues.Raised.Select(issue => issue.TargetId));
+        Assert.All
+        (
+            _issues.Raised,
+            issue =>
+            {
+                Assert.Equal(owner, issue.UserId);
+                Assert.Equal(Now, issue.RaisedUtc);
+            }
+        );
+        Assert.Equal([Passed], _names.Deactivated);
+        Assert.Equal(3, Assert.Single(_store.Created).Searches.Count);
+    }
+
+
+
+    [Fact]
+    public async Task StartAsync_when_the_run_is_refused_tells_nobody_and_deactivates_nothing()
+    {
+        _names.Hold(Passed, new SearchOwner(Id(900), "Last autumn"));
+        _store.Hold(Search(Passed) with { Window = new OneTimeWindow(Today.AddDays(-9), Today.AddDays(3)) });
+        _store.LastRun = new RunState(Earlier, RunStatus.InProgress, Now.AddMinutes(1));
+
+        await Assert.ThrowsAsync<ErrorCodeException>(() => _starter.StartAsync(Scheduled, CancellationToken.None));
+
+        Assert.Empty(_issues.Raised);
+        Assert.Empty(_names.Deactivated);
     }
 
 
