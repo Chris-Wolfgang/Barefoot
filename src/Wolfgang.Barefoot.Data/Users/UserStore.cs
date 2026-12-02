@@ -160,6 +160,37 @@ public sealed class UserStore : IUserStore
 
 
 
+    /// <inheritdoc />
+    public async Task<StoredUser?> EndSessionsAsync
+    (
+        Guid oid,
+        long version,
+        DateTimeOffset validAfterUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        // Serves: one person by their key, to change, when their row is at the version given.
+        var user = await _context
+            .AppUsers
+            .SingleOrDefaultAsync(stored => stored.Oid == oid && stored.Version == version, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (user is null)
+        {
+            return null;
+        }
+
+        user.SessionsValidAfterUtc = validAfterUtc;
+
+        await _context
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return StoredOf(user, await CountActiveSearchesAsync(oid, cancellationToken).ConfigureAwait(false));
+    }
+
+
+
     private Task<int> CountActiveSearchesAsync(Guid oid, CancellationToken cancellationToken)
     {
         // Serves: how many of one person's searches are Active. Uses the unique index on
