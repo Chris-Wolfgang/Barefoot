@@ -43,6 +43,9 @@ internal static class ApiHost
         // its fallback has nothing in it.
         app.UseExceptionHandler(_ => { });
 
+        // An answer that would leave with a status and no body gets the problem detail of that status.
+        app.UseStatusCodePages(BareStatusProblems.WriteAsync);
+
         app
             .MapGroup(RoutePrefix)
             .MapVersion();

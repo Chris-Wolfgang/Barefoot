@@ -29,7 +29,7 @@ public sealed class ProblemExceptionHandlerTests
         var problem = await response.Content.ReadFromJsonAsync(ContractsJson.Default.ProblemResponse);
 
         Assert.Equal(HttpStatusCode.PreconditionFailed, response.StatusCode);
-        Assert.Equal(ProblemExceptionHandler.ContentType, response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(ProblemWriter.ContentType, response.Content.Headers.ContentType?.MediaType);
         Assert.NotNull(problem);
         Assert.NotEmpty(problem.TraceId);
         Assert.Equal
@@ -53,12 +53,33 @@ public sealed class ProblemExceptionHandlerTests
         var problem = await response.Content.ReadFromJsonAsync(ContractsJson.Default.ProblemResponse);
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
-        Assert.Equal(ProblemExceptionHandler.ContentType, response.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(ProblemWriter.ContentType, response.Content.Headers.ContentType?.MediaType);
         Assert.DoesNotContain("db1", body, StringComparison.Ordinal);
         Assert.NotNull(problem);
         Assert.Equal
         (
             Problems.Unhandled(problem.TraceId),
+            problem
+        );
+    }
+
+
+
+    [Fact]
+    public async Task TryHandleAsync_when_the_host_could_not_read_the_request_answers_400_malformed()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        await using var failing = FailingWith(factory, new BadHttpRequestException("Failed to read parameter \"long id\" from route value \"abc\"."));
+        using var client = failing.CreateClient();
+
+        using var response = await client.GetAsync(new Uri(Route, UriKind.Relative));
+        var problem = await response.Content.ReadFromJsonAsync(ContractsJson.Default.ProblemResponse);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.NotNull(problem);
+        Assert.Equal
+        (
+            Problems.Of(GeneralErrors.Malformed, problem.TraceId),
             problem
         );
     }

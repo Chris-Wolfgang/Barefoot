@@ -7,15 +7,11 @@ namespace Wolfgang.Barefoot.Api;
 
 /// <summary>
 /// Answers every exception a call ends in with a problem detail (ADR 0012 §1): the error code a
-/// service refused with, or <c>500 internal.error</c> for a failure nobody foresaw.
+/// service refused with, <c>400 request.malformed</c> for a request the host could not read, or
+/// <c>500 internal.error</c> for a failure nobody foresaw.
 /// </summary>
 internal sealed class ProblemExceptionHandler : IExceptionHandler
 {
-    /// <summary>The media type of a problem detail.</summary>
-    internal const string ContentType = "application/problem+json";
-
-
-
     /// <summary>
     /// Writes the problem detail of <paramref name="exception"/> as the response.
     /// </summary>
@@ -32,25 +28,34 @@ internal sealed class ProblemExceptionHandler : IExceptionHandler
     {
         var traceId = TraceIdOf(httpContext);
 
-        // Only a refusal says what happened. Anything else tells the caller the trace id and no more.
-        var problem = exception is ErrorCodeException refusal
-            ? Problems.Of(refusal, traceId)
-            : Problems.Unhandled(traceId);
-
-        httpContext.Response.StatusCode = problem.Status;
-
-        await httpContext
-            .Response
-            .WriteAsJsonAsync
+        await ProblemWriter
+            .WriteAsync
             (
-                problem,
-                ContractsJson.Default.ProblemResponse,
-                ContentType,
+                httpContext,
+                ProblemOf(exception, traceId),
                 cancellationToken
             )
             .ConfigureAwait(false);
 
         return true;
+    }
+
+
+
+    /// <summary>
+    /// The problem detail of an exception. A refusal says what happened, and so does a request the host
+    /// could not read; anything else tells the caller the trace id and no more.
+    /// </summary>
+    /// <param name="exception">What the call failed with.</param>
+    /// <param name="traceId">The id every log entry of the call carries.</param>
+    internal static ProblemResponse ProblemOf(Exception exception, string traceId)
+    {
+        return exception switch
+        {
+            ErrorCodeException refusal => Problems.Of(refusal, traceId),
+            BadHttpRequestException => Problems.Of(GeneralErrors.Malformed, traceId),
+            _ => Problems.Unhandled(traceId),
+        };
     }
 
 
