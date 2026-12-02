@@ -109,12 +109,15 @@ public sealed class UserStore : IUserStore
             return null;
         }
 
-        user.DisclaimerVersionAccepted = version;
-        user.DisclaimerAcceptedUtc = acceptedUtc;
+        if (user.DisclaimerVersionAccepted != version)
+        {
+            user.DisclaimerVersionAccepted = version;
+            user.DisclaimerAcceptedUtc = acceptedUtc;
 
-        await _context
-            .SaveChangesAsync(cancellationToken)
-            .ConfigureAwait(false);
+            await _context
+                .SaveChangesAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         return StoredOf(user, await CountActiveSearchesAsync(oid, cancellationToken).ConfigureAwait(false));
     }

@@ -39,6 +39,7 @@ Codes the ADRs name:
 | `recipient.address_taken` | 409 | the owner already has a recipient with that address (ADR 0006 §2) |
 | `recipient.limit_reached` | 422 | the owner's address book is at `digest.max_recipients_per_owner` (ADR 0006 §2) |
 | `user.not_found` | 404 | nobody with that id has signed in |
+| `user.terms_version_not_current` | 422 | the terms a person accepted are not the version in force (ADR 0008 §6) |
 | `run.in_progress` | 409 | a new run was asked for while a worker holds a lease on the run before it (ADR 0019 §6) |
 | `run.not_found` | 404 | there is no run with that id |
 | `run.not_in_progress` | 409 | work was asked of a run that is finished |

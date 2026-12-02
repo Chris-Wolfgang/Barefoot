@@ -159,4 +159,68 @@ public sealed class UserAccountsTests
         Assert.Throws<ArgumentNullException>("clock", () => new UserAccounts(_store, _settings, null!));
         await Assert.ThrowsAsync<ArgumentNullException>("signIn", () => _accounts.SignInAsync(null!, CancellationToken.None));
     }
+
+
+
+    [Fact]
+    public async Task AcceptDisclaimerAsync_when_the_version_is_the_one_in_force_records_it_at_the_instant_of_the_clock()
+    {
+        await _accounts.SignInAsync(PatSignsIn, CancellationToken.None);
+        _clock.Advance(TimeSpan.FromMinutes(2));
+
+        var pat = await _accounts.AcceptDisclaimerAsync(Pat, new AcceptDisclaimerRequest(Terms.CurrentVersion), CancellationToken.None);
+
+        Assert.Equal(Terms.CurrentVersion, pat.DisclaimerVersionAccepted);
+        Assert.Equal(TestClock.DefaultStart.AddMinutes(2), pat.DisclaimerAcceptedUtc);
+        Assert.True(pat.CanOwnSearch);
+        Assert.Equal(2, pat.Version);
+        Assert.Equal(pat, await _accounts.GetAsync(Pat, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task AcceptDisclaimerAsync_when_the_version_is_already_accepted_changes_nothing()
+    {
+        await _accounts.SignInAsync(PatSignsIn, CancellationToken.None);
+        var first = await _accounts.AcceptDisclaimerAsync(Pat, new AcceptDisclaimerRequest(Terms.CurrentVersion), CancellationToken.None);
+        _clock.Advance(TimeSpan.FromDays(1));
+
+        var again = await _accounts.AcceptDisclaimerAsync(Pat, new AcceptDisclaimerRequest(Terms.CurrentVersion), CancellationToken.None);
+
+        Assert.Equal(first, again);
+    }
+
+
+
+    [Theory]
+    [InlineData(Terms.CurrentVersion - 1)]
+    [InlineData(Terms.CurrentVersion + 1)]
+    public async Task AcceptDisclaimerAsync_when_the_version_is_not_the_one_in_force_is_refused_and_records_nothing(int version)
+    {
+        await _accounts.SignInAsync(PatSignsIn, CancellationToken.None);
+
+        var thrown = await Assert.ThrowsAsync<ErrorCodeException>(() => _accounts.AcceptDisclaimerAsync(Pat, new AcceptDisclaimerRequest(version), CancellationToken.None));
+
+        Assert.Same(UserErrors.TermsVersionNotCurrent, thrown.Code);
+        Assert.Null((await _accounts.GetAsync(Pat, CancellationToken.None)).DisclaimerVersionAccepted);
+    }
+
+
+
+    [Fact]
+    public async Task AcceptDisclaimerAsync_when_nobody_with_that_id_has_signed_in_is_not_found()
+    {
+        var thrown = await Assert.ThrowsAsync<ErrorCodeException>(() => _accounts.AcceptDisclaimerAsync(Kim, new AcceptDisclaimerRequest(Terms.CurrentVersion), CancellationToken.None));
+
+        Assert.Same(UserErrors.NotFound, thrown.Code);
+    }
+
+
+
+    [Fact]
+    public async Task AcceptDisclaimerAsync_when_the_request_is_missing_throws()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>("request", () => _accounts.AcceptDisclaimerAsync(Pat, null!, CancellationToken.None));
+    }
 }

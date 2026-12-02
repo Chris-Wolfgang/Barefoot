@@ -148,4 +148,18 @@ public sealed class InMemoryUserStoreTests
         await Assert.ThrowsAsync<OperationCanceledException>(() => _store.AcceptTermsAsync(Pat, 1, Now, cancelled));
         await Assert.ThrowsAsync<OperationCanceledException>(() => _store.UpdateProfileAsync(Pat, 1, new UserProfile(TimeZoneId: null, 2, 0, 0), cancelled));
     }
+
+
+
+    [Fact]
+    public async Task AcceptTermsAsync_when_the_version_is_already_accepted_keeps_the_first_instant()
+    {
+        await _store.RecordSignInAsync(PatSignsIn, Now, CancellationToken.None);
+        var first = await _store.AcceptTermsAsync(Pat, 3, Now.AddMinutes(1), CancellationToken.None);
+
+        var again = await _store.AcceptTermsAsync(Pat, 3, Now.AddDays(1), CancellationToken.None);
+
+        Assert.Equal(first, again);
+        Assert.Equal(first, await _store.FindAsync(Pat, CancellationToken.None));
+    }
 }

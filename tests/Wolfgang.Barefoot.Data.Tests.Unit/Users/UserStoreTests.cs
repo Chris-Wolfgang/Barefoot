@@ -368,4 +368,20 @@ public sealed class UserStoreTests
 
         await Assert.ThrowsAsync<ArgumentNullException>("profile", () => store.UpdateProfileAsync(Pat, 1, null!, CancellationToken.None));
     }
+
+
+
+    [Fact]
+    public async Task AcceptTermsAsync_when_the_version_is_already_accepted_keeps_the_first_instant()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+
+        var pat = await new UserStore(context).AcceptTermsAsync(Pat, 3, Now, CancellationToken.None);
+
+        Assert.NotNull(pat);
+        Assert.Equal(3, pat.DisclaimerVersionAccepted);
+        Assert.Equal(Now.AddDays(-7), pat.DisclaimerAcceptedUtc);
+        Assert.Equal(1, pat.Version);
+    }
 }

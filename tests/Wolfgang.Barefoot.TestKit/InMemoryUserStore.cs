@@ -4,8 +4,8 @@ namespace Wolfgang.Barefoot.TestKit;
 
 /// <summary>
 /// The people who have signed in, held in memory, for tests of the service that keeps them. Like
-/// the real store, an edit raises a person's version by one and a sign-in that changes nothing
-/// but the instant leaves it alone.
+/// the real store, an edit raises a person's version by one, and a sign-in that changes nothing
+/// but the instant or an acceptance of terms already accepted leaves it alone.
 /// </summary>
 public sealed class InMemoryUserStore : IUserStore
 {
@@ -68,9 +68,9 @@ public sealed class InMemoryUserStore : IUserStore
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (!_users.TryGetValue(oid, out var known))
+        if (!_users.TryGetValue(oid, out var known) || known.DisclaimerVersionAccepted == version)
         {
-            return Task.FromResult<StoredUser?>(null);
+            return Task.FromResult(known);
         }
 
         var accepted = known with
