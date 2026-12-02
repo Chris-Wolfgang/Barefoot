@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Runs;
+using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Entities;
 using Wolfgang.Barefoot.Data.Configurations;
@@ -139,6 +140,63 @@ public sealed class DeliveryStore : IDeliveryStore
         await _context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
 
         return true;
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<StoredDelivery?> ReadAsync
+    (
+        Guid deliveryId,
+        Visibility visibility,
+        CancellationToken cancellationToken
+    )
+    {
+        var found = await _context
+            .DigestDeliveries
+            .AsNoTracking()
+            .Where(delivery => delivery.Id == deliveryId)
+            .Join
+            (
+                _context.MatrixRuns,
+                delivery => delivery.MatrixRunId,
+                part => part.Id,
+                (delivery, part) => new { Delivery = delivery, part.RunId, part.SearchMatrixId }
+            )
+            .Join
+            (
+                _context.SearchMatrices.Where(visibility.Searches()),
+                row => row.SearchMatrixId,
+                search => search.Id,
+                (row, _) => row
+            )
+            .SingleOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (found is null)
+        {
+            return null;
+        }
+
+        var delivery = found.Delivery;
+
+        return new StoredDelivery
+        (
+            new DigestDeliveryResponse
+            (
+                delivery.Id,
+                found.SearchMatrixId,
+                found.RunId,
+                delivery.RecipientAddress,
+                delivery.Subject,
+                delivery.Status,
+                delivery.AttemptCount,
+                delivery.CreatedUtc,
+                delivery.SentUtc
+            ),
+            delivery.HtmlBody,
+            delivery.TextBody
+        );
     }
 
 

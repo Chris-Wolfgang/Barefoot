@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Contracts.Runs;
+using Wolfgang.Barefoot.Core.Access;
 
 namespace Wolfgang.Barefoot.Core.Digests;
 
@@ -40,4 +41,21 @@ public interface IDeliveryStore
     /// <param name="cancellationToken">Stops the call.</param>
     /// <returns>Whether there is such a delivery.</returns>
     Task<bool> RecordFailedAsync(Guid deliveryId, string error, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// One stored digest, when the caller may see it: a digest belongs to the owner of its search.
+    /// <see langword="null"/> when there is no such delivery or the caller may not see it; the two
+    /// are not told apart.
+    /// </summary>
+    /// <param name="deliveryId">The delivery.</param>
+    /// <param name="visibility">Whose digests the caller may see.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<StoredDelivery?> ReadAsync
+    (
+        Guid deliveryId,
+        Visibility visibility,
+        CancellationToken cancellationToken
+    );
 }
