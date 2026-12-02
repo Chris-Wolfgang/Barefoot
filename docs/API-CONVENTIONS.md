@@ -36,6 +36,8 @@ Codes the ADRs name:
 | `search.name_taken` | 409 | a search with that name already exists for the owner |
 | `search.active_limit_reached` | 422 | the owner is at `run.max_active_searches_per_user` |
 | `catalog.snapshot_refused` | 422 | the safety rule refused a whole catalog snapshot; nothing was changed (ADR 0017 §6) |
+| `recipient.address_taken` | 409 | the owner already has a recipient with that address (ADR 0006 §2) |
+| `recipient.limit_reached` | 422 | the owner's address book is at `digest.max_recipients_per_owner` (ADR 0006 §2) |
 | `run.in_progress` | 409 | a new run was asked for while a worker holds a lease on the run before it (ADR 0019 §6) |
 | `run.not_found` | 404 | there is no run with that id |
 | `run.not_in_progress` | 409 | work was asked of a run that is finished |
@@ -44,6 +46,8 @@ Codes the ADRs name:
 | `run.result_invalid` | 422 | a `result` that says none or several of: findings, an error, "not available" |
 | `run.result_conflict` | 422 | a `result` repeated for an attempt with a different body |
 | `run.attempt_superseded` | 409 | a `result` for an expired or superseded attempt |
+| `page.malformed` | 400 | a list was asked for a page with an invalid cursor, an unknown sort or a size below one |
+| `digest.not_found` | 404 | there is no digest with that id, or it is not the caller's to see |
 | `database.waking` | 503 | readiness, below |
 | `database.quota_exhausted` | 503 | readiness, below |
 | `database.missing_migration` | 503 | readiness, below |
