@@ -47,6 +47,62 @@ public sealed class RecipientStore : IRecipientStore
 
 
 
+    /// <inheritdoc />
+    public Task<int> CountAsync(Guid ownerId, CancellationToken cancellationToken)
+    {
+        return _context
+            .Recipients
+            .CountAsync(recipient => recipient.OwnerId == ownerId, cancellationToken);
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<RecipientResponse?> AddAsync(NewRecipient recipient, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(recipient);
+
+        var isTaken = await _context
+            .Recipients
+            .AnyAsync(stored => stored.OwnerId == recipient.OwnerId && stored.Address == recipient.Address, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (isTaken)
+        {
+            return null;
+        }
+
+        var added = Add(recipient);
+
+        await _context
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return ResponseOf(added);
+    }
+
+
+
+    /// <summary>
+    /// Puts a new recipient into the context; nothing is written until the context is saved.
+    /// </summary>
+    private Recipient Add(NewRecipient recipient)
+    {
+        var added = new Recipient
+        {
+            Id = Guid.NewGuid(),
+            OwnerId = recipient.OwnerId,
+            Address = recipient.Address,
+            DisplayName = recipient.DisplayName,
+        };
+
+        _context.Recipients.Add(added);
+
+        return added;
+    }
+
+
+
     private static RecipientResponse ResponseOf(Recipient recipient)
     {
         return new RecipientResponse

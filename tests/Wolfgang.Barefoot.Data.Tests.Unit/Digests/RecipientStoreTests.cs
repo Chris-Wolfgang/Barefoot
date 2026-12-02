@@ -1,3 +1,5 @@
+using Wolfgang.Barefoot.Contracts.Digests;
+using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Entities;
 using Wolfgang.Barefoot.Data.Digests;
 
@@ -71,6 +73,68 @@ public sealed class RecipientStoreTests
 
         Assert.Empty(await store.ListAsync(Nobody, CancellationToken.None));
         Assert.Empty(await store.ListAsync(Id(99), CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task CountAsync_when_asked_counts_the_recipients_of_that_owner_only()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+        var store = new RecipientStore(context);
+
+        Assert.Equal(2, await store.CountAsync(Pat, CancellationToken.None));
+        Assert.Equal(1, await store.CountAsync(Kim, CancellationToken.None));
+        Assert.Equal(0, await store.CountAsync(Nobody, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task AddAsync_when_the_owner_does_not_have_the_address_stores_it_and_gives_it_back()
+    {
+        await using var database = await SeededAsync();
+        RecipientResponse? added;
+
+        await using (var context = database.NewContext())
+        {
+            added = await new RecipientStore(context).AddAsync(new NewRecipient(Kim, "sam@example.com", "Sam Example"), CancellationToken.None);
+        }
+
+        await using var check = database.NewContext();
+        var listed = await new RecipientStore(check).ListAsync(Kim, CancellationToken.None);
+        Assert.NotNull(added);
+        Assert.NotEqual(Guid.Empty, added.Id);
+        Assert.Equal(Kim, added.OwnerId);
+        Assert.Equal("sam@example.com", added.Address);
+        Assert.Equal("Sam Example", added.DisplayName);
+        Assert.Equal(1, added.Version);
+        Assert.Equal([Id(12), added.Id], listed.Select(recipient => recipient.Id));
+    }
+
+
+
+    [Fact]
+    public async Task AddAsync_when_the_owner_already_has_the_address_stores_nothing()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+        var store = new RecipientStore(context);
+
+        Assert.Null(await store.AddAsync(new NewRecipient(Pat, "lee@example.com", "Lee again"), CancellationToken.None));
+        Assert.Equal(2, await store.CountAsync(Pat, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task AddAsync_when_the_recipient_is_missing_throws()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+
+        await Assert.ThrowsAsync<ArgumentNullException>("recipient", () => new RecipientStore(context).AddAsync(null!, CancellationToken.None));
     }
 
 
