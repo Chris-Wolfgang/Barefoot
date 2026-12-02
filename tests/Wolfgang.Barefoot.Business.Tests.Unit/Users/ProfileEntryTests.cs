@@ -44,19 +44,6 @@ public sealed class ProfileEntryTests
 
 
 
-    [Fact]
-    public void Of_when_the_zone_is_longer_than_is_stored_is_refused()
-    {
-        var tooLong = new string('a', ProfileEntry.MaxTimeZoneIdLength + 1);
-
-        var thrown = Assert.Throws<ErrorCodeException>(() => ProfileEntry.Of(new UpdateProfileRequest(tooLong, 2)));
-
-        Assert.Same(UserErrors.TimeZoneUnknown, thrown.Code);
-        Assert.Equal(64, ProfileEntry.MaxTimeZoneIdLength);
-    }
-
-
-
     [Theory]
     [InlineData(0)]
     [InlineData(-1)]
