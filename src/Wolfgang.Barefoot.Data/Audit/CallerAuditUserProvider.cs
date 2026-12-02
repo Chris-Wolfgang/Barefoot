@@ -45,6 +45,6 @@ public sealed class CallerAuditUserProvider : IAuditUserProvider
     /// <inheritdoc />
     public AuditUser GetCurrentUser()
     {
-        return new AuditUser(_application, _caller.PersonId?.ToString("D"));
+        return new AuditUser(_application, _caller.PersonId?.ToString());
     }
 }
