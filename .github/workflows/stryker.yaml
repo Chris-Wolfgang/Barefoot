@@ -7,14 +7,22 @@
 #
 # Triggers:
 # - pull_request touching src/** or test code: gates a PR that would drop the score
-#   below the floor BEFORE merge. Mutation runs are slow, so docs/workflow-only PRs
-#   skip it, and a repo with no stryker-config.json (no floor to enforce) skips the
-#   PR gate entirely - add a config with `thresholds.break` to opt in.
+#   below the floor BEFORE merge. A PR run mutates only the files the PR changes
+#   (`--since` the PR's base branch); the floor then applies to those files alone. A
+#   whole-code run takes over an hour here, far too slow to repeat on every push of
+#   every PR. Docs/workflow-only PRs skip it, and a repo with no stryker-config.json
+#   (no floor to enforce) skips the PR gate entirely - add a config with
+#   `thresholds.break` to opt in.
 #   NEVER make this a required status check: a path-filtered workflow that does not
 #   run leaves the check "Expected" forever (repository baseline, required checks).
-# - schedule (weekly Sunday 06:00 UTC) + workflow_dispatch: full runs that also
-#   publish the score-history chart to gh-pages /dev/stryker and keep the single
-#   `kind:mutation-survives` tracking issue current.
+# - schedule (nightly, 23:00 America/New_York): a full run of `main` and of `develop`,
+#   each only when its src/ has a commit newer than the last scheduled run that
+#   succeeded. A night with no such commit on either branch runs nothing. A failed
+#   night is not a success, so the same branch is run again the next night.
+# - workflow_dispatch: a full run of the branch it is started on.
+#   Full runs also publish the score-history chart to gh-pages (/dev/stryker for the
+#   default branch, /dev/stryker-<branch> otherwise) and keep one
+#   `kind:mutation-survives` tracking issue per branch current.
 #
 # Configuration discovery - every config found is run, none is skipped:
 # - Root stryker-config.json (umbrella) AND every tests/**/stryker-config.json.
@@ -41,12 +49,13 @@ on:
       - '.github/workflows/stryker.yaml'
   workflow_dispatch:
   schedule:
-    - cron: '0 6 * * 0' # weekly Sunday 06:00 UTC
+    - cron: '0 23 * * *' # nightly 23:00, in the zone below
+      timezone: 'America/New_York'
 
 concurrency:
   group: stryker-${{ github.ref }}
-  # Only PR runs are superseded by a newer push. Scheduled and dispatched runs on main publish
-  # a mutation-score data point to gh-pages and update the survivor issue, so they run to completion.
+  # Only PR runs are superseded by a newer push. Scheduled and dispatched runs publish a
+  # mutation-score data point to gh-pages and update the survivor issue, so they run to completion.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
@@ -60,18 +69,70 @@ jobs:
     # would just no-op every Sunday, wasting a runner allocation.
     if: github.repository != 'Chris-Wolfgang/repo-template'
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read   # read when the last scheduled run succeeded
     outputs:
       run: ${{ steps.detect.outputs.run }}
       runner: ${{ steps.detect.outputs.runner }}
       mode: ${{ steps.detect.outputs.mode }}
+      refs: ${{ steps.refs.outputs.refs }}
     steps:
       - name: Check out repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+          # The nightly run reads the history of main and develop to see what changed.
+          fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}
+
+      - name: Pick the branches to run
+        id: refs
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Pull request and dispatch: the one checkout the event gives (an empty ref).
+          if [ "$EVENT_NAME" != "schedule" ]; then
+            echo 'refs=[""]' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # Nightly: main and develop, each only when its src/ has a commit newer than the
+          # last scheduled run that succeeded. When that time cannot be read (no such run
+          # yet, or the API call failed) every branch is run: a run too many, never one
+          # too few.
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/stryker.yaml/runs?event=schedule&status=success&per_page=1" \
+                   --jq '.workflow_runs[0].run_started_at // ""' || true)
+          echo "Last scheduled run that succeeded: ${last:-none}"
+          refs=()
+          for branch in main develop; do
+            if ! git rev-parse --verify --quiet "origin/$branch" > /dev/null; then
+              echo "$branch: no such branch - skipped"
+            elif [ -z "$last" ]; then
+              echo "$branch: no earlier run to compare with - run"
+              refs+=("$branch")
+            elif [ -n "$(git log -1 --format=%H --since="$last" "origin/$branch" -- src)" ]; then
+              echo "$branch: src/ changed since $last - run"
+              refs+=("$branch")
+            else
+              echo "$branch: src/ unchanged since $last - skipped"
+            fi
+          done
+          if (( ${#refs[@]} )); then
+            echo "refs=$(printf '%s\n' "${refs[@]}" | jq -R . | jq -cs .)" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No src/ change on main or develop since the last scheduled run - nothing to mutate tonight."
+            echo 'refs=[]' >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Find stryker-config.json files and pick the runner
         id: detect
+        # Reads the tree checked out above: on a nightly run that is the default branch,
+        # so the runner is picked from its projects. The run step looks for the configs
+        # again in the branch it mutates.
+        if: steps.refs.outputs.refs != '[]'
         env:
           EVENT_NAME: ${{ github.event_name }}
         shell: bash
@@ -135,19 +196,32 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   stryker:
-    name: Run Stryker
+    name: Run Stryker${{ matrix.ref != '' && format(' ({0})', matrix.ref) || '' }}
     needs: detect
     if: needs.detect.outputs.run == 'true'
     runs-on: ${{ needs.detect.outputs.runner }}
     timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      # One branch at a time: each full run pushes a data point to gh-pages, and two
+      # pushes at once would race.
+      max-parallel: 1
+      matrix:
+        ref: ${{ fromJSON(needs.detect.outputs.refs) }}
     permissions:
       contents: write   # publish the score-history chart to gh-pages (non-PR runs only)
-      issues: write     # upsert the single survivors tracking issue (non-PR runs only)
+      issues: write     # upsert the survivors tracking issue (non-PR runs only)
+    env:
+      # The branch a full run mutates; empty on a pull request.
+      RUN_BRANCH: ${{ matrix.ref != '' && matrix.ref || github.ref_name }}
     steps:
       - name: Check out repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ matrix.ref }}
+          # A pull-request run compares with its base branch, so it needs the history.
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
 
       - name: Setup .NET
         # Install every SDK in the canonical test matrix (.NET Core 3.1 through
@@ -183,7 +257,8 @@ jobs:
       - name: Run Stryker
         id: run
         env:
-          MODE: ${{ needs.detect.outputs.mode }}
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
         shell: bash
         run: |
           # pipefail so the gate is preserved: `dotnet stryker` exits non-zero when the
@@ -193,6 +268,22 @@ jobs:
           shopt -s globstar nullglob
           mkdir -p "$GITHUB_WORKSPACE/stryker-logs"
           failed=0; n=0
+
+          # A pull request mutates only the files it changes: the checkout is the merge of
+          # the PR into its base, so what differs from the base branch is the PR itself.
+          since=()
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            since=("--since:origin/$BASE_REF")
+            echo "Pull request: mutating only the files changed since origin/$BASE_REF."
+          fi
+
+          # Looked for in the branch checked out here, which on a nightly run need not be
+          # the one the detect job read.
+          configs=()
+          [ -f stryker-config.json ] && configs+=(stryker-config.json)
+          for cfg in tests/**/stryker-config.json; do
+            [ -f "$cfg" ] && configs+=("$cfg")
+          done
           run_one() {  # $1 = label, $2 = directory, $3.. = extra args
             local label="$1" dir="$2"; shift 2
             n=$((n + 1))
@@ -206,18 +297,18 @@ jobs:
             echo "::endgroup::"
           }
 
-          if [ "$MODE" = "configs" ]; then
+          if (( ${#configs[@]} )); then
             # Root umbrella AND every per-suite config: running only one leaves the
             # other's suites unscanned in repos that have both.
             if [ -f stryker-config.json ]; then
-              run_one "root stryker-config.json" . --config-file stryker-config.json
+              run_one "root stryker-config.json" . --config-file stryker-config.json "${since[@]}"
             fi
             for cfg in tests/**/stryker-config.json; do
-              run_one "$(dirname "$cfg")" "$(dirname "$cfg")"
+              run_one "$(dirname "$cfg")" "$(dirname "$cfg")" "${since[@]}"
             done
           else
             for proj in tests/**/*Test*.csproj; do
-              run_one "$(dirname "$proj") (defaults)" "$(dirname "$proj")"
+              run_one "$(dirname "$proj") (defaults)" "$(dirname "$proj")" "${since[@]}"
             done
           fi
 
@@ -236,6 +327,8 @@ jobs:
         # always(): publish/track even when the gate FAILED - a low score is exactly
         # when the trend and the survivor list matter most.
         if: always() && steps.run.outputs.runs != ''
+        env:
+          EVENT_NAME: ${{ github.event_name }}
         shell: bash
         run: |
           set -euo pipefail
@@ -248,7 +341,12 @@ jobs:
             label=$(cat "${log%.log}.label")
             score=$(grep -oE 'final mutation score is [0-9]+(\.[0-9]+)?' "$log" | grep -oE '[0-9]+(\.[0-9]+)?' | tail -1 || true)
             if [ -z "$score" ]; then
-              echo "::warning::Could not parse a mutation score for '$label'."
+              if [ "$EVENT_NAME" = "pull_request" ]; then
+                # Expected when the PR changes nothing this config mutates.
+                echo "$label: no mutation score (no mutant in the files this pull request changes)"
+              else
+                echo "::warning::Could not parse a mutation score for '$label'."
+              fi
               score=0
             fi
             echo "$label: ${score} %"
@@ -270,7 +368,8 @@ jobs:
           tool: 'customBiggerIsBetter'
           output-file-path: mutation-score.json
           gh-pages-branch: gh-pages
-          benchmark-data-dir-path: dev/stryker
+          # The default branch keeps /dev/stryker; any other branch gets its own chart.
+          benchmark-data-dir-path: dev/stryker${{ env.RUN_BRANCH != github.event.repository.default_branch && format('-{0}', env.RUN_BRANCH) || '' }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
           auto-push: true
           summary-always: true
@@ -280,8 +379,8 @@ jobs:
 
       - name: Track surviving mutants
         # Writes the survivor worklist to the run summary and keeps ONE rolling
-        # `kind:mutation-survives` issue up to date (deliberately not one issue per
-        # survivor - there are dozens). Best-effort: never fails the run.
+        # `kind:mutation-survives` issue per branch up to date (deliberately not one
+        # issue per survivor - there are dozens). Best-effort: never fails the run.
         if: always() && steps.run.outputs.runs != '' && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -318,11 +417,14 @@ jobs:
 
           gh label create "kind:mutation-survives" --repo "$GITHUB_REPOSITORY" \
             --color BFD4F2 --description "A mutant survived - a test gap to close" 2>/dev/null || true
-          title="Mutation survivors (${count}) - kill these to raise the score"
-          body=$(printf '_Auto-updated by the Stryker workflow (run %s). Lowest mutation score **%s %%** (break floor: %s)._\n\n%s\n' \
-                   "$GITHUB_RUN_ID" "$score" "${floors:-none}" "$survivors")
+          # The issue of a branch is found by the start of its title.
+          prefix="Mutation survivors on ${RUN_BRANCH} ("
+          title="${prefix}${count}) - kill these to raise the score"
+          body=$(printf '_Auto-updated by the Stryker workflow (run %s, branch %s). Lowest mutation score **%s %%** (break floor: %s)._\n\n%s\n' \
+                   "$GITHUB_RUN_ID" "$RUN_BRANCH" "$score" "${floors:-none}" "$survivors")
           existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --label "kind:mutation-survives" \
-                       --state open --json number --jq '.[0].number' 2>/dev/null || true)
+                       --state open --limit 100 --json number,title 2>/dev/null \
+                       | jq -r --arg p "$prefix" '[.[] | select(.title | startswith($p))][0].number // ""' || true)
           if [ -n "$existing" ]; then
             gh issue edit "$existing" --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" || true
           else
@@ -334,7 +436,7 @@ jobs:
         if: always() && steps.run.outputs.runs != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: stryker-report-${{ github.run_id }}
+          name: stryker-report-${{ github.run_id }}${{ matrix.ref != '' && format('-{0}', matrix.ref) || '' }}
           path: |
             **/StrykerOutput/**
             stryker-logs/

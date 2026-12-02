@@ -1,0 +1,109 @@
+using Microsoft.EntityFrameworkCore;
+using Wolfgang.Barefoot.Contracts.Issues;
+using Wolfgang.Barefoot.Core.Entities;
+using Wolfgang.Barefoot.Core.Issues;
+
+namespace Wolfgang.Barefoot.Data.Issues;
+
+/// <summary>
+/// The open issues in the database (ADR 0008 §7; DESIGN §8).
+/// </summary>
+public sealed class IssueStore : IIssueStore
+{
+    private readonly BarefootDbContext _context;
+
+
+
+    /// <summary>
+    /// Makes a store over a context.
+    /// </summary>
+    /// <param name="context">The database session to read and write through.</param>
+    public IssueStore(BarefootDbContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        _context = context;
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<bool> RaiseAsync(NewIssue issue, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(issue);
+
+        var isOpen = await _context
+            .OpenIssues
+            .AsNoTracking()
+            .AnyAsync
+            (
+                stored => stored.UserId == issue.UserId
+                    && stored.Kind == issue.Kind
+                    && stored.TargetId == issue.TargetId
+                    && stored.ResolvedUtc == null,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+
+        if (isOpen)
+        {
+            return false;
+        }
+
+        Add(issue);
+
+        await _context
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return true;
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<int> ResolveAsync
+    (
+        IssueKind kind,
+        Guid? targetId,
+        DateTimeOffset resolvedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        var open = await _context
+            .OpenIssues
+            .Where(stored => stored.Kind == kind && stored.TargetId == targetId && stored.ResolvedUtc == null)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var issue in open)
+        {
+            issue.ResolvedUtc = resolvedUtc;
+        }
+
+        await _context
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return open.Count;
+    }
+
+
+
+    private void Add(NewIssue issue)
+    {
+        _context.OpenIssues.Add
+        (
+            new OpenIssue
+            {
+                Id = Guid.NewGuid(),
+                UserId = issue.UserId,
+                Kind = issue.Kind,
+                Subject = issue.Subject,
+                ResolvesWhen = issue.ResolvesWhen,
+                TargetId = issue.TargetId,
+                RaisedUtc = issue.RaisedUtc,
+            }
+        );
+    }
+}
