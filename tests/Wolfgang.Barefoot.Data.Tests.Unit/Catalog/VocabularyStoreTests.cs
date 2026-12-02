@@ -45,7 +45,12 @@ public sealed class VocabularyStoreTests
         await using var context = database.NewContext();
         var store = new VocabularyStore(context);
 
-        Assert.Equal(["Butler", "Club"], (await store.ReadValuesAsync(VocabularyKind.RoomLevel, CancellationToken.None)).Select(value => value.Value));
+        var levels = await store.ReadValuesAsync(VocabularyKind.RoomLevel, CancellationToken.None);
+
+        Assert.Equal(["Butler", "Club"], levels.Select(value => value.Value));
+        Assert.Equal([Id(2), Id(1)], levels.Select(value => value.Id));
+        Assert.Equal([Monday.AddDays(1), Monday], levels.Select(value => value.LastSeenUtc));
+        Assert.All(levels, value => Assert.Equal(VocabularyKind.RoomLevel, value.Kind));
         Assert.Empty(await store.ReadValuesAsync(VocabularyKind.RoomType, CancellationToken.None));
     }
 
