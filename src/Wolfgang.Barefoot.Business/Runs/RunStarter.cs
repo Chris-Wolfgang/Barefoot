@@ -23,6 +23,8 @@ public sealed class RunStarter
 
     private readonly TimeProvider _clock;
 
+    private readonly RunNotices _notices;
+
 
 
     /// <summary>
@@ -31,20 +33,24 @@ public sealed class RunStarter
     /// <param name="store">The runs and the searches they are made from.</param>
     /// <param name="settings">The settings.</param>
     /// <param name="clock">The clock.</param>
+    /// <param name="notices">What tells owners about the searches a run could not run in full.</param>
     public RunStarter
     (
         IRunStore store,
         ISettings settings,
-        TimeProvider clock
+        TimeProvider clock,
+        RunNotices notices
     )
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(notices);
 
         _store = store;
         _settings = settings;
         _clock = clock;
+        _notices = notices;
     }
 
 
@@ -53,6 +59,11 @@ public sealed class RunStarter
     /// Creates a run and its whole work list. A run that was left in progress is closed as
     /// incomplete first, unless a worker is working on it at this moment.
     /// </summary>
+    /// <remarks>
+    /// Before the run is created, the owners of the searches it cannot run in full are told, and a
+    /// search whose one-time window has passed is made inactive (DESIGN §4). Such a search is
+    /// still listed in this run, as skipped.
+    /// </remarks>
     /// <param name="request">What started the run.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     /// <exception cref="ArgumentException">The request does not say what started the run.</exception>
@@ -86,6 +97,10 @@ public sealed class RunStarter
             .ReadActiveSearchesAsync(cancellationToken)
             .ConfigureAwait(false);
         var plan = RunPlanner.Plan(searches, DateOnly.FromDateTime(now.UtcDateTime), minimumLeadDays);
+
+        await _notices
+            .TellOwnersAsync(searches, plan, now, cancellationToken)
+            .ConfigureAwait(false);
 
         var id = await _store
             .CreateAsync

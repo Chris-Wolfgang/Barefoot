@@ -1,0 +1,88 @@
+using Wolfgang.Barefoot.Contracts.Issues;
+using Wolfgang.Barefoot.Core.Issues;
+
+namespace Wolfgang.Barefoot.Business.Issues;
+
+/// <summary>
+/// The open issues a run raises for the owner of a search it could not run in full
+/// (DESIGN §4; ADR 0008 §7): what each says and what clears it.
+/// </summary>
+public static class RunIssues
+{
+    /// <summary>The longest subject an issue stores.</summary>
+    public const int MaxSubjectLength = 200;
+
+    private const string Ellipsis = "…";
+
+
+
+    /// <summary>
+    /// The issue for a search whose one-time check-in window has passed.
+    /// </summary>
+    /// <param name="ownerId">The owner of the search.</param>
+    /// <param name="searchId">The search; the issue's action opens it.</param>
+    /// <param name="searchName">The search's name.</param>
+    /// <param name="raisedUtc">When the run noticed.</param>
+    public static NewIssue WindowPassed
+    (
+        Guid ownerId,
+        Guid searchId,
+        string searchName,
+        DateTimeOffset raisedUtc
+    )
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(searchName);
+
+        return new NewIssue
+        {
+            UserId = ownerId,
+            Kind = IssueKind.WindowPassed,
+            Subject = Clip($"The check-in window of \"{searchName.Trim()}\" has passed, and the search is no longer run."),
+            ResolvesWhen = "Set a new check-in window and activate the search again.",
+            TargetId = searchId,
+            RaisedUtc = raisedUtc,
+        };
+    }
+
+
+
+    /// <summary>
+    /// The issue for a resort of a person's searches that the booking site does not list.
+    /// </summary>
+    /// <param name="ownerId">The owner of a search that has the resort.</param>
+    /// <param name="resortId">The resort; one issue per person and resort, however many searches have it.</param>
+    /// <param name="resortName">The resort's name.</param>
+    /// <param name="raisedUtc">When the run noticed.</param>
+    public static NewIssue ResortOffline
+    (
+        Guid ownerId,
+        Guid resortId,
+        string resortName,
+        DateTimeOffset raisedUtc
+    )
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(resortName);
+
+        return new NewIssue
+        {
+            UserId = ownerId,
+            Kind = IssueKind.ResortOffline,
+            Subject = Clip($"{resortName.Trim()} is offline on the booking site and is skipped in your searches."),
+            ResolvesWhen = "The booking site lists the resort again.",
+            TargetId = resortId,
+            RaisedUtc = raisedUtc,
+        };
+    }
+
+
+
+    /// <summary>
+    /// A subject no longer than the column that stores it.
+    /// </summary>
+    private static string Clip(string subject)
+    {
+        return subject.Length <= MaxSubjectLength
+            ? subject
+            : string.Concat(subject.AsSpan(0, MaxSubjectLength - Ellipsis.Length), Ellipsis);
+    }
+}
