@@ -15,6 +15,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Serves the OpenAPI document, which is the contract (ADR 0010 §2). -->
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Wolfgang.Barefoot.Api.Tests.Integration" />
     <!-- The architecture tests name a type of every src/ assembly; this one has no public type. -->
     <InternalsVisibleTo Include="Wolfgang.Barefoot.Tests.Architecture" />

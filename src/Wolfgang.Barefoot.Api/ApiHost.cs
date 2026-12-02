@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Wolfgang.Barefoot.Api.Endpoints;
 using Wolfgang.Barefoot.Contracts;
 
@@ -26,15 +27,25 @@ internal static class ApiHost
             .Services
             .ConfigureHttpJsonOptions
             (
-                options => options
-                    .SerializerOptions
-                    .TypeInfoResolverChain
-                    .Insert(0, ContractsJson.Default)
+                options =>
+                {
+                    options
+                        .SerializerOptions
+                        .TypeInfoResolverChain
+                        .Insert(0, ContractsJson.Default);
+
+                    // A number is a number: the contract does not take "7" where it says 7.
+                    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+                }
             );
 
         builder
             .Services
             .AddExceptionHandler<ProblemExceptionHandler>();
+
+        builder
+            .Services
+            .AddOpenApi(ContractVersion.Name, ContractDocument.Configure);
 
         var app = builder.Build();
 
@@ -49,6 +60,11 @@ internal static class ApiHost
         app
             .MapGroup(RoutePrefix)
             .MapVersion();
+
+        // Anonymous: the contract is public, and it is committed in this repository.
+        app
+            .MapOpenApi()
+            .AllowAnonymous();
 
         return app;
     }
