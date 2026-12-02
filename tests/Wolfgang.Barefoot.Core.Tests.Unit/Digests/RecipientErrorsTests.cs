@@ -53,4 +53,23 @@ public sealed class RecipientErrorsTests
         Assert.Equal(422, RecipientErrors.NameTooLong.Status);
         Assert.Equal("A name is at most 200 characters.", RecipientErrors.NameTooLong.Format(200));
     }
+
+
+    [Fact]
+    public void AddressTaken_when_formatted_is_the_409_of_ADR_0006_and_names_the_address()
+    {
+        Assert.Equal("recipient.address_taken", RecipientErrors.AddressTaken.Name);
+        Assert.Equal(409, RecipientErrors.AddressTaken.Status);
+        Assert.Equal("You already have a recipient with the address lee@example.com.", RecipientErrors.AddressTaken.Format("lee@example.com"));
+    }
+
+
+
+    [Fact]
+    public void LimitReached_when_formatted_is_the_422_of_ADR_0006_and_says_the_limit()
+    {
+        Assert.Equal("recipient.limit_reached", RecipientErrors.LimitReached.Name);
+        Assert.Equal(422, RecipientErrors.LimitReached.Status);
+        Assert.Equal("An address book holds at most 5 recipients.", RecipientErrors.LimitReached.Format(5));
+    }
 }

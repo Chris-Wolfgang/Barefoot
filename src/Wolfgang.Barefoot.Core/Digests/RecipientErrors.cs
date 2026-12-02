@@ -30,4 +30,12 @@ public static class RecipientErrors
     /// <summary>The name is longer than is stored. Its argument is the most characters.</summary>
     public static readonly ErrorCode NameTooLong =
         new("recipient.name_too_long", Refused, "A name is at most {0} characters.", ErrorSeverity.Warning);
+
+    /// <summary>The owner already has a recipient with the address (ADR 0006 §2). Its argument is the address.</summary>
+    public static readonly ErrorCode AddressTaken =
+        new("recipient.address_taken", 409, "You already have a recipient with the address {0}.", ErrorSeverity.Warning);
+
+    /// <summary>The address book is full (ADR 0006 §2). Its argument is the most recipients it holds.</summary>
+    public static readonly ErrorCode LimitReached =
+        new("recipient.limit_reached", Refused, "An address book holds at most {0} recipients.", ErrorSeverity.Warning);
 }
