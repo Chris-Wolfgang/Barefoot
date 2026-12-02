@@ -1,6 +1,7 @@
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Contracts.Users;
 using Wolfgang.Barefoot.Core.Entities;
+using Wolfgang.Barefoot.Core.Users;
 using Wolfgang.Barefoot.Data.Users;
 
 namespace Wolfgang.Barefoot.Data.Tests.Unit.Users;
@@ -160,5 +161,92 @@ public sealed class UserStoreTests
     private static Guid Id(int number)
     {
         return new Guid(number, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+    }
+
+
+
+    [Fact]
+    public async Task RecordSignInAsync_when_the_person_is_new_stores_them_with_two_adults()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+
+        var lee = await new UserStore(context).RecordSignInAsync(new SignIn(Id(3), "Lee Example", "lee@example.com", UserRole.Admin), Now, CancellationToken.None);
+
+        Assert.Equal(Id(3), lee.Oid);
+        Assert.Equal("Lee Example", lee.DisplayName);
+        Assert.Equal("lee@example.com", lee.Email);
+        Assert.Equal(UserRole.Admin, lee.Role);
+        Assert.Equal(Now, lee.LastSeenUtc);
+        Assert.Equal(2, lee.DefaultAdultCount);
+        Assert.Equal(0, lee.DefaultChildCount);
+        Assert.Equal(0, lee.DefaultInfantCount);
+        Assert.Equal(0, lee.ActiveSearchCount);
+        Assert.Equal(1, lee.Version);
+    }
+
+
+
+    [Fact]
+    public async Task RecordSignInAsync_when_the_person_is_known_brings_what_the_directory_says_up_to_date()
+    {
+        await using var database = await SeededAsync();
+
+        await using (var context = database.NewContext())
+        {
+            await new UserStore(context).RecordSignInAsync(new SignIn(Pat, "Pat Sample", "pat.sample@example.com", UserRole.Viewer), Now.AddHours(1), CancellationToken.None);
+        }
+
+        await using var check = database.NewContext();
+        var pat = await new UserStore(check).FindAsync(Pat, CancellationToken.None);
+
+        Assert.NotNull(pat);
+        Assert.Equal("Pat Sample", pat.DisplayName);
+        Assert.Equal("pat.sample@example.com", pat.Email);
+        Assert.Equal(UserRole.Viewer, pat.Role);
+        Assert.Equal(Now.AddHours(1), pat.LastSeenUtc);
+        Assert.Equal(2, pat.Version);
+    }
+
+
+
+    [Fact]
+    public async Task RecordSignInAsync_when_the_person_is_known_keeps_what_they_chose()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+
+        var pat = await new UserStore(context).RecordSignInAsync(new SignIn(Pat, "Pat Example", "pat@example.com", UserRole.Editor), Now, CancellationToken.None);
+
+        Assert.Equal(3, pat.DisclaimerVersionAccepted);
+        Assert.Equal("America/New_York", pat.TimeZoneId);
+        Assert.Equal(1, pat.DefaultChildCount);
+        Assert.Equal(2, pat.ActiveSearchCount);
+    }
+
+
+
+    [Fact]
+    public async Task RecordSignInAsync_when_only_the_instant_differs_leaves_the_version_as_it_was()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+
+        var pat = await new UserStore(context).RecordSignInAsync(new SignIn(Pat, "Pat Example", "pat@example.com", UserRole.Editor), Now.AddHours(2), CancellationToken.None);
+
+        Assert.Equal(Now.AddHours(2), pat.LastSeenUtc);
+        Assert.Equal(1, pat.Version);
+    }
+
+
+
+    [Fact]
+    public async Task RecordSignInAsync_when_the_sign_in_is_missing_throws()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+        var store = new UserStore(context);
+
+        await Assert.ThrowsAsync<ArgumentNullException>("signIn", () => store.RecordSignInAsync(null!, Now, CancellationToken.None));
     }
 }
