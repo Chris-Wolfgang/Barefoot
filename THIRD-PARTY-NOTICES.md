@@ -15,6 +15,7 @@ Projects covered: `Wolfgang.Barefoot.Api`, `Wolfgang.Barefoot.Business`, `Wolfga
 | Azure.Core | 1.50.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/Azure/azure-sdk-for-net/blob/Azure.Core_1.50.0/sdk/core/Azure.Core/README.md> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | Azure.Identity | 1.17.1 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/Azure/azure-sdk-for-net/blob/Azure.Identity_1.17.1/sdk/identity/Azure.Identity/README.md> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | Humanizer.Core | 2.14.1 | MIT | Copyright (c) .NET Foundation and Contributors | <https://github.com/Humanizr/Humanizer> | Wolfgang.Barefoot.Data |
+| Microsoft.AspNetCore.OpenApi | 10.0.15 | MIT | © Microsoft Corporation. All rights reserved. | <https://asp.net/> | Wolfgang.Barefoot.Api |
 | Microsoft.Bcl.AsyncInterfaces | 8.0.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | Microsoft.Build.Framework | 18.0.2 | MIT | © Microsoft Corporation. All rights reserved. | <http://go.microsoft.com/fwlink/?LinkId=624683> | Wolfgang.Barefoot.Data |
 | Microsoft.CodeAnalysis.Analyzers | 3.11.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/dotnet/roslyn-analyzers> | Wolfgang.Barefoot.Data |
@@ -58,6 +59,7 @@ Projects covered: `Wolfgang.Barefoot.Api`, `Wolfgang.Barefoot.Business`, `Wolfga
 | Microsoft.IdentityModel.Protocols.OpenIdConnect | 7.7.1 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | Microsoft.IdentityModel.Protocols | 7.7.1 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | Microsoft.IdentityModel.Tokens | 7.7.1 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
+| Microsoft.OpenApi | 2.13.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/Microsoft/OpenAPI.NET> | Wolfgang.Barefoot.Api |
 | Microsoft.SqlServer.Server | 1.0.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://aka.ms/sqlclientproject> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | Microsoft.VisualStudio.SolutionPersistence | 1.0.52 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/microsoft/vs-solutionpersistence> | Wolfgang.Barefoot.Data |
 | Mono.TextTemplating | 3.0.0 | MIT |  | <https://github.com/mono/t4> | Wolfgang.Barefoot.Data |
