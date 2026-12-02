@@ -14,6 +14,9 @@ public static class ReferenceLists
     /// <summary>The fields the list of airports can be ordered by.</summary>
     public static IReadOnlyList<string> AirportFields { get; } = [Code];
 
+    /// <summary>The fields the list of resorts can be ordered by.</summary>
+    public static IReadOnlyList<string> ResortFields { get; } = [Code];
+
     /// <summary>The order of a list of reference data when the caller names none: by code, A to Z.</summary>
     public static PageSort ByCode { get; } = new(Code, IsDescending: false);
 }
