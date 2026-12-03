@@ -240,6 +240,7 @@ and by the `release` skill, which runs `-Check` again.
 | `stryker.yaml` | Sundays 06:00 | Full mutation run; keeps one `kind:mutation-survives` issue current |
 | `scorecard.yaml` | Mondays 06:31 | OpenSSF Scorecard; results go to code scanning |
 | `license-audit.yaml` | Tuesdays 06:15 | License audit of `main` |
+| `fuzz.yaml` | Wednesdays 06:45 | The fuzz tests with a million inputs per property (a test run uses 1000) |
 | `template-deps.yaml` | Mondays 07:00 | Its job runs only in the template repository and is skipped here |
 
 **Rule.** A scheduled run that fails becomes an issue. A red run nobody opens is not a report.
@@ -262,10 +263,11 @@ The script reads and writes issues and labels only. It never edits a workflow or
 protected file. A person or a session fixes the cause through a normal pull request.
 
 **Enforced by** `report-scheduled.yaml`. It starts when one of the scheduled workflows completes
-(`codeql.yaml`, `license-audit.yaml`, `scorecard.yaml`, `security-alerts.yml`, `stryker.yaml`), acts
+(`codeql.yaml`, `fuzz.yaml`, `license-audit.yaml`, `scorecard.yaml`, `security-alerts.yml`,
+`stryker.yaml`), acts
 only when that run was started by its schedule, and passes the run's conclusion to the script. It is
 the only workflow with `issues: write` for this purpose, it checks out nothing but the script from
-`main`, and the five workflows themselves are unchanged. A run that timed out or failed to start
+`main`, and the workflows themselves need no step of their own for it. A run that timed out or failed to start
 counts as a failure. Workflows that complete and are triggered this way run from `main`, so the
 script and `report-scheduled.yaml` must both be on `main` before a failure is reported. Until then
 a scheduled failure is only a red run.
