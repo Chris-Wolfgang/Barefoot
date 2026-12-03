@@ -106,6 +106,16 @@ public sealed class ErrorCodeTests
     [InlineData("{1}.", "no gap")]
     [InlineData("{100}.", "not positional")]
     [InlineData("{0:{0}}.", "contains a '{'")]
+    [InlineData("{0,}.", "alignment")]
+    [InlineData("{0,:N2}.", "alignment")]
+    [InlineData("{0, }.", "alignment")]
+    [InlineData("{0,-}.", "alignment")]
+    [InlineData("{0,x}.", "alignment")]
+    [InlineData("{0,+8}.", "alignment")]
+    [InlineData("{0,--8}.", "alignment")]
+    [InlineData("{0,8 8}.", "alignment")]
+    [InlineData("{0,1000000}.", "alignment")]
+    [InlineData("{0,-1000000}.", "alignment")]
     public void Constructor_when_the_template_is_malformed_throws_saying_what_is_wrong(string template, string expected)
     {
         var exception = Assert.Throws<ArgumentException>(() => new ErrorCode("search.name_taken", 409, template));
@@ -131,6 +141,35 @@ public sealed class ErrorCodeTests
     public void Constructor_when_the_template_is_well_formed_counts_its_arguments(string template, int expected)
     {
         Assert.Equal(expected, new ErrorCode("search.name_taken", 409, template).ArgumentCount);
+    }
+
+
+
+    [Theory]
+    [InlineData("{0,4}", "   7")]
+    [InlineData("{0,-4}|", "7   |")]
+    [InlineData("{0, 4 }", "   7")]
+    [InlineData("{0, -4 :D2}|", "07  |")]
+    [InlineData("{0,0}", "7")]
+    [InlineData("{0,4:D2}", "  07")]
+    [InlineData("{0:D2,9}", "D29")]
+    public void Format_when_the_placeholder_has_an_alignment_pads_the_value(string template, string expected)
+    {
+        var code = new ErrorCode("search.sample", 400, template);
+
+        Assert.Equal(expected, code.Format(7));
+    }
+
+
+
+    [Theory]
+    [InlineData("{0,999999}", 999999)]
+    [InlineData("{0,-999999}", 999999)]
+    public void Format_when_the_alignment_is_the_widest_there_is_pads_to_it(string template, int width)
+    {
+        var code = new ErrorCode("search.sample", 400, template);
+
+        Assert.Equal(width, code.Format(7).Length);
     }
 
 
