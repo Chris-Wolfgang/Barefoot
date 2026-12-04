@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Core.Keys;
+using Wolfgang.Extensions.IComparable;
 
 namespace Wolfgang.Barefoot.Core.Settings;
 
@@ -16,6 +17,6 @@ public static class DigestSettings
         "digest.max_recipients_per_owner",
         5,
         "How many extra recipients one person's address book may hold.",
-        value => value is >= 0 and <= 20 ? null : "An address book holds between 0 and 20 recipients."
+        value => value.IsInRange(0, 20) ? null : "An address book holds between 0 and 20 recipients."
     );
 }
