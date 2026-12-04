@@ -30,7 +30,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Wolfgang.Barefoot.Core\Wolfgang.Barefoot.Core.csproj" />
-    <ProjectReference Include="..\Wolfgang.Barefoot.TestKit\Wolfgang.Barefoot.TestKit.csproj" />
   </ItemGroup>
 
 </Project>
