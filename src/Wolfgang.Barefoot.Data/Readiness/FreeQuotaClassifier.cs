@@ -44,7 +44,7 @@ public sealed class FreeQuotaClassifier
     /// provider's. It is asked about the failure and about each exception inside it.
     /// </param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException"><paramref name="messagePattern"/> is empty or not a regular expression.</exception>
+    /// <exception cref="ArgumentException"><paramref name="messagePattern"/> is empty, not a regular expression, or one the engine that cannot backtrack does not run.</exception>
     public FreeQuotaClassifier
     (
         IEnumerable<int> errorNumbers,
@@ -57,12 +57,32 @@ public sealed class FreeQuotaClassifier
         ArgumentNullException.ThrowIfNull(errorNumbersOf);
 
         _errorNumbers = [.. errorNumbers];
-        _message = new Regex
-        (
-            messagePattern,
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking
-        );
+        _message = PatternOf(messagePattern);
         _errorNumbersOf = errorNumbersOf;
+    }
+
+
+
+    /// <summary>
+    /// The pattern as the engine that cannot backtrack runs it. That engine refuses a well-formed
+    /// pattern with a lookaround, a backreference or an atomic group, and says so with a
+    /// <see cref="NotSupportedException"/>; to a caller that is a pattern that is not valid, like any other.
+    /// </summary>
+    /// <exception cref="ArgumentException">The pattern is not a regular expression, or not one that engine runs.</exception>
+    private static Regex PatternOf(string messagePattern)
+    {
+        try
+        {
+            return new Regex
+            (
+                messagePattern,
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.NonBacktracking
+            );
+        }
+        catch (NotSupportedException unsupported)
+        {
+            throw new ArgumentException(unsupported.Message, nameof(messagePattern), unsupported);
+        }
     }
 
 
