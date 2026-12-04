@@ -147,4 +147,62 @@ public sealed class LogFilesTests
 
         Assert.Equal("kept", exception.ParamName);
     }
+
+
+    [Fact]
+    public void Remove_when_every_file_can_be_removed_removes_each_in_order()
+    {
+        var removed = new List<string>();
+
+        LogFiles.Remove(["a.log", "b.log"], removed.Add);
+
+        Assert.Equal(["a.log", "b.log"], removed);
+    }
+
+
+
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    [InlineData(typeof(FileNotFoundException))]
+    public void Remove_when_a_file_cannot_be_removed_leaves_it_and_removes_the_rest(Type failure)
+    {
+        var removed = new List<string>();
+
+        LogFiles.Remove
+        (
+            ["a.log", "held.log", "c.log"],
+            path =>
+            {
+                if (string.Equals(path, "held.log", StringComparison.Ordinal))
+                {
+                    throw (Exception)Activator.CreateInstance(failure)!;
+                }
+
+                removed.Add(path);
+            }
+        );
+
+        Assert.Equal(["a.log", "c.log"], removed);
+    }
+
+
+
+    [Fact]
+    public void Remove_when_removing_fails_for_another_reason_lets_it_out()
+    {
+        Assert.Throws<InvalidOperationException>
+        (
+            () => LogFiles.Remove(["a.log"], _ => throw new InvalidOperationException())
+        );
+    }
+
+
+
+    [Fact]
+    public void Remove_when_given_no_paths_or_no_way_to_remove_throws()
+    {
+        Assert.Throws<ArgumentNullException>("paths", () => LogFiles.Remove(null!, _ => { }));
+        Assert.Throws<ArgumentNullException>("delete", () => LogFiles.Remove([], null!));
+    }
 }

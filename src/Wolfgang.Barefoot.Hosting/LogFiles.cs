@@ -56,6 +56,33 @@ internal static class LogFiles
 
 
 
+    /// <summary>
+    /// Removes files, one by one. A file that cannot be removed, because it is read-only or another
+    /// program holds it, is left for the next run: retention is housekeeping and never a reason to
+    /// log nowhere.
+    /// </summary>
+    /// <param name="paths">The files to remove.</param>
+    /// <param name="delete">Removes one file.</param>
+    public static void Remove(IEnumerable<string> paths, Action<string> delete)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(delete);
+
+        foreach (var path in paths)
+        {
+            try
+            {
+                delete(path);
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // Left where it is; the next run tries again.
+            }
+        }
+    }
+
+
+
     private static bool IsLogOf(string fileName, string hostName)
     {
         var start = hostName + "-";
