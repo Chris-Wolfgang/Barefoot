@@ -141,6 +141,7 @@ public sealed class FreeQuotaTests
     [InlineData(FreeQuota.ErrorNumbersKey, "42119,many")]
     [InlineData(FreeQuota.ErrorNumbersKey + ":0", "4.5")]
     [InlineData(FreeQuota.MessagePatternKey, "(")]
+    [InlineData(FreeQuota.MessagePatternKey, "(?=free)limit")]
     public async Task RunAsync_when_a_setting_is_not_valid_exits_Usage_and_opens_nothing(string key, string value)
     {
         await using var schema = await TestSchema.CreateAsync(TestSchema.Shipped);

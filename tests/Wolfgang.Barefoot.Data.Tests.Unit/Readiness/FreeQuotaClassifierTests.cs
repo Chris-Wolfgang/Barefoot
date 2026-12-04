@@ -51,6 +51,20 @@ public sealed class FreeQuotaClassifierTests
 
 
 
+    [Theory]
+    [InlineData("(?=free)limit")]
+    [InlineData(@"(a)\1")]
+    [InlineData("(?>a+)b")]
+    public void Constructor_when_the_pattern_needs_backtracking_throws_ArgumentException_naming_the_pattern(string pattern)
+    {
+        var refused = Assert.Throws<ArgumentException>(() => new FreeQuotaClassifier([], pattern, NoNumbers));
+
+        Assert.Equal("messagePattern", refused.ParamName);
+        Assert.IsType<NotSupportedException>(refused.InnerException);
+    }
+
+
+
     [Fact]
     public void IsExhausted_when_the_failure_is_null_throws_ArgumentNullException()
     {
