@@ -4,7 +4,8 @@ This document is the contract for every endpoint of `Wolfgang.Barefoot.Api`. It 
 status codes, concurrency, repeat-safe writes, paging), ADR 0010 (versioning, the OpenAPI document, the
 contract revision, `GET /version`), ADR 0005 (401 / 403) and ADR 0001 (readiness `503`s). It adds no decision.
 
-Nothing described here is built yet. Each rule names what enforces it and the build phase (DESIGN §13,
+The API host is not built yet; the types these rules name in `Contracts` and `Core` (error codes, paging,
+permissions) are. Each rule names what enforces it and the build phase (DESIGN §13,
 phases 0–7) that enforcement arrives with. Points the ADRs leave open are listed in [the gaps note](notes/2026-11-20-convention-gaps.md)
 and are marked here as *(open: gap A-n)*.
 
