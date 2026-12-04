@@ -2,7 +2,7 @@
 
 This document is the operator contract for `bf-maint` (`Wolfgang.Barefoot.Maintenance`): the verbs `migrate`,
 `verify-schema`, `grant-roles` and `assign-owner`. It restates ADR 0001 §4–§5 (the migrate rules, the
-firewall rule, session hygiene), ADR 0007 (the host and the shared `ExitCode` enum), ADR 0014 (exit code
+firewall rule, session hygiene), ADR 0007 (the host and the shared `ExitCode` enum), ADR 0014 and ADR 0018 (exit code
 11), ADR 0015 (the connection, a missing database, `--script`), ADR 0016 (the other points of `migrate`, the
 other three verbs, logging), ADR 0004 §8 (`assign-owner`) and ADR 0005 (database identities). It adds no decision.
 
@@ -132,8 +132,8 @@ Exit codes come from the one `ExitCode` enum in `Core`, compiled into all three 
 | 7 | `ApiUnavailable` | the API could not be reached within the retry budget | `bf-scraper`, `bf` |
 | 8 | `DatabaseUnavailable` | the database could not be reached within the retry budget | all |
 | 9 | `QuotaExhausted` | the monthly free allowance is used up (ADR 0001 §3) | all |
-| 10 | `Refused` | the tool will not act (a schema newer than the build, ADR 0001 §4) | `bf-maint` |
-| 11 | `MissingMigration` | `migrate --status` found the database behind this build (ADR 0014) | `bf-maint` |
+| 10 | `Refused` | the tool will not act (a schema newer than the build, ADR 0001 §4 and ADR 0018) | all |
+| 11 | `MissingMigration` | the database is behind this build: `migrate --status` found it so, or another verb or tool will not work on it (ADR 0014, ADR 0018) | all |
 
 `bf-maint` uses 0, 1, 4, 6, 8, 9, 10 and 11.
 
@@ -145,7 +145,7 @@ Exit codes come from the one `ExitCode` enum in `Core`, compiled into all three 
 | behind this build: a migration is pending | `MissingMigration` (11) |
 | newer than this build | `Refused` (10) |
 
-`--status` changes nothing in any of the three. Only `--status` exits 11: `bf-maint migrate` on a database
+`--status` changes nothing in any of the three. Of the forms of `migrate` only `--status` exits 11: `bf-maint migrate` on a database
 that is behind applies the pending migrations and exits 0 (ADR 0014).
 
 ### What `migrate` writes and exits with
