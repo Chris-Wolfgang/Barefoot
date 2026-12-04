@@ -101,7 +101,7 @@ public sealed class RunEnding
             throw new ArgumentException("An abort needs a reason.", nameof(request));
         }
 
-        return CloseAsync(runId, request.Reason.Trim(), cancellationToken);
+        return CloseAsync(runId, RunText.Within(request.Reason, RunText.MaxAbortReasonLength), cancellationToken);
     }
 
 

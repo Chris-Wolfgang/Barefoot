@@ -107,7 +107,7 @@ public sealed class RunStarter
             (
                 new NewRun
                 {
-                    Trigger = request.Trigger.Trim(),
+                    Trigger = RunText.Within(request.Trigger, RunText.MaxNameLength),
                     StartedUtc = now,
                     EarlierRunToClose = decision == RunStartDecision.CloseEarlierAndStart ? last!.Id : null,
                     Searches = SearchesOf(plan),

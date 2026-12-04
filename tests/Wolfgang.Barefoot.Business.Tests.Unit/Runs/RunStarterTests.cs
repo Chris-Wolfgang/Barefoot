@@ -73,6 +73,18 @@ public sealed class RunStarterTests
 
 
     [Fact]
+    public async Task StartAsync_when_the_trigger_is_longer_than_is_stored_cuts_it()
+    {
+        _store.Hold(Search(Mine));
+
+        await _starter.StartAsync(new StartRunRequest(new string('t', RunText.MaxNameLength + 1)), CancellationToken.None);
+
+        Assert.Equal(new string('t', 200), Assert.Single(_store.Created).Trigger);
+    }
+
+
+
+    [Fact]
     public async Task StartAsync_when_there_is_no_earlier_run_creates_a_run_in_progress()
     {
         _store.Hold(Search(Mine));
