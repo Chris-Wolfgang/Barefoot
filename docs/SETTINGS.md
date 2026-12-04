@@ -4,7 +4,8 @@ This document is the contract for Barefoot's settings registry and for what is b
 instead. It restates ADR 0011, with ADR 0001 §1 (the database options), ADR 0005 (who may read and write
 settings; CORS and session lifetimes) and ADR 0012 §3 (`If-Match` on a setting). It adds no decision.
 
-Nothing described here is built yet. Each rule names what enforces it and the build phase (DESIGN §13,
+The registry, the codecs, the cache and the store are built (`Core`, `Business`, `Data`); the endpoints and
+the Admin screen are not. Each rule names what enforces it and the build phase (DESIGN §13,
 phases 0–7) that enforcement arrives with. Points the ADRs leave open are listed in [the gaps note](notes/2026-11-20-convention-gaps.md)
 and are marked here as *(open: gap S-n)*.
 
