@@ -17,13 +17,13 @@ namespace Wolfgang.Barefoot.Contracts.Users;
 /// <param name="DisclaimerAcceptedUtc">
 /// When they accepted it, or <see langword="null"/> when they have accepted none.
 /// </param>
-/// <param name="TimeZoneId">
-/// The IANA time zone instants are shown to them in, or <see langword="null"/> to use the zone of
-/// the device they are on.
-/// </param>
 /// <param name="CanOwnSearch">
 /// Whether a search can be created for the person: they have accepted the terms now in force
 /// (ADR 0004 §8). A person who has not is left out of the owner picker.
+/// </param>
+/// <param name="TimeZoneId">
+/// The IANA time zone instants are shown to them in, or <see langword="null"/> to use the zone of
+/// the device they are on.
 /// </param>
 /// <param name="DefaultAdultCount">The number of adults a new search of theirs starts with.</param>
 /// <param name="DefaultChildCount">The number of children a new Beaches search of theirs starts with.</param>
