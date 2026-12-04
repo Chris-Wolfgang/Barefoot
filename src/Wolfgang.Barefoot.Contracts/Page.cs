@@ -12,7 +12,10 @@ namespace Wolfgang.Barefoot.Contracts;
 /// <param name="PreviousCursor">
 /// The cursor to send as <c>before</c> for the previous page, or <see langword="null"/> on the first page.
 /// </param>
-/// <param name="FirstItemIndex">The position in the whole list of this page's first row.</param>
+/// <param name="FirstItemIndex">
+/// The position in the whole list of this page's first row, counted from zero: the first page reports 0,
+/// and a screen that says "Showing 26–50" has a page whose index is 25.
+/// </param>
 /// <param name="TotalCount">
 /// The number of rows the list had when it was first requested. It is counted once and carried in
 /// the cursor, so it can be slightly stale on a later page.
