@@ -37,18 +37,18 @@ key ships in the same PR as the code that reads it" (pr-gate skill, phase 0).
 
 ## Initial registry
 
-Nine keys. Defaults and validators are exactly those of ADR 0011 §10–§11.
+Nine keys. Defaults and validators are those of ADR 0011 §10–§11, plus the two lower bounds the keys in `Core` add where the ADR states none (`run.politeness_jitter_ms`, `vocab.stale_after_runs`).
 
 | Key | Type | Default | Validator | Read by |
 |---|---|---|---|---|
 | `run.lease_seconds` | integer † | 300 | ≥ 60 | the API, on `claim`; returned to the worker as `leaseExpiresUtc` |
 | `run.min_lead_days` | integer † | 4 | ≥ 0 | the API, when it resolves check-in windows; never reaches the worker |
 | `run.politeness_delay_ms` | integer † | 2500 | ≥ 1000 | handed to the worker in the run's `worker` block |
-| `run.politeness_jitter_ms` | integer † | 750 | none stated | handed to the worker in the run's `worker` block |
+| `run.politeness_jitter_ms` | integer † | 750 | ≥ 0 | handed to the worker in the run's `worker` block |
 | `run.max_active_searches_per_user` | integer † | 5 | ≥ 1 | Business; over the limit is `422 search.active_limit_reached` |
 | `digest.sender_display_name` | string † | the product name | none stated | digest delivery |
 | `digest.max_recipients_per_owner` | integer † | 5 | 0–20 | Business; an owner over the cap is `422` |
-| `vocab.stale_after_runs` | integer † | 6 | none stated | the search editor: a vocabulary value not seen in this many runs is greyed |
+| `vocab.stale_after_runs` | integer † | 6 | ≥ 1 | the search editor: a vocabulary value not seen in this many runs is greyed |
 | `results.flight_options_page_size` | integer † | 10 | 1–50 | the flight-options endpoint's page size |
 
 † The ADR gives each key a name, a default and (for six keys) a floor or range. It does not state the CLR
@@ -88,7 +88,7 @@ review checklist line: "no setting holds a secret" (pr-gate skill, phase 0).
 
 ## How code reads a setting
 
-- Read **only** through `ISettings`: `Get(SettingKey<T>)`. It is injected everywhere in `Business` and `Api`.
+- Read **only** through `ISettings`: `GetAsync(SettingKey<T>, CancellationToken)`. It is injected everywhere in `Business` and `Api`.
 - No setting is read at type-initialisation time.
 - Each API instance keeps a cache. The cache is invalidated by a cheap generation probe: `max(UpdatedUtc)` +
   row count. There is no global row version.
