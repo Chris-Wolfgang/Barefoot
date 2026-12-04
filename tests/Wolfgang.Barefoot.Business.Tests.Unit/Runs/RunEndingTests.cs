@@ -232,6 +232,18 @@ public sealed class RunEndingTests
 
 
     [Fact]
+    public async Task AbortAsync_when_the_reason_is_longer_than_is_stored_cuts_it()
+    {
+        var reason = new string('r', RunText.MaxAbortReasonLength + 1);
+
+        await _ending.AbortAsync(RunId, new AbortRunRequest(reason), CancellationToken.None);
+
+        Assert.Equal(new string('r', 500), Assert.Single(_store.Closures).AbortReason);
+    }
+
+
+
+    [Fact]
     public async Task AbortAsync_when_nothing_was_done_ends_the_run_as_Failed()
     {
         _store.Work = new RunWork([Mine], [], [WorkStatus.Pending], [new SearchWork(Mine, WorkStatus.Pending)]);

@@ -79,6 +79,18 @@ public sealed class RunClaimsTests
 
 
     [Fact]
+    public async Task ClaimLookupAsync_when_the_worker_name_has_spaces_around_it_or_is_longer_than_is_stored_trims_and_cuts_it()
+    {
+        _store.Hold(Lookup());
+
+        await _claims.ClaimLookupAsync(RunId, new ClaimRequest("  " + new string('w', RunText.MaxNameLength + 1)), CancellationToken.None);
+
+        Assert.Equal(new string('w', 200), Assert.Single(_store.Claims).Worker);
+    }
+
+
+
+    [Fact]
     public async Task ClaimLookupAsync_when_no_lookup_is_left_returns_null()
     {
         Assert.Null(await _claims.ClaimLookupAsync(RunId, Worker, CancellationToken.None));

@@ -133,6 +133,6 @@ public sealed class RunClaims
             .ConfigureAwait(false);
         var now = _clock.GetUtcNow();
 
-        return new WorkClaim(runId, request.Worker.Trim(), now, now.AddSeconds(leaseSeconds));
+        return new WorkClaim(runId, RunText.Within(request.Worker, RunText.MaxNameLength), now, now.AddSeconds(leaseSeconds));
     }
 }
