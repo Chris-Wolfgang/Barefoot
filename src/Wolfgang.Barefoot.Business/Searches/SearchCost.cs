@@ -23,6 +23,10 @@ public sealed record SearchCost
     int FlightLookupCount
 )
 {
+    private const decimal SecondsPerMinute = 60m;
+
+
+
     /// <summary>Every lookup the search adds: rooms and flights.</summary>
     public int LookupCount => RoomLookupCount + FlightLookupCount;
 
@@ -48,6 +52,21 @@ public sealed record SearchCost
             Distinct(expansion.FlightSets, set => set.OriginAirportId),
             expansion.FlightSets.Count
         );
+    }
+
+
+
+    /// <summary>
+    /// The minutes the search adds to a run, as the footer shows them.
+    /// </summary>
+    /// <param name="secondsPerLookup">How long one lookup takes, the wait before the next included.</param>
+    /// <returns>The time every lookup of the search takes, rounded up to a whole minute.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="secondsPerLookup"/> is negative.</exception>
+    public int MinutesAt(decimal secondsPerLookup)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(secondsPerLookup);
+
+        return (int)Math.Ceiling(LookupCount * secondsPerLookup / SecondsPerMinute);
     }
 
 
