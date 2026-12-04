@@ -17,6 +17,11 @@ namespace Wolfgang.Barefoot.Core.Searches;
 /// </remarks>
 public static class SearchValidator
 {
+    /// <summary>The most characters of a name: the length of the column.</summary>
+    public const int MaxNameLength = 200;
+
+
+
     /// <summary>The lowest run order: the search runs last.</summary>
     public const int LowestRunOrder = 1;
 
@@ -89,6 +94,10 @@ public static class SearchValidator
         if (string.IsNullOrWhiteSpace(definition.Name))
         {
             failures.Add(ValidationFailure.Of(SearchErrors.NameRequired, nameof(definition.Name)));
+        }
+        else if (definition.Name.Trim().Length > MaxNameLength)
+        {
+            failures.Add(ValidationFailure.Of(SearchErrors.NameTooLong, nameof(definition.Name), MaxNameLength));
         }
 
         if (definition.Brand == Brand.NotSet || !Enum.IsDefined(definition.Brand))

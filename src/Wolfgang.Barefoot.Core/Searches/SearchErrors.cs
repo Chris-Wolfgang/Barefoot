@@ -16,6 +16,10 @@ public static class SearchErrors
     public static readonly ErrorCode NameRequired =
         new("search.name_required", Refused, "Give the search a name.", ErrorSeverity.Warning);
 
+    /// <summary>The name is longer than is stored. Its argument is the most characters.</summary>
+    public static readonly ErrorCode NameTooLong =
+        new("search.name_too_long", Refused, "A search name is at most {0} characters.", ErrorSeverity.Warning);
+
     /// <summary>The brand is not one this version knows.</summary>
     public static readonly ErrorCode BrandUnknown =
         new("search.brand_unknown", Refused, "'{0}' is not a brand.", ErrorSeverity.Warning);
