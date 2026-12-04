@@ -64,6 +64,27 @@ public sealed class SearchValidatorTests
 
 
     [Fact]
+    public void Validate_when_the_name_is_longer_than_is_stored_reports_name_too_long()
+    {
+        var tooLong = new string('a', SearchValidator.MaxNameLength + 1);
+
+        AssertOnly(Recurring() with { Name = tooLong }, SearchErrors.NameTooLong, "Name", "A search name is at most 200 characters.");
+    }
+
+
+
+    [Fact]
+    public void Validate_when_the_name_is_as_long_as_is_stored_accepts_it_whatever_the_space_around_it()
+    {
+        var longest = new string('a', SearchValidator.MaxNameLength);
+
+        Assert.Equal(200, longest.Length);
+        Assert.Empty(SearchValidator.Validate(Recurring() with { Name = "  " + longest + " " }));
+    }
+
+
+
+    [Fact]
     public void Validate_when_the_brand_is_not_defined_reports_brand_unknown()
     {
         AssertOnly(Recurring() with { Brand = (Brand)7 }, SearchErrors.BrandUnknown, "Brand", "'7' is not a brand.");
@@ -665,7 +686,7 @@ public sealed class SearchValidatorTests
             .Select(field => (ErrorCode)field.GetValue(null)!)
             .ToList();
 
-        Assert.Equal(21, codes.Count);
+        Assert.Equal(22, codes.Count);
         Assert.Equal(codes.Count, codes.Select(code => code.Name).Distinct(StringComparer.Ordinal).Count());
         Assert.All
         (
