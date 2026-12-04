@@ -25,7 +25,7 @@ under `/api/v{n}` (see [Versioning](#versioning)).
 - `docs/api/errors.md` is generated from the `ErrorCode` registry (code, status, message template, severity,
   anchor). It is never edited by hand.
 
-`ErrorCode`, `Permission` and `SettingKey<T>` share one typed-key base in `Core`.
+`ErrorCode`, `Permission` and `SettingKey<T>` share one rule for their names in `Core` (`KeyName`); they have no common base type.
 
 Codes the ADRs name:
 
