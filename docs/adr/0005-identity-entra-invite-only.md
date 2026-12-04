@@ -2,7 +2,8 @@
 
 - **Status:** Accepted, 2026-11-06 (amended 2026-11-06: endpoint rule, revocation, web token flow;
   2026-11-20: the `Scraper` role's reach, a `DigestSender` role, `bf` by hand signs the user in,
-  who sets *sessions valid after*, CORS and session lifetimes are bootstrap configuration)
+  who sets *sessions valid after*, CORS and session lifetimes are bootstrap configuration).
+  Amended by [0017](0017-answers-to-the-blocking-questions-of-2026-11-27.md): the role is stored, for display
 - **Scope:** `Api` authentication/authorization, `Web` sign-in, `Scraper`/`Admin` credentials,
   database identities, audit
 

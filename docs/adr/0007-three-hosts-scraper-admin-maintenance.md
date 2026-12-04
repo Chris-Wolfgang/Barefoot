@@ -2,7 +2,8 @@
 
 - **Status:** Accepted, 2026-11-06 (amended 2026-11-20: logging and stdout rule for the three
   hosts; one `ExitCode` enum with a single numbering; `bf`'s two identities; the version check).
-  Amended by [0014](0014-exit-code-for-a-schema-behind-the-build.md): exit code 11
+  Amended by [0014](0014-exit-code-for-a-schema-behind-the-build.md): exit code 11; and by
+  [0018](0018-a-schema-that-does-not-match-stops-every-tool.md): who uses codes 10 and 11
 - **Scope:** `Wolfgang.Barefoot.Scraper`, `.Admin`, `.Maintenance`
 
 ## Context
