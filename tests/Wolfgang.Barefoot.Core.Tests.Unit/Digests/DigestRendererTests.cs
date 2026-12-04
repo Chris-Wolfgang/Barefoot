@@ -46,6 +46,50 @@ public sealed class DigestRendererTests
 
 
     [Fact]
+    public void Render_when_the_name_and_the_rest_fit_exactly_keeps_the_whole_name_in_the_subject()
+    {
+        var name = new string('n', DigestRenderer.MaxSubjectLength - ": no matches".Length);
+
+        var subject = DigestRenderer.Render(Empty() with { SearchName = name }).Subject;
+
+        Assert.Equal(200, subject.Length);
+        Assert.Equal(name + ": no matches", subject);
+    }
+
+
+
+    [Fact]
+    public void Render_when_the_name_leaves_no_room_for_the_rest_cuts_the_name_and_keeps_the_rest()
+    {
+        var name = new string('n', DigestRenderer.MaxSubjectLength);
+
+        var subject = DigestRenderer.Render(Empty() with { SearchName = name }).Subject;
+
+        Assert.Equal(200, subject.Length);
+        Assert.Equal(new string('n', 187) + "…: no matches", subject);
+    }
+
+
+
+    [Fact]
+    public void Render_when_a_long_name_has_matches_cuts_the_name_and_keeps_the_count_and_the_price()
+    {
+        var priced = Empty() with
+        {
+            SearchName = new string('n', DigestRenderer.MaxSubjectLength),
+            MatchCount = 1234,
+            Resorts = [new DigestResort("Example Resort", 12345.67m, null, IsOffline: false, [], 0, Results)],
+        };
+
+        var subject = DigestRenderer.Render(priced).Subject;
+
+        Assert.Equal(200, subject.Length);
+        Assert.EndsWith("n…: 1,234 matches from $12,345.67", subject, StringComparison.Ordinal);
+    }
+
+
+
+    [Fact]
     public void Render_when_the_cheapest_price_is_nothing_still_names_it_in_the_subject()
     {
         var free = Empty() with

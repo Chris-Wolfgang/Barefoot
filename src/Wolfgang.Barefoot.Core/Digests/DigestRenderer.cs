@@ -16,6 +16,13 @@ namespace Wolfgang.Barefoot.Core.Digests;
 /// </remarks>
 public static class DigestRenderer
 {
+    /// <summary>The most characters of a subject: the length of the column that stores it.</summary>
+    public const int MaxSubjectLength = 200;
+
+    private const string Ellipsis = "…";
+
+
+
     private const string Ink = "#1f2933";
 
     private const string Muted = "#5f6b76";
@@ -86,9 +93,24 @@ public static class DigestRenderer
             .DefaultIfEmpty(-1)
             .Min();
 
-        return cheapest < 0
-            ? $"{digest.SearchName}: no matches"
-            : $"{digest.SearchName}: {Matches(digest.MatchCount)} from {Money(cheapest)}";
+        var found = cheapest < 0
+            ? ": no matches"
+            : $": {Matches(digest.MatchCount)} from {Money(cheapest)}";
+
+        return NameWithin(digest.SearchName, MaxSubjectLength - found.Length) + found;
+    }
+
+
+
+    /// <summary>
+    /// The search's name, cut to leave room for what follows it in the subject. A name may be as
+    /// long as a subject, so the two together would not fit.
+    /// </summary>
+    private static string NameWithin(string name, int length)
+    {
+        return name.Length <= length
+            ? name
+            : string.Concat(name.AsSpan(0, length - Ellipsis.Length), Ellipsis);
     }
 
 
