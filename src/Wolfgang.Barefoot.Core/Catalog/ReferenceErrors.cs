@@ -22,4 +22,12 @@ public static class ReferenceErrors
     /// <summary>The drive time is less than zero.</summary>
     public static readonly ErrorCode DriveMinutesNegative =
         new("resort.drive_minutes_negative", Refused, "The drive time cannot be less than zero minutes.", ErrorSeverity.Warning);
+
+    /// <summary>The airport's time zone is empty.</summary>
+    public static readonly ErrorCode TimeZoneRequired =
+        new("airport.time_zone_required", Refused, "Give the airport a time zone.", ErrorSeverity.Warning);
+
+    /// <summary>The time zone is not one the application knows. Its argument is what was given.</summary>
+    public static readonly ErrorCode TimeZoneUnknown =
+        new("airport.time_zone_unknown", Refused, "'{0}' is not a time zone. Use an IANA name such as 'America/St_Vincent'.", ErrorSeverity.Warning);
 }
