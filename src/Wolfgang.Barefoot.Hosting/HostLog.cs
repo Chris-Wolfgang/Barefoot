@@ -156,9 +156,10 @@ public sealed class HostLog : IDisposable
             .EnumerateFiles(options.Folder)
             .Select(path => Path.GetFileName(path));
 
-        foreach (var fileName in LogFiles.Expired(fileNames, options.HostName, KeptFiles))
-        {
-            File.Delete(Path.Combine(options.Folder, fileName));
-        }
+        var expired = LogFiles
+            .Expired(fileNames, options.HostName, KeptFiles)
+            .Select(fileName => Path.Combine(options.Folder, fileName));
+
+        LogFiles.Remove(expired, File.Delete);
     }
 }
