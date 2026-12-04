@@ -267,7 +267,8 @@ public sealed class RunStore : IRunStore
             .Where(airport => airport.Id == next.OriginAirportId || airport.Id == next.GatewayAirportId)
             .ToDictionaryAsync(airport => airport.Id, airport => airport.Code, cancellationToken)
             .ConfigureAwait(false);
-        var resortCode = await ResortServedByAsync(next.Id, cancellationToken).ConfigureAwait(false);
+        var served = await RoomLookupServedByAsync(next.Id, cancellationToken).ConfigureAwait(false)
+            ?? throw new InvalidOperationException($"The flight set {next.Id} serves no room lookup.");
         var attempt = Lease(run, next, claim);
 
         await _context
@@ -279,7 +280,7 @@ public sealed class RunStore : IRunStore
             next.Id,
             attempt,
             claim.LeaseExpiresUtc,
-            resortCode,
+            served.ResortCode,
             airportCodes[next.OriginAirportId],
             airportCodes[next.GatewayAirportId],
             next.DepartDate,
@@ -294,26 +295,72 @@ public sealed class RunStore : IRunStore
 
 
     /// <summary>
-    /// The code of a resort the flight set serves. The site shows flights only after a room is
-    /// chosen, so the worker needs one.
+    /// The room lookup a flight set is looked up through: the one of the resort with the lowest code
+    /// among the resorts the flight set serves in this run. The site shows flights only after a room
+    /// is chosen, so the worker is told that resort, and the totals it reads include one of that
+    /// resort's rooms. It is <see langword="null"/> when the flight set serves no room lookup.
     /// </summary>
-    /// <exception cref="InvalidOperationException">The flight set serves no room lookup.</exception>
-    private async Task<string> ResortServedByAsync(Guid flightSetId, CancellationToken cancellationToken)
+    private async Task<ServedLookup?> RoomLookupServedByAsync(Guid flightSetId, CancellationToken cancellationToken)
     {
-        var codes = await _context
+        var served = await _context
             .SearchItemFlightSets
             .Where(link => link.FlightSetId == flightSetId)
             .Join(_context.SearchItems, link => link.SearchItemId, item => item.Id, (_, item) => item.SearchRequestId)
-            .Join(_context.SearchRequests, requestId => requestId, request => request.Id, (_, request) => request.ResortId)
-            .Join(_context.Resorts, resortId => resortId, resort => resort.Id, (_, resort) => resort.Code)
+            .Join(_context.SearchRequests, requestId => requestId, request => request.Id, (_, request) => request)
+            .Join
+            (
+                _context.Resorts,
+                request => request.ResortId,
+                resort => resort.Id,
+                (request, resort) => new ServedLookup(resort.Code, request.Id)
+            )
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        return codes
-            .Order(StringComparer.Ordinal)
-            .FirstOrDefault()
-            ?? throw new InvalidOperationException($"The flight set {flightSetId} serves no room lookup.");
+        return served
+            .OrderBy(lookup => lookup.ResortCode, StringComparer.Ordinal)
+            .ThenBy(lookup => lookup.RequestId)
+            .FirstOrDefault();
     }
+
+
+
+    /// <summary>
+    /// The price of each room the flight set's totals can include, by category code: the rooms of
+    /// the lookup the flight set is looked up through that have a price. A room that is sold out
+    /// has none.
+    /// </summary>
+    private async Task<Dictionary<string, decimal>> RoomPricesOfAsync(Guid flightSetId, CancellationToken cancellationToken)
+    {
+        var served = await RoomLookupServedByAsync(flightSetId, cancellationToken).ConfigureAwait(false);
+
+        if (served is null)
+        {
+            return new Dictionary<string, decimal>(StringComparer.Ordinal);
+        }
+
+        var rooms = await _context
+            .RoomResults
+            .Where(room => room.SearchRequestId == served.RequestId && room.TotalAmount != null)
+            .Join
+            (
+                _context.RoomCategories,
+                room => room.RoomCategoryId,
+                category => category.Id,
+                (room, category) => new { category.Code, Amount = room.TotalAmount!.Value }
+            )
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return rooms
+            .GroupBy(room => room.Code, StringComparer.Ordinal)
+            .ToDictionary(room => room.Key, room => room.Min(price => price.Amount), StringComparer.Ordinal);
+    }
+
+
+
+    /// <summary>A room lookup a flight set serves, with the code of its resort.</summary>
+    private sealed record ServedLookup(string ResortCode, Guid RequestId);
 
 
 
@@ -589,7 +636,11 @@ public sealed class RunStore : IRunStore
     /// <inheritdoc />
     /// <remarks>
     /// A round trip is stored as one option with a way out and a way back; the legs of each keep
-    /// their order, counted from 1. Everything is stored by one <c>SaveChanges</c>.
+    /// their order, counted from 1. Its airfare is the total on the card less the price of the room
+    /// the total includes (DESIGN §6): the room with that category code at the resort the claim
+    /// named. A round trip whose room has no price there is not stored: a room without a price is
+    /// not available, and there is no airfare for a stay that cannot be booked. Everything is
+    /// stored by one <c>SaveChanges</c>.
     /// </remarks>
     /// <exception cref="InvalidOperationException">The run has no such flight set.</exception>
     public async Task StoreFlightsAsync(FlightsToStore flights, CancellationToken cancellationToken)
@@ -602,9 +653,14 @@ public sealed class RunStore : IRunStore
             .ConfigureAwait(false)
             ?? throw new InvalidOperationException($"The run {flights.RunId} has no flight set {flights.FlightSetId}.");
 
+        var roomPrices = await RoomPricesOfAsync(flightSet.Id, cancellationToken).ConfigureAwait(false);
+
         foreach (var option in flights.Options)
         {
-            AddOption(flightSet.Id, option);
+            if (roomPrices.TryGetValue(option.RoomCategoryCode.Trim(), out var roomAmount))
+            {
+                AddOption(flightSet.Id, option, roomAmount);
+            }
         }
 
         flightSet.Status = flights.Status;
@@ -621,11 +677,19 @@ public sealed class RunStore : IRunStore
 
 
 
-    private void AddOption(Guid flightSetId, ScrapedItinerary itinerary)
+    private void AddOption(Guid flightSetId, ScrapedItinerary itinerary, decimal roomAmount)
     {
         var optionId = Guid.NewGuid();
 
-        _context.FlightOptions.Add(new FlightOption { Id = optionId, FlightSetId = flightSetId, FareAmount = itinerary.TotalAmount });
+        _context.FlightOptions.Add
+        (
+            new FlightOption
+            {
+                Id = optionId,
+                FlightSetId = flightSetId,
+                FareAmount = itinerary.TotalAmount - roomAmount,
+            }
+        );
 
         AddDirection(optionId, itinerary.Outbound, isReturn: false);
         AddDirection(optionId, itinerary.Return, isReturn: true);
