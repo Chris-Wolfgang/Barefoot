@@ -38,4 +38,37 @@ public sealed class UserErrorsTests
             UserErrors.TermsVersionNotCurrent.Format(2, 3)
         );
     }
+
+
+
+    [Fact]
+    public void TimeZoneUnknown_when_formatted_is_a_422_warning_that_quotes_what_was_given()
+    {
+        Assert.Equal("user.time_zone_unknown", UserErrors.TimeZoneUnknown.Name);
+        Assert.Equal(422, UserErrors.TimeZoneUnknown.Status);
+        Assert.Equal(ErrorSeverity.Warning, UserErrors.TimeZoneUnknown.Severity);
+        Assert.Equal("'soon' is not a time zone the application knows.", UserErrors.TimeZoneUnknown.Format("soon"));
+    }
+
+
+
+    [Fact]
+    public void AdultsNotPositive_when_read_is_a_422_warning()
+    {
+        Assert.Equal("user.adults_not_positive", UserErrors.AdultsNotPositive.Name);
+        Assert.Equal(422, UserErrors.AdultsNotPositive.Status);
+        Assert.Equal(ErrorSeverity.Warning, UserErrors.AdultsNotPositive.Severity);
+        Assert.Equal("A party has at least 1 adult.", UserErrors.AdultsNotPositive.Format());
+    }
+
+
+
+    [Fact]
+    public void YoungTravellersNegative_when_read_is_a_422_warning()
+    {
+        Assert.Equal("user.young_travellers_negative", UserErrors.YoungTravellersNegative.Name);
+        Assert.Equal(422, UserErrors.YoungTravellersNegative.Status);
+        Assert.Equal(ErrorSeverity.Warning, UserErrors.YoungTravellersNegative.Severity);
+        Assert.Equal("The number of children and of infants cannot be below 0.", UserErrors.YoungTravellersNegative.Format());
+    }
 }
