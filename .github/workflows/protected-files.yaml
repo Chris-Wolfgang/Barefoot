@@ -112,6 +112,9 @@ jobs:
               # enforces; the architecture test only asks that it is above zero, so a mixed PR
               # could lower it next to the code that needs the lower floor.
               stryker-config.json|*/stryker-config.json) protected+=("$file") ;;
+              # zizmor's configuration: the pin policy actions-audit.yaml enforces. It is the
+              # one place a workflow finding could be switched off without touching a workflow.
+              .github/zizmor.yml|.github/zizmor.yaml) protected+=("$file") ;;
               # MSBuild imports Directory.Build.props/.targets by DIRECTORY, so a nested copy
               # (src/Directory.Build.props and friends) shapes the build exactly as the root one
               # does. Matching only the root names let a mixed PR change one of those unnoticed.
