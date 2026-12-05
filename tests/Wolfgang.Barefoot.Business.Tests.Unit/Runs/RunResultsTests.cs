@@ -143,6 +143,60 @@ public sealed class RunResultsTests
 
 
     [Fact]
+    public async Task ReportRoomsAsync_when_the_same_result_is_stored_between_the_check_and_the_write_stores_nothing_more()
+    {
+        var result = new RoomsResult(Attempt, [Room()], Error: null);
+        _store.BeforeNextStore = () => _store.SetLookupAttempt(RunId, RequestId, new WorkAttempt(Attempt, LeaseExpiresUtc: null, ResultBody.Sha256Of(result)));
+
+        await _results.ReportRoomsAsync(RunId, RequestId, result, CancellationToken.None);
+
+        Assert.Empty(_store.StoredRooms);
+    }
+
+
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReportRoomsAsync_when_something_else_is_stored_between_the_check_and_the_write_is_refused_as_it_would_have_been(bool isNewAttempt)
+    {
+        var after = isNewAttempt
+            ? new WorkAttempt(EarlierAttempt, Now.AddMinutes(5), ResultSha256: null)
+            : new WorkAttempt(Attempt, LeaseExpiresUtc: null, "another result");
+        _store.BeforeNextStore = () => _store.SetLookupAttempt(RunId, RequestId, after);
+
+        var exception = await Assert.ThrowsAsync<ErrorCodeException>
+        (
+            () => _results.ReportRoomsAsync(RunId, RequestId, new RoomsResult(Attempt, [Room()], Error: null), CancellationToken.None)
+        );
+
+        Assert.Same(isNewAttempt ? RunErrors.AttemptSuperseded : RunErrors.ResultConflict, exception.Code);
+        Assert.Empty(_store.StoredRooms);
+    }
+
+
+
+    [Fact]
+    public async Task ReportFlightsAsync_when_a_result_is_stored_between_the_check_and_the_write_answers_from_what_is_stored()
+    {
+        var result = new FlightsResult(Attempt, [Itinerary()], Error: null);
+        _store.BeforeNextStore = () => _store.SetFlightSetAttempt(RunId, FlightSetId, new WorkAttempt(Attempt, LeaseExpiresUtc: null, ResultBody.Sha256Of(result)));
+        await _results.ReportFlightsAsync(RunId, FlightSetId, result, CancellationToken.None);
+        _store.SetFlightSetAttempt(RunId, FlightSetId, new WorkAttempt(Attempt, Now.AddMinutes(3), ResultSha256: null));
+        _store.BeforeNextStore = () => _store.SetFlightSetAttempt(RunId, FlightSetId, new WorkAttempt(Attempt, LeaseExpiresUtc: null, "another result"));
+
+        var exception = await Assert.ThrowsAsync<ErrorCodeException>
+        (
+            () => _results.ReportFlightsAsync(RunId, FlightSetId, result, CancellationToken.None)
+        );
+
+        Assert.Same(RunErrors.ResultConflict, exception.Code);
+        Assert.Empty(_store.StoredFlights);
+    }
+
+
+
+    [Fact]
     public async Task ReportRoomsAsync_when_a_different_result_is_reported_for_the_attempt_is_a_conflict()
     {
         await _results.ReportRoomsAsync(RunId, RequestId, new RoomsResult(Attempt, [Room()], Error: null), CancellationToken.None);

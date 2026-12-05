@@ -109,7 +109,11 @@ public interface IRunStore
     /// </summary>
     /// <param name="rooms">The result.</param>
     /// <param name="cancellationToken">Stops the call.</param>
-    Task StoreRoomsAsync(RoomsToStore rooms, CancellationToken cancellationToken);
+    /// <returns>
+    /// <see langword="false"/>, with nothing stored, when the lookup no longer says the attempt of the
+    /// result or already has a result: something was stored since the caller read the attempt.
+    /// </returns>
+    Task<bool> StoreRoomsAsync(RoomsToStore rooms, CancellationToken cancellationToken);
 
 
 
@@ -137,7 +141,11 @@ public interface IRunStore
     /// </summary>
     /// <param name="flights">The result.</param>
     /// <param name="cancellationToken">Stops the call.</param>
-    Task StoreFlightsAsync(FlightsToStore flights, CancellationToken cancellationToken);
+    /// <returns>
+    /// <see langword="false"/>, with nothing stored, when the flight set no longer says the attempt
+    /// of the result or already has a result: something was stored since the caller read the attempt.
+    /// </returns>
+    Task<bool> StoreFlightsAsync(FlightsToStore flights, CancellationToken cancellationToken);
 
 
 
