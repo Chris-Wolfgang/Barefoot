@@ -53,7 +53,7 @@ public sealed class InMemoryCatalogStore : ICatalogStore
     {
         ArgumentNullException.ThrowIfNull(facts);
 
-        _resorts[facts.Code] = new CatalogEntry<ResortSnapshotEntry>(facts, isActive);
+        _resorts[facts.Code] = new CatalogEntry<ResortSnapshotEntry>(AsStored(facts), isActive);
     }
 
 
@@ -102,10 +102,33 @@ public sealed class InMemoryCatalogStore : ICatalogStore
         ArgumentNullException.ThrowIfNull(changes);
         cancellationToken.ThrowIfCancellationRequested();
 
-        Apply(_resorts, changes, entry => entry.Code);
+        Apply
+        (
+            _resorts,
+            changes with
+            {
+                Added = [.. changes.Added.Select(AsStored)],
+                Updated = [.. changes.Updated.Select(AsStored)],
+            },
+            entry => entry.Code
+        );
         _resortRefreshes.Add(changes);
 
         return Task.CompletedTask;
+    }
+
+
+
+    /// <summary>
+    /// A resort as the database keeps it: a gateway is a link to an airport the catalog holds, so a
+    /// code that names no held airport is kept as no gateway, and stays none until the resort is
+    /// written again.
+    /// </summary>
+    private ResortSnapshotEntry AsStored(ResortSnapshotEntry facts)
+    {
+        return facts.GatewayAirportCode is { } gateway && !_airports.ContainsKey(gateway)
+            ? facts with { GatewayAirportCode = null }
+            : facts;
     }
 
 

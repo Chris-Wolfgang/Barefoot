@@ -29,7 +29,8 @@ public static class SnapshotPlanner
             CatalogKind.Airports,
             SnapshotCodes.Settle(snapshot),
             catalog,
-            entry => entry.Code
+            entry => entry.Code,
+            entry => entry
         );
     }
 
@@ -40,20 +41,32 @@ public static class SnapshotPlanner
     /// </summary>
     /// <param name="snapshot">The resorts as the scraper read them.</param>
     /// <param name="catalog">Every resort the catalog holds, one per code. An active one is online.</param>
+    /// <param name="airportCodes">
+    /// The code of every airport the catalog holds. A gateway the catalog does not hold is stored as
+    /// none, so a snapshot that names one is compared as naming none: the resort is not updated on
+    /// every refresh for a gateway that cannot be stored.
+    /// </param>
     public static SnapshotPlan<ResortSnapshotEntry> Plan
     (
         ResortSnapshot snapshot,
-        IEnumerable<CatalogEntry<ResortSnapshotEntry>> catalog
+        IEnumerable<CatalogEntry<ResortSnapshotEntry>> catalog,
+        IEnumerable<string> airportCodes
     )
     {
         ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(airportCodes);
+
+        var storable = airportCodes.ToHashSet(StringComparer.Ordinal);
 
         return Plan
         (
             CatalogKind.Resorts,
             SnapshotCodes.Settle(snapshot),
             catalog,
-            entry => entry.Code
+            entry => entry.Code,
+            entry => entry.GatewayAirportCode is { } gateway && !storable.Contains(gateway)
+                ? entry with { GatewayAirportCode = null }
+                : entry
         );
     }
 
@@ -64,7 +77,8 @@ public static class SnapshotPlanner
         CatalogKind kind,
         SnapshotEntries<T> settled,
         IEnumerable<CatalogEntry<T>> catalog,
-        Func<T, string> codeOf
+        Func<T, string> codeOf,
+        Func<T, T> asStored
     )
         where T : notnull
     {
@@ -93,7 +107,7 @@ public static class SnapshotPlanner
             .ToList();
 
         var updated = settled.Entries
-            .Where(entry => held.TryGetValue(codeOf(entry), out var now) && IsOutOfDate(now, entry))
+            .Where(entry => held.TryGetValue(codeOf(entry), out var now) && IsOutOfDate(now, asStored(entry)))
             .ToList();
 
         var deactivated = active

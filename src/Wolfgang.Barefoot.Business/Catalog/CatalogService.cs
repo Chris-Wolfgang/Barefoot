@@ -70,7 +70,10 @@ public sealed class CatalogService : ICatalogService
         var catalog = await _store
             .ReadResortsAsync(cancellationToken)
             .ConfigureAwait(false);
-        var plan = SnapshotPlanner.Plan(snapshot, catalog);
+        var airports = await _store
+            .ReadAirportsAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var plan = SnapshotPlanner.Plan(snapshot, catalog, airports.Select(airport => airport.Facts.Code));
 
         await _store
             .ApplyAsync(Changes(plan, receivedUtc), cancellationToken)

@@ -50,6 +50,7 @@ public sealed class InMemoryCatalogStoreTests
     [Fact]
     public async Task Hold_when_given_resorts_keeps_them_in_code_order_with_their_state()
     {
+        _store.Hold(Alpha);
         _store.Hold(Dune, isActive: false);
         _store.Hold(Cove);
 
@@ -60,7 +61,42 @@ public sealed class InMemoryCatalogStoreTests
             [new CatalogEntry<ResortSnapshotEntry>(Cove, IsActive: true), new CatalogEntry<ResortSnapshotEntry>(Dune, IsActive: false)],
             held
         );
-        Assert.Empty(await _store.ReadAirportsAsync(CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task Hold_when_a_gateway_is_not_a_held_airport_keeps_the_resort_without_a_gateway_until_it_is_written_again()
+    {
+        var withoutGateway = new CatalogEntry<ResortSnapshotEntry>(Cove with { GatewayAirportCode = null }, IsActive: true);
+        _store.Hold(Cove);
+
+        var before = await _store.ReadResortsAsync(CancellationToken.None);
+        _store.Hold(Alpha);
+        var onceTheAirportIsHeld = await _store.ReadResortsAsync(CancellationToken.None);
+        _store.Hold(Cove);
+        var writtenAgain = await _store.ReadResortsAsync(CancellationToken.None);
+
+        Assert.Equal([withoutGateway], before);
+        Assert.Equal([withoutGateway], onceTheAirportIsHeld);
+        Assert.Equal([new CatalogEntry<ResortSnapshotEntry>(Cove, IsActive: true)], writtenAgain);
+    }
+
+
+
+    [Fact]
+    public async Task ApplyAsync_when_a_gateway_is_not_a_held_airport_keeps_the_resort_without_a_gateway()
+    {
+        var changes = new CatalogChanges<ResortSnapshotEntry>(Received, [Cove], [], [], 0, RefusalReason: null);
+
+        await _store.ApplyAsync(changes, CancellationToken.None);
+
+        Assert.Equal
+        (
+            [new CatalogEntry<ResortSnapshotEntry>(Cove with { GatewayAirportCode = null }, IsActive: true)],
+            await _store.ReadResortsAsync(CancellationToken.None)
+        );
+        Assert.Equal([changes], _store.ResortRefreshes);
     }
 
 
@@ -129,6 +165,7 @@ public sealed class InMemoryCatalogStoreTests
     [Fact]
     public async Task ApplyAsync_when_given_resort_changes_adds_updates_and_deactivates()
     {
+        _store.Hold(Alpha);
         _store.Hold(Cove, isActive: false);
         _store.Hold(Dune);
         var renamed = Cove with { Name = "Sample Cove Resort" };

@@ -188,6 +188,8 @@ public sealed class CatalogServiceTests
     [Fact]
     public async Task RefreshResortsAsync_when_resorts_are_new_changed_and_gone_answers_with_the_counts()
     {
+        _store.Hold(Alpha);
+        _store.Hold(Bravo);
         _store.Hold(Cove);
         _store.Hold(Dune);
         _store.Hold(Elm);
@@ -204,6 +206,21 @@ public sealed class CatalogServiceTests
         Assert.Equal(1, response.UpdatedCount);
         Assert.Equal(1, response.DeactivatedCount);
         Assert.Empty(response.Warnings);
+    }
+
+
+
+    [Fact]
+    public async Task RefreshResortsAsync_when_a_gateway_is_not_an_airport_of_the_catalog_does_not_update_the_resort_again()
+    {
+        await _service.RefreshResortsAsync(new ResortSnapshot([Cove]), CancellationToken.None);
+
+        var again = await _service.RefreshResortsAsync(new ResortSnapshot([Cove]), CancellationToken.None);
+        _store.Hold(Alpha);
+        var onceTheAirportIsThere = await _service.RefreshResortsAsync(new ResortSnapshot([Cove]), CancellationToken.None);
+
+        Assert.Equal(0, again.UpdatedCount);
+        Assert.Equal(1, onceTheAirportIsThere.UpdatedCount);
     }
 
 

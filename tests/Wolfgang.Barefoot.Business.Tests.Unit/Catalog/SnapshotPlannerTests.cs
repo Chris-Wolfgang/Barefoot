@@ -21,6 +21,8 @@ public sealed class SnapshotPlannerTests
 
     private static readonly ResortSnapshotEntry Dune = new("DUN", "Sample Dune", Brand.Beaches, "Example Island", null);
 
+    private static readonly string[] Airports = ["AAA", "BBB"];
+
     private static readonly ResortSnapshotEntry Elm = new("ELM", "Sample Elm", Brand.Sandals, "Other Island", "BBB");
 
 
@@ -240,7 +242,7 @@ public sealed class SnapshotPlannerTests
     {
         var thrown = Assert.Throws<ArgumentNullException>
         (
-            () => SnapshotPlanner.Plan((AirportSnapshot)null!, [])
+            () => SnapshotPlanner.Plan(null!, [])
         );
 
         Assert.Equal("snapshot", thrown.ParamName);
@@ -257,7 +259,8 @@ public sealed class SnapshotPlannerTests
         var plan = SnapshotPlanner.Plan
         (
             new ResortSnapshot([fern, moved, Cove]),
-            [Active(Cove), Active(Dune), Active(Elm)]
+            [Active(Cove), Active(Dune), Active(Elm)],
+            Airports
         );
 
         Assert.Equal([fern], plan.Added);
@@ -271,7 +274,7 @@ public sealed class SnapshotPlannerTests
     [Fact]
     public void Plan_when_an_offline_resort_is_listed_again_updates_it()
     {
-        var plan = SnapshotPlanner.Plan(new ResortSnapshot([Cove, Dune]), [Active(Cove), Inactive(Dune)]);
+        var plan = SnapshotPlanner.Plan(new ResortSnapshot([Cove, Dune]), [Active(Cove), Inactive(Dune)], Airports);
 
         Assert.Equal([Dune], plan.Updated);
     }
@@ -281,7 +284,7 @@ public sealed class SnapshotPlannerTests
     [Fact]
     public void Plan_when_the_resort_snapshot_is_empty_refuses_it()
     {
-        var plan = SnapshotPlanner.Plan(new ResortSnapshot([]), [Active(Cove)]);
+        var plan = SnapshotPlanner.Plan(new ResortSnapshot([]), [Active(Cove)], Airports);
 
         Assert.Equal("The snapshot names no resorts. Nothing was changed.", plan.RefusalReason);
     }
@@ -293,10 +296,39 @@ public sealed class SnapshotPlannerTests
     {
         var thrown = Assert.Throws<ArgumentNullException>
         (
-            () => SnapshotPlanner.Plan(new ResortSnapshot([Cove]), null!)
+            () => SnapshotPlanner.Plan(new ResortSnapshot([Cove]), null!, Airports)
         );
 
         Assert.Equal("catalog", thrown.ParamName);
+    }
+
+
+
+    [Fact]
+    public void Plan_when_given_no_airport_codes_throws()
+    {
+        var thrown = Assert.Throws<ArgumentNullException>
+        (
+            () => SnapshotPlanner.Plan(new ResortSnapshot([Cove]), [], null!)
+        );
+
+        Assert.Equal("airportCodes", thrown.ParamName);
+    }
+
+
+
+    [Fact]
+    public void Plan_when_a_gateway_is_not_an_airport_of_the_catalog_compares_it_as_no_gateway()
+    {
+        var stored = Cove with { GatewayAirportCode = null };
+
+        var unchanged = SnapshotPlanner.Plan(new ResortSnapshot([Cove]), [Active(stored)], []);
+        var nowStorable = SnapshotPlanner.Plan(new ResortSnapshot([Cove]), [Active(stored)], Airports);
+        var added = SnapshotPlanner.Plan(new ResortSnapshot([Cove]), [], []);
+
+        Assert.Empty(unchanged.Updated);
+        Assert.Equal([Cove], nowStorable.Updated);
+        Assert.Equal([Cove], added.Added);
     }
 
 
@@ -306,7 +338,7 @@ public sealed class SnapshotPlannerTests
     {
         var thrown = Assert.Throws<ArgumentNullException>
         (
-            () => SnapshotPlanner.Plan((ResortSnapshot)null!, [])
+            () => SnapshotPlanner.Plan(null!, [], Airports)
         );
 
         Assert.Equal("snapshot", thrown.ParamName);
