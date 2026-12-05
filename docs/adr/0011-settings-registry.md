@@ -110,3 +110,10 @@ below is that design with the multi-site cascade removed.
   `worker` block. The scraper has no configuration of its own beyond the API address and sign-in.
 - Tests inject an in-memory `ISettings`; no setting is read at type-initialisation time.
 - A setting's name is part of the API surface; renaming one is a migration that copies the row.
+
+## Notes
+
+- 2026-12-04: the code has one permission for the settings, `Permissions.ManageSettings`
+  (`settings.manage`), where the decision names `Permission.SettingsRead` and
+  `Permission.SettingsWrite`. Reading and changing are not split; only the Admin role holds it
+  (Barefoot#467).

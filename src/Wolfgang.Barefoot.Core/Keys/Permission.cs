@@ -12,7 +12,7 @@ public sealed class Permission
     /// <summary>
     /// Defines a permission.
     /// </summary>
-    /// <param name="name">A lower-case dotted identifier, for example <c>settings.write</c>.</param>
+    /// <param name="name">A lower-case dotted identifier, for example <c>settings.manage</c>.</param>
     /// <param name="description">One line saying what the permission allows.</param>
     /// <exception cref="ArgumentException">The name is not a key name, or the description is empty.</exception>
     public Permission(string name, string description)
