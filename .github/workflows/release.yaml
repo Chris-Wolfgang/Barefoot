@@ -384,6 +384,23 @@ jobs:
             exit 1
           }
           
+          # Every project under src/ must have a row. The loop above gates only the rows
+          # that exist: a src/ assembly that no test project loads is not in the report at
+          # all, so "every src/ assembly meets the threshold" would pass with that one at 0 %.
+          # Same assembly-name rule as for the test projects.
+          $coverageRows = @(Get-Content "CoverageReport/Summary.txt" | Where-Object { $_ -match '^\S' } | ForEach-Object { ($_ -split '\s+')[0] })
+          if (Test-Path "src") {
+            Get-ChildItem -Path "src" -Recurse -File -Include *.csproj,*.vbproj,*.fsproj | ForEach-Object {
+              $m = [regex]::Match((Get-Content $_.FullName -Raw), '<AssemblyName>([^<]+)</AssemblyName>')
+              $srcAssembly = if ($m.Success) { $m.Groups[1].Value.Trim() } else { $_.BaseName }
+              if ($coverageRows -notcontains $srcAssembly) {
+                Write-Host "Checking src module: '$srcAssembly' - Coverage: none collected"
+                Write-Host "  ❌ FAIL: no row in the coverage report - no test project loads this assembly" -ForegroundColor Red
+                $failedModules += "$srcAssembly (no coverage data, needs ${threshold}%)"
+              }
+            }
+          }
+
           if ($failedModules.Count -gt 0) {
             Write-Host ""
             Write-Host "==========================================" -ForegroundColor Red
