@@ -67,7 +67,7 @@ public sealed class AuditTrailTests
     public async Task SaveChangesAsync_when_a_person_is_signed_in_records_the_person_beside_the_application()
     {
         await using var database = await TestDatabase.CreateAsync();
-        await AddAirportAsync(database, new FixedUser(new AuditUser("bf-web", "5f6a7b8c-9d0e-4f1a-8b2c-3d4e5f6a7b8c")));
+        await AddAirportAsync(database, new FixedAuditUserProvider(new AuditUser("bf-web", "5f6a7b8c-9d0e-4f1a-8b2c-3d4e5f6a7b8c")));
         await using var context = database.NewContext();
 
         var header = await context.Set<AuditHeader>().SingleAsync();
@@ -258,15 +258,5 @@ public sealed class AuditTrailTests
             Country = "Exampleland",
             FirstSeenUtc = Now,
         };
-    }
-
-
-
-    private sealed class FixedUser(AuditUser user) : IAuditUserProvider
-    {
-        public AuditUser GetCurrentUser()
-        {
-            return user;
-        }
     }
 }
