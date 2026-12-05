@@ -107,7 +107,7 @@ Error codes, permissions and setting keys are small key types in `Wolfgang.Baref
 
 | Rule | Enforced by |
 |---|---|
-| Everything that crosses the API — requests, responses — is a `record` with `init`-only members | `ContractShapeTests` (phase 1) |
+| Everything that crosses the API — requests, responses — is a `record` with `init`-only members | `ContractShapeTests`, over every public type of `Contracts` |
 | Entities are classes, because EF Core needs to construct and mutate them | review |
 | A type used as a test's expected value supports value equality (a `record`) | review |
 
@@ -220,4 +220,4 @@ calls loses that member. This is what keeps a fake from growing a behaviour the 
 | Money shown to a person is formatted by one formatter that always writes `$`, whatever the host culture | unit tests of the digest renderer (phase 1) |
 | Parsing and formatting name their culture; anything a machine reads uses `CultureInfo.InvariantCulture` | `CA1305` (*error*, `src/.editorconfig`); review for the choice of culture |
 | String comparison names its `StringComparison` | `CA1307`, `CA1310` (*error*, `src/.editorconfig`) |
-| A uniqueness rule checked in memory compares a normalized form by ordinal comparison, and its column has a binary collation, so the two agree | `NameNormalizationTests` (phase 2); `InitialCreateTests` for the collation |
+| A uniqueness rule checked in memory compares a normalized form by ordinal comparison, and its column has a binary collation, so the two agree | `SearchEntitiesTests` (`NormalizeName`) and `SnapshotCodesTests` (catalog codes) for the normalized form; `BarefootDbContextSearchTests` for the unique index on a search's normalized name; `InitialCreateTests` for the collation |
