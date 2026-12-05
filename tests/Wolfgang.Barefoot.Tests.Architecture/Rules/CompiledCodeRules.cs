@@ -11,9 +11,6 @@ internal static class CompiledCodeRules
     private const BindingFlags Declared =
         BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
 
-    private const BindingFlags DeclaredPublic =
-        BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
-
 
 
     /// <summary>
@@ -31,8 +28,10 @@ internal static class CompiledCodeRules
 
 
     /// <summary>
-    /// One line per public property, field, method return, parameter or constructor parameter whose type
-    /// is <see cref="DateTime"/> or contains it, sorted.
+    /// One line per property, field, method return, parameter or constructor parameter that code outside
+    /// the assembly can reach and whose type is <see cref="DateTime"/> or contains it, sorted. A member is
+    /// reachable when it is public, or when it is protected and its type can be derived from. An operator
+    /// is a method like any other: <c>op_Implicit()</c> is a conversion to <see cref="DateTime"/>.
     /// </summary>
     public static IReadOnlyList<string> DateTimeExposuresIn(IEnumerable<Assembly> assemblies)
     {
@@ -74,20 +73,31 @@ internal static class CompiledCodeRules
 
     private static IEnumerable<string> DateTimeExposuresOf(Type type)
     {
-        var methods = type
-            .GetMethods(DeclaredPublic)
-            .Where(method => !method.IsSpecialName)
+        var properties = type
+            .GetProperties(Declared)
             .ToList();
 
-        return type
-            .GetProperties(DeclaredPublic)
-            .Where(property => ContainsDateTime(property.PropertyType))
+        var accessors = properties
+            .SelectMany(property => property.GetAccessors(nonPublic: true))
+            .ToHashSet();
+
+        var methods = type
+            .GetMethods(Declared)
+            .Where(method => IsReachable(method, type) && !accessors.Contains(method))
+            .ToList();
+
+        return properties
+            .Where
+            (
+                property => ContainsDateTime(property.PropertyType)
+                    && property.GetAccessors(nonPublic: true).Any(accessor => IsReachable(accessor, type))
+            )
             .Select(property => $"{type.FullName}.{property.Name}")
             .Concat
             (
                 type
-                    .GetFields(DeclaredPublic)
-                    .Where(field => ContainsDateTime(field.FieldType))
+                    .GetFields(Declared)
+                    .Where(field => IsReachable(field, type) && ContainsDateTime(field.FieldType))
                     .Select(field => $"{type.FullName}.{field.Name}")
             )
             .Concat
@@ -109,11 +119,30 @@ internal static class CompiledCodeRules
             .Concat
             (
                 type
-                    .GetConstructors(DeclaredPublic)
+                    .GetConstructors(Declared)
+                    .Where(constructor => IsReachable(constructor, type))
                     .SelectMany(constructor => constructor.GetParameters())
                     .Where(parameter => ContainsDateTime(parameter.ParameterType))
                     .Select(parameter => $"{type.FullName}..ctor({parameter.Name})")
             );
+    }
+
+
+
+    /// <summary>
+    /// Whether code outside the assembly can reach a member of an exported type: it is public, or it is
+    /// protected (alone or together with internal) and the type is not sealed.
+    /// </summary>
+    private static bool IsReachable(MethodBase member, Type type)
+    {
+        return member.IsPublic || ((member.IsFamily || member.IsFamilyOrAssembly) && !type.IsSealed);
+    }
+
+
+
+    private static bool IsReachable(FieldInfo field, Type type)
+    {
+        return field.IsPublic || ((field.IsFamily || field.IsFamilyOrAssembly) && !type.IsSealed);
     }
 
 

@@ -4,8 +4,9 @@ using Wolfgang.Barefoot.Tests.Architecture.Scanning;
 namespace Wolfgang.Barefoot.Tests.Architecture;
 
 /// <summary>
-/// Time is a UTC <see cref="DateTimeOffset"/> everywhere except display. No public member of an assembly
-/// under <c>src/</c> exposes <see cref="DateTime"/>, whose offset is a guess the reader has to make.
+/// Time is a UTC <see cref="DateTimeOffset"/> everywhere except display. No member of an assembly under
+/// <c>src/</c> that other code can reach (public, or protected on a type that can be derived from;
+/// operators included) exposes <see cref="DateTime"/>, whose offset is a guess the reader has to make.
 /// </summary>
 public sealed class TimeConventionTests
 {
@@ -18,7 +19,7 @@ public sealed class TimeConventionTests
 
 
     [Fact]
-    public void DateTimeExposuresIn_when_a_public_surface_uses_DateTime_reports_every_member()
+    public void DateTimeExposuresIn_when_a_reachable_surface_uses_DateTime_reports_every_member()
     {
         var fixture = FixtureCompiler.Compile
         (
@@ -55,12 +56,52 @@ public sealed class TimeConventionTests
             {
                 public DateTime When { get; set; }
             }
+
+            public abstract class OpenToHeirs
+            {
+                protected OpenToHeirs(DateTime seed) { Kept = seed; }
+
+                protected DateTime Kept { get; set; }
+
+                protected internal DateTime Shared;
+
+                protected virtual DateTime Later() => Kept;
+
+                private protected DateTime Inner { get; set; }
+
+                internal DateTime Friend() => Kept;
+            }
+
+            public sealed class ClosedToHeirs
+            {
+                protected DateTime Kept { get; set; }
+
+                protected DateTime Held;
+
+                protected DateTime Later() => Kept;
+            }
+
+            public readonly struct Stamp
+            {
+                public static implicit operator DateTime(Stamp stamp) => default;
+
+                public static explicit operator Stamp(DateTime when) => default;
+
+                public static Stamp operator +(Stamp left, DateTime right) => left;
+            }
             """
         );
 
         Assert.Equal
         (
             [
+                "Fixture.OpenToHeirs..ctor(seed)",
+                "Fixture.OpenToHeirs.Kept",
+                "Fixture.OpenToHeirs.Later()",
+                "Fixture.OpenToHeirs.Shared",
+                "Fixture.Stamp.op_Addition(right)",
+                "Fixture.Stamp.op_Explicit(when)",
+                "Fixture.Stamp.op_Implicit()",
                 "Fixture.UsesDateTime..ctor(when)",
                 "Fixture.UsesDateTime.History",
                 "Fixture.UsesDateTime.Next()",
