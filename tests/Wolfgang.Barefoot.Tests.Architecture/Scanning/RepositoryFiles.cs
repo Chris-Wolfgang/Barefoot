@@ -78,17 +78,55 @@ internal static class RepositoryFiles
 
 
     /// <summary>
-    /// Every project in the repository, sorted by path.
+    /// The files MSBuild imports into every project in or under their directory without the project
+    /// naming them.
+    /// </summary>
+    public static readonly IReadOnlyList<string> SharedBuildFileNames =
+    [
+        "Directory.Build.props",
+        "Directory.Build.targets",
+    ];
+
+
+
+    /// <summary>
+    /// Every project in the repository, sorted by path. A project's packages and shared frameworks
+    /// include those of the shared build files in or above its directory: a package added in
+    /// <c>Directory.Build.props</c> reaches the project as surely as one in its own file.
     /// </summary>
     public static async Task<IReadOnlyList<ProjectFile>> ProjectsAsync()
     {
+        var buildFiles = await SharedBuildFilesAsync();
+
         var projects = new List<ProjectFile>();
         foreach (var path in PathsEndingIn(".csproj"))
         {
-            projects.Add(ProjectFile.Parse(path, await ReadAsync(path)));
+            projects.Add(ProjectFile.Parse(path, await ReadAsync(path)).WithSharedItemsFrom(buildFiles));
         }
 
         return projects;
+    }
+
+
+
+    /// <summary>
+    /// Every shared build file in the repository (<see cref="SharedBuildFileNames"/>), parsed as a
+    /// project, sorted by path.
+    /// </summary>
+    public static async Task<IReadOnlyList<ProjectFile>> SharedBuildFilesAsync()
+    {
+        var paths = SharedBuildFileNames
+            .SelectMany(PathsEndingIn)
+            .Where(path => SharedBuildFileNames.Contains(Path.GetFileName(path), StringComparer.Ordinal))
+            .Order(StringComparer.Ordinal);
+
+        var buildFiles = new List<ProjectFile>();
+        foreach (var path in paths)
+        {
+            buildFiles.Add(ProjectFile.Parse(path, await ReadAsync(path)));
+        }
+
+        return buildFiles;
     }
 
 

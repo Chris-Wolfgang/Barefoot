@@ -118,6 +118,71 @@ public sealed class ScanningTests
 
 
     [Fact]
+    public void WithSharedItemsFrom_when_build_files_are_in_or_above_the_directory_adds_their_packages_and_frameworks()
+    {
+        var project = ProjectFile.Parse
+        (
+            "src/Wolfgang.Barefoot.Core/Wolfgang.Barefoot.Core.csproj",
+            """
+            <Project Sdk="Microsoft.NET.Sdk">
+              <ItemGroup>
+                <ProjectReference Include="..\Wolfgang.Barefoot.Contracts\Wolfgang.Barefoot.Contracts.csproj" />
+                <PackageReference Include="Own" Version="1.0.0" />
+                <PackageReference Include="Shared.Root" Version="1.0.0" />
+              </ItemGroup>
+            </Project>
+            """
+        );
+        var buildFiles = new[]
+        {
+            BuildFile("Directory.Build.props", "Shared.Root", "Shared.Framework.Root"),
+            BuildFile("src/Directory.Build.targets", "Shared.Src", "Shared.Framework.Src"),
+            BuildFile("src/Wolfgang.Barefoot.Core/Directory.Build.props", "Shared.Own", "Shared.Framework.Own"),
+            BuildFile("src/Wolfgang.Barefoot.Core.Extra/Directory.Build.props", "Shared.Sibling", "Shared.Framework.Sibling"),
+            BuildFile("tests/Directory.Build.props", "Shared.Tests", "Shared.Framework.Tests"),
+        };
+
+        var widened = project.WithSharedItemsFrom(buildFiles);
+
+        Assert.Equal(["Own", "Shared.Own", "Shared.Root", "Shared.Src"], widened.PackageReferences);
+        Assert.Equal(["Shared.Framework.Own", "Shared.Framework.Root", "Shared.Framework.Src"], widened.FrameworkReferences);
+        Assert.Equal(project.Path, widened.Path);
+        Assert.Equal(project.Sdk, widened.Sdk);
+        Assert.Equal(project.AssemblyName, widened.AssemblyName);
+        Assert.Equal(project.TargetFramework, widened.TargetFramework);
+        Assert.Equal(["Wolfgang.Barefoot.Contracts"], widened.ProjectReferences);
+        Assert.Equal(["Own", "Shared.Root"], project.PackageReferences);
+    }
+
+
+
+    [Theory]
+    [InlineData("Directory.Build.props", "")]
+    [InlineData("src/Directory.Build.props", "src/")]
+    [InlineData("src/Wolfgang.Barefoot.Core/Wolfgang.Barefoot.Core.csproj", "src/Wolfgang.Barefoot.Core/")]
+    public void Directory_when_read_is_the_path_up_to_and_with_the_last_slash(string path, string expected)
+    {
+        Assert.Equal(expected, ProjectFile.Parse(path, "<Project />").Directory);
+    }
+
+
+
+    [Fact]
+    public async Task ProjectsAsync_when_read_gives_every_project_the_packages_of_the_build_file_at_the_root()
+    {
+        var buildFiles = await RepositoryFiles.SharedBuildFilesAsync();
+        var projects = await RepositoryFiles.ProjectsAsync();
+
+        var root = Assert.Single(buildFiles, file => string.Equals(file.Path, "Directory.Build.props", StringComparison.Ordinal));
+        Assert.NotEmpty(root.PackageReferences);
+        Assert.All(buildFiles, file => Assert.Contains(Path.GetFileName(file.Path), RepositoryFiles.SharedBuildFileNames));
+        Assert.NotEmpty(projects);
+        Assert.All(projects, project => Assert.Subset(project.PackageReferences.ToHashSet(StringComparer.Ordinal), root.PackageReferences.ToHashSet(StringComparer.Ordinal)));
+    }
+
+
+
+    [Fact]
     public void Compile_when_the_source_is_valid_returns_an_assembly_with_the_given_name()
     {
         var assembly = FixtureCompiler.Compile("CompiledFixture", "namespace Fixture; public sealed class Sample { }");
@@ -185,6 +250,17 @@ public sealed class ScanningTests
                 "bf: is under src/ but not in SourceAssemblies",
             ],
             SourceAssemblies.MismatchesWith(projects, assemblies)
+        );
+    }
+
+
+
+    private static ProjectFile BuildFile(string path, string package, string framework)
+    {
+        return ProjectFile.Parse
+        (
+            path,
+            $"<Project><ItemGroup><PackageReference Include=\"{package}\" Version=\"1.0.0\" /><FrameworkReference Include=\"{framework}\" /></ItemGroup></Project>"
         );
     }
 }
