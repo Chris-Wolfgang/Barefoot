@@ -32,7 +32,8 @@ public interface IUserStore
 
 
     /// <summary>
-    /// Records that a person accepted a version of the terms of use (ADR 0008 §6).
+    /// Records that a person accepted a version of the terms of use (ADR 0008 §6). A person who
+    /// has already accepted that version is left as they are: the first instant is the one kept.
     /// </summary>
     /// <param name="oid">The person's object id in the directory.</param>
     /// <param name="version">The version of the terms they accepted.</param>

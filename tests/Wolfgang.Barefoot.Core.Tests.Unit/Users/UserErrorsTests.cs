@@ -23,4 +23,19 @@ public sealed class UserErrorsTests
     {
         Assert.Equal(1, Terms.CurrentVersion);
     }
+
+
+
+    [Fact]
+    public void TermsVersionNotCurrent_when_formatted_is_a_422_warning_that_names_both_versions()
+    {
+        Assert.Equal("user.terms_version_not_current", UserErrors.TermsVersionNotCurrent.Name);
+        Assert.Equal(422, UserErrors.TermsVersionNotCurrent.Status);
+        Assert.Equal(ErrorSeverity.Warning, UserErrors.TermsVersionNotCurrent.Severity);
+        Assert.Equal
+        (
+            "Version 2 of the terms is not the one in force. Reload the page and read version 3.",
+            UserErrors.TermsVersionNotCurrent.Format(2, 3)
+        );
+    }
 }
