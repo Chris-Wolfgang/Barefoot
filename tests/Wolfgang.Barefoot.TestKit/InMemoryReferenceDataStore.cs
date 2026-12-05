@@ -101,12 +101,13 @@ public sealed class InMemoryReferenceDataStore : IReferenceDataStore
 
 
     /// <summary>
-    /// Whether one of the texts contains what is looked for; everything does when nothing is.
+    /// Whether one of the texts contains what is looked for, whatever its case; everything does when
+    /// nothing is.
     /// </summary>
     private static bool Holds(string? find, params string?[] texts)
     {
         return string.IsNullOrWhiteSpace(find)
-            || texts.Any(text => text is not null && text.Contains(find.Trim(), StringComparison.Ordinal));
+            || texts.Any(text => text is not null && text.Contains(find.Trim(), StringComparison.OrdinalIgnoreCase));
     }
 
 

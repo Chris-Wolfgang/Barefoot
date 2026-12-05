@@ -120,6 +120,10 @@ public sealed class ReferenceDataStoreResortTests
     [InlineData("ES3", new[] { "RES3" })]
     [InlineData("Cove", new[] { "RES2" })]
     [InlineData(" Dune ", new[] { "RES3" })]
+    [InlineData("es3", new[] { "RES3" })]
+    [InlineData("COVE", new[] { "RES2" })]
+    [InlineData("dune", new[] { "RES3" })]
+    [InlineData("south", new[] { "RES3", "RES4" })]
     [InlineData("South", new[] { "RES3", "RES4" })]
     [InlineData("Nowhere", new string[0])]
     public async Task ListResortsAsync_when_text_is_given_lists_the_resorts_whose_code_names_or_island_hold_it(string find, string[] codes)

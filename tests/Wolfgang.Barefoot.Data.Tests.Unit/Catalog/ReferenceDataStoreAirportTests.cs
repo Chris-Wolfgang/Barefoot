@@ -109,6 +109,8 @@ public sealed class ReferenceDataStoreAirportTests
     [Theory]
     [InlineData("Field C", new[] { "CCC" })]
     [InlineData("  DD ", new[] { "DDD" })]
+    [InlineData("dd", new[] { "DDD" })]
+    [InlineData("fIELD c", new[] { "CCC" })]
     [InlineData("Field", new[] { "AAA", "BBB", "CCC", "DDD", "EEE" })]
     [InlineData("Nowhere", new string[0])]
     public async Task ListAirportsAsync_when_text_is_given_lists_the_airports_whose_code_or_name_holds_it(string find, string[] codes)
