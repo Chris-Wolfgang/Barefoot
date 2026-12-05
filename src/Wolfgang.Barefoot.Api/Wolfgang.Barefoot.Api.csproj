@@ -2,6 +2,8 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- The version of the release this was built for (docs/DELIVERY-PROCESS.md, Versioning). The release sets it; 0.0.0 is a build of no release. -->
+    <Version>0.0.0</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Barefoot is an application: its assemblies ship inside the hosts, never as NuGet packages. -->
     <IsPackable>false</IsPackable>

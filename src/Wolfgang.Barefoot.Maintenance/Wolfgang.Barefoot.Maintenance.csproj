@@ -3,6 +3,8 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- The version of the release this was built for (docs/DELIVERY-PROCESS.md, Versioning). The release sets it; 0.0.0 is a build of no release. -->
+    <Version>0.0.0</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- The binary is bf-maint (ADR 0009). -->
     <AssemblyName>bf-maint</AssemblyName>
