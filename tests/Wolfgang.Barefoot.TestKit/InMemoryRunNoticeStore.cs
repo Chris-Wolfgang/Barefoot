@@ -14,6 +14,8 @@ public sealed class InMemoryRunNoticeStore : IRunNoticeStore
 
     private readonly List<Guid> _deactivated = [];
 
+    private readonly List<Guid> _backOnline = [];
+
 
 
     /// <summary>The searches that were deactivated, in the order asked.</summary>
@@ -69,6 +71,29 @@ public sealed class InMemoryRunNoticeStore : IRunNoticeStore
             .ToDictionary(resort => resort.Key, resort => resort.Value, EqualityComparer<Guid>.Default);
 
         return Task.FromResult(new RunNoticeFacts(searches, resorts));
+    }
+
+
+
+    /// <summary>
+    /// Makes a resort one that is online again while an issue still says it was skipped.
+    /// </summary>
+    /// <param name="resortId">The resort.</param>
+    public void HoldBackOnline(Guid resortId)
+    {
+        _backOnline.Add(resortId);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<Guid>> ReadResortsBackOnlineAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        IReadOnlyList<Guid> held = [.. _backOnline];
+
+        return Task.FromResult(held);
     }
 
 

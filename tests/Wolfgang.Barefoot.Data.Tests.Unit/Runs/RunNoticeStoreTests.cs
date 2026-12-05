@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Wolfgang.Barefoot.Contracts.Issues;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Entities;
 using Wolfgang.Barefoot.Data.Runs;
@@ -101,6 +102,50 @@ public sealed class RunNoticeStoreTests
 
 
     [Fact]
+    public async Task ReadResortsBackOnlineAsync_when_an_open_offline_issue_names_an_online_resort_gives_that_resort_only()
+    {
+        await using var database = await SeededAsync();
+        await using (var seed = database.NewContext())
+        {
+            seed.ResortSpans.AddRange
+            (
+                new ResortSpan { Id = Id(30), ResortId = Bay, EndDate = new DateOnly(2026, 10, 1), Status = ResortSpanStatus.Offline },
+                new ResortSpan { Id = Id(31), ResortId = Bay, EffDate = new DateOnly(2026, 10, 2), Status = ResortSpanStatus.Online },
+                new ResortSpan { Id = Id(32), ResortId = Cove, Status = ResortSpanStatus.Offline },
+                new ResortSpan { Id = Id(33), ResortId = Id(22), Status = ResortSpanStatus.Online },
+                new ResortSpan { Id = Id(34), ResortId = Id(23), Status = ResortSpanStatus.Online }
+            );
+            seed.Resorts.AddRange(Resort(Id(22), "RES3", "Example Dune Resort"), Resort(Id(23), "RES4", "Example Elm Resort"));
+            seed.OpenIssues.AddRange
+            (
+                Issue(40, Pat, IssueKind.ResortOffline, Bay, resolvedUtc: null),
+                Issue(41, Kim, IssueKind.ResortOffline, Bay, resolvedUtc: null),
+                Issue(42, Pat, IssueKind.ResortOffline, Cove, resolvedUtc: null),
+                Issue(43, Pat, IssueKind.ResortOffline, Id(22), resolvedUtc: Now),
+                Issue(44, Pat, IssueKind.WindowPassed, Id(23), resolvedUtc: null)
+            );
+            await seed.SaveChangesAsync();
+        }
+
+        await using var context = database.NewContext();
+
+        Assert.Equal([Bay], await new RunNoticeStore(context).ReadResortsBackOnlineAsync(CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task ReadResortsBackOnlineAsync_when_no_offline_issue_is_open_gives_nothing()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+
+        Assert.Empty(await new RunNoticeStore(context).ReadResortsBackOnlineAsync(CancellationToken.None));
+    }
+
+
+
+    [Fact]
     public async Task ReadFactsAsync_when_an_argument_is_null_throws()
     {
         await using var database = await SeededAsync();
@@ -183,6 +228,30 @@ public sealed class RunNoticeStoreTests
             Brand = Brand.Sandals,
             Island = "Example Island",
             FirstSeenUtc = Now,
+        };
+    }
+
+
+
+    private static OpenIssue Issue
+    (
+        int number,
+        Guid userId,
+        IssueKind kind,
+        Guid targetId,
+        DateTimeOffset? resolvedUtc
+    )
+    {
+        return new OpenIssue
+        {
+            Id = Id(number),
+            UserId = userId,
+            Kind = kind,
+            Subject = "A resort was skipped",
+            ResolvesWhen = "when the resort is listed again",
+            TargetId = targetId,
+            RaisedUtc = Now,
+            ResolvedUtc = resolvedUtc,
         };
     }
 

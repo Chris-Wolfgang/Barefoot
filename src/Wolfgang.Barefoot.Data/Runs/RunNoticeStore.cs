@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Wolfgang.Barefoot.Contracts.Issues;
 using Wolfgang.Barefoot.Contracts.Searches;
+using Wolfgang.Barefoot.Core.Entities;
 using Wolfgang.Barefoot.Core.Runs;
 
 namespace Wolfgang.Barefoot.Data.Runs;
@@ -52,6 +54,36 @@ public sealed class RunNoticeStore : IRunNoticeStore
             .ConfigureAwait(false);
 
         return new RunNoticeFacts(searches, resorts);
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> ReadResortsBackOnlineAsync(CancellationToken cancellationToken)
+    {
+        // Serves: the resorts whose "offline" issue can be put right. The open issues of the kind
+        // are few; the span read uses the index on resort_span.resort_id.
+        var named = await _context
+            .OpenIssues
+            .AsNoTracking()
+            .Where(issue => issue.Kind == IssueKind.ResortOffline && issue.ResolvedUtc == null && issue.TargetId != null)
+            .Select(issue => issue.TargetId!.Value)
+            .Distinct()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (named.Count == 0)
+        {
+            return [];
+        }
+
+        return await _context
+            .ResortSpans
+            .AsNoTracking()
+            .Where(span => named.Contains(span.ResortId) && span.EndDate == ResortSpan.OpenEnd && span.Status == ResortSpanStatus.Online)
+            .Select(span => span.ResortId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
 

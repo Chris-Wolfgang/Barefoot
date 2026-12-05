@@ -108,10 +108,16 @@ public sealed class RunNotices
         CancellationToken cancellationToken
     )
     {
+        // A resort no search that runs includes any more can still have an issue open: its search
+        // was made inactive, or the resort was taken out of it. The store finds those.
+        var backOnline = await _store
+            .ReadResortsBackOnlineAsync(cancellationToken)
+            .ConfigureAwait(false);
         var online = searches
             .SelectMany(search => search.Resorts)
             .Where(resort => resort.IsOnline)
             .Select(resort => resort.ResortId)
+            .Concat(backOnline)
             .Distinct();
 
         foreach (var resortId in online)
