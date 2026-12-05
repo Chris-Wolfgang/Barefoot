@@ -42,14 +42,69 @@ public sealed class UserStore : IUserStore
             return null;
         }
 
-        // Serves: how many of one person's searches are Active. Uses the unique index on
-        // search_matrix (owner_id, normalized_name) to find the person's searches.
-        var active = await _context
-            .SearchMatrices
-            .CountAsync(search => search.OwnerId == oid && search.Status == SearchStatus.Active, cancellationToken)
+        return StoredOf(user, await CountActiveSearchesAsync(oid, cancellationToken).ConfigureAwait(false));
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<StoredUser> RecordSignInAsync
+    (
+        SignIn signIn,
+        DateTimeOffset seenUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(signIn);
+
+        // Serves: one person by their key, to change.
+        var user = await _context
+            .AppUsers
+            .SingleOrDefaultAsync(stored => stored.Oid == signIn.Oid, cancellationToken)
             .ConfigureAwait(false);
 
-        return StoredOf(user, active);
+        user ??= Add(signIn);
+
+        user.DisplayName = signIn.DisplayName;
+        user.Email = signIn.Email;
+        user.Role = signIn.Role;
+        user.LastSeenUtc = seenUtc;
+
+        await _context
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return StoredOf(user, await CountActiveSearchesAsync(user.Oid, cancellationToken).ConfigureAwait(false));
+    }
+
+
+
+    /// <summary>
+    /// Puts a new person into the context; nothing is written until the context is saved.
+    /// </summary>
+    private AppUser Add(SignIn signIn)
+    {
+        var added = new AppUser
+        {
+            Oid = signIn.Oid,
+            DisplayName = signIn.DisplayName,
+            Email = signIn.Email,
+            DefaultAdultCount = SignIn.FirstDefaultAdultCount,
+        };
+        _context.AppUsers.Add(added);
+
+        return added;
+    }
+
+
+
+    private Task<int> CountActiveSearchesAsync(Guid oid, CancellationToken cancellationToken)
+    {
+        // Serves: how many of one person's searches are Active. Uses the unique index on
+        // search_matrix (owner_id, normalized_name) to find the person's searches.
+        return _context
+            .SearchMatrices
+            .CountAsync(search => search.OwnerId == oid && search.Status == SearchStatus.Active, cancellationToken);
     }
 
 
