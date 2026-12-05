@@ -19,6 +19,8 @@ public sealed class DigestResend
 
     private readonly TimeProvider _clock;
 
+    private readonly DeliveryIssues _issues;
+
 
 
     /// <summary>
@@ -27,27 +29,32 @@ public sealed class DigestResend
     /// <param name="store">The stored digests.</param>
     /// <param name="client">The mail client.</param>
     /// <param name="clock">The clock.</param>
+    /// <param name="issues">Tells an owner that a digest was not delivered.</param>
     public DigestResend
     (
         IDeliveryStore store,
         ISmtpClient client,
-        TimeProvider clock
+        TimeProvider clock,
+        DeliveryIssues issues
     )
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(issues);
 
         _store = store;
         _client = client;
         _clock = clock;
+        _issues = issues;
     }
 
 
 
     /// <summary>
     /// Mails the stored digest again and says where the delivery stands afterwards. A message the
-    /// server does not accept is recorded on the delivery, not thrown.
+    /// server does not accept is recorded on the delivery, not thrown, and raises an issue for the
+    /// owner of the search; a message that is accepted puts that issue right.
     /// </summary>
     /// <param name="deliveryId">The delivery.</param>
     /// <param name="visibility">Whose digests the caller may see.</param>
@@ -73,14 +80,17 @@ public sealed class DigestResend
         );
 
         var outcome = await _client.SendAsync(mail, cancellationToken).ConfigureAwait(false);
+        var now = _clock.GetUtcNow();
 
         if (outcome.Error is { } error)
         {
             await _store.RecordFailedAsync(deliveryId, error, cancellationToken).ConfigureAwait(false);
+            await _issues.FailedAsync(stored.Delivery.SearchId, now, cancellationToken).ConfigureAwait(false);
         }
         else
         {
-            await _store.RecordSentAsync(deliveryId, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+            await _store.RecordSentAsync(deliveryId, now, cancellationToken).ConfigureAwait(false);
+            await _issues.DeliveredAsync(stored.Delivery.SearchId, now, cancellationToken).ConfigureAwait(false);
         }
 
         var after = await ReadAsync(deliveryId, visibility, cancellationToken).ConfigureAwait(false);

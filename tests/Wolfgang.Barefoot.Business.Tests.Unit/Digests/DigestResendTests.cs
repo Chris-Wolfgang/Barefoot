@@ -4,6 +4,7 @@ using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Mail;
+using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Business.Tests.Unit.Digests;
@@ -13,6 +14,8 @@ public sealed class DigestResendTests
     private static readonly Guid RunId = Guid.Parse("60000000-0000-4000-8000-000000000001");
 
     private static readonly Guid Owner = Guid.Parse("40000000-0000-4000-8000-000000000002");
+
+    private static readonly Guid Search = Guid.Parse("40000000-0000-4000-8000-000000000001");
 
     private static readonly Guid Stranger = Guid.Parse("40000000-0000-4000-8000-000000000003");
 
@@ -26,13 +29,18 @@ public sealed class DigestResendTests
 
     private readonly RecordingSmtpClient _client = new();
 
+    private readonly InMemoryRunNoticeStore _searches = new();
+
+    private readonly InMemoryIssueStore _issues = new();
+
     private readonly DigestResend _resend;
 
 
 
     public DigestResendTests()
     {
-        _resend = new DigestResend(_store, _client, TestClock.At(Now));
+        _searches.Hold(Search, new SearchOwner(Owner, "Winter week"));
+        _resend = new DigestResend(_store, _client, TestClock.At(Now), new DeliveryIssues(_searches, _issues));
         _store.Hold(RunId, Delivery(), Owner, Built);
     }
 
@@ -90,6 +98,24 @@ public sealed class DigestResendTests
 
 
     [Fact]
+    public async Task ResendAsync_when_the_message_is_refused_raises_an_issue_that_a_later_resend_puts_right()
+    {
+        _client.Refuse("lee@example.com", "The server refused the message.");
+        await _resend.ResendAsync(ToLee, Visibility.OnlyOf(Owner), CancellationToken.None);
+        var raised = _issues.Open.ToList();
+        var accepting = new DigestResend(_store, new RecordingSmtpClient(), TestClock.At(Now), new DeliveryIssues(_searches, _issues));
+
+        await accepting.ResendAsync(ToLee, Visibility.OnlyOf(Owner), CancellationToken.None);
+
+        var issue = Assert.Single(raised);
+        Assert.Equal(Owner, issue.UserId);
+        Assert.Equal(Search, issue.TargetId);
+        Assert.Empty(_issues.Open);
+    }
+
+
+
+    [Fact]
     public async Task ResendAsync_when_the_caller_may_not_see_the_digest_or_it_does_not_exist_is_refused_as_not_found()
     {
         var hidden = await Assert.ThrowsAsync<ErrorCodeException>
@@ -113,10 +139,12 @@ public sealed class DigestResendTests
     public void Constructor_when_a_part_is_missing_throws()
     {
         var clock = TestClock.At(Now);
+        var issues = new DeliveryIssues(_searches, _issues);
 
-        Assert.Throws<ArgumentNullException>("store", () => new DigestResend(null!, _client, clock));
-        Assert.Throws<ArgumentNullException>("client", () => new DigestResend(_store, null!, clock));
-        Assert.Throws<ArgumentNullException>("clock", () => new DigestResend(_store, _client, null!));
+        Assert.Throws<ArgumentNullException>("store", () => new DigestResend(null!, _client, clock, issues));
+        Assert.Throws<ArgumentNullException>("client", () => new DigestResend(_store, null!, clock, issues));
+        Assert.Throws<ArgumentNullException>("clock", () => new DigestResend(_store, _client, null!, issues));
+        Assert.Throws<ArgumentNullException>("issues", () => new DigestResend(_store, _client, clock, null!));
     }
 
 
@@ -126,7 +154,7 @@ public sealed class DigestResendTests
         return new PendingDelivery
         {
             Id = ToLee,
-            SearchId = Guid.Parse("40000000-0000-4000-8000-000000000001"),
+            SearchId = Search,
             Address = "lee@example.com",
             Subject = "Winter week",
             HtmlBody = "<p>From $4,800.</p>",

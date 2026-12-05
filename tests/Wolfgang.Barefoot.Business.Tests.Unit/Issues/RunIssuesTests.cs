@@ -33,6 +33,22 @@ public sealed class RunIssuesTests
 
 
     [Fact]
+    public void DeliveryFailed_when_given_a_search_names_it_and_says_what_clears_the_issue()
+    {
+        var issue = RunIssues.DeliveryFailed(Owner, Target, " Winter week ", Now);
+
+        Assert.Equal(Owner, issue.UserId);
+        Assert.Equal(IssueKind.DeliveryFailed, issue.Kind);
+        Assert.Equal("A digest of \"Winter week\" could not be delivered.", issue.Subject);
+        Assert.Equal("A digest of the search is delivered.", issue.ResolvesWhen);
+        Assert.Equal(Target, issue.TargetId);
+        Assert.Equal(Now, issue.RaisedUtc);
+        Assert.Throws<ArgumentException>("searchName", () => RunIssues.DeliveryFailed(Owner, Target, " ", Now));
+    }
+
+
+
+    [Fact]
     public void ResortOffline_when_given_a_resort_names_it_and_says_what_clears_the_issue()
     {
         var issue = RunIssues.ResortOffline(Owner, Target, " Example Bay Resort ", Now);
