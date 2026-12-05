@@ -132,6 +132,8 @@ public interface IRunStore
     /// <summary>
     /// Stores the result of a flight-set lookup: where it stands, the hash of the result, the round
     /// trips with their two directions and legs, and the release of its lease. One transaction.
+    /// The airfare of a round trip is its total less the price of the room the total includes; a
+    /// round trip whose room has no price is not stored (DESIGN §6).
     /// </summary>
     /// <param name="flights">The result.</param>
     /// <param name="cancellationToken">Stops the call.</param>
