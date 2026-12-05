@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Wolfgang.AuditTrail;
 using Wolfgang.Barefoot.Data.Audit;
 
@@ -51,6 +52,23 @@ internal sealed class TestDatabase : IAsyncDisposable
     }
 
 
+
+    /// <summary>
+    /// A session that runs something once, just before its first save reaches the database: what
+    /// another session does between this one's read and its write.
+    /// </summary>
+    public BarefootDbContext NewContextThatIsOvertaken(Func<TestDatabase, Task> meanwhile)
+    {
+        var options = new DbContextOptionsBuilder<BarefootDbContext>()
+            .UseSqlite(_connection)
+            .UseFreshModel()
+            .AddInterceptors(new Overtaken(() => meanwhile(this)))
+            .Options;
+
+        return new BarefootDbContext(options);
+    }
+
+
     /// <summary>
     /// A context on the same database that writes the audit trail (Barefoot#64).
     /// </summary>
@@ -73,5 +91,37 @@ internal sealed class TestDatabase : IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await _connection.DisposeAsync();
+    }
+
+
+
+    private sealed class Overtaken : SaveChangesInterceptor
+    {
+        private Func<Task>? _meanwhile;
+
+
+
+        public Overtaken(Func<Task> meanwhile)
+        {
+            _meanwhile = meanwhile;
+        }
+
+
+
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync
+        (
+            DbContextEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (_meanwhile is { } meanwhile)
+            {
+                _meanwhile = null;
+                await meanwhile();
+            }
+
+            return result;
+        }
     }
 }

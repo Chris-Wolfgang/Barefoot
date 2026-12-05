@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Entities;
@@ -124,6 +125,43 @@ public sealed class RecipientStoreTests
 
         Assert.Null(await store.AddAsync(new NewRecipient(Pat, "lee@example.com", "Lee again"), CancellationToken.None));
         Assert.Equal(2, await store.CountAsync(Pat, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task AddAsync_when_the_same_address_is_added_at_the_same_moment_answers_the_second_as_taken()
+    {
+        await using var database = await SeededAsync();
+        var recipient = new NewRecipient(Kim, "sam@example.com", "Sam Example");
+        await using var overtaken = database.NewContextThatIsOvertaken
+        (
+            async meanwhile =>
+            {
+                await using var other = meanwhile.NewContext();
+                await new RecipientStore(other).AddAsync(recipient, CancellationToken.None);
+            }
+        );
+
+        var added = await new RecipientStore(overtaken).AddAsync(recipient, CancellationToken.None);
+
+        await using var check = database.NewContext();
+        Assert.Null(added);
+        Assert.Equal(2, await new RecipientStore(check).CountAsync(Kim, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task AddAsync_when_the_database_refuses_for_another_reason_throws()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+
+        await Assert.ThrowsAsync<DbUpdateException>
+        (
+            () => new RecipientStore(context).AddAsync(new NewRecipient(Id(99), "sam@example.com", "Sam Example"), CancellationToken.None)
+        );
     }
 
 

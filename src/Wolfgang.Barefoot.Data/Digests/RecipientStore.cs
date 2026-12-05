@@ -62,23 +62,44 @@ public sealed class RecipientStore : IRecipientStore
     {
         ArgumentNullException.ThrowIfNull(recipient);
 
-        var isTaken = await _context
-            .Recipients
-            .AnyAsync(stored => stored.OwnerId == recipient.OwnerId && stored.Address == recipient.Address, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (isTaken)
+        if (await IsTakenAsync(recipient, cancellationToken).ConfigureAwait(false))
         {
             return null;
         }
 
         var added = Add(recipient);
 
-        await _context
-            .SaveChangesAsync(cancellationToken)
-            .ConfigureAwait(false);
+        try
+        {
+            await _context
+                .SaveChangesAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (DbUpdateException)
+        {
+            // Two adds of the same address can both pass the check above; the unique index then
+            // refuses the second. That one is answered as taken, like any other; any other failure
+            // is not this and goes on.
+            _context.ChangeTracker.Clear();
+
+            if (!await IsTakenAsync(recipient, cancellationToken).ConfigureAwait(false))
+            {
+                throw;
+            }
+
+            return null;
+        }
 
         return ResponseOf(added);
+    }
+
+
+
+    private Task<bool> IsTakenAsync(NewRecipient recipient, CancellationToken cancellationToken)
+    {
+        return _context
+            .Recipients
+            .AnyAsync(stored => stored.OwnerId == recipient.OwnerId && stored.Address == recipient.Address, cancellationToken);
     }
 
 
