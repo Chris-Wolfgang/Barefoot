@@ -5,10 +5,13 @@ namespace Wolfgang.Barefoot.Core.Keys;
 /// </summary>
 public enum ErrorSeverity
 {
-    /// <summary>Nothing is wrong; the caller should wait or try again, for example while the database wakes.</summary>
+    /// <summary>Nothing is wrong; the answer tells the caller something it may want to know.</summary>
     Information = 0,
 
-    /// <summary>The request was refused for a reason the caller can correct.</summary>
+    /// <summary>
+    /// The request was refused for a reason the caller can correct, or one that passes if the caller
+    /// waits and tries again, for example while the database wakes.
+    /// </summary>
     Warning = 1,
 
     /// <summary>The request failed and the caller cannot correct it.</summary>
