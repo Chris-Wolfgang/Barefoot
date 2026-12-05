@@ -210,6 +210,29 @@ public sealed class RunStoreClaimTests
 
 
 
+    [Fact]
+    public async Task ClaimLookupAsync_when_another_worker_takes_the_lookup_first_claims_the_next_one_that_waits()
+    {
+        var first = Request(RunId, CheckIn, WorkStatus.Pending);
+        var second = Request(RunId, CheckIn.AddDays(1), WorkStatus.Pending);
+        await using var database = await SeededAsync(first, second);
+        ClaimedLookup? taken = null;
+        await using var overtaken = database.NewContextThatIsOvertaken
+        (
+            async meanwhile => taken = await ClaimAsync(meanwhile, Claim with { Worker = "worker-2" })
+        );
+
+        var claimed = await new RunStore(overtaken).ClaimLookupAsync(Claim, CancellationToken.None);
+
+        await using var context = database.NewContext();
+        Assert.Equal(first.Id, taken?.RequestId);
+        Assert.Equal(second.Id, claimed?.RequestId);
+        Assert.Equal("worker-2", (await context.SearchRequests.SingleAsync(request => request.Id == first.Id)).LeasedBy);
+        Assert.Equal("worker-1", (await context.SearchRequests.SingleAsync(request => request.Id == second.Id)).LeasedBy);
+    }
+
+
+
     private static async Task<ClaimedLookup?> ClaimAsync(TestDatabase database, WorkClaim claim)
     {
         await using var context = database.NewContext();

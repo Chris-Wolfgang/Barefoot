@@ -13,6 +13,12 @@ namespace Wolfgang.Barefoot.Data.Runs;
 /// </summary>
 public sealed class RunStore : IRunStore
 {
+    /// <summary>
+    /// How often a claim is tried before the loss of a race is given to the caller. A worker claims
+    /// one row at a time, so losing this often in a row means something else is wrong.
+    /// </summary>
+    private const int MaxClaimTries = 3;
+
     private readonly BarefootDbContext _context;
 
 
@@ -173,12 +179,49 @@ public sealed class RunStore : IRunStore
     /// <remarks>
     /// Among lookups of the same run order the earliest check-in goes first, then the lower id. The
     /// lease, the new attempt token and the worker's mark on the run are stored by one
-    /// <c>SaveChanges</c>; the row version of the lookup makes a second claim of the same row fail.
+    /// <c>SaveChanges</c>; the row version of the lookup makes a second claim of the same row fail,
+    /// and the worker that lost claims the next lookup that waits.
     /// </remarks>
     /// <exception cref="InvalidOperationException">The run is not in the database.</exception>
-    public async Task<ClaimedLookup?> ClaimLookupAsync(WorkClaim claim, CancellationToken cancellationToken)
+    public Task<ClaimedLookup?> ClaimLookupAsync(WorkClaim claim, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(claim);
+
+        return ClaimAsync(() => ClaimLookupOnceAsync(claim, cancellationToken));
+    }
+
+
+
+    /// <summary>
+    /// Claims again when another worker took the row between the read and the write. The loser of
+    /// such a race is given the next row that waits, not the database's exception.
+    /// </summary>
+    /// <exception cref="DbUpdateConcurrencyException">The claim was lost <see cref="MaxClaimTries"/> times in a row.</exception>
+    private async Task<T?> ClaimAsync<T>(Func<Task<T?>> claimOnce)
+        where T : class
+    {
+        var tries = 0;
+
+        while (true)
+        {
+            tries++;
+
+            try
+            {
+                return await claimOnce().ConfigureAwait(false);
+            }
+            catch (DbUpdateConcurrencyException) when (tries < MaxClaimTries)
+            {
+                // What was read is out of date; the next try reads it again.
+                _context.ChangeTracker.Clear();
+            }
+        }
+    }
+
+
+
+    private async Task<ClaimedLookup?> ClaimLookupOnceAsync(WorkClaim claim, CancellationToken cancellationToken)
+    {
 
         var run = await _context
             .Runs
@@ -238,9 +281,17 @@ public sealed class RunStore : IRunStore
     /// <exception cref="InvalidOperationException">
     /// The run is not in the database, or the flight set serves no room lookup.
     /// </exception>
-    public async Task<ClaimedFlightSet?> ClaimFlightSetAsync(WorkClaim claim, CancellationToken cancellationToken)
+    public Task<ClaimedFlightSet?> ClaimFlightSetAsync(WorkClaim claim, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(claim);
+
+        return ClaimAsync(() => ClaimFlightSetOnceAsync(claim, cancellationToken));
+    }
+
+
+
+    private async Task<ClaimedFlightSet?> ClaimFlightSetOnceAsync(WorkClaim claim, CancellationToken cancellationToken)
+    {
 
         var run = await _context
             .Runs

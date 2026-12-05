@@ -50,6 +50,10 @@ public sealed class IssueStore : IIssueStore
             return false;
         }
 
+        // Two raises of the same issue at the same moment can both pass the check above, and the
+        // person then has it twice. That is accepted: nothing is lost, both are put right together
+        // (ResolveAsync takes every open one), and a unique index would need the resolved time in
+        // its key.
         Add(issue);
 
         await _context
