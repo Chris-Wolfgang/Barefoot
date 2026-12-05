@@ -208,18 +208,35 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      - name: Make sure the base commit is in the checkout
+        # A step of its own, so the job token is in the environment of `git` alone. It used
+        # to share a step with scripts/changelog.ps1, which is the PR's copy of that script
+        # and could read the variable.
+        # The checkout above has the full history, so the base commit is normally there
+        # already and nothing is fetched. When it is not, the fetch needs the token: the
+        # checkout uses persist-credentials:false, so a bare `git fetch origin` has no auth
+        # and fails on a private repository. The token is never written to git config, and a
+        # fetch that fails fails the step.
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          TRUSTED_MAIN_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "The base commit $BASE_SHA is already in the checkout - nothing to fetch."
+            exit 0
+          fi
+          echo "The base commit $BASE_SHA is not in the checkout - fetching it."
+          git fetch "$TRUSTED_MAIN_URL" "$BASE_SHA" --depth=1
+          git cat-file -e "${BASE_SHA}^{commit}"
+
       - name: Check for a changelog fragment
         shell: pwsh
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-          # The checkout uses persist-credentials:false (nothing in .git/config for
-          # PR-controlled build steps to read), so a bare `git fetch origin` has no
-          # auth and fails on a private repository. Pass the job token on this one
-          # command only; it is never written to git config.
-          TRUSTED_MAIN_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
         run: |
-          git fetch "$env:TRUSTED_MAIN_URL" $env:BASE_SHA --depth=1
           pwsh ./scripts/changelog.ps1 check -BaseRef $env:BASE_SHA -Labels $env:PR_LABELS
 
   # ============================================================================
