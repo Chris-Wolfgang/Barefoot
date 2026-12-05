@@ -128,6 +128,44 @@ public sealed class DigestAssemblyTests
 
 
     [Fact]
+    public void Of_when_only_one_of_the_two_runs_found_flights_gives_no_change()
+    {
+        var parts = Parts([Room(North, "One", 4800m), Room(South, "Two", 5000m)]);
+        var withFlightsToday = parts with
+        {
+            Found = parts.Found with { Fares = [Fare(1000m)] },
+            Previous = new DigestFound([Room(North, "One", 4800m), Room(South, "Two", 5000m)], []),
+        };
+        var withFlightsBefore = parts with
+        {
+            Previous = new DigestFound([Room(North, "One", 4800m), Room(South, "Two", 5000m)], [Fare(1000m)]),
+        };
+
+        Assert.All(DigestAssembly.Of(withFlightsToday, Layout, Links).Resorts, resort => Assert.Null(resort.ChangeAmount));
+        Assert.All(DigestAssembly.Of(withFlightsBefore, Layout, Links).Resorts, resort => Assert.Null(resort.ChangeAmount));
+    }
+
+
+
+    [Fact]
+    public void Of_when_both_runs_found_flights_gives_how_the_total_with_airfare_moved()
+    {
+        var parts = Parts([Room(North, "One", 4800m)]);
+        var both = parts with
+        {
+            Found = parts.Found with { Fares = [Fare(900m)] },
+            Previous = new DigestFound([Room(North, "One", 4800m)], [Fare(1000m)]),
+        };
+
+        var digest = DigestAssembly.Of(both, Layout, Links);
+
+        Assert.Equal(5700m, digest.Resorts[0].FromAmount);
+        Assert.Equal(-100m, digest.Resorts[0].ChangeAmount);
+    }
+
+
+
+    [Fact]
     public void Of_when_there_is_no_run_before_gives_no_change()
     {
         var digest = DigestAssembly.Of(Parts([Room(North, "One", 4800m)]), Layout, Links);
@@ -226,6 +264,35 @@ public sealed class DigestAssemblyTests
             RoomCategoryId = Guid.Parse("50000000-0000-4000-8000-000000000001"),
             RoomName = name,
             TotalAmount = amount,
+        };
+    }
+
+
+
+    /// <summary>
+    /// A round trip for the stay every room of these tests is of.
+    /// </summary>
+    private static FoundFare Fare(decimal amount)
+    {
+        var leg = new FoundLeg
+        (
+            CheckIn,
+            new TimeOnly(8, 0),
+            "AAA",
+            DepartureTimeZoneId: null,
+            new TimeOnly(11, 0),
+            "BBB",
+            ArrivalTimeZoneId: null,
+            IsOvernight: false
+        );
+
+        return new FoundFare
+        {
+            SearchItemId = Guid.Parse("20000000-0000-4000-8000-000000000001"),
+            OriginAirportCode = "AAA",
+            FareAmount = amount,
+            Outbound = [leg],
+            Return = [leg],
         };
     }
 }

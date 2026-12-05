@@ -29,7 +29,7 @@ public static class DigestAssembly
 
         var search = parts.Search;
         var cards = RoomCards.Of(search, parts.Found.Rooms, parts.Found.Fares);
-        var previousFrom = PreviousFromAmounts(search, parts.Previous);
+        var previousFrom = PreviousCheapest(search, parts.Previous);
 
         var resorts = search
             .Resorts
@@ -39,7 +39,7 @@ public static class DigestAssembly
                 (
                     resort,
                     cards.GetValueOrDefault(resort.Id, []),
-                    previousFrom.TryGetValue(resort.Id, out var amount) ? amount : null,
+                    ComparableFrom(cards.GetValueOrDefault(resort.Id, []), previousFrom.GetValueOrDefault(resort.Id)),
                     layout.MaxRoomsPerResort,
                     links.ForResort(parts.RunId, search.SearchId, resort.Id)
                 )
@@ -91,9 +91,9 @@ public static class DigestAssembly
 
 
     /// <summary>
-    /// The cheapest total per resort in the run before; empty when there is no run before.
+    /// The cheapest room per resort in the run before; empty when there is no run before.
     /// </summary>
-    private static Dictionary<Guid, decimal> PreviousFromAmounts(DigestSearch search, DigestFound? previous)
+    private static Dictionary<Guid, DigestRoom> PreviousCheapest(DigestSearch search, DigestFound? previous)
     {
         if (previous is null)
         {
@@ -102,7 +102,41 @@ public static class DigestAssembly
 
         return RoomCards
             .Of(search, previous.Rooms, previous.Fares)
-            .ToDictionary(resort => resort.Key, resort => resort.Value.Min(room => room.TotalAmount));
+            .ToDictionary(resort => resort.Key, resort => Cheapest(resort.Value));
+    }
+
+
+
+    /// <summary>
+    /// The total the cheapest room of today is compared with: the cheapest of the run before, when
+    /// both include airfare or neither does. A stay whose flights were found in one run and not in
+    /// the other differs by about the airfare, which is not a change of price, so it gives
+    /// <see langword="null"/>.
+    /// </summary>
+    private static decimal? ComparableFrom(IReadOnlyList<DigestRoom> matching, DigestRoom? previous)
+    {
+        if (previous is null || matching.Count == 0)
+        {
+            return null;
+        }
+
+        return HasAirfare(Cheapest(matching)) == HasAirfare(previous)
+            ? previous.TotalAmount
+            : null;
+    }
+
+
+
+    private static DigestRoom Cheapest(IReadOnlyList<DigestRoom> rooms)
+    {
+        return rooms.MinBy(room => room.TotalAmount)!;
+    }
+
+
+
+    private static bool HasAirfare(DigestRoom room)
+    {
+        return room.Flights.Count > 0;
     }
 
 
