@@ -43,7 +43,7 @@ Nine keys. Defaults and validators are those of ADR 0011 §10–§11, plus the t
 | Key | Type | Default | Validator | Read by |
 |---|---|---|---|---|
 | `run.lease_seconds` | integer † | 300 | ≥ 60 | the API, on `claim`; returned to the worker as `leaseExpiresUtc` |
-| `run.min_lead_days` | integer † | 4 | ≥ 0 | the API, when it resolves check-in windows; never reaches the worker |
+| `run.min_lead_days` | integer † | 4 | 0 to 365 | the API, when it resolves check-in windows; never reaches the worker |
 | `run.politeness_delay_ms` | integer † | 2500 | ≥ 1000 | handed to the worker in the run's `worker` block |
 | `run.politeness_jitter_ms` | integer † | 750 | ≥ 0 | handed to the worker in the run's `worker` block |
 | `run.max_active_searches_per_user` | integer † | 5 | ≥ 1 | Business; over the limit is `422 search.active_limit_reached` |

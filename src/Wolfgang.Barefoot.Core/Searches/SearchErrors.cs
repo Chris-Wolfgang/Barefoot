@@ -32,9 +32,17 @@ public static class SearchErrors
     public static readonly ErrorCode NightsNotPositive =
         new("search.nights_not_positive", Refused, "A stay is at least 1 night; {0} was given.", ErrorSeverity.Warning);
 
+    /// <summary>The stay is longer than a search may ask for. Its arguments are the most nights and what was given.</summary>
+    public static readonly ErrorCode NightsTooMany =
+        new("search.nights_too_many", Refused, "A stay is at most {0} nights; {1} was given.", ErrorSeverity.Warning);
+
     /// <summary>Fewer than one adult.</summary>
     public static readonly ErrorCode AdultsNotPositive =
         new("search.adults_not_positive", Refused, "A search needs at least 1 adult; {0} was given.", ErrorSeverity.Warning);
+
+    /// <summary>More adults, children or infants than a search may ask for. Its arguments are the most and what was given.</summary>
+    public static readonly ErrorCode TravellersTooMany =
+        new("search.travellers_too_many", Refused, "A number of travellers is at most {0}; {1} was given.", ErrorSeverity.Warning);
 
     /// <summary>A count of children or infants is below zero.</summary>
     public static readonly ErrorCode TravellersNegative =
@@ -59,6 +67,10 @@ public static class SearchErrors
     /// <summary>A recurring window names a day that does not exist.</summary>
     public static readonly ErrorCode WindowDayInvalid =
         new("search.window_day_invalid", Refused, "There is no day {1} in month {0}.", ErrorSeverity.Warning);
+
+    /// <summary>A one-time window covers more days than a search may ask for. Its arguments are the most days and how many it covers.</summary>
+    public static readonly ErrorCode WindowTooLong =
+        new("search.window_too_long", Refused, "A check-in window covers at most {0} days; this one covers {1}.", ErrorSeverity.Warning);
 
     /// <summary>A one-time window ends before it starts.</summary>
     public static readonly ErrorCode WindowDatesReversed =
