@@ -41,9 +41,11 @@ until then a fix is an ordinary pull request and the next release carries it.
 - **Stacked pull requests.** A phase is one stack of small pull requests on `develop`, each
   reviewable alone. Each branch starts from the branch below it and its pull request targets that
   branch. After the bottom pull request is squash-merged, the rest are restacked with
-  `scripts/restack.ps1`. The whole procedure is in [STACKED-PRS.md](STACKED-PRS.md); read
-  `develop` wherever that page says `main`. *Enforced by* `restack.ps1`, which replays only each
-  pull request's own commits and checks each pull request's base.
+  `scripts/restack.ps1 -Stack <branches> -Base develop`. The whole procedure is in
+  [STACKED-PRS.md](STACKED-PRS.md); read `develop` wherever that page says `main`. *Enforced by*
+  `restack.ps1`, which replays only each pull request's own commits and checks each pull request's
+  base. Without `-Base` it takes the base from the bottom pull request on GitHub; it never assumes
+  `main`.
 - **One concern per pull request.** A pull request that grows is split. *Enforced by* review and
   the `pr-gate` skill.
 - **`main` flows down into `develop`.** Dependabot opens its pull requests against `main`
