@@ -6,17 +6,24 @@ namespace Wolfgang.Barefoot.TestKit;
 
 /// <summary>
 /// Stored digests as the sender sees them, held in memory, for tests of the service that sends
-/// them. Like the real store, a digest that was sent stays sent when a later attempt fails. It
+/// them. Like the real store, a digest that was sent stays sent when a later attempt fails, the
+/// digests that wait are read oldest first, and an error over the stored length is cut off. It
 /// keeps no stage of a search.
 /// </summary>
 public sealed class InMemoryDeliveryStore : IDeliveryStore
 {
+    /// <summary>
+    /// The most characters of an error that are kept, as the column of the real store holds
+    /// (<c>ColumnLengths.ErrorText</c> in <c>Data</c>, which the kit does not reference).
+    /// </summary>
+    public const int MaxErrorLength = 2000;
+
     private readonly List<Held> _held = [];
 
 
 
     /// <summary>
-    /// Adds a digest of a run that waits to be sent.
+    /// Adds a digest of a run that waits to be sent, built at the Unix epoch and owned by nobody.
     /// </summary>
     /// <param name="runId">The run.</param>
     /// <param name="delivery">The digest.</param>
@@ -99,12 +106,19 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
 
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Oldest first as the real store orders them: by when the digest was built, then by address
+    /// whatever its case, then by id.
+    /// </remarks>
     public Task<IReadOnlyList<PendingDelivery>> ReadPendingAsync(Guid runId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         IReadOnlyList<PendingDelivery> pending = _held
             .Where(held => held.RunId == runId && held.Status == DeliveryStatus.Pending)
+            .OrderBy(held => held.CreatedUtc)
+            .ThenBy(held => held.Delivery.Address, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(held => held.Delivery.Id)
             .Select(held => held.Delivery)
             .ToList();
 
@@ -134,6 +148,7 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
 
 
     /// <inheritdoc />
+    /// <remarks>An error over <see cref="MaxErrorLength"/> characters is cut off there.</remarks>
     public Task<bool> RecordFailedAsync(Guid deliveryId, string error, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(error);
@@ -150,7 +165,9 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
         }
 
         found.AttemptCount++;
-        found.Error = error;
+        found.Error = error.Length > MaxErrorLength
+            ? error[..MaxErrorLength]
+            : error;
 
         return Task.FromResult(true);
     }
