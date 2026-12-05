@@ -24,6 +24,8 @@ public sealed class SettingCache : IDisposable
 
     private DateTimeOffset _checkedUtc;
 
+    private int _invalidations;
+
 
 
     /// <summary>
@@ -32,6 +34,9 @@ public sealed class SettingCache : IDisposable
     /// </summary>
     public void Invalidate()
     {
+        // Counted first: a read that is on its way sees the count move and does not keep what it
+        // read before the change.
+        Interlocked.Increment(ref _invalidations);
         _values = null;
     }
 
@@ -72,6 +77,15 @@ public sealed class SettingCache : IDisposable
 
         try
         {
+            // Another read may have asked the store while this one waited; one answer serves all.
+            values = _values;
+            if (values is not null && now - _checkedUtc < ProbeInterval)
+            {
+                return values;
+            }
+
+            var invalidations = Volatile.Read(ref _invalidations);
+
             // The generation is read before the values. A change that lands between the two reads
             // then shows as a new generation at the next probe, and the values are read again.
             var generation = await store
@@ -86,9 +100,14 @@ public sealed class SettingCache : IDisposable
                     .ConfigureAwait(false);
             }
 
-            _generation = generation;
-            _checkedUtc = now;
-            _values = values;
+            // A change made on this instance while the store was being read is not in these values.
+            // They are given to this caller, who asked before the change, and are not kept.
+            if (Volatile.Read(ref _invalidations) == invalidations)
+            {
+                _generation = generation;
+                _checkedUtc = now;
+                _values = values;
+            }
 
             return values;
         }

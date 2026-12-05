@@ -27,6 +27,8 @@ public sealed class CachedSettingsTests : IDisposable
 
     private readonly SettingCache _cache = new();
 
+    private readonly SemaphoreSlim _held = new(0);
+
     private readonly CachedSettings _settings;
 
 
@@ -41,6 +43,7 @@ public sealed class CachedSettingsTests : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        _held.Dispose();
         _cache.Dispose();
     }
 
@@ -228,6 +231,49 @@ public sealed class CachedSettingsTests : IDisposable
         Assert.Equal(120, await other.GetAsync(Lease, CancellationToken.None));
 
         Assert.Equal(1, _store.ReadCount);
+    }
+
+
+
+    [Fact]
+    public async Task Invalidate_when_called_while_a_read_is_on_its_way_is_not_lost()
+    {
+        Store(Lease, "120");
+        _store.WhileReading = () =>
+        {
+            _store.WhileReading = null;
+            Store(Lease, "180", TimeSpan.FromSeconds(1));
+            _cache.Invalidate();
+
+            return Task.CompletedTask;
+        };
+
+        Assert.Equal(120, await GetAsync(Lease));
+        Assert.Equal(180, await GetAsync(Lease));
+    }
+
+
+
+    [Fact]
+    public async Task GetAsync_when_two_readers_find_the_cache_old_at_once_asks_the_store_once()
+    {
+        Store(Lease, "120");
+        await GetAsync(Lease);
+        _clock.Advance(SettingCache.ProbeInterval);
+
+        _store.WhileProbing = () => _held.WaitAsync();
+        var other = new CachedSettings(_cache, _store, _clock);
+
+        var first = GetAsync(Lease);
+        var second = other
+            .GetAsync(Lease, CancellationToken.None)
+            .AsTask();
+        _store.WhileProbing = null;
+        _held.Release();
+
+        Assert.Equal(120, await first);
+        Assert.Equal(120, await second);
+        Assert.Equal(2, _store.ProbeCount);
     }
 
 
