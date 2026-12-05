@@ -249,4 +249,56 @@ public sealed class UserStoreTests
 
         await Assert.ThrowsAsync<ArgumentNullException>("signIn", () => store.RecordSignInAsync(null!, Now, CancellationToken.None));
     }
+
+
+
+    [Fact]
+    public async Task AcceptTermsAsync_when_the_person_is_known_stores_the_version_and_the_instant()
+    {
+        await using var database = await SeededAsync();
+
+        StoredUser? accepted;
+        await using (var context = database.NewContext())
+        {
+            accepted = await new UserStore(context).AcceptTermsAsync(Kim, 4, Now.AddMinutes(5), CancellationToken.None);
+        }
+
+        await using var check = database.NewContext();
+        var kim = await new UserStore(check).FindAsync(Kim, CancellationToken.None);
+
+        Assert.NotNull(accepted);
+        Assert.Equal(4, accepted.DisclaimerVersionAccepted);
+        Assert.Equal(Now.AddMinutes(5), accepted.DisclaimerAcceptedUtc);
+        Assert.Equal(2, accepted.Version);
+        Assert.Equal(accepted, kim);
+    }
+
+
+
+    [Fact]
+    public async Task AcceptTermsAsync_when_the_person_accepted_an_older_version_replaces_it()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+
+        var pat = await new UserStore(context).AcceptTermsAsync(Pat, 4, Now, CancellationToken.None);
+
+        Assert.NotNull(pat);
+        Assert.Equal(4, pat.DisclaimerVersionAccepted);
+        Assert.Equal(Now, pat.DisclaimerAcceptedUtc);
+        Assert.Equal(2, pat.ActiveSearchCount);
+    }
+
+
+
+    [Fact]
+    public async Task AcceptTermsAsync_when_nobody_with_that_id_has_signed_in_stores_nothing()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+        var store = new UserStore(context);
+
+        Assert.Null(await store.AcceptTermsAsync(Id(99), 4, Now, CancellationToken.None));
+        Assert.Null(await store.FindAsync(Id(99), CancellationToken.None));
+    }
 }
