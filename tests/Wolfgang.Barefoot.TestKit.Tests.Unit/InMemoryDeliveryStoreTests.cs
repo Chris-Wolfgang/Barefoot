@@ -23,19 +23,41 @@ public sealed class InMemoryDeliveryStoreTests
 
 
     [Fact]
-    public async Task ReadPendingAsync_when_digests_are_held_gives_those_of_the_run_in_the_order_held()
+    public async Task ReadPendingAsync_when_digests_are_held_gives_those_of_the_run_oldest_first_then_by_address_then_by_id()
     {
-        var first = Delivery(First);
-        var second = Delivery(Second);
-        _store.Hold(RunId, first);
-        _store.Hold(RunId, second);
+        var owner = Guid.Parse("bf26d7e8-f90a-4b1c-8c3d-4e5f60718293");
+        var newest = Delivery(Unknown) with { Address = "alex@example.com" };
+        var toSam = Delivery(First) with { Address = "sam@example.com" };
+        var toLeeHigherId = Delivery(Second) with { Address = "LEE@example.com" };
+        var toLeeLowerId = Delivery(Guid.Parse("1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d"));
+        _store.Hold(RunId, newest, owner, Now);
+        _store.Hold(RunId, toSam, owner, Now.AddHours(-1));
+        _store.Hold(RunId, toLeeHigherId, owner, Now.AddHours(-1));
+        _store.Hold(RunId, toLeeLowerId, owner, Now.AddHours(-1));
 
         var pending = await _store.ReadPendingAsync(RunId, CancellationToken.None);
 
-        Assert.Equal([first, second], pending);
+        Assert.Equal([toLeeLowerId, toLeeHigherId, toSam, newest], pending);
         Assert.Empty(await _store.ReadPendingAsync(OtherRunId, CancellationToken.None));
         Assert.Equal(DeliveryStatus.Pending, _store.StatusOf(First));
         Assert.Equal(0, _store.AttemptCountOf(First));
+    }
+
+
+
+    [Fact]
+    public async Task RecordFailedAsync_when_the_error_is_longer_than_the_store_keeps_cuts_it_off()
+    {
+        _store.Hold(RunId, Delivery(First));
+        _store.Hold(RunId, Delivery(Second));
+        var widest = new string('e', InMemoryDeliveryStore.MaxErrorLength);
+
+        await _store.RecordFailedAsync(First, widest + "x", CancellationToken.None);
+        await _store.RecordFailedAsync(Second, widest, CancellationToken.None);
+
+        Assert.Equal(2000, InMemoryDeliveryStore.MaxErrorLength);
+        Assert.Equal(widest, _store.ErrorOf(First));
+        Assert.Equal(widest, _store.ErrorOf(Second));
     }
 
 
