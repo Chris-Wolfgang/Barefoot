@@ -126,6 +126,57 @@ public sealed class SearchValidatorTests
 
 
     [Theory]
+    [InlineData(61)]
+    [InlineData(int.MaxValue)]
+    public void Validate_when_nights_is_above_the_most_reports_it_with_the_most_and_the_value(int nights)
+    {
+        AssertOnly
+        (
+            Recurring() with { NightCount = nights },
+            SearchErrors.NightsTooMany,
+            "NightCount",
+            string.Create(System.Globalization.CultureInfo.InvariantCulture, $"A stay is at most 60 nights; {nights} was given.")
+        );
+    }
+
+
+
+    [Fact]
+    public void Validate_when_nights_and_travellers_are_the_most_reports_nothing()
+    {
+        var most = Recurring() with
+        {
+            Brand = Brand.Beaches,
+            NightCount = SearchValidator.MaxNightCount,
+            AdultCount = SearchValidator.MaxTravellerCount,
+            ChildCount = SearchValidator.MaxTravellerCount,
+            InfantCount = SearchValidator.MaxTravellerCount,
+        };
+
+        Assert.Empty(SearchValidator.Validate(most));
+    }
+
+
+
+    [Fact]
+    public void Validate_when_a_number_of_travellers_is_above_the_most_reports_each_field()
+    {
+        var failures = SearchValidator.Validate(Recurring() with { Brand = Brand.Beaches, AdultCount = 21, ChildCount = 22, InfantCount = int.MaxValue });
+
+        Assert.Equal
+        (
+            [
+                (SearchErrors.TravellersTooMany, "AdultCount", "A number of travellers is at most 20; 21 was given."),
+                (SearchErrors.TravellersTooMany, "ChildCount", "A number of travellers is at most 20; 22 was given."),
+                (SearchErrors.TravellersTooMany, "InfantCount", "A number of travellers is at most 20; 2147483647 was given."),
+            ],
+            failures.Select(Shape)
+        );
+    }
+
+
+
+    [Theory]
     [InlineData(0)]
     [InlineData(-2)]
     public void Validate_when_adults_is_not_positive_reports_it_with_the_value(int adults)
@@ -379,6 +430,35 @@ public sealed class SearchValidatorTests
 
         Assert.Equal(["FirstCheckIn", "LastCheckIn"], failures.Select(failure => failure.Field));
         Assert.All(failures, failure => Assert.Same(SearchErrors.WindowIncomplete, failure.Code));
+    }
+
+
+
+    [Fact]
+    public void Validate_when_a_one_time_window_covers_more_than_a_year_reports_the_most_and_its_days()
+    {
+        AssertOnly
+        (
+            OneTime() with { FirstCheckIn = new DateOnly(2027, 1, 1), LastCheckIn = new DateOnly(2028, 1, 2) },
+            SearchErrors.WindowTooLong,
+            "LastCheckIn",
+            "A check-in window covers at most 366 days; this one covers 367."
+        );
+        AssertOnly
+        (
+            OneTime() with { FirstCheckIn = DateOnly.MinValue, LastCheckIn = DateOnly.MaxValue },
+            SearchErrors.WindowTooLong,
+            "LastCheckIn",
+            "A check-in window covers at most 366 days; this one covers 3652059."
+        );
+    }
+
+
+
+    [Fact]
+    public void Validate_when_a_one_time_window_covers_exactly_the_most_days_reports_nothing()
+    {
+        Assert.Empty(SearchValidator.Validate(OneTime() with { FirstCheckIn = new DateOnly(2027, 1, 1), LastCheckIn = new DateOnly(2028, 1, 1) }));
     }
 
 
@@ -686,7 +766,7 @@ public sealed class SearchValidatorTests
             .Select(field => (ErrorCode)field.GetValue(null)!)
             .ToList();
 
-        Assert.Equal(22, codes.Count);
+        Assert.Equal(25, codes.Count);
         Assert.Equal(codes.Count, codes.Select(code => code.Name).Distinct(StringComparer.Ordinal).Count());
         Assert.All
         (

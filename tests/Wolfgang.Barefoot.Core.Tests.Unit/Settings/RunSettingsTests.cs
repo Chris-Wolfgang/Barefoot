@@ -8,13 +8,16 @@ namespace Wolfgang.Barefoot.Core.Tests.Unit.Settings;
 public sealed class RunSettingsTests
 {
     [Fact]
-    public void MinLeadDays_when_read_is_four_days_and_refuses_a_negative_number()
+    public void MinLeadDays_when_read_is_four_days_and_refuses_a_number_outside_zero_to_a_year()
     {
         Assert.Equal("run.min_lead_days", RunSettings.MinLeadDays.Name);
         Assert.Equal(4, RunSettings.MinLeadDays.Default);
         Assert.False(RunSettings.MinLeadDays.RequiresRestart);
         Assert.Null(RunSettings.MinLeadDays.Validate(0));
-        Assert.Equal("The lead time cannot be below 0 days.", RunSettings.MinLeadDays.Validate(-1));
+        Assert.Null(RunSettings.MinLeadDays.Validate(365));
+        Assert.Equal("The lead time is between 0 and 365 days.", RunSettings.MinLeadDays.Validate(-1));
+        Assert.Equal("The lead time is between 0 and 365 days.", RunSettings.MinLeadDays.Validate(366));
+        Assert.Equal("The lead time is between 0 and 365 days.", RunSettings.MinLeadDays.Validate(int.MaxValue));
     }
 
 

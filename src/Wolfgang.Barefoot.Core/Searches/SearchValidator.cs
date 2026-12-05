@@ -22,6 +22,27 @@ public static class SearchValidator
 
 
 
+    /// <summary>
+    /// The most nights a stay may have. It keeps a check-out date a date and a run a size someone
+    /// would plan.
+    /// </summary>
+    public const int MaxNightCount = 60;
+
+
+
+    /// <summary>The most adults, children or infants a search may name, each counted by itself.</summary>
+    public const int MaxTravellerCount = 20;
+
+
+
+    /// <summary>
+    /// The most days a one-time window may cover, first and last day included: a year. A recurring
+    /// window is a part of one year by what it is.
+    /// </summary>
+    public const int MaxWindowDays = 366;
+
+
+
     /// <summary>The lowest run order: the search runs last.</summary>
     public const int LowestRunOrder = 1;
 
@@ -115,9 +136,18 @@ public static class SearchValidator
             failures.Add(ValidationFailure.Of(SearchErrors.NightsNotPositive, nameof(definition.NightCount), definition.NightCount));
         }
 
+        else if (definition.NightCount > MaxNightCount)
+        {
+            failures.Add(ValidationFailure.Of(SearchErrors.NightsTooMany, nameof(definition.NightCount), MaxNightCount, definition.NightCount));
+        }
+
         if (definition.AdultCount < 1)
         {
             failures.Add(ValidationFailure.Of(SearchErrors.AdultsNotPositive, nameof(definition.AdultCount), definition.AdultCount));
+        }
+        else if (definition.AdultCount > MaxTravellerCount)
+        {
+            failures.Add(ValidationFailure.Of(SearchErrors.TravellersTooMany, nameof(definition.AdultCount), MaxTravellerCount, definition.AdultCount));
         }
 
         CheckYoungTravellers(definition.ChildCount, nameof(definition.ChildCount), definition.Brand, failures);
@@ -156,6 +186,10 @@ public static class SearchValidator
         else if (count > 0 && brand == Brand.Sandals)
         {
             failures.Add(ValidationFailure.Of(SearchErrors.ChildrenNeedBeaches, field, brand));
+        }
+        else if (count > MaxTravellerCount)
+        {
+            failures.Add(ValidationFailure.Of(SearchErrors.TravellersTooMany, field, MaxTravellerCount, count));
         }
     }
 
@@ -253,9 +287,18 @@ public static class SearchValidator
             failures.Add(ValidationFailure.Of(SearchErrors.WindowIncomplete, nameof(definition.LastCheckIn)));
         }
 
-        if (definition.FirstCheckIn is { } first && definition.LastCheckIn is { } last && last < first)
+        if (definition.FirstCheckIn is { } first && definition.LastCheckIn is { } last)
         {
-            failures.Add(ValidationFailure.Of(SearchErrors.WindowDatesReversed, nameof(definition.LastCheckIn), first, last));
+            var days = last.DayNumber - first.DayNumber + 1;
+
+            if (last < first)
+            {
+                failures.Add(ValidationFailure.Of(SearchErrors.WindowDatesReversed, nameof(definition.LastCheckIn), first, last));
+            }
+            else if (days > MaxWindowDays)
+            {
+                failures.Add(ValidationFailure.Of(SearchErrors.WindowTooLong, nameof(definition.LastCheckIn), MaxWindowDays, days));
+            }
         }
 
         RefuseOtherKind(definition.RecurringFirstMonth.HasValue, nameof(definition.RecurringFirstMonth), failures);

@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Core.Keys;
+using Wolfgang.Extensions.IComparable;
 
 namespace Wolfgang.Barefoot.Core.Settings;
 
@@ -8,6 +9,14 @@ namespace Wolfgang.Barefoot.Core.Settings;
 public static class RunSettings
 {
     /// <summary>
+    /// The most days ahead the earliest check-in may be set to: a year. A larger number, such as a
+    /// typing mistake, would leave every search with no check-in date to look up.
+    /// </summary>
+    public const int MaxLeadDays = 365;
+
+
+
+    /// <summary>
     /// How many days ahead the earliest check-in of a run is. The API applies it when it resolves
     /// check-in windows; it never reaches the worker.
     /// </summary>
@@ -16,7 +25,7 @@ public static class RunSettings
         "run.min_lead_days",
         4,
         "How many days ahead of the day of a run the earliest check-in is.",
-        value => value >= 0 ? null : "The lead time cannot be below 0 days."
+        value => value.IsInRange(0, MaxLeadDays) ? null : "The lead time is between 0 and 365 days."
     );
 
 
