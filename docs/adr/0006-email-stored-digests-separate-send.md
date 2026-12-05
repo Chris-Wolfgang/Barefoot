@@ -82,3 +82,8 @@ tool did all three; each is designed out here.
 - `MatrixRunStage.Aggregated → Emailed` happens in a different step from `complete`; resume logic
   treats "aggregated, not sent" as a pending delivery, not a pending search.
 - `bf send-digests` must be idempotent (it only ever sends *Pending* rows).
+
+## Notes
+
+- 2026-12-04: the code defines no `Permission.RecipientsWrite`, which §2 names. The permission that
+  guards a search's recipients is chosen when the endpoint that changes them is built (Barefoot#467).

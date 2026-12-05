@@ -118,14 +118,15 @@ a static" (pr-gate skill, phase 0); the Business tests of the cache and its prob
 
 | Endpoint | Meaning | Permission |
 |---|---|---|
-| `GET /settings` | the whole registry | `Permission.SettingsRead` |
-| `GET /settings/{key}` | one setting; `ETag` is its `Version` | `Permission.SettingsRead` |
-| `PUT /settings/{key}` | set the value; `If-Match` required; the validator runs server-side | `Permission.SettingsWrite` |
-| `DELETE /settings/{key}` | remove the row = reset to default; `If-Match` required | `Permission.SettingsWrite` |
+| `GET /settings` | the whole registry | `Permissions.ManageSettings` |
+| `GET /settings/{key}` | one setting; `ETag` is its `Version` | `Permissions.ManageSettings` |
+| `PUT /settings/{key}` | set the value; `If-Match` required; the validator runs server-side | `Permissions.ManageSettings` |
+| `DELETE /settings/{key}` | remove the row = reset to default; `If-Match` required | `Permissions.ManageSettings` |
 
 - Each entry returned carries: key, type, default, description, current value, `Version`, updated-by and
   updated-at *(open: gap S-3)*.
-- Only the **Admin** role holds `SettingsRead` or `SettingsWrite`. No service principal does.
+- Only the **Admin** role holds `ManageSettings` (`settings.manage`), which covers reading and changing. No
+  service principal does.
 - `If-Match` follows [API-CONVENTIONS.md](API-CONVENTIONS.md): missing or `*` is `428`, stale is `412`.
 
 **The first write and reset.**
