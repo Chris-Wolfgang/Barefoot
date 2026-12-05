@@ -19,15 +19,19 @@
     -RequestAutofix asks GitHub for a Copilot Autofix on the listed code-scanning alerts (needs
     security-events: write) and records the outcome on the alert's issue.
 
-    A 403 on any alert listing is reported as a notice and that alert kind is skipped for the run —
-    nothing is closed on the strength of a listing that failed, and the weekly summary is never closed
-    (and is marked incomplete) while a kind is unavailable.
+    A 403 (the token may not read that kind) or a 404 (the feature is off, or nothing was analysed yet)
+    on an alert listing is reported as a notice and that alert kind is skipped for the run. Any other
+    failed listing — a 5xx, a rate limit (which also arrives as a 403 or a 429), a network error — is
+    reported as an error and makes the run fail: a triage that could not read the alerts must not look
+    like one that found none. Either way nothing is closed on the strength of a listing that failed,
+    and the weekly summary is never closed (and is marked incomplete) while a kind is unavailable.
 
     Tokens: GH_TOKEN (GITHUB_TOKEN in Actions) is used for everything except the secret-scanning and
     Dependabot listings, which use SECURITY_ALERTS_TOKEN when set (fine-grained PAT: Secret scanning alerts
     read + Dependabot alerts read + Metadata read). GITHUB_TOKEN cannot read secret-scanning alerts even with
     security-events: read; Dependabot readability varies by account, so both are routed through the PAT.
-    Exit code is 1 if any issue create/close/comment failed, so a broken run is visible.
+    Exit code is 1 if any issue create/close/comment failed, or an alert listing failed for a reason
+    other than a 403 or 404 skip, so a broken run is visible.
 .PARAMETER Repository
     owner/name. Defaults to GITHUB_REPOSITORY.
 .PARAMETER WeeklySummary
@@ -64,7 +68,8 @@ $summaryMarker = '<!-- security-alert-summary -->'
 
 function Invoke-Api
 {
-    # Returns @{ ok; data; status } — never throws on HTTP errors so callers can degrade per alert kind.
+    # Returns @{ ok; data; status; message } — never throws on HTTP errors so callers can degrade per alert kind.
+    # status is 0 when gh failed without an HTTP status (network error); message is gh's stderr.
     param([string]$Path, [string]$Method = 'GET', [switch]$Paginate, [string]$Token)
 
     $args = @('api', '-X', $Method, '-H', 'Accept: application/vnd.github+json', '-H', 'X-GitHub-Api-Version: 2022-11-28')
@@ -85,7 +90,7 @@ function Invoke-Api
         $data = $stdout | ConvertFrom-Json -Depth 20
         if ($Paginate) { $data = @($data | ForEach-Object { @($_) }) }   # --slurp gives one array per page; flatten
     }
-    return @{ ok = $ok; status = $status; data = $data }
+    return @{ ok = $ok; status = $status; data = $data; message = $stderr.Trim() }
 }
 
 
@@ -119,6 +124,19 @@ function Get-Alerts
     $r = Invoke-Api $path -Paginate -Token $token
     if (-not $r.ok)
     {
+        # Only "may not read this kind" (403) and "not enabled / nothing analysed" (404) are a
+        # skip. A rate limit is a 403 too (or a 429) and says so in its message; that, a 5xx and
+        # a network error (status 0) mean the alerts could not be read, and the run must not end
+        # green: no issue would be opened, and the scheduled-failure reporter would take the
+        # green run as a success and close any open failure issue.
+        $rateLimited = $r.status -eq 429 -or $r.message -match '(?i)rate limit'
+        if ($rateLimited -or $r.status -notin @(403, 404))
+        {
+            $why = if ($rateLimited) { "rate limited (HTTP $($r.status))" } elseif ($r.status -eq 0) { 'no HTTP status (network error?)' } else { "HTTP $($r.status)" }
+            Write-Host "::error::$Kind alerts could not be listed: $why. $($r.message)"
+            $script:failures++
+            return $null
+        }
         $hint = switch ($r.status)
         {
             403
