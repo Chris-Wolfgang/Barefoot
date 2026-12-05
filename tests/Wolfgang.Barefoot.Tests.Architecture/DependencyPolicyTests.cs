@@ -50,6 +50,32 @@ public sealed class DependencyPolicyTests
 
 
     [Fact]
+    public void ViolationsIn_when_a_shared_build_file_adds_a_denied_package_reports_every_project_under_it()
+    {
+        var buildFiles = new[]
+        {
+            ProjectFile.Parse
+            (
+                "tests/Directory.Build.targets",
+                "<Project><ItemGroup><PackageReference Include=\"Moq\" Version=\"4.0.0\" /></ItemGroup></Project>"
+            ),
+        };
+        var projects = new[]
+        {
+            ProjectFile.Parse("tests/Sample/Sample.csproj", "<Project />"),
+            ProjectFile.Parse("src/Sample/Sample.csproj", "<Project />"),
+        };
+
+        Assert.Equal
+        (
+            ["tests/Sample/Sample.csproj: Moq (test doubles are hand-written and live in the test kit)"],
+            DependencyPolicy.ViolationsIn(projects.Select(project => project.WithSharedItemsFrom(buildFiles)))
+        );
+    }
+
+
+
+    [Fact]
     public void DeniedPackages_when_read_gives_every_entry_a_reason()
     {
         Assert.NotEmpty(DependencyPolicy.DeniedPackages);

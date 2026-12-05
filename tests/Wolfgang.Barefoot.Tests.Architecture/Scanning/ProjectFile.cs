@@ -44,6 +44,14 @@ internal sealed class ProjectFile
 
 
 
+    /// <summary>
+    /// The directory the file is in, repository-relative with forward slashes and a trailing one; empty
+    /// for a file at the repository root.
+    /// </summary>
+    public string Directory => Path[..(Path.LastIndexOf('/') + 1)];
+
+
+
     /// <summary>The <c>Sdk</c> attribute of the project element.</summary>
     public string Sdk { get; }
 
@@ -70,7 +78,10 @@ internal sealed class ProjectFile
 
 
 
-    /// <summary>The ids of the packages this one references, sorted.</summary>
+    /// <summary>
+    /// The ids of the packages this one references, sorted: those of its own file, and after
+    /// <see cref="WithSharedItemsFrom"/> those of the build files above it too.
+    /// </summary>
     public IReadOnlyList<string> PackageReferences { get; }
 
 
@@ -103,6 +114,44 @@ internal sealed class ProjectFile
                 .Order(StringComparer.Ordinal)
                 .ToList(),
             Includes(document, "FrameworkReference")
+                .Order(StringComparer.Ordinal)
+                .ToList()
+        );
+    }
+
+
+
+    /// <summary>
+    /// This project with the packages and shared frameworks added that reach it from outside its own
+    /// file: those of every file in <paramref name="buildFiles"/> that is in the project's directory or
+    /// in a directory above it. MSBuild imports only the nearest <c>Directory.Build.props</c> unless that
+    /// file imports the next one up; every one above the project is counted here, so a rule errs toward
+    /// reporting. A condition on an item is not evaluated: the item counts.
+    /// </summary>
+    /// <param name="buildFiles">The <c>Directory.Build.props</c> and <c>Directory.Build.targets</c> files, parsed.</param>
+    public ProjectFile WithSharedItemsFrom(IEnumerable<ProjectFile> buildFiles)
+    {
+        var applying = buildFiles
+            .Where(file => Path.StartsWith(file.Directory, StringComparison.Ordinal))
+            .ToList();
+
+        return new ProjectFile
+        (
+            Path,
+            Sdk,
+            AssemblyName,
+            TargetFramework,
+            ProjectReferences,
+            applying
+                .SelectMany(file => file.PackageReferences)
+                .Concat(PackageReferences)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Order(StringComparer.Ordinal)
+                .ToList(),
+            applying
+                .SelectMany(file => file.FrameworkReferences)
+                .Concat(FrameworkReferences)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Order(StringComparer.Ordinal)
                 .ToList()
         );
