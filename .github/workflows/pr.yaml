@@ -929,6 +929,24 @@ jobs:
             done < <(sort -u "$ran_assemblies_file")
           fi
 
+          # Every project under src/ must have a row too. The loop above gates only the
+          # rows that exist: a src/ assembly that no test project loads is not in the
+          # report at all, so "every src/ assembly meets the threshold" would pass with
+          # that one at 0 %. Same assembly-name rule as for the test projects.
+          if [ -d ./src ]; then
+            while IFS= read -r -d '' proj; do
+              asm=$(grep -oE '<AssemblyName>[^<]+' "$proj" 2>/dev/null | head -1 | cut -d'>' -f2)
+              if [ -z "$asm" ]; then
+                asm=$(basename "$proj"); asm="${asm%.*}"
+              fi
+              if ! awk -v asm="$asm" '/^[^ ]/ && $1 == asm { found = 1 } END { exit !found }' CoverageReport/Summary.txt; then
+                echo "Checking src module: '$asm' - Coverage: none collected"
+                echo "  ❌ FAIL: no row in the coverage report - no test project loads this assembly"
+                failed_projects="$failed_projects $asm (no coverage data, needs ${threshold}%)"
+              fi
+            done < <(find ./src -type f \( -name '*.csproj' -o -name '*.vbproj' -o -name '*.fsproj' \) -print0)
+          fi
+
           if [ -n "$failed_projects" ]; then
             echo ""
             echo "=========================================="
@@ -1395,6 +1413,23 @@ jobs:
             exit 1
           }
 
+          # Every project under src/ must have a row. The loop above gates only the rows
+          # that exist: a src/ assembly that no test project loads is not in the report at
+          # all, so "every src/ assembly meets the threshold" would pass with that one at 0 %.
+          # Same assembly-name rule as for the test projects.
+          $coverageRows = @(Get-Content "CoverageReport/Summary.txt" | Where-Object { $_ -match '^\S' } | ForEach-Object { ($_ -split '\s+')[0] })
+          if (Test-Path "src") {
+            Get-ChildItem -Path "src" -Recurse -File -Include *.csproj,*.vbproj,*.fsproj | ForEach-Object {
+              $m = [regex]::Match((Get-Content $_.FullName -Raw), '<AssemblyName>([^<]+)</AssemblyName>')
+              $srcAssembly = if ($m.Success) { $m.Groups[1].Value.Trim() } else { $_.BaseName }
+              if ($coverageRows -notcontains $srcAssembly) {
+                Write-Host "Checking src module: '$srcAssembly' - Coverage: none collected"
+                Write-Host "  ❌ FAIL: no row in the coverage report - no test project loads this assembly" -ForegroundColor Red
+                $failedProjects += "$srcAssembly (no coverage data, needs ${threshold}%)"
+              }
+            }
+          }
+
           if ($failedProjects.Count -gt 0) {
             Write-Host ""
             Write-Host "==========================================" -ForegroundColor Red
@@ -1795,6 +1830,21 @@ jobs:
           if [ "$MATCHED" -eq 0 ]; then
             echo "❌ Coverage parser matched 0 modules in Summary.txt — regex or report format is out of sync. Refusing to silently pass the gate."
             exit 1
+          fi
+
+          # Every project under src/ must have a row too - see the matching Stage 1 block.
+          if [ -d ./src ]; then
+            while IFS= read -r -d '' proj; do
+              asm=$(grep -oE '<AssemblyName>[^<]+' "$proj" 2>/dev/null | head -1 | cut -d'>' -f2)
+              if [ -z "$asm" ]; then
+                asm=$(basename "$proj"); asm="${asm%.*}"
+              fi
+              if ! awk -v asm="$asm" '/^[^ ]/ && $1 == asm { found = 1 } END { exit !found }' CoverageReport/Summary.txt; then
+                echo "Checking src module: '$asm' - Coverage: none collected"
+                echo "  ❌ FAIL: no row in the coverage report - no test project loads this assembly"
+                FAILED=1
+              fi
+            done < <(find ./src -type f \( -name '*.csproj' -o -name '*.vbproj' -o -name '*.fsproj' \) -print0)
           fi
 
           if [ "$FAILED" -ne 0 ]; then
