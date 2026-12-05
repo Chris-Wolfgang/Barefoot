@@ -35,6 +35,10 @@ public static class RecipientErrors
     public static readonly ErrorCode AddressTaken =
         new("recipient.address_taken", 409, "You already have a recipient with the address {0}.", ErrorSeverity.Warning);
 
+    /// <summary>The address is the one the owner signs in with (ADR 0006 §2); a digest already goes to it.</summary>
+    public static readonly ErrorCode OwnAddress =
+        new("recipient.own_address", Refused, "That is the address you sign in with. Your digests already go to it.", ErrorSeverity.Warning);
+
     /// <summary>The address book is full (ADR 0006 §2). Its argument is the most recipients it holds.</summary>
     public static readonly ErrorCode LimitReached =
         new("recipient.limit_reached", Refused, "An address book holds at most {0} recipients.", ErrorSeverity.Warning);

@@ -2,7 +2,9 @@ using Wolfgang.Barefoot.Business.Digests;
 using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Keys;
+using Wolfgang.Barefoot.Contracts.Users;
 using Wolfgang.Barefoot.Core.Settings;
+using Wolfgang.Barefoot.Core.Users;
 using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Business.Tests.Unit.Digests;
@@ -17,13 +19,31 @@ public sealed class RecipientBookTests
 
     private readonly InMemorySettings _settings = new();
 
+    private readonly InMemoryUserStore _users = new();
+
     private readonly RecipientBook _book;
 
 
 
     public RecipientBookTests()
     {
-        _book = new RecipientBook(_store, _settings);
+        _users.Put
+        (
+            new StoredUser
+            {
+                Oid = Pat,
+                DisplayName = "Pat Example",
+                Email = "Pat@Example.com",
+                Role = UserRole.Editor,
+                LastSeenUtc = new DateTimeOffset(2026, 11, 3, 12, 0, 0, TimeSpan.Zero),
+                DefaultAdultCount = 2,
+                DefaultChildCount = 0,
+                DefaultInfantCount = 0,
+                Version = 1,
+                ActiveSearchCount = 0,
+            }
+        );
+        _book = new RecipientBook(_store, _settings, _users);
     }
 
 
@@ -54,6 +74,30 @@ public sealed class RecipientBookTests
         Assert.Same(RecipientErrors.AddressTaken, refused.Code);
         Assert.Contains("lee@example.com", refused.Message, StringComparison.Ordinal);
         Assert.Single(await _book.ListAsync(Pat, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task CreateAsync_when_the_address_is_the_one_the_owner_signs_in_with_is_refused_and_stores_nothing()
+    {
+        var refused = await Assert.ThrowsAsync<ErrorCodeException>
+        (
+            () => _book.CreateAsync(Pat, new RecipientRequest(" pat@example.COM ", "Me again"), CancellationToken.None)
+        );
+
+        Assert.Same(RecipientErrors.OwnAddress, refused.Code);
+        Assert.Empty(await _book.ListAsync(Pat, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task CreateAsync_when_the_address_is_the_one_another_owner_signs_in_with_stores_it()
+    {
+        var added = await _book.CreateAsync(Kim, new RecipientRequest("pat@example.com", "Pat Example"), CancellationToken.None);
+
+        Assert.Equal("pat@example.com", added.Address);
     }
 
 
@@ -126,7 +170,8 @@ public sealed class RecipientBookTests
     [Fact]
     public void Constructor_when_a_part_is_missing_throws()
     {
-        Assert.Throws<ArgumentNullException>("store", () => new RecipientBook(null!, _settings));
-        Assert.Throws<ArgumentNullException>("settings", () => new RecipientBook(_store, null!));
+        Assert.Throws<ArgumentNullException>("store", () => new RecipientBook(null!, _settings, _users));
+        Assert.Throws<ArgumentNullException>("settings", () => new RecipientBook(_store, null!, _users));
+        Assert.Throws<ArgumentNullException>("users", () => new RecipientBook(_store, _settings, null!));
     }
 }
