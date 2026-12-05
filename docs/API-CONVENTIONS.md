@@ -34,6 +34,9 @@ Codes the ADRs name:
 | `internal.error` | 500 | unhandled exception |
 | `auth.not_signed_in` | 401 | no valid token |
 | `auth.forbidden` | 403 | the caller lacks the permission the endpoint declares |
+| `request.malformed` | 400 | the request could not be read |
+| `request.no_such_route` | 404 | no route answers at the address |
+| `request.method_not_allowed` | 405 | the address does not take the method |
 | `search.name_taken` | 409 | a search with that name already exists for the owner |
 | `search.active_limit_reached` | 422 | the owner is at `run.max_active_searches_per_user` |
 | `catalog.snapshot_refused` | 422 | the safety rule refused a whole catalog snapshot; nothing was changed (ADR 0017 §6) |

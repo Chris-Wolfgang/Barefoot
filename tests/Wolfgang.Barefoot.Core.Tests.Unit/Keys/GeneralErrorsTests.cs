@@ -38,4 +38,25 @@ public sealed class GeneralErrorsTests
         Assert.Equal(ErrorSeverity.Warning, GeneralErrors.Forbidden.Severity);
         Assert.Equal("You are not allowed to do that.", GeneralErrors.Forbidden.Format());
     }
+
+
+    [Theory]
+    [InlineData("request.malformed", 400, "The request could not be read. Check what was sent.")]
+    [InlineData("request.no_such_route", 404, "There is nothing at this address.")]
+    [InlineData("request.method_not_allowed", 405, "This address does not take that method.")]
+    public void Named_when_given_a_code_of_a_request_no_route_can_take_finds_a_warning_with_its_status
+    (
+        string name,
+        int status,
+        string message
+    )
+    {
+        var code = ErrorCodes.Named(name);
+
+        Assert.NotNull(code);
+        Assert.Contains(code, new[] { GeneralErrors.Malformed, GeneralErrors.NoSuchRoute, GeneralErrors.MethodNotAllowed });
+        Assert.Equal(status, code.Status);
+        Assert.Equal(ErrorSeverity.Warning, code.Severity);
+        Assert.Equal(message, code.Format());
+    }
 }
