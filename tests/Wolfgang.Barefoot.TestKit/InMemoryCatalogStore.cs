@@ -141,6 +141,27 @@ public sealed class InMemoryCatalogStore : ICatalogStore
     )
         where T : notnull
     {
+        // The database refuses both: a code is unique, and a change is written to a row it holds.
+        var alreadyHeld = changes
+            .Added
+            .Select(codeOf)
+            .FirstOrDefault(held.ContainsKey);
+
+        if (alreadyHeld is not null)
+        {
+            throw new InvalidOperationException($"The catalog already holds '{alreadyHeld}'; it cannot be added.");
+        }
+
+        var notHeld = changes
+            .Updated
+            .Select(codeOf)
+            .FirstOrDefault(code => !held.ContainsKey(code));
+
+        if (notHeld is not null)
+        {
+            throw new KeyNotFoundException($"The catalog does not hold '{notHeld}'; it cannot be updated.");
+        }
+
         foreach (var entry in changes.Added.Concat(changes.Updated))
         {
             held[codeOf(entry)] = new CatalogEntry<T>(entry, IsActive: true);

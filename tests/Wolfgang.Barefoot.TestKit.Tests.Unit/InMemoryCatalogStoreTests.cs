@@ -265,4 +265,33 @@ public sealed class InMemoryCatalogStoreTests
         Assert.Equal("facts", airport.ParamName);
         Assert.Equal("facts", resort.ParamName);
     }
+
+
+
+    [Fact]
+    public async Task ApplyAsync_when_an_added_code_is_held_already_throws_and_changes_nothing()
+    {
+        _store.Hold(Alpha);
+        var changes = new CatalogChanges<AirportSnapshotEntry>(Received, [Bravo, Alpha with { Name = "Other" }], [], [], 0, RefusalReason: null);
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => _store.ApplyAsync(changes, CancellationToken.None));
+
+        Assert.Contains("'AAA'", thrown.Message, StringComparison.Ordinal);
+        Assert.Equal([new CatalogEntry<AirportSnapshotEntry>(Alpha, IsActive: true)], await _store.ReadAirportsAsync(CancellationToken.None));
+        Assert.Empty(_store.AirportRefreshes);
+    }
+
+
+
+    [Fact]
+    public async Task ApplyAsync_when_an_updated_code_is_not_held_throws_and_changes_nothing()
+    {
+        var changes = new CatalogChanges<ResortSnapshotEntry>(Received, [], [Dune], [], 0, RefusalReason: null);
+
+        var thrown = await Assert.ThrowsAsync<KeyNotFoundException>(() => _store.ApplyAsync(changes, CancellationToken.None));
+
+        Assert.Contains("'DUN'", thrown.Message, StringComparison.Ordinal);
+        Assert.Empty(await _store.ReadResortsAsync(CancellationToken.None));
+        Assert.Empty(_store.ResortRefreshes);
+    }
 }
