@@ -70,7 +70,7 @@ Every checkout uses `persist-credentials: false`, so the job token is never writ
     persist-credentials: false
 ```
 
-**Note**: this keeps the token out of git config; it does not stop a step that is *explicitly* handed `${{ github.token }}` from using it. `pr.yaml` hands it to exactly one command — the `changelog-check` job's `git fetch` of the base commit, needed on private repositories — and never stores it.
+**Note**: this keeps the token out of git config; it does not stop a step that is *explicitly* handed `${{ github.token }}` from using it. `pr.yaml` hands it to exactly one step — the `changelog-check` job's "Make sure the base commit is in the checkout", which runs `git` and nothing from the PR, and fetches the base commit only when the full-history checkout does not already have it (the fetch needs the token on private repositories) — and never stores it. The step that runs the PR's copy of `scripts/changelog.ps1` comes after it and has no token in its environment.
 
 ### 4. Minimal Permissions
 
@@ -105,7 +105,7 @@ Every external action referenced by `uses:` in `.github/workflows/` is pinned to
 
 ### Scenario 3: Credential Theft
 **Attack**: PR contains malicious code that tries to access GitHub credentials
-**Prevention**: `pull_request` runs carry no secrets (forks) and a read-only token; `persist-credentials: false`; the token is handed to exactly one fetch command
+**Prevention**: `pull_request` runs carry no secrets (forks) and a read-only token; `persist-credentials: false`; the token is handed to exactly one step, which runs only `git`
 **Status**: ✅ Protected
 
 ### Scenario 4: Code Analysis Bypass
