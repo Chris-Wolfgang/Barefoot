@@ -343,40 +343,57 @@ if (-not $SkipSecurity) {
     # A global `devskim` lookup used to fail silently when ~/.dotnet/tools was not on
     # PATH: analyze never ran, no results file was written, and the step reported
     # "No security issues found". Any failure to run is now a failure.
+    # Same arguments as pr.yaml's "Run DevSkim security scan" step, which says why each
+    # glob is there: SARIF output, and every result fails whatever its severity.
     $devskimRan = $false
+    $devskimExit = $null
+    $devskimSarif = 'devskim-results.sarif'
+    Remove-Item $devskimSarif -ErrorAction SilentlyContinue
     if (Restore-LocalTools) {
         dotnet devskim analyze `
             --source-code . `
-            --file-format text `
-            --output-file devskim-results.txt `
+            --file-format sarif `
+            --output-file $devskimSarif `
             --ignore-rule-ids DS176209 `
-            --ignore-globs "**/api/**,**/CoverageReport/**,**/TestResults/**,**/.github/license-audit/**"
+            --ignore-globs "**/api/**,**/CoverageReport/**,**/TestResults/**,**/.github/license-audit/url-license-mappings.json,**/scripts/check-migration.sh,**/tests/Wolfgang.Barefoot.Business.Tests.Unit/Runs/ResultAcceptanceTests.cs,**/tests/Wolfgang.Barefoot.Business.Tests.Unit/Runs/ResultBodyTests.cs,**/tests/Wolfgang.Barefoot.Core.Tests.Unit/Entities/ResultEntitiesTests.cs,**/tests/Wolfgang.Barefoot.Core.Tests.Unit/Entities/RunEntitiesTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreClaimFlightSetTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreClaimTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreFlightsTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreRoomsTests.cs,**/tests/Wolfgang.Barefoot.Maintenance.Tests.Unit/SqlServerDatabaseTests.cs"
         # Mirror pr.yaml, where a non-zero exit fails the DevSkim step.
         $devskimExit = $LASTEXITCODE
         $devskimRan = ($devskimExit -eq 0)
     }
 
     if (-not $devskimRan) {
-        if (Test-Path "devskim-results.txt") { Get-Content "devskim-results.txt" -Raw | Write-Host }
         Write-Fail "DevSkim did not complete successfully (exit code $devskimExit)"
         $failed += "DevSkim"
-        Remove-Item "devskim-results.txt" -ErrorAction SilentlyContinue
     }
-    elseif (Test-Path "devskim-results.txt") {
-        $results = Get-Content "devskim-results.txt" -Raw
-        if ($results -and $results -match '(?i)(error|critical|high)') {
-            Write-Host $results
-            Write-Fail "DevSkim found security issues"
+    elseif (-not (Test-Path $devskimSarif) -or (Get-Item $devskimSarif).Length -eq 0) {
+        # No results file means nothing was checked; a clean scan still writes one.
+        Write-Fail "DevSkim wrote no $devskimSarif - the scan did not complete, so nothing was checked"
+        $failed += "DevSkim"
+    }
+    else {
+        $sarif = $null
+        try { $sarif = Get-Content $devskimSarif -Raw | ConvertFrom-Json } catch { $sarif = $null }
+        $runs = @(if ($sarif) { $sarif.runs })
+        if ($runs.Count -eq 0 -or @($runs | Where-Object { $null -eq $_ -or $_.PSObject.Properties.Name -notcontains 'results' -or $null -eq $_.results }).Count -gt 0) {
+            Write-Fail "$devskimSarif is not a SARIF file with a results array - refusing to read it as clean"
             $failed += "DevSkim"
         }
         else {
-            Write-Pass "No critical security issues found"
+            $findings = @($runs | ForEach-Object { $_.results } | Where-Object { $_ })
+            if ($findings.Count -gt 0) {
+                foreach ($finding in $findings) {
+                    $where = $finding.locations[0].physicalLocation
+                    Write-Host ("  {0}:{1} [{2}] {3} {4}" -f $where.artifactLocation.uri, $where.region.startLine, $finding.properties.DevSkimSeverity, $finding.ruleId, $finding.message.text)
+                }
+                Write-Fail "DevSkim reported $($findings.Count) finding(s). Every finding fails, whatever its severity."
+                $failed += "DevSkim"
+            }
+            else {
+                Write-Pass "DevSkim reported no findings"
+            }
         }
-        Remove-Item "devskim-results.txt" -ErrorAction SilentlyContinue
     }
-    else {
-        Write-Pass "No security issues found"
-    }
+    Remove-Item $devskimSarif -ErrorAction SilentlyContinue
 }
 
 # ============================================================================
