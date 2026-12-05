@@ -10,7 +10,9 @@ namespace Wolfgang.Barefoot.Tests.Architecture;
 /// reference <c>Hosting</c>; <c>Core</c>,
 /// <c>Contracts</c> and <c>Presentation</c> reference no framework and no data-access package, except
 /// that <c>Core</c> may hold <c>Wolfgang.AuditTrail.Abstractions</c> (ADR 0017 §8); <c>Contracts</c> references no
-/// project and <c>Core</c> only <c>Contracts</c>.
+/// project and <c>Core</c> only <c>Contracts</c>; <c>Data</c> and <c>Business</c> reference only
+/// <c>Core</c> and <c>Contracts</c>, so neither references the other; <c>Hosting</c> references no
+/// project; <c>Maintenance</c> references only <c>Data</c> and <c>Hosting</c>.
 /// </summary>
 public sealed class ProjectDependencyTests
 {
@@ -50,8 +52,8 @@ public sealed class ProjectDependencyTests
         var projects = new[]
         {
             Project("Wolfgang.Barefoot.Scraper", projects: ["Wolfgang.Barefoot.ApiClient"]),
-            Project("Wolfgang.Barefoot.ApiClient", projects: ["Wolfgang.Barefoot.Business"]),
-            Project("Wolfgang.Barefoot.Business", projects: ["Wolfgang.Barefoot.Data", "Wolfgang.Barefoot.ApiClient"]),
+            Project("Wolfgang.Barefoot.ApiClient", projects: ["Wolfgang.Barefoot.Shared"]),
+            Project("Wolfgang.Barefoot.Shared", projects: ["Wolfgang.Barefoot.Data", "Wolfgang.Barefoot.ApiClient"]),
             Project("Wolfgang.Barefoot.Data"),
         };
 
@@ -219,6 +221,53 @@ public sealed class ProjectDependencyTests
             [
                 "Wolfgang.Barefoot.Contracts: project Wolfgang.Barefoot.Core",
                 "Wolfgang.Barefoot.Core: project Wolfgang.Barefoot.Presentation",
+            ],
+            ProjectDependencyRules.ViolationsIn(projects)
+        );
+    }
+
+
+
+    [Fact]
+    public void ViolationsIn_when_Data_and_Business_reference_each_other_reports_both()
+    {
+        var projects = new[]
+        {
+            Project("Wolfgang.Barefoot.Data", projects: ["Wolfgang.Barefoot.Core", "Wolfgang.Barefoot.Business"]),
+            Project("Wolfgang.Barefoot.Business", projects: ["Wolfgang.Barefoot.Contracts", "Wolfgang.Barefoot.Data"]),
+        };
+
+        Assert.Equal
+        (
+            [
+                "Wolfgang.Barefoot.Business: project Wolfgang.Barefoot.Data",
+                "Wolfgang.Barefoot.Data: project Wolfgang.Barefoot.Business",
+            ],
+            ProjectDependencyRules.ViolationsIn(projects)
+        );
+    }
+
+
+
+    [Fact]
+    public void ViolationsIn_when_Hosting_references_a_project_or_Maintenance_another_than_Data_and_Hosting_reports_each()
+    {
+        var projects = new[]
+        {
+            Project("Wolfgang.Barefoot.Hosting", projects: ["Wolfgang.Barefoot.Data"]),
+            Project
+            (
+                "Wolfgang.Barefoot.Maintenance",
+                projects: ["Wolfgang.Barefoot.Data", "Wolfgang.Barefoot.Hosting", "Wolfgang.Barefoot.Business", "Wolfgang.Barefoot.Core"]
+            ),
+        };
+
+        Assert.Equal
+        (
+            [
+                "Wolfgang.Barefoot.Hosting: project Wolfgang.Barefoot.Data",
+                "Wolfgang.Barefoot.Maintenance: project Wolfgang.Barefoot.Business",
+                "Wolfgang.Barefoot.Maintenance: project Wolfgang.Barefoot.Core",
             ],
             ProjectDependencyRules.ViolationsIn(projects)
         );

@@ -30,14 +30,21 @@ internal static class ProjectDependencyRules
 
     /// <summary>
     /// Projects whose references are listed in full: such a project may reference the projects named
-    /// here and no other (ADR 0002 §4). <c>Contracts</c> is the bottom of the solution, and <c>Core</c>
-    /// sits on it alone.
+    /// here and no other. <c>Contracts</c> is the bottom of the solution, and <c>Core</c> sits on it
+    /// alone (ADR 0002 §4). <c>Data</c> and <c>Business</c> each implement the <c>Core</c> interfaces and
+    /// neither knows the other: the API host is what puts them together. <c>Hosting</c> references no
+    /// project, and <c>Maintenance</c> is <c>Data</c> and <c>Hosting</c> only (the project table of
+    /// DESIGN §2).
     /// </summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> OnlyAllowedProjects =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
         {
             [Prefix + "Contracts"] = [],
             [Prefix + "Core"] = [Prefix + "Contracts"],
+            [Prefix + "Data"] = [Prefix + "Contracts", Prefix + "Core"],
+            [Prefix + "Business"] = [Prefix + "Contracts", Prefix + "Core"],
+            [Prefix + "Hosting"] = [],
+            [Prefix + "Maintenance"] = [Prefix + "Data", Prefix + "Hosting"],
         };
 
 
