@@ -1,0 +1,15 @@
+# zizmor configuration, read by actions-audit.yaml (zizmor looks for .github/zizmor.yml; a
+# .zizmor.yml at the repository root is ignored).
+#
+# It states one policy and silences nothing. A finding that is deliberate is accepted with
+# an inline `# zizmor: ignore[rule]` on the flagged key, next to the reason, not here.
+# This file is protected (protected-files.yaml).
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        # Every action, first-party ones included, is pinned to a full commit SHA. A tag or
+        # a branch reference is a finding of level error, and actions-audit.yaml fails on
+        # those. This is also what zizmor does with no configuration; it is written down
+        # so the gate does not depend on a default.
+        "*": hash-pin
