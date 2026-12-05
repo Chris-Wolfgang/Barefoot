@@ -167,7 +167,11 @@ public sealed class DigestSource : IDigestSource
             return null;
         }
 
-        var earlier = await _context
+        var started = starts[0];
+
+        // Serves: the latest earlier run that made a digest for the search. One row is read; the
+        // database compares and orders the start instants.
+        return await _context
             .MatrixRuns
             .AsNoTracking()
             .Where(part => part.SearchMatrixId == searchId && part.Stage >= SearchRunStage.Aggregated)
@@ -178,14 +182,11 @@ public sealed class DigestSource : IDigestSource
                 run => run.Id,
                 (_, run) => new { run.Id, run.StartedUtc }
             )
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        return earlier
-            .Where(run => run.StartedUtc < starts[0])
+            .Where(run => run.StartedUtc < started)
             .OrderByDescending(run => run.StartedUtc)
             .Select(run => (Guid?)run.Id)
-            .FirstOrDefault();
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
     }
 
 

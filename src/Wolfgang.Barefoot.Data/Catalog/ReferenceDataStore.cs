@@ -123,21 +123,16 @@ public sealed class ReferenceDataStore : IReferenceDataStore
 
 
     /// <inheritdoc />
-    public async Task<DateTimeOffset?> ReadLastRefreshAsync(CancellationToken cancellationToken)
+    public Task<DateTimeOffset?> ReadLastRefreshAsync(CancellationToken cancellationToken)
     {
-        var received = await _context
+        // Serves: when the catalog was last refreshed. An instant is stored so that the database
+        // can compare it (DATABASE-CONVENTIONS), so the largest is taken there; no row gives null.
+        return _context
             .CatalogRefreshes
             .AsNoTracking()
             .Where(refresh => refresh.RefusalReason == null)
-            .Select(refresh => refresh.ReceivedUtc)
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        // SQLite cannot take the largest of a DateTimeOffset column, so it is taken here; there
-        // are two rows per refresh.
-        return received.Count == 0
-            ? null
-            : received.Max();
+            .Select(refresh => (DateTimeOffset?)refresh.ReceivedUtc)
+            .MaxAsync(cancellationToken);
     }
 
 
