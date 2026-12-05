@@ -102,4 +102,18 @@ public sealed class RunErrorsTests
         Assert.Equal(404, RunErrors.SearchNotFound.Status);
         Assert.Equal("There is no search 7 in the run 9.", RunErrors.SearchNotFound.Format(7, 9));
     }
+
+
+
+    [Fact]
+    public void SearchNotSettled_when_formatted_is_a_conflict_that_names_the_search_and_how_many_wait()
+    {
+        Assert.Equal("run.search_not_settled", RunErrors.SearchNotSettled.Name);
+        Assert.Equal(409, RunErrors.SearchNotSettled.Status);
+        Assert.Equal
+        (
+            "The search 7 still has 3 lookups waiting. Its digest is made once each has a result or an error.",
+            RunErrors.SearchNotSettled.Format(7, 3)
+        );
+    }
 }

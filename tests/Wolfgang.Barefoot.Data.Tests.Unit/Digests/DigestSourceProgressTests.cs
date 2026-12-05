@@ -52,6 +52,7 @@ public sealed class DigestSourceProgressTests
         Assert.Equal(4, progress.RoomsCount);
         Assert.Equal(1, progress.FlightsDoneCount);
         Assert.Equal(2, progress.FlightsCount);
+        Assert.Equal(1, progress.WaitingCount);
     }
 
 

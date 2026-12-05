@@ -15,4 +15,11 @@ public sealed record DigestProgress
     int RoomsCount,
     int FlightsDoneCount,
     int FlightsCount
-);
+)
+{
+    /// <summary>
+    /// How many of the search's room and flight lookups still wait for a result or an error. While
+    /// it is above zero the search's work in the run is not settled, and no digest is made of it.
+    /// </summary>
+    public int WaitingCount { get; init; }
+}

@@ -65,6 +65,7 @@ public sealed class SearchCompletion
     /// <param name="cancellationToken">Stops the call.</param>
     /// <exception cref="ErrorCodeException">
     /// <see cref="RunErrors.SearchNotFound"/>: the search is not part of the run.
+    /// <see cref="RunErrors.SearchNotSettled"/>: lookups of the search still wait, and it has no digest yet.
     /// </exception>
     public async Task<SearchRunResponse> CompleteAsync
     (
@@ -82,6 +83,13 @@ public sealed class SearchCompletion
         if (stage >= SearchRunStage.Aggregated)
         {
             return answer;
+        }
+
+        // A digest is made once and then kept, so it is made only of settled work. One made while
+        // lookups still wait would say less than the run found, for good.
+        if (progress.WaitingCount > 0)
+        {
+            throw new ErrorCodeException(RunErrors.SearchNotSettled, searchId, progress.WaitingCount);
         }
 
         var search = await _source.ReadSearchAsync(runId, searchId, cancellationToken).ConfigureAwait(false)
