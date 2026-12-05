@@ -71,7 +71,7 @@ public sealed class UserStore : IUserStore
         user.LastSeenUtc = seenUtc;
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
 
         return StoredOf(user, await CountActiveSearchesAsync(user.Oid, cancellationToken).ConfigureAwait(false));
@@ -105,7 +105,7 @@ public sealed class UserStore : IUserStore
             user.DisclaimerAcceptedUtc = acceptedUtc;
 
             await _context
-                .SaveChangesAsync(cancellationToken)
+                .SaveAsync(cancellationToken)
                 .ConfigureAwait(false);
         }
 
@@ -142,7 +142,7 @@ public sealed class UserStore : IUserStore
         user.DefaultInfantCount = profile.DefaultInfantCount;
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
 
         return StoredOf(user, await CountActiveSearchesAsync(oid, cancellationToken).ConfigureAwait(false));
@@ -173,7 +173,7 @@ public sealed class UserStore : IUserStore
         user.SessionsValidAfterUtc = validAfterUtc;
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
 
         return StoredOf(user, await CountActiveSearchesAsync(oid, cancellationToken).ConfigureAwait(false));

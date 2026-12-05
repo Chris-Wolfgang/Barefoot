@@ -105,7 +105,7 @@ public sealed class RunNoticeStore : IRunNoticeStore
         }
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
 
         return active.Count;

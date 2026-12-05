@@ -72,7 +72,7 @@ public sealed class RecipientStore : IRecipientStore
         try
         {
             await _context
-                .SaveChangesAsync(cancellationToken)
+                .SaveAsync(cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (DbUpdateException)

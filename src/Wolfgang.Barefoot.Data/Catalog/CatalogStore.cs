@@ -92,7 +92,7 @@ public sealed class CatalogStore : ICatalogStore
         Record(CatalogKind.Airports, changes);
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -127,7 +127,7 @@ public sealed class CatalogStore : ICatalogStore
         Record(CatalogKind.Resorts, changes);
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
     }
 
