@@ -64,6 +64,7 @@ var page = await searches
 | A test is named `MethodUnderTest_when_condition_expected_result` | `TestNamingTests` |
 | A conversion is an extension method named for the lower-level type: `ToDto()` / `FromDto()` live in `Business`, `ToEntity()` / `FromEntity()` live in `Data`, and no other project defines either (ADR 0002 §3) | `ConversionMethodPlacementTests` |
 | A project is `Wolfgang.Barefoot.<Name>` under `src/`; its tests are `Wolfgang.Barefoot.<Name>.Tests.Unit` under `tests/` | `ProjectLayoutTests` |
+| Fuzz tests live in one project, `Wolfgang.Barefoot.Tests.Fuzz`. A property is tried with 1000 generated inputs in a test run and with `FUZZ_ITER` inputs in a sweep; a failure prints a seed that replays it | `ProjectLayoutTests` |
 
 ## Time
 

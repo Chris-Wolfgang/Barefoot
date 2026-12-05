@@ -36,6 +36,11 @@ internal static class ProjectLayoutRules
 
 
 
+    /// <summary>The fuzz tests, which try the public surface of more than one source project.</summary>
+    public const string FuzzTests = Prefix + "Tests.Fuzz";
+
+
+
     /// <summary>
     /// The projects the design names. A project under <c>src/</c> is one of these.
     /// </summary>
@@ -105,7 +110,7 @@ internal static class ProjectLayoutRules
                 => "is not a project the design names (DESIGN §2)",
             "src" => null,
             "tests" when IsTestProjectName(project.Name) => null,
-            "tests" => "is not the test kit, the architecture tests, or <project>.Tests.Unit / .Tests.Integration",
+            "tests" => "is not the test kit, the architecture tests, the fuzz tests, or <project>.Tests.Unit / .Tests.Integration",
             _ => "is outside src/ and tests/",
         };
     }
@@ -114,7 +119,7 @@ internal static class ProjectLayoutRules
 
     private static bool IsTestProjectName(string name)
     {
-        if (name is TestKit or ArchitectureTests)
+        if (name is TestKit or ArchitectureTests or FuzzTests)
         {
             return true;
         }
