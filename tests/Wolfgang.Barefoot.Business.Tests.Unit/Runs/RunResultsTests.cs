@@ -15,6 +15,8 @@ public sealed class RunResultsTests
 {
     private static readonly Guid RunId = Guid.Parse("152c3d4e-5667-4708-8c9a-3b4c5d6e7f80");
 
+    private static readonly Guid OtherRunId = Guid.Parse("263d4e5f-6778-4819-9dab-4c5d6e7f8091");
+
     private static readonly Guid RequestId = Guid.Parse("59607182-9aab-4b4c-80de-7f8091a2b3c4");
 
     private static readonly Guid FlightSetId = Guid.Parse("6a718293-abbc-4c5d-91ef-8091a2b3c4d5");
@@ -34,8 +36,8 @@ public sealed class RunResultsTests
     public RunResultsTests()
     {
         _results = new RunResults(_store, TestClock.At(Now));
-        _store.LookupAttempt = new WorkAttempt(Attempt, Now.AddMinutes(3), ResultSha256: null);
-        _store.FlightSetAttempt = new WorkAttempt(Attempt, Now.AddMinutes(3), ResultSha256: null);
+        _store.SetLookupAttempt(RunId, RequestId, new WorkAttempt(Attempt, Now.AddMinutes(3), ResultSha256: null));
+        _store.SetFlightSetAttempt(RunId, FlightSetId, new WorkAttempt(Attempt, Now.AddMinutes(3), ResultSha256: null));
     }
 
 
@@ -173,7 +175,7 @@ public sealed class RunResultsTests
     [Fact]
     public async Task ReportRoomsAsync_when_the_lease_ran_out_is_superseded_and_stores_nothing()
     {
-        _store.LookupAttempt = new WorkAttempt(Attempt, Now, ResultSha256: null);
+        _store.SetLookupAttempt(RunId, RequestId, new WorkAttempt(Attempt, Now, ResultSha256: null));
 
         var exception = await Assert.ThrowsAsync<ErrorCodeException>
         (
@@ -189,15 +191,18 @@ public sealed class RunResultsTests
     [Fact]
     public async Task ReportRoomsAsync_when_the_run_has_no_such_lookup_is_refused_with_not_found()
     {
-        _store.LookupAttempt = null;
-
         var exception = await Assert.ThrowsAsync<ErrorCodeException>
         (
-            () => _results.ReportRoomsAsync(RunId, RequestId, new RoomsResult(Attempt, [Room()], Error: null), CancellationToken.None)
+            () => _results.ReportRoomsAsync(OtherRunId, RequestId, new RoomsResult(Attempt, [Room()], Error: null), CancellationToken.None)
+        );
+        var swapped = await Assert.ThrowsAsync<ErrorCodeException>
+        (
+            () => _results.ReportRoomsAsync(RunId, FlightSetId, new RoomsResult(Attempt, [Room()], Error: null), CancellationToken.None)
         );
 
         Assert.Same(RunErrors.WorkNotFound, exception.Code);
-        Assert.Equal($"There is no lookup {RequestId} in the run {RunId}.", exception.Message);
+        Assert.Equal($"There is no lookup {RequestId} in the run {OtherRunId}.", exception.Message);
+        Assert.Same(RunErrors.WorkNotFound, swapped.Code);
         Assert.Empty(_store.StoredRooms);
     }
 
@@ -304,7 +309,7 @@ public sealed class RunResultsTests
         (
             () => _results.ReportFlightsAsync(RunId, FlightSetId, new FlightsResult(EarlierAttempt, [], Error: null), CancellationToken.None)
         );
-        _store.FlightSetAttempt = new WorkAttempt(Attempt, Now, ResultSha256: null);
+        _store.SetFlightSetAttempt(RunId, FlightSetId, new WorkAttempt(Attempt, Now, ResultSha256: null));
         var late = await Assert.ThrowsAsync<ErrorCodeException>
         (
             () => _results.ReportFlightsAsync(RunId, FlightSetId, new FlightsResult(Attempt, [], Error: null), CancellationToken.None)
@@ -320,15 +325,18 @@ public sealed class RunResultsTests
     [Fact]
     public async Task ReportFlightsAsync_when_the_run_has_no_such_flight_set_is_refused_with_not_found()
     {
-        _store.FlightSetAttempt = null;
-
         var exception = await Assert.ThrowsAsync<ErrorCodeException>
         (
-            () => _results.ReportFlightsAsync(RunId, FlightSetId, new FlightsResult(Attempt, [], Error: null), CancellationToken.None)
+            () => _results.ReportFlightsAsync(OtherRunId, FlightSetId, new FlightsResult(Attempt, [], Error: null), CancellationToken.None)
+        );
+        var swapped = await Assert.ThrowsAsync<ErrorCodeException>
+        (
+            () => _results.ReportFlightsAsync(RunId, RequestId, new FlightsResult(Attempt, [], Error: null), CancellationToken.None)
         );
 
         Assert.Same(RunErrors.WorkNotFound, exception.Code);
-        Assert.Equal($"There is no lookup {FlightSetId} in the run {RunId}.", exception.Message);
+        Assert.Equal($"There is no lookup {FlightSetId} in the run {OtherRunId}.", exception.Message);
+        Assert.Same(RunErrors.WorkNotFound, swapped.Code);
         Assert.Empty(_store.StoredFlights);
     }
 

@@ -33,7 +33,7 @@ public sealed class RunClaimsTests
     public RunClaimsTests()
     {
         _claims = new RunClaims(_store, _settings, TestClock.At(Now));
-        _store.LastRun = new RunState(RunId, RunStatus.InProgress, LatestLeaseExpiresUtc: null);
+        _store.Hold(new RunState(RunId, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
     }
 
 
@@ -53,7 +53,7 @@ public sealed class RunClaimsTests
     [Fact]
     public async Task ClaimLookupAsync_when_a_lookup_waits_leases_it_for_the_default_five_minutes()
     {
-        _store.Hold(Lookup());
+        _store.Hold(RunId, Lookup());
 
         var claimed = await _claims.ClaimLookupAsync(RunId, new ClaimRequest(" worker-1 "), CancellationToken.None);
 
@@ -69,7 +69,7 @@ public sealed class RunClaimsTests
     public async Task ClaimLookupAsync_when_the_lease_length_is_set_uses_it()
     {
         _settings.Set(RunSettings.LeaseSeconds, 90);
-        _store.Hold(Lookup());
+        _store.Hold(RunId, Lookup());
 
         var claimed = await _claims.ClaimLookupAsync(RunId, Worker, CancellationToken.None);
 
@@ -81,7 +81,7 @@ public sealed class RunClaimsTests
     [Fact]
     public async Task ClaimLookupAsync_when_the_worker_name_has_spaces_around_it_or_is_longer_than_is_stored_trims_and_cuts_it()
     {
-        _store.Hold(Lookup());
+        _store.Hold(RunId, Lookup());
 
         await _claims.ClaimLookupAsync(RunId, new ClaimRequest("  " + new string('w', RunText.MaxNameLength + 1)), CancellationToken.None);
 
@@ -102,7 +102,7 @@ public sealed class RunClaimsTests
     [Fact]
     public async Task ClaimLookupAsync_when_there_is_no_such_run_is_refused_with_not_found_and_claims_nothing()
     {
-        _store.Hold(Lookup());
+        _store.Hold(RunId, Lookup());
 
         var exception = await Assert.ThrowsAsync<ErrorCodeException>
         (
@@ -122,8 +122,8 @@ public sealed class RunClaimsTests
     [InlineData(RunStatus.Failed)]
     public async Task ClaimLookupAsync_when_the_run_is_finished_is_refused_and_claims_nothing(RunStatus status)
     {
-        _store.LastRun = new RunState(RunId, status, LatestLeaseExpiresUtc: null);
-        _store.Hold(Lookup());
+        _store.Hold(new RunState(RunId, status, LatestLeaseExpiresUtc: null));
+        _store.Hold(RunId, Lookup());
 
         var exception = await Assert.ThrowsAsync<ErrorCodeException>
         (
@@ -141,7 +141,7 @@ public sealed class RunClaimsTests
     public async Task ClaimFlightSetAsync_when_a_flight_set_waits_leases_it_for_the_set_length()
     {
         _settings.Set(RunSettings.LeaseSeconds, 120);
-        _store.Hold(Flights());
+        _store.Hold(RunId, Flights());
 
         var claimed = await _claims.ClaimFlightSetAsync(RunId, new ClaimRequest(" worker-1 "), CancellationToken.None);
 
@@ -156,7 +156,7 @@ public sealed class RunClaimsTests
     [Fact]
     public async Task ClaimFlightSetAsync_when_no_flight_set_is_left_returns_null()
     {
-        _store.Hold(Lookup());
+        _store.Hold(RunId, Lookup());
 
         Assert.Null(await _claims.ClaimFlightSetAsync(RunId, Worker, CancellationToken.None));
         Assert.Single(_store.Claims);
@@ -167,7 +167,7 @@ public sealed class RunClaimsTests
     [Fact]
     public async Task ClaimFlightSetAsync_when_the_run_is_unknown_or_finished_or_the_worker_unnamed_claims_nothing()
     {
-        _store.Hold(Flights());
+        _store.Hold(RunId, Flights());
 
         var unknown = await Assert.ThrowsAsync<ErrorCodeException>
         (
@@ -183,7 +183,7 @@ public sealed class RunClaimsTests
             "request",
             () => _claims.ClaimFlightSetAsync(RunId, null!, CancellationToken.None)
         );
-        _store.LastRun = new RunState(RunId, RunStatus.Complete, LatestLeaseExpiresUtc: null);
+        _store.Hold(new RunState(RunId, RunStatus.Complete, LatestLeaseExpiresUtc: null));
         var finished = await Assert.ThrowsAsync<ErrorCodeException>
         (
             () => _claims.ClaimFlightSetAsync(RunId, Worker, CancellationToken.None)
