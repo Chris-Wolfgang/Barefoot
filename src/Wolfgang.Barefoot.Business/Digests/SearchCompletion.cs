@@ -57,9 +57,16 @@ public sealed class SearchCompletion
 
     /// <summary>
     /// Builds and stores the digest of a search for a run, and says how the run went for the
-    /// search. A repeat gives the same answer and stores no second digest (ADR 0012 §4). A search
-    /// the run left out gets no digest.
+    /// search. A repeat stores no second digest (ADR 0012 §4). A search the run left out gets no
+    /// digest.
     /// </summary>
+    /// <remarks>
+    /// The answer is worked out each time from where the lookups stand, so it is the same on a
+    /// repeat only while they do not change. After a resume that redid failed lookups it can say
+    /// Complete while the one digest the search has still says what the run had found before the
+    /// resume: a resumed run gives no new digest. Whether it should is not decided (ADR 0019 leaves
+    /// the digests of a resumed run open; Barefoot#426).
+    /// </remarks>
     /// <param name="runId">The run.</param>
     /// <param name="searchId">The search whose work is done.</param>
     /// <param name="cancellationToken">Stops the call.</param>
