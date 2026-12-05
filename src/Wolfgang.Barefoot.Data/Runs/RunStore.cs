@@ -151,7 +151,7 @@ public sealed class RunStore : IRunStore
         var id = Add(run);
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
 
         return id;
@@ -254,7 +254,7 @@ public sealed class RunStore : IRunStore
         var attempt = Lease(run, next, claim);
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
 
         return new ClaimedLookup
@@ -323,7 +323,7 @@ public sealed class RunStore : IRunStore
         var attempt = Lease(run, next, claim);
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
 
         return new ClaimedFlightSet
@@ -513,7 +513,7 @@ public sealed class RunStore : IRunStore
         Release(leasedRequests, leasedFlightSets);
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -575,7 +575,7 @@ public sealed class RunStore : IRunStore
         Release(requests, flightSets);
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -660,7 +660,7 @@ public sealed class RunStore : IRunStore
         Settle(request, rooms);
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -722,7 +722,7 @@ public sealed class RunStore : IRunStore
         flightSet.LeaseExpiresUtc = null;
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
     }
 

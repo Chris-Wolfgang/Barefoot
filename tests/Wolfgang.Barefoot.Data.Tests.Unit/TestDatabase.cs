@@ -1,6 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
 using Wolfgang.AuditTrail;
 using Wolfgang.Barefoot.Data.Audit;
 
@@ -88,6 +89,30 @@ internal sealed class TestDatabase : IAsyncDisposable
 
 
     /// <inheritdoc />
+    /// <summary>
+    /// A session that writes the audit trail on a provider that says it retries on failure, as the
+    /// SQL Server sessions do. It retries a <see cref="TimeoutException"/>, which <paramref name="failing"/>
+    /// can throw to stand for a failure that passes.
+    /// </summary>
+    public BarefootDbContext NewRetryingAuditedContext
+    (
+        IAuditUserProvider userProvider,
+        TimeProvider clock,
+        params IInterceptor[] failing
+    )
+    {
+        var options = new DbContextOptionsBuilder<BarefootDbContext>()
+            .UseSqlite(_connection, sqlite => sqlite.ExecutionStrategy(dependencies => new RetriesTimeouts(dependencies)))
+            .UseFreshModel()
+            .UseAuditTrail(userProvider, clock)
+            .AddInterceptors(failing)
+            .Options;
+
+        return new BarefootDbContext(options);
+    }
+
+
+
     public async ValueTask DisposeAsync()
     {
         await _connection.DisposeAsync();
@@ -122,6 +147,17 @@ internal sealed class TestDatabase : IAsyncDisposable
             }
 
             return result;
+        }
+    }
+
+
+
+    private sealed class RetriesTimeouts(ExecutionStrategyDependencies dependencies)
+        : ExecutionStrategy(dependencies, maxRetryCount: 2, maxRetryDelay: TimeSpan.FromMilliseconds(1))
+    {
+        protected override bool ShouldRetryOn(Exception exception)
+        {
+            return exception is TimeoutException;
         }
     }
 }

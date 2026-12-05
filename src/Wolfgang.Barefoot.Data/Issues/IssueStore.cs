@@ -57,7 +57,7 @@ public sealed class IssueStore : IIssueStore
         Add(issue);
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
 
         return true;
@@ -86,7 +86,7 @@ public sealed class IssueStore : IIssueStore
         }
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
 
         return open.Count;

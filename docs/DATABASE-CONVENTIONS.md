@@ -257,8 +257,10 @@ collation, or when the list in `OrdinalCollation` misses such a column.
 - `ToEntity` lives in `Data`. `ToDto` lives in `Business`. A read may project straight to a `Contracts`
   record.
 - Registration is explicit. There is no assembly scanning.
-- A lookup's results are written in one `SaveChanges`. No explicit transaction is wrapped by hand: every
-  Data service inherits the retrying execution strategy from the context (ADR 0001 §1).
+- A lookup's results are written in one `SaveChanges`. A store never opens a transaction of its own: it
+  saves through `StoreSave.SaveAsync`, which runs the save inside the context's retrying execution strategy
+  and in a transaction opened there (ADR 0001 §1). The audit trail needs that: it writes its rows in the
+  transaction of the change and refuses to open one outside the strategy.
 - EF Core command logging is at Warning (DESIGN §14).
 
 **Enforced by:** the architecture test "conversion methods live where the conventions say" (arrives with

@@ -109,7 +109,7 @@ public sealed class DeliveryStore : IDeliveryStore
             }
         }
 
-        await _context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await _context.SaveAsync(cancellationToken).ConfigureAwait(false);
 
         return true;
     }
@@ -138,7 +138,7 @@ public sealed class DeliveryStore : IDeliveryStore
             ? error[..ColumnLengths.ErrorText]
             : error;
 
-        await _context.SaveChangesAsync(cancellationToken).ConfigureAwait(false);
+        await _context.SaveAsync(cancellationToken).ConfigureAwait(false);
 
         return true;
     }

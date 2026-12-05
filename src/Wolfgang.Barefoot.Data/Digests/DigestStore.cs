@@ -75,7 +75,7 @@ public sealed class DigestStore : IDigestStore
         Aggregate(part, digest);
 
         await _context
-            .SaveChangesAsync(cancellationToken)
+            .SaveAsync(cancellationToken)
             .ConfigureAwait(false);
 
         return true;
