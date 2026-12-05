@@ -31,6 +31,24 @@ internal static class TestSourceRules
 
 
 
+    /// <summary>The directory of the production code, where the ports a double stands in for are declared.</summary>
+    public const string ProductionDirectory = "src/";
+
+
+
+    /// <summary>
+    /// Interfaces of a package that the production code implements and a test may need a double of.
+    /// A package's interface is not declared under <c>src/</c>, so it is named here:
+    /// <c>IAuditUserProvider</c> says who a change is made for (<c>Wolfgang.AuditTrail.Abstractions</c>),
+    /// and <c>Data</c> implements it twice.
+    /// </summary>
+    public static readonly IReadOnlyList<string> PackagePorts =
+    [
+        "IAuditUserProvider",
+    ];
+
+
+
     /// <summary>
     /// Calls and assignments that change state every test in the process shares.
     /// <c>CultureInfo.CurrentCulture</c> is not here: it flows with the test's own execution context.
@@ -99,17 +117,47 @@ internal static class TestSourceRules
 
 
     /// <summary>
-    /// One line per test double defined or built outside the test kit, as <c>path: what</c>, sorted:
-    /// a class named as a double, a class that derives from a clock, or a fake clock constructed directly.
+    /// The names of the ports a test double can stand in for: every interface declared in
+    /// <paramref name="productionSources"/>, and <see cref="PackagePorts"/>. Sorted.
     /// </summary>
-    public static IReadOnlyList<string> DoublesOutsideTheKitIn(IEnumerable<SourceFile> sources)
+    /// <param name="productionSources">The C# files under <see cref="ProductionDirectory"/>.</param>
+    public static IReadOnlyList<string> PortsIn(IEnumerable<SourceFile> productionSources)
+    {
+        return productionSources
+            .SelectMany
+            (
+                source => CSharpSyntaxTree
+                    .ParseText(source.Text)
+                    .GetRoot()
+                    .DescendantNodes()
+                    .OfType<InterfaceDeclarationSyntax>()
+                    .Select(port => port.Identifier.ValueText)
+            )
+            .Concat(PackagePorts)
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+    }
+
+
+
+    /// <summary>
+    /// One line per test double defined or built outside the test kit, as <c>path: what</c>, sorted:
+    /// a class, record or struct that is named as a double, that implements one of
+    /// <paramref name="ports"/> whatever it is called, or that derives from a clock; and a fake clock
+    /// constructed directly, by <c>new FakeTimeProvider(…)</c> or by <c>new(…)</c> where the variable,
+    /// field or property it initializes is declared as one.
+    /// </summary>
+    /// <param name="sources">The C# files under <c>tests/</c>.</param>
+    /// <param name="ports">The names of the interfaces a double stands in for (<see cref="PortsIn"/>).</param>
+    public static IReadOnlyList<string> DoublesOutsideTheKitIn(IEnumerable<SourceFile> sources, IReadOnlyCollection<string> ports)
     {
         return sources
             .Where(source => !source.Path.StartsWith(TestKitDirectory, StringComparison.Ordinal))
             .SelectMany
             (
-                source => ClassesIn(source)
-                    .SelectMany(DoubleProblemsIn)
+                source => TypesIn(source)
+                    .SelectMany(type => DoubleProblemsIn(type, ports))
                     .Concat(DirectClocksIn(source))
                     .Select(problem => $"{source.Path}: {problem}")
             )
@@ -138,6 +186,20 @@ internal static class TestSourceRules
             .GetRoot()
             .DescendantNodes()
             .OfType<ClassDeclarationSyntax>();
+    }
+
+
+
+    /// <summary>
+    /// Every class, record, struct and interface declared in a file.
+    /// </summary>
+    private static IEnumerable<TypeDeclarationSyntax> TypesIn(SourceFile source)
+    {
+        return CSharpSyntaxTree
+            .ParseText(source.Text)
+            .GetRoot()
+            .DescendantNodes()
+            .OfType<TypeDeclarationSyntax>();
     }
 
 
@@ -202,7 +264,7 @@ internal static class TestSourceRules
 
 
 
-    private static IEnumerable<string> DoubleProblemsIn(ClassDeclarationSyntax type)
+    private static IEnumerable<string> DoubleProblemsIn(TypeDeclarationSyntax type, IReadOnlyCollection<string> ports)
     {
         var name = type.Identifier.ValueText;
         if (DoubleName.IsMatch(name))
@@ -210,23 +272,70 @@ internal static class TestSourceRules
             yield return $"{name} is named as a test double";
         }
 
-        var bases = type.BaseList?.Types.Select(baseType => baseType.Type.ToString()) ?? [];
+        var bases = (type.BaseList?.Types.Select(baseType => SimpleTypeName(baseType.Type)) ?? []).ToList();
         if (bases.Any(baseType => baseType.EndsWith("TimeProvider", StringComparison.Ordinal)))
         {
             yield return $"{name} derives from a clock";
         }
+
+        foreach (var port in bases.Where(baseType => ports.Contains(baseType, StringComparer.Ordinal)))
+        {
+            yield return $"{name} implements {port}, which makes it a test double";
+        }
+    }
+
+
+
+    /// <summary>
+    /// A type's own name: without its namespace, its alias and its type arguments.
+    /// </summary>
+    private static string SimpleTypeName(TypeSyntax type)
+    {
+        var name = type.ToString();
+        var arguments = name.IndexOf('<', StringComparison.Ordinal);
+        name = arguments < 0 ? name : name[..arguments];
+
+        return name[(name.LastIndexOfAny(['.', ':']) + 1)..].Trim();
     }
 
 
 
     private static IEnumerable<string> DirectClocksIn(SourceFile source)
     {
-        return CSharpSyntaxTree
+        var nodes = CSharpSyntaxTree
             .ParseText(source.Text)
             .GetRoot()
             .DescendantNodes()
+            .ToList();
+
+        var named = nodes
             .OfType<ObjectCreationExpressionSyntax>()
-            .Where(creation => creation.Type.ToString().EndsWith("FakeTimeProvider", StringComparison.Ordinal))
+            .Select(creation => creation.Type.ToString());
+
+        var targetTyped = nodes
+            .OfType<ImplicitObjectCreationExpressionSyntax>()
+            .Select(DeclaredTypeOf);
+
+        return named
+            .Concat(targetTyped)
+            .Where(type => type.TrimEnd('?').EndsWith("FakeTimeProvider", StringComparison.Ordinal))
             .Select(_ => "constructs FakeTimeProvider instead of asking TestClock");
+    }
+
+
+
+    /// <summary>
+    /// The type a <c>new(…)</c> without a type name takes from the declaration it initializes: a local, a
+    /// field or a property. Empty when it is anything else (an argument, an assignment, a return), which
+    /// syntax alone cannot type.
+    /// </summary>
+    private static string DeclaredTypeOf(ImplicitObjectCreationExpressionSyntax creation)
+    {
+        return creation.Parent?.Parent switch
+        {
+            VariableDeclaratorSyntax { Parent: VariableDeclarationSyntax declaration } => declaration.Type.ToString(),
+            PropertyDeclarationSyntax property => property.Type.ToString(),
+            _ => string.Empty,
+        };
     }
 }
