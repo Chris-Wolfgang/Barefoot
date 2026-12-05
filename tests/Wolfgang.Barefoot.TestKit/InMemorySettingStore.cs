@@ -23,6 +23,22 @@ public sealed class InMemorySettingStore : ISettingStore
 
 
     /// <summary>
+    /// Runs while <see cref="ProbeAsync"/> is answering, after it was counted. A test uses it to hold
+    /// a probe open while something else happens.
+    /// </summary>
+    public Func<Task>? WhileProbing { get; set; }
+
+
+
+    /// <summary>
+    /// Runs while <see cref="ReadAllAsync"/> is answering, after the values it will give were taken.
+    /// A test uses it to change a setting while a read is on its way.
+    /// </summary>
+    public Func<Task>? WhileReading { get; set; }
+
+
+
+    /// <summary>
     /// Stores <paramref name="value"/> for the setting called <paramref name="name"/>, as changed at
     /// <paramref name="updatedUtc"/>.
     /// </summary>
@@ -54,7 +70,7 @@ public sealed class InMemorySettingStore : ISettingStore
 
 
     /// <inheritdoc />
-    public Task<SettingGeneration> ProbeAsync(CancellationToken cancellationToken)
+    public async Task<SettingGeneration> ProbeAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ProbeCount++;
@@ -62,14 +78,20 @@ public sealed class InMemorySettingStore : ISettingStore
         DateTimeOffset? newest = _rows.Count == 0
             ? null
             : _rows.Values.Max(row => row.UpdatedUtc);
+        var generation = new SettingGeneration(_rows.Count, newest);
 
-        return Task.FromResult(new SettingGeneration(_rows.Count, newest));
+        if (WhileProbing is { } hold)
+        {
+            await hold().ConfigureAwait(false);
+        }
+
+        return generation;
     }
 
 
 
     /// <inheritdoc />
-    public Task<IReadOnlyDictionary<string, string>> ReadAllAsync(CancellationToken cancellationToken)
+    public async Task<IReadOnlyDictionary<string, string>> ReadAllAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         ReadCount++;
@@ -81,6 +103,11 @@ public sealed class InMemorySettingStore : ISettingStore
             StringComparer.Ordinal
         );
 
-        return Task.FromResult(values);
+        if (WhileReading is { } hold)
+        {
+            await hold().ConfigureAwait(false);
+        }
+
+        return values;
     }
 }
