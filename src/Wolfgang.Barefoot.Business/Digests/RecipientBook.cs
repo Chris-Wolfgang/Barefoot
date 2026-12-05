@@ -2,6 +2,7 @@ using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Settings;
+using Wolfgang.Barefoot.Core.Users;
 
 namespace Wolfgang.Barefoot.Business.Digests;
 
@@ -15,6 +16,8 @@ public sealed class RecipientBook
 
     private readonly ISettings _settings;
 
+    private readonly IUserStore _users;
+
 
 
     /// <summary>
@@ -22,13 +25,21 @@ public sealed class RecipientBook
     /// </summary>
     /// <param name="store">The address books.</param>
     /// <param name="settings">The settings.</param>
-    public RecipientBook(IRecipientStore store, ISettings settings)
+    /// <param name="users">The people who have signed in.</param>
+    public RecipientBook
+    (
+        IRecipientStore store,
+        ISettings settings,
+        IUserStore users
+    )
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(users);
 
         _store = store;
         _settings = settings;
+        _users = users;
     }
 
 
@@ -53,6 +64,7 @@ public sealed class RecipientBook
     /// <param name="cancellationToken">Stops the call.</param>
     /// <exception cref="ErrorCodeException">
     /// The entry is not valid (<see cref="RecipientEntry.Of"/>);
+    /// <see cref="RecipientErrors.OwnAddress"/>: the address is the one the owner signs in with;
     /// <see cref="RecipientErrors.LimitReached"/>: the address book is full;
     /// <see cref="RecipientErrors.AddressTaken"/>: the owner already has the address.
     /// </exception>
@@ -64,6 +76,15 @@ public sealed class RecipientBook
     )
     {
         var entry = RecipientEntry.Of(ownerId, request);
+
+        var owner = await _users
+            .FindAsync(ownerId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (owner is not null && string.Equals(owner.Email.Trim(), entry.Address, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ErrorCodeException(RecipientErrors.OwnAddress);
+        }
 
         var most = await _settings
             .GetAsync(DigestSettings.MaxRecipientsPerOwner, cancellationToken)

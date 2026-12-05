@@ -41,6 +41,7 @@ Codes the ADRs name:
 | `search.active_limit_reached` | 422 | the owner is at `run.max_active_searches_per_user` |
 | `catalog.snapshot_refused` | 422 | the safety rule refused a whole catalog snapshot; nothing was changed (ADR 0017 §6) |
 | `recipient.address_taken` | 409 | the owner already has a recipient with that address (ADR 0006 §2) |
+| `recipient.own_address` | 422 | the address is the one the owner signs in with (ADR 0006 §2) |
 | `recipient.limit_reached` | 422 | the owner's address book is at `digest.max_recipients_per_owner` (ADR 0006 §2) |
 | `user.not_found` | 404 | nobody with that id has signed in |
 | `user.terms_version_not_current` | 422 | the terms a person accepted are not the version in force (ADR 0008 §6) |
