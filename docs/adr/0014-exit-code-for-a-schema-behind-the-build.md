@@ -2,7 +2,9 @@
 
 - **Status:** Accepted, 2026-11-25. Amends [ADR 0007](0007-three-hosts-scraper-admin-maintenance.md)
   (the `ExitCode` table gains code 11) and adds to
-  [ADR 0001](0001-azure-sql-serverless-database.md) §4 (what `--status` exits with)
+  [ADR 0001](0001-azure-sql-serverless-database.md) §4 (what `--status` exits with).
+  Amended by [0018](0018-a-schema-that-does-not-match-stops-every-tool.md): who uses code 11, and what the
+  scheduled job does on it
 - **Scope:** `ExitCode` in `Wolfgang.Barefoot.Core`; `bf-maint migrate --status`
 
 ## Context

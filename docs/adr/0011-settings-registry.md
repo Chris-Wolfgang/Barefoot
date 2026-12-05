@@ -4,7 +4,8 @@
   reset of a setting, how workers receive their values, the cache probe, validator floors, no
   secrets, and three keys removed from the initial registry; later the same day: session lifetimes
   and the CORS allow-list are bootstrap configuration, `bf settings` signs the Admin in, one key
-  added for the recipient cap)
+  added for the recipient cap). Amended by [0017](0017-answers-to-the-blocking-questions-of-2026-11-27.md): one more
+  column of `Setting`
 - **Scope:** `Core` (`SettingKey<T>`), `Business` (`ISettings`, registry), `Data` (`Setting` table),
   `Api` (`/settings`, the run resource), `Web` (Admin → Settings), `Admin` (`bf settings`),
   `appsettings.*`

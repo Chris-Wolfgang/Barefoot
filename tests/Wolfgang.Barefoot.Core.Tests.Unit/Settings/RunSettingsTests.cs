@@ -83,4 +83,22 @@ public sealed class RunSettingsTests
             RunSettings.PolitenessJitterMs.Description
         );
     }
+
+
+
+
+    [Fact]
+    public void MaxActiveSearchesPerUser_when_read_is_five_and_refuses_less_than_one()
+    {
+        Assert.Equal("run.max_active_searches_per_user", RunSettings.MaxActiveSearchesPerUser.Name);
+        Assert.Equal(5, RunSettings.MaxActiveSearchesPerUser.Default);
+        Assert.False(RunSettings.MaxActiveSearchesPerUser.RequiresRestart);
+        Assert.Null(RunSettings.MaxActiveSearchesPerUser.Validate(1));
+        Assert.Equal("A person may have at least 1 active search.", RunSettings.MaxActiveSearchesPerUser.Validate(0));
+        Assert.Equal
+        (
+            "How many searches one person may have active at a time.",
+            RunSettings.MaxActiveSearchesPerUser.Description
+        );
+    }
 }

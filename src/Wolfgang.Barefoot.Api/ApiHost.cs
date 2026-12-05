@@ -1,0 +1,71 @@
+using System.Text.Json.Serialization;
+using Wolfgang.Barefoot.Api.Endpoints;
+using Wolfgang.Barefoot.Contracts;
+
+namespace Wolfgang.Barefoot.Api;
+
+/// <summary>
+/// Builds the API: its services, and every route under the version prefix (ADR 0010 §3).
+/// </summary>
+internal static class ApiHost
+{
+    /// <summary>The prefix every route lives under, for example <c>/api/v0</c>.</summary>
+    internal const string RoutePrefix = "/api/" + ContractVersion.Name;
+
+
+
+    /// <summary>
+    /// Builds the API from a command line. The host is not started.
+    /// </summary>
+    /// <param name="args">The command line, without the name of the executable.</param>
+    public static WebApplication Create(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+
+        // The records of the contract are written by the one context the client reads them with.
+        builder
+            .Services
+            .ConfigureHttpJsonOptions
+            (
+                options =>
+                {
+                    options
+                        .SerializerOptions
+                        .TypeInfoResolverChain
+                        .Insert(0, ContractsJson.Default);
+
+                    // A number is a number: the contract does not take "7" where it says 7.
+                    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+                }
+            );
+
+        builder
+            .Services
+            .AddExceptionHandler<ProblemExceptionHandler>();
+
+        builder
+            .Services
+            .AddOpenApi(ContractVersion.Name, ContractDocument.Configure);
+
+        var app = builder.Build();
+
+        // First in the pipeline, so that a failure anywhere after it is answered as a problem detail.
+        // ProblemExceptionHandler answers every exception, so the pipeline the middleware asks for as
+        // its fallback has nothing in it.
+        app.UseExceptionHandler(_ => { });
+
+        // An answer that would leave with a status and no body gets the problem detail of that status.
+        app.UseStatusCodePages(BareStatusProblems.WriteAsync);
+
+        app
+            .MapGroup(RoutePrefix)
+            .MapVersion();
+
+        // Anonymous: the contract is public, and it is committed in this repository.
+        app
+            .MapOpenApi()
+            .AllowAnonymous();
+
+        return app;
+    }
+}

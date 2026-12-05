@@ -1,0 +1,47 @@
+using Microsoft.AspNetCore.Diagnostics;
+using Wolfgang.Barefoot.Core.Keys;
+
+namespace Wolfgang.Barefoot.Api;
+
+/// <summary>
+/// Gives a problem detail to an answer that would leave with a status and no body: the <c>404</c> of
+/// an address no route answers at, and the <c>405</c> of a method the address does not take. Neither
+/// is an exception, so <see cref="ProblemExceptionHandler"/> never sees them.
+/// </summary>
+internal static class BareStatusProblems
+{
+    /// <summary>
+    /// The error code of a status the host answers with by itself, or <see langword="null"/> for a
+    /// status that has none.
+    /// </summary>
+    /// <param name="status">The HTTP status.</param>
+    internal static ErrorCode? CodeOf(int status)
+    {
+        return status switch
+        {
+            StatusCodes.Status404NotFound => GeneralErrors.NoSuchRoute,
+            StatusCodes.Status405MethodNotAllowed => GeneralErrors.MethodNotAllowed,
+            _ => null,
+        };
+    }
+
+
+
+    /// <summary>
+    /// Writes the problem detail of the response's status. A status with no code is left as it is.
+    /// </summary>
+    /// <param name="context">The call, which has a status of 400 or above and no body.</param>
+    public static Task WriteAsync(StatusCodeContext context)
+    {
+        var httpContext = context.HttpContext;
+
+        return CodeOf(httpContext.Response.StatusCode) is { } code
+            ? ProblemWriter.WriteAsync
+            (
+                httpContext,
+                Problems.Of(code, ProblemExceptionHandler.TraceIdOf(httpContext)),
+                httpContext.RequestAborted
+            )
+            : Task.CompletedTask;
+    }
+}

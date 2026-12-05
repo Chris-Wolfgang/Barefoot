@@ -4,7 +4,8 @@ This document is the contract for every endpoint of `Wolfgang.Barefoot.Api`. It 
 status codes, concurrency, repeat-safe writes, paging), ADR 0010 (versioning, the OpenAPI document, the
 contract revision, `GET /version`), ADR 0005 (401 / 403) and ADR 0001 (readiness `503`s). It adds no decision.
 
-Nothing described here is built yet. Each rule names what enforces it and the build phase (DESIGN §13,
+The API host is not built yet; the types these rules name in `Contracts` and `Core` (error codes, paging,
+permissions) are. Each rule names what enforces it and the build phase (DESIGN §13,
 phases 0–7) that enforcement arrives with. Points the ADRs leave open are listed in [the gaps note](notes/2026-11-20-convention-gaps.md)
 and are marked here as *(open: gap A-n)*.
 
@@ -24,7 +25,7 @@ under `/api/v{n}` (see [Versioning](#versioning)).
 - `docs/api/errors.md` is generated from the `ErrorCode` registry (code, status, message template, severity,
   anchor). It is never edited by hand.
 
-`ErrorCode`, `Permission` and `SettingKey<T>` share one typed-key base in `Core`.
+`ErrorCode`, `Permission` and `SettingKey<T>` share one rule for their names in `Core` (`KeyName`); they have no common base type.
 
 Codes the ADRs name:
 
@@ -33,11 +34,16 @@ Codes the ADRs name:
 | `internal.error` | 500 | unhandled exception |
 | `auth.not_signed_in` | 401 | no valid token |
 | `auth.forbidden` | 403 | the caller lacks the permission the endpoint declares |
+| `request.malformed` | 400 | the request could not be read |
+| `request.no_such_route` | 404 | no route answers at the address |
+| `request.method_not_allowed` | 405 | the address does not take the method |
 | `search.name_taken` | 409 | a search with that name already exists for the owner |
 | `search.active_limit_reached` | 422 | the owner is at `run.max_active_searches_per_user` |
 | `catalog.snapshot_refused` | 422 | the safety rule refused a whole catalog snapshot; nothing was changed (ADR 0017 §6) |
 | `recipient.address_taken` | 409 | the owner already has a recipient with that address (ADR 0006 §2) |
 | `recipient.limit_reached` | 422 | the owner's address book is at `digest.max_recipients_per_owner` (ADR 0006 §2) |
+| `user.not_found` | 404 | nobody with that id has signed in |
+| `user.terms_version_not_current` | 422 | the terms a person accepted are not the version in force (ADR 0008 §6) |
 | `run.in_progress` | 409 | a new run was asked for while a worker holds a lease on the run before it (ADR 0019 §6) |
 | `run.not_found` | 404 | there is no run with that id |
 | `run.not_in_progress` | 409 | work was asked of a run that is finished |
@@ -48,6 +54,8 @@ Codes the ADRs name:
 | `run.attempt_superseded` | 409 | a `result` for an expired or superseded attempt |
 | `page.malformed` | 400 | a list was asked for a page with an invalid cursor, an unknown sort or a size below one |
 | `digest.not_found` | 404 | there is no digest with that id, or it is not the caller's to see |
+| `precondition.required` | 428 | a change or delete without `If-Match`, or with `*` |
+| `precondition.failed` | 412 | `If-Match` is not the row's `Version`, or the row changed between the check and the save |
 | `database.waking` | 503 | readiness, below |
 | `database.quota_exhausted` | 503 | readiness, below |
 | `database.missing_migration` | 503 | readiness, below |

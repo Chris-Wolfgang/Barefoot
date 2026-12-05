@@ -15,7 +15,7 @@ prices move.
 **v2, under construction.** This repository is the hosted successor to
 [sandals-search](https://github.com/Chris-Wolfgang/sandals-search) (v1: WPF + CLI on one machine,
 archived there as `archive/v1-wpf`). The design is in [docs/DESIGN.md](docs/DESIGN.md) and the
-decisions in [docs/adr/](docs/adr/); the code is imported from v1 one layer at a time on `develop`.
+decisions in [docs/adr/](docs/adr/); the code is written from scratch, one layer at a time, on `develop`.
 
 ## Features
 

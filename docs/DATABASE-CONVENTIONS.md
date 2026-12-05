@@ -234,7 +234,8 @@ collation, or when the list in `OrdinalCollation` misses such a column.
   names, the default schema, and `Restrict` on the one foreign key, which `AuditTables` sets in place of the
   library's cascade. Nothing deletes an audit row.
 - A context writes the audit trail when its options call `UseAuditTrail(userProvider, clock)` (`AuditTrailExtensions`
-  in `Data`). The audit rows are stored in the same transaction as the change. No host calls it yet.
+  in `Data`). The audit rows are stored in the same transaction as the change. `bf-maint` calls it (as the
+  application `bf-maint`); the API will.
 - `user_id` names the calling application (web, scraper, `bf`). `on_behalf_of` is the signed-in person's
   `oid` when there is one.
 - `HttpContextAuditUserProvider` records the user's `oid` and display name, or the service principal's name

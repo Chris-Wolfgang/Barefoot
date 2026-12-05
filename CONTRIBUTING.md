@@ -64,8 +64,8 @@ You can contribute in several ways:
    - **actionlint** and **zizmor** (`actions-audit.yaml`) on the workflow files themselves.
    - License audit and SBOM generation for the dependency closure (`license-audit.yaml`, `sbom.yaml`).
 
-   The branch ruleset **requires** Detect .NET Projects, the three test stages, DevSkim, CodeQL,
-   gitleaks and the Changelog Fragment Check to pass before merging. InspectCode, actionlint/zizmor,
+   The branch ruleset **requires** the Protected Files Guard, Detect .NET Projects, the two test
+   stages (Linux and Windows), DevSkim, CodeQL, gitleaks and the Changelog Fragment Check to pass before merging. InspectCode, actionlint/zizmor,
    the license audit and the SBOM are advisory — they annotate the PR and the Security tab but do
    not block the merge on their own. If a check fails, read its log, fix, and push.
    `pwsh ./scripts/build-pr.ps1` reproduces the Windows stage locally (see *Build and Test* below).
@@ -77,7 +77,7 @@ You can contribute in several ways:
 
    One user-facing sentence describing what changed for the consumer.
    ```
-   `type` is one of `breaking`, `feature`, `fix`, `docs`, `internal`. `CHANGELOG.md` is never edited by
+   `type` is one of `breaking`, `feature`, `fix`, `docs`, `internal`, `dependencies`. `CHANGELOG.md` is never edited by
    hand — the fragments are assembled into it at release time (`scripts/changelog.ps1 assemble`). A
    `src/` change with no user-visible effect can carry the `no-changelog` label instead. Details in
    [changelog/unreleased/README.md](changelog/unreleased/README.md).
@@ -136,7 +136,7 @@ Seven analyzers run on every build via `Directory.Build.props`; an eighth is opt
 
 ### Async-First Enforcement
 
-This library **prohibits synchronous blocking calls** via `BannedSymbols.txt`. The following APIs are **banned**:
+This application **prohibits synchronous blocking calls** via `BannedSymbols.txt`. The following APIs are **banned**:
 
 #### ❌ Blocking Async Operations
 ```csharp
@@ -193,15 +193,15 @@ var now = DateTimeOffset.UtcNow;
 
 **Why?** This ensures all code is **truly asynchronous** and **non-blocking**, providing optimal performance in async contexts.
 
-The complete list (65 symbols, each with the reason and the replacement) is [`BannedSymbols.txt`](BannedSymbols.txt).
+The complete list (each symbol with the reason and the replacement) is [`BannedSymbols.txt`](BannedSymbols.txt).
 
 ---
 
 ## Build and Test Instructions
 
 ### Prerequisites
-- Latest .NET SDK recommended (the CI matrix tests .NET Core 3.1, .NET 5.0-10.0 and .NET Framework 4.6.2-4.8.1; the SDK you actually need depends on your project's target frameworks. The template itself contains no csproj.)
-- PowerShell 7 (`pwsh`) — every script under `scripts/` is PowerShell (`build-pr.ps1`, `changelog.ps1`, `format.ps1`, `setup.ps1`, ...)
+- The .NET 10 SDK (`global.json` pins it). Every project targets `net10.0`, and CI tests that on Linux and Windows.
+- PowerShell 7 (`pwsh`) — every script under `scripts/` is PowerShell (`build-pr.ps1`, `changelog.ps1`, `format.ps1`, ...)
 - [gitleaks](https://github.com/gitleaks/gitleaks#installing) for the pre-commit hook (optional locally; CI runs it regardless)
 
 ### Build the Project

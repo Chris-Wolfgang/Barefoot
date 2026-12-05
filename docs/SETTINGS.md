@@ -4,7 +4,8 @@ This document is the contract for Barefoot's settings registry and for what is b
 instead. It restates ADR 0011, with ADR 0001 §1 (the database options), ADR 0005 (who may read and write
 settings; CORS and session lifetimes) and ADR 0012 §3 (`If-Match` on a setting). It adds no decision.
 
-Nothing described here is built yet. Each rule names what enforces it and the build phase (DESIGN §13,
+The registry, the codecs, the cache and the store are built (`Core`, `Business`, `Data`); the endpoints and
+the Admin screen are not. Each rule names what enforces it and the build phase (DESIGN §13,
 phases 0–7) that enforcement arrives with. Points the ADRs leave open are listed in [the gaps note](notes/2026-11-20-convention-gaps.md)
 and are marked here as *(open: gap S-n)*.
 
@@ -37,18 +38,18 @@ key ships in the same PR as the code that reads it" (pr-gate skill, phase 0).
 
 ## Initial registry
 
-Nine keys. Defaults and validators are exactly those of ADR 0011 §10–§11.
+Nine keys. Defaults and validators are those of ADR 0011 §10–§11, plus the two lower bounds the keys in `Core` add where the ADR states none (`run.politeness_jitter_ms`, `vocab.stale_after_runs`).
 
 | Key | Type | Default | Validator | Read by |
 |---|---|---|---|---|
 | `run.lease_seconds` | integer † | 300 | ≥ 60 | the API, on `claim`; returned to the worker as `leaseExpiresUtc` |
 | `run.min_lead_days` | integer † | 4 | ≥ 0 | the API, when it resolves check-in windows; never reaches the worker |
 | `run.politeness_delay_ms` | integer † | 2500 | ≥ 1000 | handed to the worker in the run's `worker` block |
-| `run.politeness_jitter_ms` | integer † | 750 | none stated | handed to the worker in the run's `worker` block |
+| `run.politeness_jitter_ms` | integer † | 750 | ≥ 0 | handed to the worker in the run's `worker` block |
 | `run.max_active_searches_per_user` | integer † | 5 | ≥ 1 | Business; over the limit is `422 search.active_limit_reached` |
 | `digest.sender_display_name` | string † | the product name | none stated | digest delivery |
 | `digest.max_recipients_per_owner` | integer † | 5 | 0–20 | Business; an owner over the cap is `422` |
-| `vocab.stale_after_runs` | integer † | 6 | none stated | the search editor: a vocabulary value not seen in this many runs is greyed |
+| `vocab.stale_after_runs` | integer † | 6 | ≥ 1 | the search editor: a vocabulary value not seen in this many runs is greyed |
 | `results.flight_options_page_size` | integer † | 10 | 1–50 | the flight-options endpoint's page size |
 
 † The ADR gives each key a name, a default and (for six keys) a floor or range. It does not state the CLR
@@ -88,7 +89,7 @@ review checklist line: "no setting holds a secret" (pr-gate skill, phase 0).
 
 ## How code reads a setting
 
-- Read **only** through `ISettings`: `Get(SettingKey<T>)`. It is injected everywhere in `Business` and `Api`.
+- Read **only** through `ISettings`: `GetAsync(SettingKey<T>, CancellationToken)`. It is injected everywhere in `Business` and `Api`.
 - No setting is read at type-initialisation time.
 - Each API instance keeps a cache. The cache is invalidated by a cheap generation probe: `max(UpdatedUtc)` +
   row count. There is no global row version.

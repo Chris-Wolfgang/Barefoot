@@ -6,7 +6,8 @@ kept read-only on `Chris-Wolfgang/sandals-search` `archive/v1-wpf`). Nothing is 
 its code, migrations and data stay where they are. What carries over is **knowledge** — how the
 booking site behaves, which designs worked, which bugs to design out — and that knowledge is cited
 where it shaped a decision. The reasoning for each decision is in `docs/adr/`; this document is the
-spec that results. Nothing described here is built yet; app code starts when Chris says so.
+spec that results. It is being built one phase at a time on `develop` (§13); the layers below the API
+(`Contracts`, `Core`, `Business`, `Data`, `Hosting`) and `bf-maint` exist, and the hosts that call them do not yet.
 
 ---
 
@@ -58,7 +59,7 @@ schema and connects directly with a DDL identity (ADR 0002, ADR 0007).
 | `Wolfgang.Barefoot.Scraper` (`bf-scraper`) | host | `Obe` + `ApiClient`; the only process with a browser and a home IP |
 | `Wolfgang.Barefoot.Admin` (`bf`) | host | `ApiClient` only; scriptable "API, do X" steps; runs anywhere the API is reachable |
 | `Wolfgang.Barefoot.Hosting` | host support | what the command-line hosts share: the log to stderr and to a daily file (ADR 0016); references no project |
-| `Wolfgang.Barefoot.Maintenance` (`bf-maint`) | host | `Data` only; `migrate`, `verify-schema`, `grant-roles`, `assign-owner`; the one direct-DB client |
+| `Wolfgang.Barefoot.Maintenance` (`bf-maint`) | host | `Data` and `Hosting` only; `migrate`, `verify-schema`, `grant-roles`, `assign-owner`; the one direct-DB client |
 | `Wolfgang.Barefoot.Presentation` | UI logic | framework-free screen logic (`SearchDraft`, pickers, chart scaling, paging), unit-tested without a UI framework |
 | `Wolfgang.Barefoot.Web` | host | Blazor Web App (Fluent UI Blazor) over `Presentation` + `ApiClient`; user sign-in |
 

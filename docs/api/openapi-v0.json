@@ -1,0 +1,63 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Barefoot API",
+    "version": "v0"
+  },
+  "paths": {
+    "/api/v0/version": {
+      "get": {
+        "tags": [
+          "Version"
+        ],
+        "operationId": "getVersion",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VersionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "VersionResponse": {
+        "required": [
+          "buildVersion",
+          "contractVersion",
+          "revision"
+        ],
+        "type": "object",
+        "properties": {
+          "buildVersion": {
+            "type": "string",
+            "description": "The version of the API build that answered, for a person to read."
+          },
+          "contractVersion": {
+            "type": "string",
+            "description": "The contract version the API serves, for example `v0`."
+          },
+          "revision": {
+            "type": "integer",
+            "description": "The contract revision the API was built for; see int ContractVersion.Revision.",
+            "format": "int32"
+          }
+        },
+        "description": "What `GET /version` returns (ADR 0010 §8). The call is anonymous and never touches the database."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Version"
+    }
+  ],
+  "x-contract-revision": 1
+}
