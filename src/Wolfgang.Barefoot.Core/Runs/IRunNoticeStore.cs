@@ -23,6 +23,15 @@ public interface IRunNoticeStore
 
 
     /// <summary>
+    /// The resorts that are online and that an issue still open says were skipped for being
+    /// offline, whether or not a search that runs includes them.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<IReadOnlyList<Guid>> ReadResortsBackOnlineAsync(CancellationToken cancellationToken);
+
+
+
+    /// <summary>
     /// Makes each of the searches that is active inactive: it no longer runs, and its results are
     /// kept. A search that is not active stays as it is.
     /// </summary>

@@ -84,6 +84,20 @@ public sealed class RunNoticesTests
 
 
     [Fact]
+    public async Task TellOwnersAsync_when_a_resort_no_search_includes_any_more_is_online_again_puts_its_issue_right()
+    {
+        await TellAsync(Search(Mine, bayOnline: false));
+        _store.HoldBackOnline(Bay);
+
+        await TellAsync();
+
+        Assert.Empty(_issues.Open);
+        Assert.Single(_issues.Raised);
+    }
+
+
+
+    [Fact]
     public async Task TellOwnersAsync_when_a_resort_goes_offline_again_after_being_listed_raises_its_issue_anew()
     {
         await TellAsync(Search(Mine, bayOnline: false));

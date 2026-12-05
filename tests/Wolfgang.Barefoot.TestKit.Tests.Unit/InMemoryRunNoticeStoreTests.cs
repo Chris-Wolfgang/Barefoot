@@ -95,4 +95,20 @@ public sealed class InMemoryRunNoticeStoreTests
         Assert.Throws<ArgumentNullException>("owner", () => _store.Hold(Mine, null!));
         Assert.Throws<ArgumentNullException>("name", () => _store.HoldResort(Bay, null!));
     }
+
+
+
+    [Fact]
+    public async Task ReadResortsBackOnlineAsync_when_resorts_were_held_as_back_online_gives_them()
+    {
+        var store = new InMemoryRunNoticeStore();
+        var bay = Guid.Parse("10000000-0000-4000-8000-000000000001");
+
+        var before = await store.ReadResortsBackOnlineAsync(CancellationToken.None);
+        store.HoldBackOnline(bay);
+
+        Assert.Empty(before);
+        Assert.Equal([bay], await store.ReadResortsBackOnlineAsync(CancellationToken.None));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.ReadResortsBackOnlineAsync(new CancellationToken(canceled: true)));
+    }
 }
