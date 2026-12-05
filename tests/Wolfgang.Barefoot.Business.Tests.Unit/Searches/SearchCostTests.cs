@@ -100,6 +100,41 @@ public sealed class SearchCostTests
 
 
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(10, 1)]
+    [InlineData(20, 2)]
+    [InlineData(20.01, 3)]
+    [InlineData(3.25, 1)]
+    public void MinutesAt_when_given_seconds_is_the_time_of_every_lookup_rounded_up_to_a_whole_minute(double seconds, int expected)
+    {
+        var cost = new SearchCost(ResortCount: 2, CheckInCount: 2, RoomLookupCount: 4, AirportCount: 1, FlightLookupCount: 2);
+
+        Assert.Equal(expected, cost.MinutesAt((decimal)seconds));
+    }
+
+
+
+    [Fact]
+    public void MinutesAt_when_the_search_adds_no_lookup_is_zero()
+    {
+        var cost = new SearchCost(ResortCount: 0, CheckInCount: 0, RoomLookupCount: 0, AirportCount: 0, FlightLookupCount: 0);
+
+        Assert.Equal(0, cost.MinutesAt(30m));
+    }
+
+
+
+    [Fact]
+    public void MinutesAt_when_the_seconds_are_negative_throws()
+    {
+        var cost = new SearchCost(ResortCount: 1, CheckInCount: 1, RoomLookupCount: 1, AirportCount: 0, FlightLookupCount: 0);
+
+        Assert.Throws<ArgumentOutOfRangeException>("secondsPerLookup", () => cost.MinutesAt(-0.01m));
+    }
+
+
+
     private static SearchToExpand Search(int days, ExpandResort[] resorts, params Guid[] airports)
     {
         var first = new DateOnly(2027, 2, 24);
