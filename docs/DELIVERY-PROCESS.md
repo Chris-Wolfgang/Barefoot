@@ -130,7 +130,7 @@ check.
 only changes protected files is a *configuration-only* pull request and is reviewed as one.
 
 **Protected:** `.github/workflows/*`, `.github/license-audit/*.json`, `.github/requirements/*`,
-`.editorconfig` (any directory), `*.globalconfig`, `*.ruleset`, `*.DotSettings`,
+`.github/zizmor.yml`, `.editorconfig` (any directory), `*.globalconfig`, `*.ruleset`, `*.DotSettings`,
 `Directory.Build.props` and `Directory.Build.targets` (any directory), `BannedSymbols.txt`,
 `coverlet.runsettings`, `.config/dotnet-tools.json`, `.gitleaks.toml`, `stryker-config.json` (any
 directory), `scripts/changelog.ps1`, `scripts/tfm-parity.ps1`, `scripts/build-pr.ps1`,
@@ -284,8 +284,8 @@ phase 6. Its steps are gated on the shared exit codes: stop on 5, 7, 8, 9, 10 an
 
 | Rule | Enforced by |
 |---|---|
-| Every action is pinned to a commit SHA | `actions-audit.yaml` (zizmor); Dependabot updates the pins weekly |
-| Every workflow declares `permissions:` | `actions-audit.yaml` (zizmor), Scorecard |
+| Every action is pinned to a commit SHA | `actions-audit.yaml` (zizmor): `.github/zizmor.yml` requires a hash for every action, first-party ones included, and a tag or branch reference is a High finding that fails the job. Dependabot updates the pins weekly |
+| Every workflow declares `permissions:` | Review of the configuration-only pull request. zizmor rates a workflow with no `permissions:` block Medium: `actions-audit.yaml` uploads it to code scanning as a warning and does not fail. Scorecard reports token permissions on `main` the same way. No check fails on it |
 | A CycloneDX SBOM exists for every pull request and every push to `main` | `sbom.yaml` |
 | NuGet packages, actions and the Python tools are updated weekly | `.github/dependabot.yml` |
 | Tools used by CI are pinned | `.config/dotnet-tools.json`, a protected file |

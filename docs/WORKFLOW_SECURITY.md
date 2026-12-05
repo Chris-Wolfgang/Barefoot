@@ -47,6 +47,7 @@ on:
 - `.github/license-audit/*.json` — license-audit policy (allow-list, ignored packages, URL mappings, overrides), read by `license-audit.yaml`
 - `.github/requirements/*` — the hash-pinned Python dependencies CI installs and then EXECUTES (`pip install --require-hashes -r .github/requirements/zizmor.txt`, and the same for semgrep); the hashes live in the same file, so they are no defence against a PR editing it
 - `.gitleaks.toml` — secrets-scan rules and allowlist
+- `.github/zizmor.yml` — the pin policy `actions-audit.yaml` enforces on the workflows
 - `stryker-config.json` (root and nested) — `thresholds.break` in each is the mutation floor `stryker.yaml` enforces
 - `scripts/changelog.ps1`, `scripts/tfm-parity.ps1`, `scripts/build-pr.ps1`, `scripts/third-party-notices.ps1` — the CI scripts `pr.yaml` and `license-audit.yaml` run from the PR's tree
 - `scripts/check-migration.sh`, `scripts/Generate-ThirdPartyNotices.ps1` — the checks `migration-check.yaml` and `third-party-notices.yaml` run from the PR's tree
@@ -89,7 +90,7 @@ Every job that runs the PR's code — `detect-projects`, `inspectcode`, the thre
 
 ### 6. Pinned Actions and Audited Workflow Files
 
-Every external action referenced by `uses:` in `.github/workflows/` is pinned to a full commit SHA with a `# vMAJOR.MINOR.PATCH` comment (repository baseline item 11; a same-repository reference such as `uses: ./.github/workflows/docfx.yaml` needs no pin — it runs at the calling commit); Dependabot's `github-actions` ecosystem moves the pins. `actions-audit.yaml` runs on every PR: `actionlint` (workflow YAML + embedded shell via shellcheck) is a hard gate, and `zizmor` uploads every finding to the Security tab and **fails the job on High-severity findings**. The one deliberate pattern zizmor objects to — `protected-files.yaml`'s `pull_request_target` — is accepted with an inline `# zizmor: ignore[dangerous-triggers]` on the flagged key, never with a config file (`zizmor` only reads `.github/zizmor.yml`; a root `.zizmor.yml` is silently ignored). Because any such change touches a workflow file, it also trips the protected-files guard and is reviewed by a maintainer.
+Every external action referenced by `uses:` in `.github/workflows/` is pinned to a full commit SHA with a `# vMAJOR.MINOR.PATCH` comment (repository baseline item 11; a same-repository reference such as `uses: ./.github/workflows/docfx.yaml` needs no pin — it runs at the calling commit); Dependabot's `github-actions` ecosystem moves the pins. `actions-audit.yaml` runs on every PR: `actionlint` (workflow YAML + embedded shell via shellcheck) is a hard gate, and `zizmor` uploads every finding to the Security tab and **fails the job on High-severity findings**. An action referenced by a tag or a branch is one of those: `.github/zizmor.yml` sets the `unpinned-uses` policy to `hash-pin` for every action, first-party ones included. A workflow with no `permissions:` block is not: zizmor rates it Medium, so it is uploaded as a warning and the job passes; that rule rests on the review of the configuration-only PR. The one deliberate pattern zizmor objects to — `protected-files.yaml`'s `pull_request_target` — is accepted with an inline `# zizmor: ignore[dangerous-triggers]` on the flagged key, never in the config file, which holds the pin policy and no ignores (`zizmor` only reads `.github/zizmor.yml`; a root `.zizmor.yml` is silently ignored). Because any such change touches a workflow file, it also trips the protected-files guard and is reviewed by a maintainer.
 
 ## Attack Scenarios Prevented
 
@@ -120,7 +121,7 @@ Every external action referenced by `uses:` in `.github/workflows/` is pinned to
 
 ### Scenario 6: Workflow Regression to an Unpinned or Injectable Step
 **Attack**: A PR re-introduces `uses: some/action@v1`, an over-broad `permissions:`, or `${{ }}` expanded into a `run:` script
-**Prevention**: `actions-audit.yaml` fails on High-severity zizmor findings; the change is also a protected-file change (Scenario 1)
+**Prevention**: `actions-audit.yaml` fails on High-severity zizmor findings, which covers the unpinned action; a missing `permissions:` block is only a warning there (§6), so that part rests on the review. The change is also a protected-file change (Scenario 1)
 **Status**: ✅ Protected
 
 ### Scenario 7: Guard Evasion
