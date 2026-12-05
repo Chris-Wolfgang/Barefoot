@@ -1,4 +1,8 @@
+using System.Data.Common;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Wolfgang.Barefoot.Core.Hosting;
 using Wolfgang.Barefoot.Data;
@@ -157,6 +161,99 @@ public sealed class MigrateStatusTests
     private static BarefootDbContext NotAConnectionString(string connectionString)
     {
         throw new ArgumentException($"Not a connection string: '{connectionString}'.", nameof(connectionString));
+    }
+
+
+
+    [Fact]
+    public async Task RunAsync_when_the_target_matches_no_migration_exits_Usage_without_touching_the_database()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"barefoot-{Guid.NewGuid():N}.db");
+
+        var run = await RunAsync(["migrate", "--to", "NoSuchMigration"], _ => OnFile(path));
+
+        Assert.Equal(ExitCode.Usage, run.ExitCode);
+        Assert.Empty(run.Output);
+        Assert.StartsWith("No migration matches 'NoSuchMigration'. This build ships: ", run.Error, StringComparison.Ordinal);
+        Assert.False(File.Exists(path));
+    }
+
+
+
+    [Fact]
+    public async Task RunAsync_when_the_first_attempt_to_open_fails_in_a_way_that_passes_opens_the_database_at_the_next()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"barefoot-{Guid.NewGuid():N}.db");
+        await File.WriteAllBytesAsync(path, []);
+        var waking = new FailsFirstOpen();
+
+        try
+        {
+            var run = await RunAsync(Status, _ => OnFileThatWakes(path, waking));
+
+            Assert.NotEqual(ExitCode.DatabaseUnavailable, run.ExitCode);
+            Assert.DoesNotContain("could not be reached", run.Error, StringComparison.Ordinal);
+            Assert.True(waking.HasFailed);
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            File.Delete(path);
+        }
+    }
+
+
+
+    private static BarefootDbContext OnFileThatWakes(string path, FailsFirstOpen waking)
+    {
+        var options = new DbContextOptionsBuilder<BarefootDbContext>()
+            .UseSqlite($"Data Source={path};Mode=ReadWrite", sqlite => sqlite.ExecutionStrategy(dependencies => new RetriesTimeouts(dependencies)))
+            .AddInterceptors(waking)
+            .Options;
+
+        return new BarefootDbContext(options);
+    }
+
+
+
+    /// <summary>
+    /// A database that is waking: the first attempt to open it fails with an error the strategy
+    /// retries, and the next opens it.
+    /// </summary>
+    private sealed class FailsFirstOpen : DbConnectionInterceptor
+    {
+        public bool HasFailed { get; private set; }
+
+
+
+        public override ValueTask<InterceptionResult> ConnectionOpeningAsync
+        (
+            DbConnection connection,
+            ConnectionEventData eventData,
+            InterceptionResult result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (!HasFailed)
+            {
+                HasFailed = true;
+
+                throw new TimeoutException("The database did not answer in time.");
+            }
+
+            return ValueTask.FromResult(result);
+        }
+    }
+
+
+
+    private sealed class RetriesTimeouts(ExecutionStrategyDependencies dependencies)
+        : ExecutionStrategy(dependencies, maxRetryCount: 2, maxRetryDelay: TimeSpan.FromMilliseconds(1))
+    {
+        protected override bool ShouldRetryOn(Exception exception)
+        {
+            return exception is TimeoutException;
+        }
     }
 
 
