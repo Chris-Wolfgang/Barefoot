@@ -54,4 +54,19 @@ public static class RunSettings
         "The most that is added at random to the pause between two lookups, in milliseconds.",
         value => value >= 0 ? null : "The random part of the pause cannot be below 0 milliseconds."
     );
+
+
+
+
+    /// <summary>
+    /// How many searches one person may have Active at a time (ADR 0005). Activating one more is
+    /// refused.
+    /// </summary>
+    public static readonly SettingKey<int> MaxActiveSearchesPerUser = new
+    (
+        "run.max_active_searches_per_user",
+        5,
+        "How many searches one person may have active at a time.",
+        value => value >= 1 ? null : "A person may have at least 1 active search."
+    );
 }
