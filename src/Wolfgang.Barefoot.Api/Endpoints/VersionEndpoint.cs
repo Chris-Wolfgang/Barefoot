@@ -9,6 +9,11 @@ namespace Wolfgang.Barefoot.Api.Endpoints;
 /// </summary>
 internal static class VersionEndpoint
 {
+    /// <summary>The name of the operation in the OpenAPI document, which the client binds to.</summary>
+    internal const string OperationId = "getVersion";
+
+
+
     /// <summary>
     /// What this build answers. It is the same for every call, and reading it touches no database.
     /// </summary>
@@ -29,6 +34,8 @@ internal static class VersionEndpoint
     {
         return routes
             .MapGet("/version", () => TypedResults.Ok(Current))
+            .WithName(OperationId)
+            .WithTags("Version")
             // Anonymous: a client asks which contract the API serves before it sends anything else, and
             // the answer holds nothing a caller may not know.
             .AllowAnonymous();
