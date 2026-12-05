@@ -120,6 +120,75 @@ public sealed class RunStoreRoomsTests
 
 
     [Fact]
+    public async Task StoreRoomsAsync_when_the_lookup_says_another_attempt_stores_nothing_and_says_so()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+
+        var isStored = await new RunStore(context).StoreRoomsAsync(Result(Card()) with { Attempt = Id(61) }, CancellationToken.None);
+
+        Assert.False(isStored);
+        Assert.Empty(await context.RoomResults.ToListAsync());
+        Assert.Null((await context.SearchRequests.SingleAsync()).ResultSha256);
+    }
+
+
+
+    [Fact]
+    public async Task StoreRoomsAsync_when_the_lookup_has_a_result_already_stores_nothing_more_and_says_so()
+    {
+        await using var database = await SeededAsync();
+        await StoreAsync(database, Result(Card()));
+        await using var context = database.NewContext();
+
+        var isStored = await new RunStore(context).StoreRoomsAsync(Result(Card()), CancellationToken.None);
+
+        Assert.False(isStored);
+        Assert.Single(await context.RoomResults.ToListAsync());
+    }
+
+
+
+    [Fact]
+    public async Task StoreRoomsAsync_when_the_same_result_is_stored_between_its_read_and_its_write_stores_the_rooms_once()
+    {
+        await using var database = await SeededAsync();
+        await using var overtaken = database.NewContextThatIsOvertaken(meanwhile => StoreAsync(meanwhile, Result(Card())));
+
+        var isStored = await new RunStore(overtaken).StoreRoomsAsync(Result(Card()), CancellationToken.None);
+
+        await using var context = database.NewContext();
+        Assert.False(isStored);
+        Assert.Single(await context.RoomResults.ToListAsync());
+        Assert.Single(await context.RoomCategories.ToListAsync());
+    }
+
+
+
+    [Fact]
+    public async Task StoreRoomsAsync_when_the_save_fails_and_the_lookup_did_not_change_throws()
+    {
+        await using var database = await SeededAsync();
+        await using var overtaken = database.NewContextThatIsOvertaken
+        (
+            async meanwhile =>
+            {
+                await using var other = meanwhile.NewContext();
+                other.RoomCategories.Add(new RoomCategory { Id = Id(98), ResortId = Bay, Code = "BV", Name = "Added meanwhile", FirstSeenUtc = Captured, LastSeenUtc = Captured });
+                await other.SaveChangesAsync();
+            }
+        );
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => new RunStore(overtaken).StoreRoomsAsync(Result(Card()), CancellationToken.None));
+
+        await using var context = database.NewContext();
+        Assert.Empty(await context.RoomResults.ToListAsync());
+        Assert.Null((await context.SearchRequests.SingleAsync()).ResultSha256);
+    }
+
+
+
+    [Fact]
     public async Task StoreRoomsAsync_when_a_card_is_new_stores_its_result_category_and_vocabulary()
     {
         await using var database = await SeededAsync();
@@ -306,6 +375,7 @@ public sealed class RunStoreRoomsTests
             RunId = RunId,
             RequestId = RequestId,
             Status = WorkStatus.Succeeded,
+            Attempt = Attempt,
             ResultSha256 = Hash,
             CapturedUtc = Captured,
             Rooms = cards,

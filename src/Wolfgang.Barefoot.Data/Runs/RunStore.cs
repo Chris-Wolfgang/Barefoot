@@ -643,7 +643,7 @@ public sealed class RunStore : IRunStore
     /// again. Everything is stored by one <c>SaveChanges</c>.
     /// </remarks>
     /// <exception cref="InvalidOperationException">The run has no such room lookup.</exception>
-    public async Task StoreRoomsAsync(RoomsToStore rooms, CancellationToken cancellationToken)
+    public async Task<bool> StoreRoomsAsync(RoomsToStore rooms, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rooms);
 
@@ -653,15 +653,66 @@ public sealed class RunStore : IRunStore
             .ConfigureAwait(false)
             ?? throw new InvalidOperationException($"The run {rooms.RunId} has no room lookup {rooms.RequestId}.");
 
+        if (request.Attempt != rooms.Attempt || request.ResultSha256 is not null)
+        {
+            return false;
+        }
+
         await new RoomResultWriter(_context)
             .WriteAsync(request, rooms.Rooms, rooms.CapturedUtc, cancellationToken)
             .ConfigureAwait(false);
 
         Settle(request, rooms);
 
-        await _context
-            .SaveAsync(cancellationToken)
+        return await SaveUnlessOvertakenAsync
+            (
+                async () => await ReadLookupAttemptAsync(rooms.RunId, rooms.RequestId, cancellationToken).ConfigureAwait(false),
+                rooms.Attempt,
+                cancellationToken
+            )
             .ConfigureAwait(false);
+    }
+
+
+
+    /// <summary>
+    /// Saves a result. The row of the work was read with its version, so a result or a claim that
+    /// was stored since makes this save fail; so does a row both writers add, such as a room
+    /// category neither had seen. Nothing of this save is kept then.
+    /// </summary>
+    /// <param name="readAttempt">Reads what the row of the work says now.</param>
+    /// <param name="attempt">The attempt the result is of.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns><see langword="false"/> when the row changed since it was read.</returns>
+    /// <exception cref="DbUpdateException">The save failed and the row did not change: it failed for another reason.</exception>
+    private async Task<bool> SaveUnlessOvertakenAsync
+    (
+        Func<Task<WorkAttempt?>> readAttempt,
+        Guid attempt,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            await _context
+                .SaveAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (DbUpdateException)
+        {
+            _context.ChangeTracker.Clear();
+
+            var now = await readAttempt().ConfigureAwait(false);
+
+            if (now is not null && now.Attempt == attempt && now.ResultSha256 is null)
+            {
+                throw;
+            }
+
+            return false;
+        }
+
+        return true;
     }
 
 
@@ -694,7 +745,7 @@ public sealed class RunStore : IRunStore
     /// stored by one <c>SaveChanges</c>.
     /// </remarks>
     /// <exception cref="InvalidOperationException">The run has no such flight set.</exception>
-    public async Task StoreFlightsAsync(FlightsToStore flights, CancellationToken cancellationToken)
+    public async Task<bool> StoreFlightsAsync(FlightsToStore flights, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(flights);
 
@@ -703,6 +754,11 @@ public sealed class RunStore : IRunStore
             .SingleOrDefaultAsync(stored => stored.Id == flights.FlightSetId && stored.RunId == flights.RunId, cancellationToken)
             .ConfigureAwait(false)
             ?? throw new InvalidOperationException($"The run {flights.RunId} has no flight set {flights.FlightSetId}.");
+
+        if (flightSet.Attempt != flights.Attempt || flightSet.ResultSha256 is not null)
+        {
+            return false;
+        }
 
         var roomPrices = await RoomPricesOfAsync(flightSet.Id, cancellationToken).ConfigureAwait(false);
 
@@ -721,8 +777,12 @@ public sealed class RunStore : IRunStore
         flightSet.LeasedBy = null;
         flightSet.LeaseExpiresUtc = null;
 
-        await _context
-            .SaveAsync(cancellationToken)
+        return await SaveUnlessOvertakenAsync
+            (
+                async () => await ReadFlightSetAttemptAsync(flights.RunId, flights.FlightSetId, cancellationToken).ConfigureAwait(false),
+                flights.Attempt,
+                cancellationToken
+            )
             .ConfigureAwait(false);
     }
 
