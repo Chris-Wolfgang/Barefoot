@@ -19,7 +19,7 @@
 
     Only feature branches are force-pushed, each with an explicit lease, so a concurrent push is
     refused rather than overwritten. The base branch is never touched. Each PR's base on GitHub is
-    verified and corrected (main for the first branch, the previous branch for the rest) BEFORE its
+    verified and corrected (the base for the first branch, the previous branch for the rest) BEFORE its
     branch is pushed, so the push's `synchronize` event reaches branch-filtered workflows such as
     pr.yaml (`on: pull_request: branches: [main]`). Retargeting AFTER the push loses the gate: the
     push is filtered out under the stale base, and the later base change fires `edited`, which is not
@@ -31,7 +31,11 @@
     Branch names in merge order, bottom first: the next PR to merge, then the one stacked on it, etc.
     Comma-separated or repeated.
 .PARAMETER Base
-    The branch the bottom PR merges into. Default main.
+    The branch the bottom PR merges into. When omitted it is read from the bottom branch's open PR
+    on GitHub (after a merge GitHub has retargeted that PR at the branch the merged one went
+    into). There is no fixed default: a stack that lives on develop must not be rebased onto main
+    and have its PR retargeted there because the parameter was left out. With no open PR to read,
+    the script stops and asks for -Base.
 .PARAMETER MergedTip
     Head SHA of the PR that was just merged (its branch is usually already deleted). Detected via gh
     when omitted.
@@ -40,9 +44,12 @@
 .PARAMETER DryRun
     Print the plan and exit without rebasing or pushing.
 .EXAMPLE
+    pwsh ./scripts/restack.ps1 -Stack feat/pick-list,feat/pick-confirm -Base develop
+    After squash-merging the PR below feat/pick-list into develop: rebases feat/pick-list onto
+    develop, then feat/pick-confirm onto the new feat/pick-list, and pushes both.
+.EXAMPLE
     pwsh ./scripts/restack.ps1 -Stack feat/pick-list,feat/pick-confirm
-    After squash-merging the PR below feat/pick-list: rebases feat/pick-list onto main, then
-    feat/pick-confirm onto the new feat/pick-list, and pushes both.
+    The same, with the base taken from feat/pick-list's open PR.
 .EXAMPLE
     pwsh ./scripts/restack.ps1 -Stack feat/b,feat/c -MergedTip 3f2a9c1 -DryRun
 #>
@@ -52,7 +59,7 @@ param
 (
     [Parameter(Mandatory)]
     [string[]]$Stack,
-    [string]$Base = 'main',
+    [string]$Base,
     [string]$MergedTip,
     [string]$Remote = 'origin',
     [switch]$DryRun
@@ -82,6 +89,17 @@ function Get-Sha
     param([string]$Ref)
 
     return Invoke-Git @('rev-parse', '--verify', '--quiet', "$Ref^{commit}")
+}
+
+
+
+function Test-Ref
+{
+    # True when the ref names a commit. Get-Sha throws on a missing ref; this asks.
+    param([string]$Ref)
+
+    & git rev-parse --verify --quiet "$Ref^{commit}" *> $null
+    return $LASTEXITCODE -eq 0
 }
 
 
@@ -182,6 +200,24 @@ function Find-MergedTip
 
 
 
+function Resolve-Base
+{
+    # The base of the bottom branch's open PR. Used when -Base was not given, so the stack is
+    # replayed onto the branch its PRs really target instead of a fixed name.
+    param([string]$Bottom)
+
+    $res = Invoke-GhJson @('pr', 'list', '--head', $Bottom, '--state', 'open', '--json', 'number,baseRefName')
+    if (-not $res.Ok) { throw "could not read the PR for $Bottom to find its base (pass -Base <branch> instead): $($res.Error)" }
+    $pr = $res.Data | Select-Object -First 1
+    if (-not $pr) { throw "no open PR for $Bottom, so its base is unknown; pass -Base <branch>" }
+    if ($Stack -contains $pr.baseRefName) { throw "PR #$($pr.number) for $Bottom targets $($pr.baseRefName), which is in -Stack; list the stack bottom first, or pass -Base <branch>" }
+    if (-not (Test-Ref "$Remote/$($pr.baseRefName)")) { throw "PR #$($pr.number) for $Bottom targets $($pr.baseRefName), which is not on $Remote (was the merged branch deleted before GitHub retargeted the PR?); pass -Base <branch>" }
+    Write-Host "base $($pr.baseRefName): taken from PR #$($pr.number) for $Bottom (pass -Base to override)"
+    return $pr.baseRefName
+}
+
+
+
 function Set-PrBase
 {
     param([string]$Branch, [string]$ExpectedBase)
@@ -212,6 +248,9 @@ if (Invoke-Git @('status', '--porcelain')) { throw 'working tree is not clean; c
 Invoke-Git @('fetch', '--prune', $Remote) | Out-Null
 
 foreach ($b in $Stack) { if (-not (Get-Sha "$Remote/$b")) { throw "branch $b not found on $Remote" } }
+
+if (-not $Base) { $Base = Resolve-Base $Stack[0] }
+if (-not (Test-Ref "$Remote/$Base")) { throw "base branch $Base not found on $Remote" }
 
 # Snapshot every branch's tip BEFORE anything moves; these are the cut points and the push leases.
 $oldTip = @{}
