@@ -23,6 +23,8 @@ public sealed class DigestSending
 
     private readonly RunEnding _ending;
 
+    private readonly DeliveryIssues _issues;
+
 
 
     /// <summary>
@@ -33,13 +35,15 @@ public sealed class DigestSending
     /// <param name="clock">The clock.</param>
     /// <param name="runs">The runs.</param>
     /// <param name="ending">Finishes a run that was left in progress.</param>
+    /// <param name="issues">Tells an owner that a digest was not delivered.</param>
     public DigestSending
     (
         IDeliveryStore store,
         ISmtpClient client,
         TimeProvider clock,
         IRunStore runs,
-        RunEnding ending
+        RunEnding ending,
+        DeliveryIssues issues
     )
     {
         ArgumentNullException.ThrowIfNull(store);
@@ -47,12 +51,14 @@ public sealed class DigestSending
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(runs);
         ArgumentNullException.ThrowIfNull(ending);
+        ArgumentNullException.ThrowIfNull(issues);
 
         _store = store;
         _client = client;
         _clock = clock;
         _runs = runs;
         _ending = ending;
+        _issues = issues;
     }
 
 
@@ -60,7 +66,8 @@ public sealed class DigestSending
     /// <summary>
     /// Mails every digest of the run that waits to be sent, oldest first, and records for each
     /// whether it was sent or failed. One failure does not stop the others. Safe to repeat: a
-    /// repeat finds nothing waiting. A run that is still in progress when its digests have gone
+    /// repeat finds nothing waiting. A search with a digest that failed has an issue raised for its
+    /// owner; one whose digests all went out has that issue put right. A run that is still in progress when its digests have gone
     /// out is finished here, with the outcome its work gives it: mailing is the last step of a
     /// run, so nothing is left that could finish it (Barefoot#80).
     /// </summary>
@@ -72,6 +79,8 @@ public sealed class DigestSending
         var pending = await _store.ReadPendingAsync(runId, cancellationToken).ConfigureAwait(false);
         var sentCount = 0;
         var failedCount = 0;
+        var failedSearches = new HashSet<Guid>();
+        var sentSearches = new HashSet<Guid>();
 
         foreach (var delivery in pending)
         {
@@ -89,17 +98,47 @@ public sealed class DigestSending
             {
                 await _store.RecordFailedAsync(delivery.Id, error, cancellationToken).ConfigureAwait(false);
                 failedCount++;
+                failedSearches.Add(delivery.SearchId);
             }
             else
             {
                 await _store.RecordSentAsync(delivery.Id, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
                 sentCount++;
+                sentSearches.Add(delivery.SearchId);
             }
         }
+
+        await TellOwnersAsync(failedSearches, sentSearches, cancellationToken).ConfigureAwait(false);
 
         await FinishIfLeftInProgressAsync(runId, cancellationToken).ConfigureAwait(false);
 
         return new DigestSendResponse(sentCount, failedCount);
+    }
+
+
+
+    /// <summary>
+    /// One issue per search with a digest that failed. A search whose digests all went out has its
+    /// issue put right; one with both keeps it, because an address of it still got nothing.
+    /// </summary>
+    private async Task TellOwnersAsync
+    (
+        HashSet<Guid> failedSearches,
+        HashSet<Guid> sentSearches,
+        CancellationToken cancellationToken
+    )
+    {
+        var now = _clock.GetUtcNow();
+
+        foreach (var searchId in failedSearches)
+        {
+            await _issues.FailedAsync(searchId, now, cancellationToken).ConfigureAwait(false);
+        }
+
+        foreach (var searchId in sentSearches.Except(failedSearches))
+        {
+            await _issues.DeliveredAsync(searchId, now, cancellationToken).ConfigureAwait(false);
+        }
     }
 
 

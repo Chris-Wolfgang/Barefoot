@@ -77,6 +77,36 @@ public static class RunIssues
 
 
     /// <summary>
+    /// The issue for a search whose digest could not be delivered to one of its addresses.
+    /// </summary>
+    /// <param name="ownerId">The owner of the search.</param>
+    /// <param name="searchId">The search; one issue per search, however many addresses failed.</param>
+    /// <param name="searchName">The search's name.</param>
+    /// <param name="raisedUtc">When the delivery failed.</param>
+    public static NewIssue DeliveryFailed
+    (
+        Guid ownerId,
+        Guid searchId,
+        string searchName,
+        DateTimeOffset raisedUtc
+    )
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(searchName);
+
+        return new NewIssue
+        {
+            UserId = ownerId,
+            Kind = IssueKind.DeliveryFailed,
+            Subject = Clip($"A digest of \"{searchName.Trim()}\" could not be delivered."),
+            ResolvesWhen = "A digest of the search is delivered.",
+            TargetId = searchId,
+            RaisedUtc = raisedUtc,
+        };
+    }
+
+
+
+    /// <summary>
     /// A subject no longer than the column that stores it.
     /// </summary>
     private static string Clip(string subject)
