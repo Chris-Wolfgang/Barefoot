@@ -13,7 +13,8 @@ public interface IReferenceDataStore
     /// One page of the airports.
     /// </summary>
     /// <param name="find">
-    /// Text an airport's code or name must contain, or <see langword="null"/> to list them all.
+    /// Text an airport's code or name must contain, whatever its case, or <see langword="null"/> to
+    /// list them all.
     /// </param>
     /// <param name="query">Which page, ordered by one of <see cref="ReferenceLists.AirportFields"/>.</param>
     /// <param name="withSearchCounts">
@@ -34,8 +35,8 @@ public interface IReferenceDataStore
     /// One page of the resorts, offline ones included.
     /// </summary>
     /// <param name="find">
-    /// Text a resort's code, name, short name or island must contain, or <see langword="null"/> to
-    /// list them all.
+    /// Text a resort's code, name, short name or island must contain, whatever its case, or
+    /// <see langword="null"/> to list them all.
     /// </param>
     /// <param name="query">Which page, ordered by one of <see cref="ReferenceLists.ResortFields"/>.</param>
     /// <param name="withSearchCounts">

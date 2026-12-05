@@ -100,6 +100,8 @@ public sealed class InMemoryReferenceDataStoreTests
     [InlineData("Bay", "RES1")]
     [InlineData("South", "RES1")]
     [InlineData("ES2", "RES2")]
+    [InlineData("es2", "RES2")]
+    [InlineData("cOVE", "RES2")]
     public async Task ListResortsAsync_when_text_is_given_lists_the_resorts_whose_code_names_or_island_hold_it(string find, string code)
     {
         var page = await _store.ListResortsAsync(find, Query(size: 5), withSearchCounts: false, CancellationToken.None);
