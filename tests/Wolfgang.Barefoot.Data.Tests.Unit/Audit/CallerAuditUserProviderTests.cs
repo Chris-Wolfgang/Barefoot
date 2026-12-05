@@ -1,6 +1,6 @@
 using Wolfgang.AuditTrail;
-using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Data.Audit;
+using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Data.Tests.Unit.Audit;
 
@@ -13,7 +13,7 @@ public sealed class CallerAuditUserProviderTests
     [Fact]
     public void GetCurrentUser_when_a_person_is_signed_in_names_the_application_and_the_person()
     {
-        var provider = new CallerAuditUserProvider("bf-api", new Caller { PersonId = Pat });
+        var provider = new CallerAuditUserProvider("bf-api", new TestCaller { PersonId = Pat });
 
         Assert.Equal(new AuditUser("bf-api", Pat.ToString()), provider.GetCurrentUser());
     }
@@ -23,7 +23,7 @@ public sealed class CallerAuditUserProviderTests
     [Fact]
     public void GetCurrentUser_when_nobody_is_signed_in_names_the_application_alone()
     {
-        var provider = new CallerAuditUserProvider("bf-api", new Caller());
+        var provider = new CallerAuditUserProvider("bf-api", new TestCaller());
 
         Assert.Equal(new AuditUser("bf-api", OnBehalfOfUserId: null), provider.GetCurrentUser());
     }
@@ -33,7 +33,7 @@ public sealed class CallerAuditUserProviderTests
     [Fact]
     public void GetCurrentUser_when_the_caller_changes_between_saves_names_the_one_of_the_moment()
     {
-        var caller = new Caller { PersonId = Pat };
+        var caller = new TestCaller { PersonId = Pat };
         var provider = new CallerAuditUserProvider("bf-api", caller);
         var first = provider.GetCurrentUser();
 
@@ -50,9 +50,9 @@ public sealed class CallerAuditUserProviderTests
     {
         var widest = new string('a', SystemAuditUserProvider.MaxNameLength);
 
-        var thrown = Assert.Throws<ArgumentException>(() => new CallerAuditUserProvider(widest + "a", new Caller()));
+        var thrown = Assert.Throws<ArgumentException>(() => new CallerAuditUserProvider(widest + "a", new TestCaller()));
 
-        Assert.Equal(widest, new CallerAuditUserProvider(widest, new Caller()).GetCurrentUser().UserId);
+        Assert.Equal(widest, new CallerAuditUserProvider(widest, new TestCaller()).GetCurrentUser().UserId);
         Assert.Equal("application", thrown.ParamName);
         Assert.StartsWith("An application's name has at most 256 characters.", thrown.Message, StringComparison.Ordinal);
     }
@@ -64,7 +64,7 @@ public sealed class CallerAuditUserProviderTests
     [InlineData("  ")]
     public void Constructor_when_the_name_is_blank_throws(string application)
     {
-        Assert.Throws<ArgumentException>("application", () => new CallerAuditUserProvider(application, new Caller()));
+        Assert.Throws<ArgumentException>("application", () => new CallerAuditUserProvider(application, new TestCaller()));
     }
 
 
@@ -73,12 +73,5 @@ public sealed class CallerAuditUserProviderTests
     public void Constructor_when_the_caller_is_missing_throws()
     {
         Assert.Throws<ArgumentNullException>("caller", () => new CallerAuditUserProvider("bf-api", null!));
-    }
-
-
-
-    private sealed class Caller : ICaller
-    {
-        public Guid? PersonId { get; set; }
     }
 }
