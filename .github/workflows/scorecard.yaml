@@ -81,6 +81,14 @@ jobs:
       #                          snippet and keeps those (a real regression).
       #                          (`dotnet tool install` is not something
       #                          Scorecard inspects at all.)
+      #   FuzzingID            — Scorecard has no .NET fuzzing detector (it knows
+      #                          OSS-Fuzz, ClusterFuzzLite and a few language-
+      #                          native fuzzers, none of which builds C#), so
+      #                          the CsCheck properties in
+      #                          tests/Wolfgang.Barefoot.Tests.Fuzz and the
+      #                          weekly sweep in fuzz.yaml cannot satisfy it.
+      #                          Decided 2026-12-02 for this repository. Remove
+      #                          the entry if the fuzz project is ever removed.
       #
       # Template-only entries — this repository has no csproj, so nothing can
       # satisfy them. They are applied ONLY when the workflow runs in
@@ -99,7 +107,7 @@ jobs:
       - name: Filter suppressed findings from SARIF
         shell: bash
         env:
-          SUPPRESSED_RULES: 'CodeReviewID CIIBestPracticesID'
+          SUPPRESSED_RULES: 'CodeReviewID CIIBestPracticesID FuzzingID'
           # PinnedDependenciesID message substrings suppressed everywhere, but
           # only when the finding's snippet is a restore command (see the
           # comment block above).
