@@ -22,6 +22,23 @@ public sealed class RecordingSmtpClientTests
 
 
     [Fact]
+    public async Task AfterNextSend_when_set_runs_once_after_the_next_message_that_goes_out()
+    {
+        var runs = 0;
+        _client.Refuse("sam@example.com", "The mailbox is full.");
+        _client.AfterNextSend = () => runs += _client.Sent.Count;
+
+        await _client.SendAsync(Mail("sam@example.com"), CancellationToken.None);
+        await _client.SendAsync(Mail("lee@example.com"), CancellationToken.None);
+        await _client.SendAsync(Mail("lee@example.com"), CancellationToken.None);
+
+        Assert.Equal(1, runs);
+        Assert.Null(_client.AfterNextSend);
+    }
+
+
+
+    [Fact]
     public async Task SendAsync_when_the_address_is_refused_fails_with_the_error_and_keeps_nothing()
     {
         _client.Refuse("lee@example.com", "The mailbox is full.");

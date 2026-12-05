@@ -34,6 +34,14 @@ public sealed class RecordingSmtpClient : ISmtpClient
 
 
 
+    /// <summary>
+    /// Runs once, right after the next message has gone out and before the caller hears of it: what
+    /// happens between a send and the record of it, such as the call being cancelled.
+    /// </summary>
+    public Action? AfterNextSend { get; set; }
+
+
+
     /// <inheritdoc />
     public Task<MailOutcome> SendAsync(OutgoingMail mail, CancellationToken cancellationToken)
     {
@@ -46,6 +54,10 @@ public sealed class RecordingSmtpClient : ISmtpClient
         }
 
         _sent.Add(mail);
+
+        var after = AfterNextSend;
+        AfterNextSend = null;
+        after?.Invoke();
 
         return Task.FromResult(MailOutcome.Sent);
     }

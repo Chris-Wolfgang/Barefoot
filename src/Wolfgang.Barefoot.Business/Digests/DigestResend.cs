@@ -82,14 +82,16 @@ public sealed class DigestResend
         var outcome = await _client.SendAsync(mail, cancellationToken).ConfigureAwait(false);
         var now = _clock.GetUtcNow();
 
+        // The message has gone out or been refused. What happened is recorded even when the call is
+        // cancelled now, so that the delivery says what was done.
         if (outcome.Error is { } error)
         {
-            await _store.RecordFailedAsync(deliveryId, error, cancellationToken).ConfigureAwait(false);
+            await _store.RecordFailedAsync(deliveryId, error, CancellationToken.None).ConfigureAwait(false);
             await _issues.FailedAsync(stored.Delivery.SearchId, now, cancellationToken).ConfigureAwait(false);
         }
         else
         {
-            await _store.RecordSentAsync(deliveryId, now, cancellationToken).ConfigureAwait(false);
+            await _store.RecordSentAsync(deliveryId, now, CancellationToken.None).ConfigureAwait(false);
             await _issues.DeliveredAsync(stored.Delivery.SearchId, now, cancellationToken).ConfigureAwait(false);
         }
 

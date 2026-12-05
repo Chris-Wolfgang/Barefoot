@@ -116,6 +116,21 @@ public sealed class DigestResendTests
 
 
     [Fact]
+    public async Task ResendAsync_when_cancelled_right_after_the_message_went_out_still_records_the_send()
+    {
+        using var cancelled = new CancellationTokenSource();
+        _client.AfterNextSend = cancelled.Cancel;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _resend.ResendAsync(ToLee, Visibility.OnlyOf(Owner), cancelled.Token));
+
+        Assert.Equal(DeliveryStatus.Sent, _store.StatusOf(ToLee));
+        Assert.Equal(1, _store.AttemptCountOf(ToLee));
+        Assert.Equal(Now, _store.SentUtcOf(ToLee));
+    }
+
+
+
+    [Fact]
     public async Task ResendAsync_when_the_caller_may_not_see_the_digest_or_it_does_not_exist_is_refused_as_not_found()
     {
         var hidden = await Assert.ThrowsAsync<ErrorCodeException>
