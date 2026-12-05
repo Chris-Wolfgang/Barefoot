@@ -111,6 +111,42 @@ public sealed class UserStore : IUserStore
 
 
 
+    /// <inheritdoc />
+    public async Task<StoredUser?> UpdateProfileAsync
+    (
+        Guid oid,
+        long version,
+        UserProfile profile,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+
+        // Serves: one person by their key, to change, when their row is at the version given.
+        var user = await _context
+            .AppUsers
+            .SingleOrDefaultAsync(stored => stored.Oid == oid && stored.Version == version, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (user is null)
+        {
+            return null;
+        }
+
+        user.TimeZoneId = profile.TimeZoneId;
+        user.DefaultAdultCount = profile.DefaultAdultCount;
+        user.DefaultChildCount = profile.DefaultChildCount;
+        user.DefaultInfantCount = profile.DefaultInfantCount;
+
+        await _context
+            .SaveChangesAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return StoredOf(user, await CountActiveSearchesAsync(oid, cancellationToken).ConfigureAwait(false));
+    }
+
+
+
     /// <summary>
     /// Puts a new person into the context; nothing is written until the context is saved.
     /// </summary>

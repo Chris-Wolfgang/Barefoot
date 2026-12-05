@@ -49,4 +49,26 @@ public interface IUserStore
         DateTimeOffset acceptedUtc,
         CancellationToken cancellationToken
     );
+
+
+
+    /// <summary>
+    /// Replaces a person's own preferences, when their row is still at the version the caller read
+    /// (ADR 0012 §3).
+    /// </summary>
+    /// <param name="oid">The person's object id in the directory.</param>
+    /// <param name="version">The version their row was read at.</param>
+    /// <param name="profile">The preferences.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>
+    /// The person as stored afterwards, or <see langword="null"/> when no row has that id at that
+    /// version: the person is not known, or their row has changed since. Nothing is stored then.
+    /// </returns>
+    Task<StoredUser?> UpdateProfileAsync
+    (
+        Guid oid,
+        long version,
+        UserProfile profile,
+        CancellationToken cancellationToken
+    );
 }
