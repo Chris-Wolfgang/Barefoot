@@ -37,7 +37,7 @@ public sealed class RunEndingTests
     public RunEndingTests()
     {
         _ending = new RunEnding(_store, _settings, TestClock.At(Now));
-        _store.LastRun = new RunState(RunId, RunStatus.InProgress, Now.AddMinutes(3));
+        _store.Hold(new RunState(RunId, RunStatus.InProgress, Now.AddMinutes(3)));
     }
 
 
@@ -57,12 +57,16 @@ public sealed class RunEndingTests
     [Fact]
     public async Task FinishAsync_when_every_lookup_is_done_ends_the_run_and_its_searches_as_Complete()
     {
-        _store.Work = new RunWork
+        _store.SetWork
         (
-            [Mine, Theirs],
-            [],
-            [WorkStatus.Succeeded, WorkStatus.NotAvailable],
-            [new SearchWork(Mine, WorkStatus.Succeeded), new SearchWork(Theirs, WorkStatus.Succeeded), new SearchWork(Theirs, WorkStatus.NotAvailable)]
+            RunId,
+            new RunWork
+            (
+                [Mine, Theirs],
+                [],
+                [WorkStatus.Succeeded, WorkStatus.NotAvailable],
+                [new SearchWork(Mine, WorkStatus.Succeeded), new SearchWork(Theirs, WorkStatus.Succeeded), new SearchWork(Theirs, WorkStatus.NotAvailable)]
+            )
         );
 
         var response = await _ending.FinishAsync(RunId, CancellationToken.None);
@@ -85,12 +89,16 @@ public sealed class RunEndingTests
     [Fact]
     public async Task FinishAsync_when_a_shared_lookup_failed_counts_it_against_every_search_that_wanted_it()
     {
-        _store.Work = new RunWork
+        _store.SetWork
         (
-            [Mine, Theirs],
-            [],
-            [WorkStatus.Failed, WorkStatus.Succeeded],
-            [new SearchWork(Mine, WorkStatus.Failed), new SearchWork(Theirs, WorkStatus.Failed), new SearchWork(Theirs, WorkStatus.Succeeded)]
+            RunId,
+            new RunWork
+            (
+                [Mine, Theirs],
+                [],
+                [WorkStatus.Failed, WorkStatus.Succeeded],
+                [new SearchWork(Mine, WorkStatus.Failed), new SearchWork(Theirs, WorkStatus.Failed), new SearchWork(Theirs, WorkStatus.Succeeded)]
+            )
         );
 
         var response = await _ending.FinishAsync(RunId, CancellationToken.None);
@@ -107,7 +115,7 @@ public sealed class RunEndingTests
     [Fact]
     public async Task FinishAsync_when_nothing_was_done_ends_as_Failed_and_never_stays_in_progress()
     {
-        _store.Work = new RunWork([Mine], [], [WorkStatus.Pending], [new SearchWork(Mine, WorkStatus.Pending)]);
+        _store.SetWork(RunId, new RunWork([Mine], [], [WorkStatus.Pending], [new SearchWork(Mine, WorkStatus.Pending)]));
 
         var response = await _ending.FinishAsync(RunId, CancellationToken.None);
 
@@ -134,12 +142,16 @@ public sealed class RunEndingTests
     [Fact]
     public async Task FinishAsync_when_a_search_was_left_out_ends_that_search_as_Failed_and_does_not_answer_with_it()
     {
-        _store.Work = new RunWork
+        _store.SetWork
         (
-            [Mine],
-            [Skipped],
-            [WorkStatus.Succeeded],
-            [new SearchWork(Mine, WorkStatus.Succeeded)]
+            RunId,
+            new RunWork
+            (
+                [Mine],
+                [Skipped],
+                [WorkStatus.Succeeded],
+                [new SearchWork(Mine, WorkStatus.Succeeded)]
+            )
         );
 
         var response = await _ending.FinishAsync(RunId, CancellationToken.None);
@@ -156,7 +168,7 @@ public sealed class RunEndingTests
     [Fact]
     public async Task FinishAsync_when_a_covered_search_wants_nothing_ends_that_search_as_Failed()
     {
-        _store.Work = new RunWork([Mine, Theirs], [], [WorkStatus.Succeeded], [new SearchWork(Mine, WorkStatus.Succeeded)]);
+        _store.SetWork(RunId, new RunWork([Mine, Theirs], [], [WorkStatus.Succeeded], [new SearchWork(Mine, WorkStatus.Succeeded)]));
 
         await _ending.FinishAsync(RunId, CancellationToken.None);
 
@@ -196,7 +208,7 @@ public sealed class RunEndingTests
     [InlineData(RunStatus.Failed)]
     public async Task FinishAsync_when_the_run_is_already_finished_is_refused_and_ends_nothing(RunStatus status)
     {
-        _store.LastRun = new RunState(RunId, status, LatestLeaseExpiresUtc: null);
+        _store.Hold(new RunState(RunId, status, LatestLeaseExpiresUtc: null));
 
         var exception = await Assert.ThrowsAsync<ErrorCodeException>(() => _ending.FinishAsync(RunId, CancellationToken.None));
 
@@ -210,12 +222,16 @@ public sealed class RunEndingTests
     [Fact]
     public async Task AbortAsync_when_some_work_was_done_ends_the_run_as_Incomplete_with_the_reason()
     {
-        _store.Work = new RunWork
+        _store.SetWork
         (
-            [Mine, Theirs],
-            [],
-            [WorkStatus.Succeeded, WorkStatus.Pending],
-            [new SearchWork(Mine, WorkStatus.Succeeded), new SearchWork(Theirs, WorkStatus.Pending)]
+            RunId,
+            new RunWork
+            (
+                [Mine, Theirs],
+                [],
+                [WorkStatus.Succeeded, WorkStatus.Pending],
+                [new SearchWork(Mine, WorkStatus.Succeeded), new SearchWork(Theirs, WorkStatus.Pending)]
+            )
         );
 
         await _ending.AbortAsync(RunId, new AbortRunRequest("  The site refused five lookups in a row. "), CancellationToken.None);
@@ -246,7 +262,7 @@ public sealed class RunEndingTests
     [Fact]
     public async Task AbortAsync_when_nothing_was_done_ends_the_run_as_Failed()
     {
-        _store.Work = new RunWork([Mine], [], [WorkStatus.Pending], [new SearchWork(Mine, WorkStatus.Pending)]);
+        _store.SetWork(RunId, new RunWork([Mine], [], [WorkStatus.Pending], [new SearchWork(Mine, WorkStatus.Pending)]));
 
         await _ending.AbortAsync(RunId, new AbortRunRequest("The breaker tripped."), CancellationToken.None);
 
@@ -261,7 +277,7 @@ public sealed class RunEndingTests
         var request = new AbortRunRequest("The breaker tripped.");
 
         var unknown = await Assert.ThrowsAsync<ErrorCodeException>(() => _ending.AbortAsync(OtherRunId, request, CancellationToken.None));
-        _store.LastRun = new RunState(RunId, RunStatus.Incomplete, LatestLeaseExpiresUtc: null);
+        _store.Hold(new RunState(RunId, RunStatus.Incomplete, LatestLeaseExpiresUtc: null));
         var finished = await Assert.ThrowsAsync<ErrorCodeException>(() => _ending.AbortAsync(RunId, request, CancellationToken.None));
 
         Assert.Same(RunErrors.NotFound, unknown.Code);

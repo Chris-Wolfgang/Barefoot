@@ -12,6 +12,8 @@ public sealed class InMemoryRunStoreTests
 
     private static readonly Guid Theirs = Guid.Parse("22222222-2222-4222-8222-222222222222");
 
+    private static readonly Guid Other = Guid.Parse("33333333-3333-4333-8333-333333333333");
+
     private static readonly DateTimeOffset Instant = new(2026, 3, 4, 5, 6, 7, TimeSpan.Zero);
 
     private readonly InMemoryRunStore _store = new();
@@ -50,12 +52,33 @@ public sealed class InMemoryRunStoreTests
 
 
     [Fact]
-    public async Task ReadLastRunAsync_when_a_last_run_was_set_gives_it()
+    public async Task Hold_when_given_runs_makes_the_one_added_last_the_last_run_and_keeps_the_others_known()
     {
-        var last = new RunState(Mine, RunStatus.Incomplete, Instant);
-        _store.LastRun = last;
+        var mine = new RunState(Mine, RunStatus.Incomplete, Instant);
+        var theirs = new RunState(Theirs, RunStatus.Complete, LatestLeaseExpiresUtc: null);
+        _store.Hold(mine);
+        _store.Hold(theirs);
 
-        Assert.Same(last, await _store.ReadLastRunAsync(CancellationToken.None));
+        Assert.Same(theirs, await _store.ReadLastRunAsync(CancellationToken.None));
+        Assert.Same(theirs, _store.LastRun);
+        Assert.Equal(RunStatus.Incomplete, await _store.ReadStatusAsync(Mine, CancellationToken.None));
+        Assert.Equal(RunStatus.Complete, await _store.ReadStatusAsync(Theirs, CancellationToken.None));
+        Assert.Null(await _store.ReadStatusAsync(Other, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task Hold_when_the_run_is_held_already_replaces_it()
+    {
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, Instant));
+        _store.Hold(new RunState(Theirs, RunStatus.InProgress, Instant));
+
+        _store.Hold(new RunState(Mine, RunStatus.Failed, LatestLeaseExpiresUtc: null));
+
+        Assert.Equal(new RunState(Mine, RunStatus.Failed, LatestLeaseExpiresUtc: null), _store.LastRun);
+        Assert.Equal(RunStatus.InProgress, await _store.ReadStatusAsync(Theirs, CancellationToken.None));
+        Assert.Throws<ArgumentNullException>("run", () => _store.Hold((RunState)null!));
     }
 
 
@@ -73,6 +96,7 @@ public sealed class InMemoryRunStoreTests
         Assert.NotEqual(firstId, secondId);
         Assert.Equal([first, second], _store.Created);
         Assert.Equal(new RunState(secondId, RunStatus.InProgress, LatestLeaseExpiresUtc: null), _store.LastRun);
+        Assert.Equal(RunStatus.InProgress, await _store.ReadStatusAsync(firstId, CancellationToken.None));
     }
 
 
@@ -86,25 +110,93 @@ public sealed class InMemoryRunStoreTests
 
 
     [Fact]
-    public async Task ReadStatusAsync_when_the_run_is_the_last_run_gives_its_status_and_otherwise_nothing()
+    public async Task CreateAsync_when_it_names_an_earlier_run_in_progress_ends_that_run_as_incomplete()
     {
-        Assert.Null(await _store.ReadStatusAsync(Mine, CancellationToken.None));
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, Instant));
 
-        _store.LastRun = new RunState(Mine, RunStatus.Incomplete, LatestLeaseExpiresUtc: null);
+        var id = await _store.CreateAsync(Run("schedule") with { EarlierRunToClose = Mine }, CancellationToken.None);
 
         Assert.Equal(RunStatus.Incomplete, await _store.ReadStatusAsync(Mine, CancellationToken.None));
-        Assert.Null(await _store.ReadStatusAsync(Theirs, CancellationToken.None));
+        Assert.Equal(id, _store.LastRun!.Id);
     }
 
 
 
     [Fact]
-    public async Task ClaimLookupAsync_when_lookups_wait_hands_them_out_in_order_with_a_new_attempt_and_the_lease()
+    public async Task CreateAsync_when_it_names_an_earlier_run_that_is_finished_leaves_that_run_as_it_is()
+    {
+        var finished = new RunState(Mine, RunStatus.Failed, LatestLeaseExpiresUtc: null);
+        _store.Hold(finished);
+
+        await _store.CreateAsync(Run("schedule") with { EarlierRunToClose = Mine }, CancellationToken.None);
+
+        Assert.Equal(RunStatus.Failed, await _store.ReadStatusAsync(Mine, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task CreateAsync_when_it_names_an_earlier_run_the_store_does_not_know_throws_and_creates_nothing()
+    {
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>
+        (
+            () => _store.CreateAsync(Run("schedule") with { EarlierRunToClose = Other }, CancellationToken.None)
+        );
+
+        Assert.Contains(Other.ToString(), exception.Message, StringComparison.Ordinal);
+        Assert.Empty(_store.Created);
+        Assert.Null(_store.LastRun);
+    }
+
+
+
+    [Fact]
+    public async Task CreateAsync_when_given_a_run_reads_its_work_back_as_waiting()
+    {
+        var request = new LookupKey(Theirs, new DateOnly(2027, 3, 10), new DateOnly(2027, 3, 17), 2, 0, 0);
+        var flights = new FlightSetKey(Mine, Theirs, new DateOnly(2027, 3, 10), new DateOnly(2027, 3, 17), Cabin.Business, 2, 0, 0);
+        var run = Run("schedule") with
+        {
+            Searches =
+            [
+                new NewRunSearch(Theirs, new DateOnly(2027, 3, 10), new DateOnly(2027, 3, 10), SkipReason: null),
+                new NewRunSearch(Other, new DateOnly(2027, 3, 10), new DateOnly(2027, 3, 10), "Every resort is offline."),
+                new NewRunSearch(Mine, new DateOnly(2027, 3, 10), new DateOnly(2027, 3, 10), SkipReason: null),
+            ],
+            Expansion = new Expansion
+            (
+                [new PlannedRequest(request, 50)],
+                [flights],
+                [new PlannedItem(Mine, request, Cabin.Business, [flights]), new PlannedItem(Theirs, request, Cabin: null, [])]
+            ),
+        };
+
+        var id = await _store.CreateAsync(run, CancellationToken.None);
+        var work = await _store.ReadWorkAsync(id, CancellationToken.None);
+
+        Assert.Equal([Mine, Theirs], work.CoveredSearchIds);
+        Assert.Equal([Other], work.SkippedSearchIds);
+        Assert.Equal([WorkStatus.Pending, WorkStatus.Pending], work.Work);
+        Assert.Equal
+        (
+            [new SearchWork(Mine, WorkStatus.Pending), new SearchWork(Mine, WorkStatus.Pending), new SearchWork(Theirs, WorkStatus.Pending)],
+            work.Wanted
+        );
+    }
+
+
+
+    [Fact]
+    public async Task ClaimLookupAsync_when_lookups_wait_hands_out_those_of_the_run_in_order_with_a_new_attempt_and_the_lease()
     {
         var first = Lookup("RES1");
         var second = Lookup("RES2");
-        _store.Hold(first);
-        _store.Hold(second);
+        var foreign = Lookup("RES3");
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(Theirs, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        _store.Hold(Theirs, foreign);
+        _store.Hold(Mine, first);
+        _store.Hold(Mine, second);
         var claim = new WorkClaim(Mine, "worker-1", Instant, Instant.AddMinutes(5));
 
         var one = await _store.ClaimLookupAsync(claim, CancellationToken.None);
@@ -119,6 +211,44 @@ public sealed class InMemoryRunStoreTests
         Assert.NotEqual(one.Attempt, two.Attempt);
         Assert.Null(none);
         Assert.Equal([claim, claim, claim], _store.Claims);
+        Assert.Equal("RES3", (await _store.ClaimLookupAsync(claim with { RunId = Theirs }, CancellationToken.None))!.ResortCode);
+    }
+
+
+
+    [Fact]
+    public async Task ClaimLookupAsync_when_a_lookup_is_claimed_sets_the_attempt_a_later_read_reports()
+    {
+        var lookup = Lookup("RES1");
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        _store.Hold(Mine, lookup);
+        var waiting = await _store.ReadLookupAttemptAsync(Mine, lookup.RequestId, CancellationToken.None);
+
+        var claimed = await _store.ClaimLookupAsync(new WorkClaim(Mine, "worker-1", Instant, Instant.AddMinutes(5)), CancellationToken.None);
+
+        Assert.Equal(new WorkAttempt(Attempt: null, LeaseExpiresUtc: null, ResultSha256: null), waiting);
+        Assert.Equal
+        (
+            new WorkAttempt(claimed!.Attempt, Instant.AddMinutes(5), ResultSha256: null),
+            await _store.ReadLookupAttemptAsync(Mine, lookup.RequestId, CancellationToken.None)
+        );
+        Assert.Null(await _store.ReadLookupAttemptAsync(Theirs, lookup.RequestId, CancellationToken.None));
+        Assert.Null(await _store.ReadFlightSetAttemptAsync(Mine, lookup.RequestId, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task ClaimLookupAsync_when_the_run_is_not_known_throws_and_keeps_no_claim()
+    {
+        _store.Hold(Mine, Lookup("RES1"));
+        var claim = new WorkClaim(Mine, "worker-1", Instant, Instant.AddMinutes(5));
+
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => _store.ClaimLookupAsync(claim, CancellationToken.None));
+
+        Assert.Contains(Mine.ToString(), exception.Message, StringComparison.Ordinal);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _store.ClaimFlightSetAsync(claim, CancellationToken.None));
+        Assert.Empty(_store.Claims);
     }
 
 
@@ -127,18 +257,22 @@ public sealed class InMemoryRunStoreTests
     public async Task ClaimLookupAsync_when_the_claim_is_null_throws_and_so_does_Hold_for_a_null_lookup()
     {
         await Assert.ThrowsAsync<ArgumentNullException>("claim", () => _store.ClaimLookupAsync(null!, CancellationToken.None));
-        Assert.Throws<ArgumentNullException>("lookup", () => _store.Hold((ClaimedLookup)null!));
+        Assert.Throws<ArgumentNullException>("lookup", () => _store.Hold(Mine, (ClaimedLookup)null!));
     }
 
 
 
     [Fact]
-    public async Task ClaimFlightSetAsync_when_flight_sets_wait_hands_them_out_in_order_with_a_new_attempt_and_the_lease()
+    public async Task ClaimFlightSetAsync_when_flight_sets_wait_hands_out_those_of_the_run_in_order_with_a_new_attempt_and_the_lease()
     {
         var first = Flights("AAA");
         var second = Flights("BBB");
-        _store.Hold(first);
-        _store.Hold(second);
+        var foreign = Flights("CCC");
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(Theirs, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        _store.Hold(Theirs, foreign);
+        _store.Hold(Mine, first);
+        _store.Hold(Mine, second);
         var claim = new WorkClaim(Mine, "worker-1", Instant, Instant.AddMinutes(5));
 
         var one = await _store.ClaimFlightSetAsync(claim, CancellationToken.None);
@@ -154,6 +288,29 @@ public sealed class InMemoryRunStoreTests
         Assert.Null(none);
         Assert.Equal([claim, claim, claim], _store.Claims);
         Assert.Null(await _store.ClaimLookupAsync(claim, CancellationToken.None));
+        Assert.Equal("CCC", (await _store.ClaimFlightSetAsync(claim with { RunId = Theirs }, CancellationToken.None))!.DepartureAirportCode);
+    }
+
+
+
+    [Fact]
+    public async Task ClaimFlightSetAsync_when_a_flight_set_is_claimed_sets_the_attempt_a_later_read_reports()
+    {
+        var flights = Flights("AAA");
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        _store.Hold(Mine, flights);
+        var waiting = await _store.ReadFlightSetAttemptAsync(Mine, flights.FlightSetId, CancellationToken.None);
+
+        var claimed = await _store.ClaimFlightSetAsync(new WorkClaim(Mine, "worker-1", Instant, Instant.AddMinutes(5)), CancellationToken.None);
+
+        Assert.Equal(new WorkAttempt(Attempt: null, LeaseExpiresUtc: null, ResultSha256: null), waiting);
+        Assert.Equal
+        (
+            new WorkAttempt(claimed!.Attempt, Instant.AddMinutes(5), ResultSha256: null),
+            await _store.ReadFlightSetAttemptAsync(Mine, flights.FlightSetId, CancellationToken.None)
+        );
+        Assert.Null(await _store.ReadFlightSetAttemptAsync(Theirs, flights.FlightSetId, CancellationToken.None));
+        Assert.Null(await _store.ReadLookupAttemptAsync(Mine, flights.FlightSetId, CancellationToken.None));
     }
 
 
@@ -162,103 +319,172 @@ public sealed class InMemoryRunStoreTests
     public async Task ClaimFlightSetAsync_when_the_claim_is_null_throws_and_so_does_Hold_for_a_null_flight_set()
     {
         await Assert.ThrowsAsync<ArgumentNullException>("claim", () => _store.ClaimFlightSetAsync(null!, CancellationToken.None));
-        Assert.Throws<ArgumentNullException>("flightSet", () => _store.Hold((ClaimedFlightSet)null!));
+        Assert.Throws<ArgumentNullException>("flightSet", () => _store.Hold(Mine, (ClaimedFlightSet)null!));
     }
 
 
 
     [Fact]
-    public async Task ReadWorkAsync_when_no_work_was_set_gives_none_and_otherwise_what_was_set()
+    public async Task ReadWorkAsync_when_work_was_set_gives_it_for_that_run_and_none_for_any_other()
     {
-        var empty = await _store.ReadWorkAsync(Mine, CancellationToken.None);
         var work = new RunWork([Mine], [Theirs], [WorkStatus.Succeeded], [new SearchWork(Mine, WorkStatus.Succeeded)]);
-        _store.Work = work;
+        _store.SetWork(Mine, work);
 
-        Assert.Empty(empty.CoveredSearchIds);
-        Assert.Empty(empty.SkippedSearchIds);
-        Assert.Empty(empty.Work);
-        Assert.Empty(empty.Wanted);
-        Assert.Same(work, await _store.ReadWorkAsync(Theirs, CancellationToken.None));
+        var other = await _store.ReadWorkAsync(Theirs, CancellationToken.None);
+
+        Assert.Same(work, await _store.ReadWorkAsync(Mine, CancellationToken.None));
+        Assert.Empty(other.CoveredSearchIds);
+        Assert.Empty(other.SkippedSearchIds);
+        Assert.Empty(other.Work);
+        Assert.Empty(other.Wanted);
+        Assert.Throws<ArgumentNullException>("work", () => _store.SetWork(Mine, null!));
     }
 
 
 
     [Fact]
-    public async Task CloseAsync_when_the_run_is_the_last_run_keeps_the_ending_and_gives_the_last_run_its_status()
+    public async Task CloseAsync_when_the_run_is_known_keeps_the_ending_gives_the_run_its_status_and_gives_back_its_leases()
     {
-        _store.LastRun = new RunState(Mine, RunStatus.InProgress, Instant);
+        _store.Hold(new RunState(Theirs, RunStatus.InProgress, Instant));
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, Instant));
+        _store.SetLookupAttempt(Mine, Other, new WorkAttempt(Theirs, Instant, "abc"));
+        _store.SetFlightSetAttempt(Mine, Other, new WorkAttempt(Theirs, Instant, ResultSha256: null));
+        _store.SetLookupAttempt(Theirs, Other, new WorkAttempt(Mine, Instant, ResultSha256: null));
+        _store.SetFlightSetAttempt(Theirs, Other, new WorkAttempt(Mine, Instant, ResultSha256: null));
         var closure = Closure(Mine, RunStatus.Incomplete);
 
         await _store.CloseAsync(closure, CancellationToken.None);
 
         Assert.Equal([closure], _store.Closures);
         Assert.Equal(new RunState(Mine, RunStatus.Incomplete, LatestLeaseExpiresUtc: null), _store.LastRun);
+        Assert.Equal(RunStatus.InProgress, await _store.ReadStatusAsync(Theirs, CancellationToken.None));
+        Assert.Equal(new WorkAttempt(Theirs, LeaseExpiresUtc: null, "abc"), await _store.ReadLookupAttemptAsync(Mine, Other, CancellationToken.None));
+        Assert.Equal(new WorkAttempt(Theirs, LeaseExpiresUtc: null, ResultSha256: null), await _store.ReadFlightSetAttemptAsync(Mine, Other, CancellationToken.None));
+        Assert.Equal(new WorkAttempt(Mine, Instant, ResultSha256: null), await _store.ReadLookupAttemptAsync(Theirs, Other, CancellationToken.None));
+        Assert.Equal(new WorkAttempt(Mine, Instant, ResultSha256: null), await _store.ReadFlightSetAttemptAsync(Theirs, Other, CancellationToken.None));
     }
 
 
 
     [Fact]
-    public async Task CloseAsync_when_the_run_is_not_the_last_run_keeps_the_ending_and_leaves_the_last_run()
+    public async Task CloseAsync_when_the_run_is_not_the_last_run_ends_that_run_and_leaves_the_last_run()
     {
         var last = new RunState(Mine, RunStatus.InProgress, Instant);
-        _store.LastRun = last;
+        _store.Hold(new RunState(Theirs, RunStatus.InProgress, Instant));
+        _store.Hold(last);
 
         await _store.CloseAsync(Closure(Theirs, RunStatus.Failed), CancellationToken.None);
 
         Assert.Single(_store.Closures);
         Assert.Same(last, _store.LastRun);
+        Assert.Equal(RunStatus.Failed, await _store.ReadStatusAsync(Theirs, CancellationToken.None));
     }
 
 
 
     [Fact]
-    public async Task CloseAsync_when_there_is_no_last_run_or_the_ending_is_null_changes_no_run()
+    public async Task CloseAsync_when_the_run_is_not_known_or_the_ending_is_null_throws_and_writes_nothing()
     {
-        await _store.CloseAsync(Closure(Mine, RunStatus.Failed), CancellationToken.None);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>
+        (
+            () => _store.CloseAsync(Closure(Mine, RunStatus.Failed), CancellationToken.None)
+        );
 
-        Assert.Null(_store.LastRun);
+        Assert.Contains(Mine.ToString(), exception.Message, StringComparison.Ordinal);
         await Assert.ThrowsAsync<ArgumentNullException>("closure", () => _store.CloseAsync(null!, CancellationToken.None));
-        Assert.Single(_store.Closures);
+        Assert.Null(_store.LastRun);
+        Assert.Empty(_store.Closures);
+    }
+
+
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CloseAsync_when_the_ending_misses_a_search_the_run_covers_or_skips_throws_and_writes_nothing(bool missesTheSkipped)
+    {
+        var running = new RunState(Mine, RunStatus.InProgress, Instant);
+        _store.Hold(running);
+        _store.SetWork(Mine, new RunWork([Theirs], [Other], [], []));
+        var closure = Closure(Mine, RunStatus.Complete) with
+        {
+            Outcomes = new Dictionary<Guid, RunStatus> { [missesTheSkipped ? Theirs : Other] = RunStatus.Complete },
+        };
+
+        var exception = await Assert.ThrowsAsync<KeyNotFoundException>(() => _store.CloseAsync(closure, CancellationToken.None));
+
+        Assert.Contains((missesTheSkipped ? Other : Theirs).ToString(), exception.Message, StringComparison.Ordinal);
+        Assert.Empty(_store.Closures);
+        Assert.Same(running, _store.LastRun);
     }
 
 
 
     [Fact]
-    public async Task ReopenAsync_when_the_run_is_the_last_run_puts_it_back_in_progress_and_otherwise_only_notes_it()
+    public async Task CloseAsync_when_the_ending_has_an_outcome_for_every_search_of_the_run_writes_it()
     {
-        _store.LastRun = new RunState(Mine, RunStatus.Incomplete, Instant);
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, Instant));
+        _store.SetWork(Mine, new RunWork([Theirs], [Other], [], []));
+        var closure = Closure(Mine, RunStatus.Complete) with
+        {
+            Outcomes = new Dictionary<Guid, RunStatus> { [Theirs] = RunStatus.Complete, [Other] = RunStatus.Complete },
+        };
 
-        await _store.ReopenAsync(Theirs, Instant, CancellationToken.None);
-        var untouched = _store.LastRun;
+        await _store.CloseAsync(closure, CancellationToken.None);
+
+        Assert.Equal([closure], _store.Closures);
+    }
+
+
+
+    [Fact]
+    public async Task ReopenAsync_when_the_run_is_known_puts_it_back_in_progress_and_gives_back_its_leases()
+    {
+        _store.Hold(new RunState(Theirs, RunStatus.Failed, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(Mine, RunStatus.Incomplete, Instant));
+        _store.SetLookupAttempt(Mine, Other, new WorkAttempt(Theirs, Instant, ResultSha256: null));
+        _store.SetFlightSetAttempt(Mine, Other, new WorkAttempt(Theirs, Instant, "abc"));
+
         await _store.ReopenAsync(Mine, Instant.AddDays(1), CancellationToken.None);
 
-        Assert.Equal(new RunState(Mine, RunStatus.Incomplete, Instant), untouched);
         Assert.Equal(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null), _store.LastRun);
-        Assert.Equal([(Theirs, Instant), (Mine, Instant.AddDays(1))], _store.Reopened);
+        Assert.Equal(RunStatus.Failed, await _store.ReadStatusAsync(Theirs, CancellationToken.None));
+        Assert.Equal([(Mine, Instant.AddDays(1))], _store.Reopened);
+        Assert.Equal(new WorkAttempt(Theirs, LeaseExpiresUtc: null, ResultSha256: null), await _store.ReadLookupAttemptAsync(Mine, Other, CancellationToken.None));
+        Assert.Equal(new WorkAttempt(Theirs, LeaseExpiresUtc: null, "abc"), await _store.ReadFlightSetAttemptAsync(Mine, Other, CancellationToken.None));
     }
 
 
 
     [Fact]
-    public async Task ReopenAsync_when_there_is_no_last_run_only_notes_the_call()
+    public async Task ReopenAsync_when_the_run_is_not_known_throws_and_notes_nothing()
     {
-        await _store.ReopenAsync(Mine, Instant, CancellationToken.None);
+        _store.Hold(new RunState(Mine, RunStatus.Incomplete, Instant));
 
-        Assert.Null(_store.LastRun);
-        Assert.Single(_store.Reopened);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>
+        (
+            () => _store.ReopenAsync(Theirs, Instant, CancellationToken.None)
+        );
+
+        Assert.Contains(Theirs.ToString(), exception.Message, StringComparison.Ordinal);
+        Assert.Equal(new RunState(Mine, RunStatus.Incomplete, Instant), _store.LastRun);
+        Assert.Empty(_store.Reopened);
     }
 
 
 
     [Fact]
-    public async Task ReadLookupAttemptAsync_when_nothing_was_set_gives_null_and_otherwise_what_was_set()
+    public async Task ReadLookupAttemptAsync_when_an_attempt_was_set_gives_it_for_that_run_and_lookup_only()
     {
-        var none = await _store.ReadLookupAttemptAsync(Mine, Theirs, CancellationToken.None);
-        var attempt = new WorkAttempt(Mine, Instant, ResultSha256: null);
-        _store.LookupAttempt = attempt;
+        var attempt = new WorkAttempt(Other, Instant, ResultSha256: null);
+        _store.SetLookupAttempt(Mine, Theirs, attempt);
 
-        Assert.Null(none);
         Assert.Same(attempt, await _store.ReadLookupAttemptAsync(Mine, Theirs, CancellationToken.None));
+        Assert.Null(await _store.ReadLookupAttemptAsync(Theirs, Mine, CancellationToken.None));
+        Assert.Null(await _store.ReadLookupAttemptAsync(Mine, Other, CancellationToken.None));
+        Assert.Null(await _store.ReadLookupAttemptAsync(Other, Theirs, CancellationToken.None));
+        Assert.Null(await _store.ReadFlightSetAttemptAsync(Mine, Theirs, CancellationToken.None));
+        Assert.Throws<ArgumentNullException>("attempt", () => _store.SetLookupAttempt(Mine, Theirs, null!));
     }
 
 
@@ -266,39 +492,50 @@ public sealed class InMemoryRunStoreTests
     [Fact]
     public async Task StoreRoomsAsync_when_given_a_result_keeps_it_and_the_attempt_carries_its_hash_and_no_lease()
     {
-        _store.LookupAttempt = new WorkAttempt(Mine, Instant, ResultSha256: null);
+        _store.SetLookupAttempt(Mine, Theirs, new WorkAttempt(Other, Instant, ResultSha256: null));
         var rooms = Rooms("abc");
 
         await _store.StoreRoomsAsync(rooms, CancellationToken.None);
 
         Assert.Equal([rooms], _store.StoredRooms);
-        Assert.Equal(new WorkAttempt(Mine, LeaseExpiresUtc: null, "abc"), _store.LookupAttempt);
+        Assert.Equal
+        (
+            new WorkAttempt(Other, LeaseExpiresUtc: null, "abc"),
+            await _store.ReadLookupAttemptAsync(Mine, Theirs, CancellationToken.None)
+        );
     }
 
 
 
-    [Fact]
-    public async Task StoreRoomsAsync_when_no_attempt_was_set_or_the_result_is_null_keeps_only_real_results()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StoreRoomsAsync_when_the_run_has_no_such_lookup_or_the_result_is_null_throws_and_keeps_nothing(bool swapsTheIds)
     {
-        await _store.StoreRoomsAsync(Rooms("abc"), CancellationToken.None);
+        _store.SetLookupAttempt(swapsTheIds ? Theirs : Mine, swapsTheIds ? Mine : Other, new WorkAttempt(Other, Instant, ResultSha256: null));
+        _store.SetFlightSetAttempt(Mine, Theirs, new WorkAttempt(Other, Instant, ResultSha256: null));
 
-        Assert.Equal(new WorkAttempt(Attempt: null, LeaseExpiresUtc: null, "abc"), _store.LookupAttempt);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => _store.StoreRoomsAsync(Rooms("abc"), CancellationToken.None));
+
+        Assert.Contains(Theirs.ToString(), exception.Message, StringComparison.Ordinal);
         await Assert.ThrowsAsync<ArgumentNullException>("rooms", () => _store.StoreRoomsAsync(null!, CancellationToken.None));
-        Assert.Single(_store.StoredRooms);
+        Assert.Empty(_store.StoredRooms);
     }
 
 
 
     [Fact]
-    public async Task ReadFlightSetAttemptAsync_when_nothing_was_set_gives_null_and_otherwise_what_was_set()
+    public async Task ReadFlightSetAttemptAsync_when_an_attempt_was_set_gives_it_for_that_run_and_flight_set_only()
     {
-        var none = await _store.ReadFlightSetAttemptAsync(Mine, Theirs, CancellationToken.None);
-        var attempt = new WorkAttempt(Mine, Instant, ResultSha256: null);
-        _store.FlightSetAttempt = attempt;
+        var attempt = new WorkAttempt(Other, Instant, ResultSha256: null);
+        _store.SetFlightSetAttempt(Mine, Theirs, attempt);
 
-        Assert.Null(none);
         Assert.Same(attempt, await _store.ReadFlightSetAttemptAsync(Mine, Theirs, CancellationToken.None));
+        Assert.Null(await _store.ReadFlightSetAttemptAsync(Theirs, Mine, CancellationToken.None));
+        Assert.Null(await _store.ReadFlightSetAttemptAsync(Mine, Other, CancellationToken.None));
+        Assert.Null(await _store.ReadFlightSetAttemptAsync(Other, Theirs, CancellationToken.None));
         Assert.Null(await _store.ReadLookupAttemptAsync(Mine, Theirs, CancellationToken.None));
+        Assert.Throws<ArgumentNullException>("attempt", () => _store.SetFlightSetAttempt(Mine, Theirs, null!));
     }
 
 
@@ -306,26 +543,35 @@ public sealed class InMemoryRunStoreTests
     [Fact]
     public async Task StoreFlightsAsync_when_given_a_result_keeps_it_and_the_attempt_carries_its_hash_and_no_lease()
     {
-        _store.FlightSetAttempt = new WorkAttempt(Mine, Instant, ResultSha256: null);
+        _store.SetFlightSetAttempt(Mine, Theirs, new WorkAttempt(Other, Instant, ResultSha256: null));
         var flights = FlightsResult("abc");
 
         await _store.StoreFlightsAsync(flights, CancellationToken.None);
 
         Assert.Equal([flights], _store.StoredFlights);
-        Assert.Equal(new WorkAttempt(Mine, LeaseExpiresUtc: null, "abc"), _store.FlightSetAttempt);
+        Assert.Equal
+        (
+            new WorkAttempt(Other, LeaseExpiresUtc: null, "abc"),
+            await _store.ReadFlightSetAttemptAsync(Mine, Theirs, CancellationToken.None)
+        );
         Assert.Empty(_store.StoredRooms);
     }
 
 
 
-    [Fact]
-    public async Task StoreFlightsAsync_when_no_attempt_was_set_or_the_result_is_null_keeps_only_real_results()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StoreFlightsAsync_when_the_run_has_no_such_flight_set_or_the_result_is_null_throws_and_keeps_nothing(bool swapsTheIds)
     {
-        await _store.StoreFlightsAsync(FlightsResult("abc"), CancellationToken.None);
+        _store.SetFlightSetAttempt(swapsTheIds ? Theirs : Mine, swapsTheIds ? Mine : Other, new WorkAttempt(Other, Instant, ResultSha256: null));
+        _store.SetLookupAttempt(Mine, Theirs, new WorkAttempt(Other, Instant, ResultSha256: null));
 
-        Assert.Equal(new WorkAttempt(Attempt: null, LeaseExpiresUtc: null, "abc"), _store.FlightSetAttempt);
+        var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => _store.StoreFlightsAsync(FlightsResult("abc"), CancellationToken.None));
+
+        Assert.Contains(Theirs.ToString(), exception.Message, StringComparison.Ordinal);
         await Assert.ThrowsAsync<ArgumentNullException>("flights", () => _store.StoreFlightsAsync(null!, CancellationToken.None));
-        Assert.Single(_store.StoredFlights);
+        Assert.Empty(_store.StoredFlights);
     }
 
 
@@ -335,6 +581,12 @@ public sealed class InMemoryRunStoreTests
     {
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
+        var held = new RunState(Mine, RunStatus.Incomplete, Instant);
+        _store.Hold(held);
+        _store.Hold(Mine, Lookup("RES1"));
+        _store.Hold(Mine, Flights("AAA"));
+        _store.SetLookupAttempt(Mine, Theirs, new WorkAttempt(Other, Instant, ResultSha256: null));
+        _store.SetFlightSetAttempt(Mine, Theirs, new WorkAttempt(Other, Instant, ResultSha256: null));
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => _store.ReadActiveSearchesAsync(cancelled.Token));
         await Assert.ThrowsAsync<OperationCanceledException>(() => _store.ReadLastRunAsync(cancelled.Token));
@@ -368,14 +620,14 @@ public sealed class InMemoryRunStoreTests
             () => _store.StoreFlightsAsync(FlightsResult("abc"), cancelled.Token)
         );
         Assert.Empty(_store.StoredFlights);
-        Assert.Null(_store.FlightSetAttempt);
+        Assert.Equal(new WorkAttempt(Other, Instant, ResultSha256: null), await _store.ReadFlightSetAttemptAsync(Mine, Theirs, CancellationToken.None));
         Assert.Empty(_store.StoredRooms);
-        Assert.Null(_store.LookupAttempt);
+        Assert.Equal(new WorkAttempt(Other, Instant, ResultSha256: null), await _store.ReadLookupAttemptAsync(Mine, Theirs, CancellationToken.None));
         Assert.Empty(_store.Reopened);
         Assert.Empty(_store.Closures);
         Assert.Empty(_store.Claims);
         Assert.Empty(_store.Created);
-        Assert.Null(_store.LastRun);
+        Assert.Same(held, _store.LastRun);
     }
 
 
