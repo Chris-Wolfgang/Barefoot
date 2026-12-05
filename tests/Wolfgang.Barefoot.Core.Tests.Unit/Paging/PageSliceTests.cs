@@ -96,6 +96,20 @@ public sealed class PageSliceTests
 
 
     [Fact]
+    public void Of_when_a_cursor_carries_the_largest_position_gives_a_next_cursor_that_stays_there()
+    {
+        var after = Cursor("b", isBefore: false, firstItemIndex: int.MaxValue, total: 5);
+
+        var page = PageSlice.Of(new PageQuery(ByName, Size: 2, after), Rows("c", "d", "e"), countedTotal: 0, KeyOf);
+
+        Assert.Equal(int.MaxValue, page.FirstItemIndex);
+        Assert.Equal(Cursor("d", isBefore: false, firstItemIndex: int.MaxValue, total: 5), Read(page.NextCursor));
+        Assert.Equal(Cursor("c", isBefore: true, firstItemIndex: int.MaxValue - 2, total: 5), Read(page.PreviousCursor));
+    }
+
+
+
+    [Fact]
     public void Of_when_nothing_was_fetched_gives_an_empty_page_without_cursors()
     {
         var first = PageSlice.Of(new PageQuery(ByName, Size: 2, Cursor: null), Rows(), countedTotal: 0, KeyOf);

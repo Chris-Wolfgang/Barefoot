@@ -64,11 +64,22 @@ public static class PageSlice
         return new Page<T>
         (
             items,
-            hasNext ? Neighbour(query, keyOf(items[^1]), isBefore: false, firstIndex + items.Count, total) : null,
+            hasNext ? Neighbour(query, keyOf(items[^1]), isBefore: false, After(firstIndex, items.Count), total) : null,
             hasPrevious ? Neighbour(query, keyOf(items[0]), isBefore: true, Math.Max(0, firstIndex - query.Size), total) : null,
             firstIndex,
             total
         );
+    }
+
+
+
+    /// <summary>
+    /// The position after some rows. A cursor is text a caller can edit, so the position it carries
+    /// may be any number; the sum stops at the largest position there is and never wraps.
+    /// </summary>
+    private static int After(int firstIndex, int count)
+    {
+        return (int)Math.Min((long)firstIndex + count, int.MaxValue);
     }
 
 
