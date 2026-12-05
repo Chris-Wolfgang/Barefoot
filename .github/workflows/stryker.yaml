@@ -66,7 +66,7 @@ jobs:
     name: Detect Stryker configuration
     runs-on: ubuntu-latest
     # Skip on the template repo itself - it has no test projects, so the workflow
-    # would just no-op every Sunday, wasting a runner allocation.
+    # would just no-op every night, wasting a runner allocation.
     if: github.repository != 'Chris-Wolfgang/repo-template'
     timeout-minutes: 5
     permissions:
