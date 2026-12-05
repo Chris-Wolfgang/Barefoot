@@ -14,9 +14,9 @@ exist today.
 
 | Gate | Trigger | What runs | Workflow or skill |
 |---|---|---|---|
-| **PR** | Every pull request into `develop` or `main` | Secrets scan, project detection, changelog fragment check, InspectCode, tests and coverage gate on Linux and Windows, DevSkim, CodeQL, Semgrep, license audit, SBOM, SourceLink, workflow lint, the protected-files guard, Stryker when test or source files changed | `pr.yaml`, `protected-files.yaml`, `codeql.yaml`, `semgrep.yaml`, `license-audit.yaml`, `sbom.yaml`, `sourcelink.yaml`, `actions-audit.yaml`, `stryker.yaml`; skill `pr-gate` |
+| **PR** | Every pull request into `develop` or `main` | Secrets scan, project detection, changelog fragment check, InspectCode, tests and coverage gate on Linux and Windows, DevSkim, CodeQL, Semgrep, license audit, SBOM, SourceLink, workflow lint, the protected-files guard, the migration check on SQL Server, the third-party notices check, Stryker when test or source files changed | `pr.yaml`, `protected-files.yaml`, `codeql.yaml`, `semgrep.yaml`, `license-audit.yaml`, `sbom.yaml`, `sourcelink.yaml`, `actions-audit.yaml`, `migration-check.yaml`, `third-party-notices.yaml`, `stryker.yaml`; skill `pr-gate` |
 | **develop** | A pull request is squash-merged into `develop` | Nothing new. No workflow runs on a push to `develop`; the gate is the PR gate of the pull request that merged | none |
-| **main** | A push to `main` (the release pull request, or a Dependabot pull request, merged) | The PR checks again on the merged result, CodeQL, Semgrep, license audit, SBOM, SourceLink, workflow lint, Scorecard; benchmarks when `src/` or `benchmarks/` changed | `pr.yaml`, `codeql.yaml`, `semgrep.yaml`, `license-audit.yaml`, `sbom.yaml`, `sourcelink.yaml`, `actions-audit.yaml`, `scorecard.yaml`, `benchmarks.yaml` |
+| **main** | A push to `main` (the release pull request, or a Dependabot pull request, merged) | The PR checks again on the merged result, CodeQL, Semgrep, license audit, SBOM, SourceLink, workflow lint, the migration check, the third-party notices check, Scorecard; benchmarks when `src/` or `benchmarks/` changed | `pr.yaml`, `codeql.yaml`, `semgrep.yaml`, `license-audit.yaml`, `sbom.yaml`, `sourcelink.yaml`, `actions-audit.yaml`, `migration-check.yaml`, `third-party-notices.yaml`, `scorecard.yaml`, `benchmarks.yaml` |
 | **prerelease** | `develop` is a release candidate, before the release pull request is opened | A read of every change since the last release; the scraper soak from phase 5 | skill `prerelease-review` |
 | **release** | A GitHub release is published from tag `vX.Y.Z` on `main` | Tag and version check, Release build, all tests, coverage gate, documentation build and deploy | `release.yaml`; skill `release` |
 
@@ -241,7 +241,7 @@ and by the `release` skill, which runs `-Check` again.
 |---|---|---|
 | `security-alerts.yml` | Daily 03:17 | One issue per open code-scanning, secret-scanning or Dependabot alert; closes the issue when the alert closes |
 | `codeql.yaml` | Sundays 00:00 | CodeQL on `main` |
-| `stryker.yaml` | Sundays 06:00 | Full mutation run; keeps one `kind:mutation-survives` issue current |
+| `stryker.yaml` | Nightly 23:00 New York time (03:00 UTC in summer, 04:00 in winter) | Full mutation run of `main` and of `develop`, each only when its `src/` has a commit newer than the last scheduled run that succeeded; a night with no such commit runs nothing. Keeps one `kind:mutation-survives` issue per branch current |
 | `scorecard.yaml` | Mondays 06:31 | OpenSSF Scorecard; results go to code scanning |
 | `license-audit.yaml` | Tuesdays 06:15 | License audit of `main` |
 | `template-deps.yaml` | Mondays 07:00 | Its job runs only in the template repository and is skipped here |
