@@ -148,11 +148,21 @@ if (-not $SkipTests -and $failed.Count -eq 0) {
             # Evaluate the TFMs through MSBuild exactly as pr.yaml does, so
             # values inherited from Directory.Build.props or set conditionally
             # are seen; a regex over the raw csproj misses both.
+            # A failed evaluation (broken csproj, missing SDK) is a failure, as it is in
+            # pr.yaml. It printed nothing, so without the exit-code check it read as
+            # "no target frameworks" and the project was skipped.
             $tfmRaw = (dotnet msbuild $testProj.FullName -noLogo -p:Configuration=Release -getProperty:TargetFrameworks 2>$null |
                 Where-Object { $_ -and "$_".Trim() } | Select-Object -Last 1)
-            if (-not $tfmRaw) {
+            $tfmEvalExit = $LASTEXITCODE
+            if ($tfmEvalExit -eq 0 -and -not $tfmRaw) {
                 $tfmRaw = (dotnet msbuild $testProj.FullName -noLogo -p:Configuration=Release -getProperty:TargetFramework 2>$null |
                     Where-Object { $_ -and "$_".Trim() } | Select-Object -Last 1)
+                $tfmEvalExit = $LASTEXITCODE
+            }
+            if ($tfmEvalExit -ne 0) {
+                Write-Fail "  MSBuild could not evaluate the target frameworks of $($testProj.Name) (exit $tfmEvalExit). Run: dotnet msbuild `"$($testProj.FullName)`" -getProperty:TargetFrameworks"
+                $failed += "Tests (TFM evaluation: $($testProj.Name))"
+                break
             }
             $tfmRaw = ("$tfmRaw" -replace '^TargetFrameworks?[=:]\s*', '') -replace '\s', ''
 
@@ -419,24 +429,27 @@ if (-not $SkipSecurity) {
 if (-not $SkipSecurity) {
     Write-Step "Step 5: Gitleaks Secrets Scan"
 
+    $gitleaksReady = $true
     $gitleaks = Get-Command gitleaks -ErrorAction SilentlyContinue
     if (-not $gitleaks) {
         Write-Host "gitleaks not found — installing..."
         # Keep in step with GITLEAKS_VERSION in .github/workflows/pr.yaml.
         $version = "8.30.1"
-        if ($IsWindows -or $env:OS -match 'Windows') {
+        # SHA-256 of every archive this script can pick, from gitleaks_<version>_checksums.txt
+        # on the release page. pr.yaml verifies its download the same way: a binary that
+        # is about to read the whole repository history is not run unverified. When
+        # bumping $version, replace all five (the linux_x64 one is pr.yaml's GITLEAKS_SHA256).
+        $checksums = @{
+            "gitleaks_${version}_windows_x64.zip"    = 'd29144deff3a68aa93ced33dddf84b7fdc26070add4aa0f4513094c8332afc4e' # DevSkim: ignore DS173237 - a published checksum, not a key
+            "gitleaks_${version}_linux_x64.tar.gz"   = '551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb' # DevSkim: ignore DS173237 - a published checksum, not a key
+            "gitleaks_${version}_linux_arm64.tar.gz" = 'e4a487ee7ccd7d3a7f7ec08657610aa3606637dab924210b3aee62570fb4b080' # DevSkim: ignore DS173237 - a published checksum, not a key
+            "gitleaks_${version}_darwin_x64.tar.gz"  = 'dfe101a4db2255fc85120ac7f3d25e4342c3c20cf749f2c20a18081af1952709' # DevSkim: ignore DS173237 - a published checksum, not a key
+            "gitleaks_${version}_darwin_arm64.tar.gz" = 'b40ab0ae55c505963e365f271a8d3846efbc170aa17f2607f13df610a9aeb6a5' # DevSkim: ignore DS173237 - a published checksum, not a key
+        }
+        $onWindows = [bool]($IsWindows -or $env:OS -match 'Windows')
+        if ($onWindows) {
             $archive = "gitleaks_${version}_windows_x64.zip"
-            $url = "https://github.com/gitleaks/gitleaks/releases/download/v${version}/$archive"
             $dest = Join-Path $env:LOCALAPPDATA "gitleaks"
-            New-Item -ItemType Directory -Force -Path $dest | Out-Null
-            $zip = Join-Path $env:TEMP $archive
-            # -UseBasicParsing: required on Windows PowerShell 5.1, where the
-            # default parser uses the IE engine and throws on stock/minimal
-            # Windows installs. PowerShell 7+ accepts it as a no-op.
-            Invoke-WebRequest -Uri $url -OutFile $zip -UseBasicParsing
-            Expand-Archive -Path $zip -DestinationPath $dest -Force
-            Remove-Item $zip -ErrorAction SilentlyContinue
-            $env:PATH = "$dest;$env:PATH"
         }
         else {
             # gitleaks ships separate darwin / linux builds, and on both we
@@ -454,31 +467,62 @@ if (-not $SkipSecurity) {
             else {
                 $archive = "gitleaks_${version}_linux_${arch}.tar.gz"
             }
-            $url = "https://github.com/gitleaks/gitleaks/releases/download/v${version}/$archive"
             # Install to a user-writable location instead of /usr/local/bin
             # (which would require sudo for most local dev shells). $HOME/.local/bin
             # is on PATH by default on most Linux distros and macOS; if not, prepend it.
-            $localBin = Join-Path $HOME ".local/bin"
-            New-Item -ItemType Directory -Force -Path $localBin | Out-Null
-            # Use 'tar -f -' so extraction reads the gitleaks archive from
-            # stdin. GNU tar without '-f' defaults to /dev/tape (or another
-            # default depending on the TAPE env var), which can hang silently
-            # in CI / fresh shells.
-            curl -sSfL $url | tar -xz -f - -C $localBin gitleaks
-            if (-not ($env:PATH -split [IO.Path]::PathSeparator | Where-Object { $_ -eq $localBin })) {
-                $env:PATH = "$localBin$([IO.Path]::PathSeparator)$env:PATH"
+            $dest = Join-Path $HOME ".local/bin"
+        }
+        $url = "https://github.com/gitleaks/gitleaks/releases/download/v${version}/$archive"
+        New-Item -ItemType Directory -Force -Path $dest | Out-Null
+
+        # Download to a file first, on every platform: the archive is hashed before
+        # anything is unpacked from it, so nothing is piped straight into tar.
+        $download = Join-Path ([System.IO.Path]::GetTempPath()) $archive
+        # -UseBasicParsing: required on Windows PowerShell 5.1, where the
+        # default parser uses the IE engine and throws on stock/minimal
+        # Windows installs. PowerShell 7+ accepts it as a no-op.
+        Invoke-WebRequest -Uri $url -OutFile $download -UseBasicParsing
+
+        $expectedHash = $checksums[$archive]
+        $actualHash = (Get-FileHash -Path $download -Algorithm SHA256).Hash.ToLowerInvariant()
+        if (-not $expectedHash -or $actualHash -ne $expectedHash) {
+            Remove-Item $download -ErrorAction SilentlyContinue
+            Write-Fail "gitleaks download $archive failed SHA-256 verification (expected '$expectedHash', got '$actualHash') - not unpacked, not run"
+            $failed += "Gitleaks"
+            $gitleaksReady = $false
+        }
+        else {
+            Write-Host "gitleaks $version checksum verified"
+            if ($onWindows) {
+                Expand-Archive -Path $download -DestinationPath $dest -Force
+            }
+            else {
+                # -f names the archive: GNU tar without '-f' defaults to /dev/tape (or
+                # another default depending on the TAPE env var), which can hang silently.
+                tar -xz -f $download -C $dest gitleaks
+                if ($LASTEXITCODE -ne 0) {
+                    Write-Fail "could not unpack $archive (tar exit $LASTEXITCODE)"
+                    $failed += "Gitleaks"
+                    $gitleaksReady = $false
+                }
+            }
+            Remove-Item $download -ErrorAction SilentlyContinue
+            if (-not ($env:PATH -split [IO.Path]::PathSeparator | Where-Object { $_ -eq $dest })) {
+                $env:PATH = "$dest$([IO.Path]::PathSeparator)$env:PATH"
             }
         }
     }
 
-    # `gitleaks git` (8.19+) replaces the deprecated `detect --source`.
-    gitleaks git --verbose --redact .
-    if ($LASTEXITCODE -ne 0) {
-        Write-Fail "Gitleaks found secrets"
-        $failed += "Gitleaks"
-    }
-    else {
-        Write-Pass "No secrets detected"
+    if ($gitleaksReady) {
+        # `gitleaks git` (8.19+) replaces the deprecated `detect --source`.
+        gitleaks git --verbose --redact .
+        if ($LASTEXITCODE -ne 0) {
+            Write-Fail "Gitleaks found secrets"
+            $failed += "Gitleaks"
+        }
+        else {
+            Write-Pass "No secrets detected"
+        }
     }
 }
 
