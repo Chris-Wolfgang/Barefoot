@@ -53,11 +53,25 @@ jobs:
           # paginated `gh api` would leave all_changed empty and this guard would cheerfully
           # report "no protected files changed". A guard that cannot list the diff must fail
           # closed, not open.
-          if ! changed_raw=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)'); then
+          # One line per name, tagged: "F<tab>name" for the file itself and "P<tab>name" for
+          # the name a renamed file had before. Both names are classified; only the F lines
+          # are files (see the truncation check below).
+          if ! changed_raw=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[] | "F\t" + .filename, (if .previous_filename then "P\t" + .previous_filename else empty end)'); then
             echo "::error::Could not list this PR's changed files - refusing to classify the change."
             exit 1
           fi
-          mapfile -t all_changed < <(printf '%s' "$changed_raw")
+          mapfile -t tagged < <(printf '%s' "$changed_raw")
+          all_changed=(); listed_files=0
+          for entry in "${tagged[@]}"; do
+            case "$entry" in
+              F$'\t'?*) listed_files=$((listed_files + 1)) ;;
+              P$'\t'?*) ;;
+              *)
+                echo "::error::Unexpected line in the changed-file listing - refusing to classify."
+                exit 1 ;;
+            esac
+            all_changed+=("${entry:2}")
+          done
           if [ ${#all_changed[@]} -eq 0 ]; then
             echo "::error::The PR's changed-file list came back empty, which cannot be true for a pull request - refusing to classify."
             exit 1
@@ -66,14 +80,20 @@ jobs:
           # requested, so --paginate alone cannot prove the list is complete. A PR above the cap
           # could hide a protected file outside the returned set and be classified on the rest.
           # Compare against the PR's own changed_files count and refuse if anything is missing.
-          # all_changed also carries previous_filename for renames, so it may legitimately exceed
-          # that count - only a SHORTFALL means truncation.
+          # changed_files counts a renamed file once, so the count compared with it is the
+          # number of files listed, not the number of names: all_changed also carries the
+          # previous name of every rename, and counting those let renames fill the gap that
+          # truncation left.
           if ! expected=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.changed_files'); then
             echo "::error::Could not read the PR's changed_files count - refusing to classify."
             exit 1
           fi
-          if [ "${#all_changed[@]}" -lt "$expected" ]; then
-            echo "::error::Listed ${#all_changed[@]} changed files but the PR reports $expected - the listing is truncated (the endpoint caps at 3000). Refusing to classify."
+          if ! [[ "$expected" =~ ^[0-9]+$ ]]; then
+            echo "::error::The PR's changed_files count is not a number - refusing to classify."
+            exit 1
+          fi
+          if [ "$listed_files" -lt "$expected" ]; then
+            echo "::error::Listed $listed_files changed files but the PR reports $expected - the listing is truncated (the endpoint caps at 3000). Refusing to classify."
             exit 1
           fi
           protected=(); other=()
