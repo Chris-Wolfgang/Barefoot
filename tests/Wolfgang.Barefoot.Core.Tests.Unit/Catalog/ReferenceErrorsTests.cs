@@ -35,4 +35,29 @@ public sealed class ReferenceErrorsTests
         Assert.Equal(ErrorSeverity.Warning, ReferenceErrors.DriveMinutesNegative.Severity);
         Assert.Equal("The drive time cannot be less than zero minutes.", ReferenceErrors.DriveMinutesNegative.Format());
     }
+
+
+    [Fact]
+    public void TimeZoneRequired_when_read_is_a_422_warning()
+    {
+        Assert.Equal("airport.time_zone_required", ReferenceErrors.TimeZoneRequired.Name);
+        Assert.Equal(422, ReferenceErrors.TimeZoneRequired.Status);
+        Assert.Equal(ErrorSeverity.Warning, ReferenceErrors.TimeZoneRequired.Severity);
+        Assert.Equal("Give the airport a time zone.", ReferenceErrors.TimeZoneRequired.Format());
+    }
+
+
+
+    [Fact]
+    public void TimeZoneUnknown_when_formatted_quotes_what_was_given()
+    {
+        Assert.Equal("airport.time_zone_unknown", ReferenceErrors.TimeZoneUnknown.Name);
+        Assert.Equal(422, ReferenceErrors.TimeZoneUnknown.Status);
+        Assert.Equal(ErrorSeverity.Warning, ReferenceErrors.TimeZoneUnknown.Severity);
+        Assert.Equal
+        (
+            "'Mars/Olympus' is not a time zone. Use an IANA name such as 'America/St_Vincent'.",
+            ReferenceErrors.TimeZoneUnknown.Format("Mars/Olympus")
+        );
+    }
 }
