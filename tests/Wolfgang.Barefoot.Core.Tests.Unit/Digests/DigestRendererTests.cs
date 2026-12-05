@@ -118,6 +118,26 @@ public sealed class DigestRendererTests
 
 
 
+    [Theory]
+    [InlineData("tagline")]
+    [InlineData("criteria")]
+    [InlineData("resort")]
+    [InlineData("note")]
+    [InlineData("room")]
+    [InlineData("amenity")]
+    [InlineData("promotion")]
+    [InlineData("airport")]
+    public void Render_when_a_field_from_the_booking_site_or_the_user_holds_markup_encodes_it_in_the_html(string field)
+    {
+        var rendered = DigestRenderer.Render(Marked());
+
+        Assert.Contains($"&lt;i id=&quot;{field}&quot;&gt;&amp;", rendered.HtmlBody, StringComparison.Ordinal);
+        Assert.DoesNotContain($"<i id=\"{field}\">", rendered.HtmlBody, StringComparison.Ordinal);
+        Assert.Contains($"<i id=\"{field}\">&", rendered.TextBody, StringComparison.Ordinal);
+    }
+
+
+
     [Fact]
     public void Render_when_called_ends_every_line_with_a_line_feed_only()
     {
@@ -244,6 +264,39 @@ public sealed class DigestRendererTests
             ],
             Results
         );
+    }
+
+
+
+    /// <summary>
+    /// A digest in which every field that comes from the booking site or from the user holds markup,
+    /// each with its own name so a field that is written raw is told from the others.
+    /// </summary>
+    private static DigestModel Marked()
+    {
+        var full = Full();
+        var room = full.Resorts[0].Rooms[0] with
+        {
+            TotalNote = Markup("note"),
+            RoomName = Markup("room"),
+            Amenities = [Markup("amenity")],
+            Promotion = Markup("promotion"),
+            Flights = [new DigestFlightPrice(Markup("airport"), 1224m)],
+        };
+
+        return full with
+        {
+            Tagline = Markup("tagline"),
+            Criteria = [Markup("criteria")],
+            Resorts = [full.Resorts[0] with { Name = Markup("resort"), Rooms = [room] }],
+        };
+    }
+
+
+
+    private static string Markup(string field)
+    {
+        return $"<i id=\"{field}\">&";
     }
 
 
