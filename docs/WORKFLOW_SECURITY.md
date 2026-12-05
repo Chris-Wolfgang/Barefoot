@@ -47,7 +47,9 @@ on:
 - `.github/license-audit/*.json` — license-audit policy (allow-list, ignored packages, URL mappings, overrides), read by `license-audit.yaml`
 - `.github/requirements/*` — the hash-pinned Python dependencies CI installs and then EXECUTES (`pip install --require-hashes -r .github/requirements/zizmor.txt`, and the same for semgrep); the hashes live in the same file, so they are no defence against a PR editing it
 - `.gitleaks.toml` — secrets-scan rules and allowlist
+- `stryker-config.json` (root and nested) — `thresholds.break` in each is the mutation floor `stryker.yaml` enforces
 - `scripts/changelog.ps1`, `scripts/tfm-parity.ps1`, `scripts/build-pr.ps1`, `scripts/third-party-notices.ps1` — the CI scripts `pr.yaml` and `license-audit.yaml` run from the PR's tree
+- `scripts/check-migration.sh`, `scripts/Generate-ThirdPartyNotices.ps1` — the checks `migration-check.yaml` and `third-party-notices.yaml` run from the PR's tree
 
 Wildcards are matched case-insensitively (Windows and ReSharper resolve `foo.dotsettings` and `foo.DotSettings` to the same file). Renames count for both the old and the new name; deletions count.
 
