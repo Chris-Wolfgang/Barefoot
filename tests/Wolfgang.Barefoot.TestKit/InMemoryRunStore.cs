@@ -389,20 +389,43 @@ public sealed class InMemoryRunStore : IRunStore
     /// <inheritdoc />
     /// <remarks>The lookup then says the hash of the result and holds no lease.</remarks>
     /// <exception cref="InvalidOperationException">The run has no such room lookup.</exception>
-    public Task StoreRoomsAsync(RoomsToStore rooms, CancellationToken cancellationToken)
+    public Task<bool> StoreRoomsAsync(RoomsToStore rooms, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(rooms);
         cancellationToken.ThrowIfCancellationRequested();
+        Overtake();
 
         if (!_lookupAttempts.TryGetValue((rooms.RunId, rooms.RequestId), out var attempt))
         {
             throw new InvalidOperationException($"The run {rooms.RunId} has no room lookup {rooms.RequestId}.");
         }
 
+        if (attempt.Attempt != rooms.Attempt || attempt.ResultSha256 is not null)
+        {
+            return Task.FromResult(false);
+        }
+
         _storedRooms.Add(rooms);
         _lookupAttempts[(rooms.RunId, rooms.RequestId)] = new WorkAttempt(attempt.Attempt, LeaseExpiresUtc: null, rooms.ResultSha256);
 
-        return Task.CompletedTask;
+        return Task.FromResult(true);
+    }
+
+
+
+    /// <summary>
+    /// Runs once, when the next result is being stored and before the store looks at the work: what
+    /// another call stores between a caller's read of an attempt and its write.
+    /// </summary>
+    public Action? BeforeNextStore { get; set; }
+
+
+
+    private void Overtake()
+    {
+        var overtaking = BeforeNextStore;
+        BeforeNextStore = null;
+        overtaking?.Invoke();
     }
 
 
@@ -425,20 +448,26 @@ public sealed class InMemoryRunStore : IRunStore
     /// <inheritdoc />
     /// <remarks>The flight set then says the hash of the result and holds no lease.</remarks>
     /// <exception cref="InvalidOperationException">The run has no such flight set.</exception>
-    public Task StoreFlightsAsync(FlightsToStore flights, CancellationToken cancellationToken)
+    public Task<bool> StoreFlightsAsync(FlightsToStore flights, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(flights);
         cancellationToken.ThrowIfCancellationRequested();
+        Overtake();
 
         if (!_flightSetAttempts.TryGetValue((flights.RunId, flights.FlightSetId), out var attempt))
         {
             throw new InvalidOperationException($"The run {flights.RunId} has no flight set {flights.FlightSetId}.");
         }
 
+        if (attempt.Attempt != flights.Attempt || attempt.ResultSha256 is not null)
+        {
+            return Task.FromResult(false);
+        }
+
         _storedFlights.Add(flights);
         _flightSetAttempts[(flights.RunId, flights.FlightSetId)] = new WorkAttempt(attempt.Attempt, LeaseExpiresUtc: null, flights.ResultSha256);
 
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 
 

@@ -250,6 +250,40 @@ public sealed class RunStoreFlightsTests
 
 
     [Fact]
+    public async Task StoreFlightsAsync_when_the_flight_set_says_another_attempt_or_has_a_result_stores_nothing_and_says_so()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+        var store = new RunStore(context);
+
+        var otherAttempt = await store.StoreFlightsAsync(Result(Itinerary(912.40m)) with { Attempt = Id(61) }, CancellationToken.None);
+        var first = await store.StoreFlightsAsync(Result(Itinerary(912.40m)), CancellationToken.None);
+        var again = await store.StoreFlightsAsync(Result(Itinerary(912.40m)), CancellationToken.None);
+
+        Assert.False(otherAttempt);
+        Assert.True(first);
+        Assert.False(again);
+        Assert.Single(await context.FlightOptions.ToListAsync());
+    }
+
+
+
+    [Fact]
+    public async Task StoreFlightsAsync_when_the_same_result_is_stored_between_its_read_and_its_write_stores_the_round_trip_once()
+    {
+        await using var database = await SeededAsync();
+        await using var overtaken = database.NewContextThatIsOvertaken(meanwhile => StoreAsync(meanwhile, Result(Itinerary(912.40m))));
+
+        var isStored = await new RunStore(overtaken).StoreFlightsAsync(Result(Itinerary(912.40m)), CancellationToken.None);
+
+        await using var context = database.NewContext();
+        Assert.False(isStored);
+        Assert.Single(await context.FlightOptions.ToListAsync());
+    }
+
+
+
+    [Fact]
     public async Task StoreFlightsAsync_when_the_site_listed_no_round_trip_stores_a_success_with_none()
     {
         await using var database = await SeededAsync();
@@ -302,6 +336,7 @@ public sealed class RunStoreFlightsTests
             RunId = RunId,
             FlightSetId = FlightSetId,
             Status = WorkStatus.Succeeded,
+            Attempt = Attempt,
             ResultSha256 = Hash,
             CapturedUtc = Captured,
             Options = options,
