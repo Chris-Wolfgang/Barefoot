@@ -17,6 +17,7 @@ on:
   pull_request:
     branches:
       - main
+      - develop
   push:
     branches:
       - main
@@ -56,7 +57,7 @@ Wildcards are matched case-insensitively (Windows and ReSharper resolve `foo.dot
 
 **Why the mixed-PR rule still exists.** Under `pull_request` a mixed PR *is* fully validated — the PR's config applies to the PR's code — so the old "validated against stale config" argument is gone. The rule stays for reviewability: a weakened `.editorconfig` hidden among forty code files is exactly the change that must not slip through, and forcing it into a PR of its own makes it the only thing the reviewer looks at.
 
-The guard's check is **`Protected Files Guard`** and must be a required status check in the ruleset (`scripts/Setup-BranchRuleset.ps1` adds it). Dependabot PRs are exempt: its bumps to `Directory.Build.props` are legitimate and its identity is GitHub-controlled.
+The guard's check is **`Protected Files Guard`** and must be a required status check in the ruleset. It is one on `main` today ([DELIVERY-PROCESS.md, "Branches"](DELIVERY-PROCESS.md#branches) lists the required checks); the ruleset is edited on GitHub, because the template's `scripts/Setup-BranchRuleset.ps1`, which would add the check, is not in this repository. Dependabot PRs are exempt: its bumps to `Directory.Build.props` are legitimate and its identity is GitHub-controlled.
 
 ### 3. Credential Protection
 
