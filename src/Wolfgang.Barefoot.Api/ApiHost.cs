@@ -32,7 +32,16 @@ internal static class ApiHost
                     .Insert(0, ContractsJson.Default)
             );
 
+        builder
+            .Services
+            .AddExceptionHandler<ProblemExceptionHandler>();
+
         var app = builder.Build();
+
+        // First in the pipeline, so that a failure anywhere after it is answered as a problem detail.
+        // ProblemExceptionHandler answers every exception, so the pipeline the middleware asks for as
+        // its fallback has nothing in it.
+        app.UseExceptionHandler(_ => { });
 
         app
             .MapGroup(RoutePrefix)
