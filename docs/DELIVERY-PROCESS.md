@@ -132,8 +132,10 @@ only changes protected files is a *configuration-only* pull request and is revie
 **Protected:** `.github/workflows/*`, `.github/license-audit/*.json`, `.github/requirements/*`,
 `.editorconfig` (any directory), `*.globalconfig`, `*.ruleset`, `*.DotSettings`,
 `Directory.Build.props` and `Directory.Build.targets` (any directory), `BannedSymbols.txt`,
-`coverlet.runsettings`, `.config/dotnet-tools.json`, `.gitleaks.toml`, `scripts/changelog.ps1`,
-`scripts/tfm-parity.ps1`, `scripts/build-pr.ps1`, `scripts/third-party-notices.ps1`.
+`coverlet.runsettings`, `.config/dotnet-tools.json`, `.gitleaks.toml`, `stryker-config.json` (any
+directory), `scripts/changelog.ps1`, `scripts/tfm-parity.ps1`, `scripts/build-pr.ps1`,
+`scripts/third-party-notices.ps1`, `scripts/check-migration.sh`,
+`scripts/Generate-ThirdPartyNotices.ps1`.
 
 **Enforced by** `protected-files.yaml`, job `Protected Files Guard`. It runs from `main`'s copy of
 the workflow, never checks out the pull request, and lists the changed files through the API. A
