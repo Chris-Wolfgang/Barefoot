@@ -59,6 +59,7 @@ public sealed class DigestStore : IDigestStore
 
         var part = await _context
             .MatrixRuns
+            .AsNoTracking()
             .SingleOrDefaultAsync
             (
                 stored => stored.RunId == digest.RunId && stored.SearchMatrixId == digest.SearchId,
@@ -72,21 +73,66 @@ public sealed class DigestStore : IDigestStore
             return false;
         }
 
-        Aggregate(part, digest);
-
-        await _context
-            .SaveAsync(cancellationToken)
+        return await _context
+            .Database
+            .CreateExecutionStrategy()
+            .ExecuteAsync(attempt => AggregateAsync(part.Id, digest, attempt), cancellationToken)
             .ConfigureAwait(false);
-
-        return true;
     }
 
 
 
-    private void Aggregate(MatrixRun part, DigestToStore digest)
+    /// <summary>
+    /// Moves the search to aggregated and stores its deliveries, in one transaction, unless another
+    /// call moved it first. The move is one statement that changes the row only while it is not yet
+    /// aggregated, so of two calls that both read the earlier stage one changes no row and stores
+    /// nothing: nobody is mailed twice.
+    /// </summary>
+    private async Task<bool> AggregateAsync
+    (
+        Guid partId,
+        DigestToStore digest,
+        CancellationToken cancellationToken
+    )
     {
-        part.Stage = SearchRunStage.Aggregated;
+        _context.ChangeTracker.Clear();
 
+        var transaction = await _context
+            .Database
+            .BeginTransactionAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        await using (transaction.ConfigureAwait(false))
+        {
+            var moved = await _context
+                .MatrixRuns
+                .Where(stored => stored.Id == partId && stored.Stage < SearchRunStage.Aggregated)
+                .ExecuteUpdateAsync(rows => rows.SetProperty(stored => stored.Stage, SearchRunStage.Aggregated), cancellationToken)
+                .ConfigureAwait(false);
+
+            if (moved == 0)
+            {
+                return false;
+            }
+
+            AddDeliveries(partId, digest);
+
+            await _context
+                .SaveChangesAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            await transaction
+                .CommitAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            return true;
+        }
+    }
+
+
+
+    private void AddDeliveries(Guid partId, DigestToStore digest)
+    {
         _context.DigestDeliveries.AddRange
         (
             digest.Addresses.Select
@@ -94,7 +140,7 @@ public sealed class DigestStore : IDigestStore
                 address => new DigestDelivery
                 {
                     Id = Guid.NewGuid(),
-                    MatrixRunId = part.Id,
+                    MatrixRunId = partId,
                     RecipientUserId = address.UserId,
                     RecipientAddress = address.Address,
                     Subject = digest.Subject,

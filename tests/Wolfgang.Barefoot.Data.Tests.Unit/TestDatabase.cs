@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -88,7 +89,23 @@ internal sealed class TestDatabase : IAsyncDisposable
 
 
 
-    /// <inheritdoc />
+    /// <summary>
+    /// A session that runs something once, just before it opens its first transaction: what
+    /// another session commits between this one's read and a write it makes in a transaction.
+    /// </summary>
+    public BarefootDbContext NewContextThatIsOvertakenBeforeItsTransaction(Func<TestDatabase, Task> meanwhile)
+    {
+        var options = new DbContextOptionsBuilder<BarefootDbContext>()
+            .UseSqlite(_connection)
+            .UseFreshModel()
+            .AddInterceptors(new OvertakenBeforeTransaction(() => meanwhile(this)))
+            .Options;
+
+        return new BarefootDbContext(options);
+    }
+
+
+
     /// <summary>
     /// A session that writes the audit trail on a provider that says it retries on failure, as the
     /// SQL Server sessions do. It retries a <see cref="TimeoutException"/>, which <paramref name="failing"/>
@@ -113,6 +130,7 @@ internal sealed class TestDatabase : IAsyncDisposable
 
 
 
+    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         await _connection.DisposeAsync();
@@ -137,6 +155,39 @@ internal sealed class TestDatabase : IAsyncDisposable
         (
             DbContextEventData eventData,
             InterceptionResult<int> result,
+            CancellationToken cancellationToken = default
+        )
+        {
+            if (_meanwhile is { } meanwhile)
+            {
+                _meanwhile = null;
+                await meanwhile();
+            }
+
+            return result;
+        }
+    }
+
+
+
+    private sealed class OvertakenBeforeTransaction : DbTransactionInterceptor
+    {
+        private Func<Task>? _meanwhile;
+
+
+
+        public OvertakenBeforeTransaction(Func<Task> meanwhile)
+        {
+            _meanwhile = meanwhile;
+        }
+
+
+
+        public override async ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync
+        (
+            DbConnection connection,
+            TransactionStartingEventData eventData,
+            InterceptionResult<DbTransaction> result,
             CancellationToken cancellationToken = default
         )
         {

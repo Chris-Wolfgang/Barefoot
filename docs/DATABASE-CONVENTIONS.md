@@ -261,6 +261,8 @@ collation, or when the list in `OrdinalCollation` misses such a column.
   saves through `StoreSave.SaveAsync`, which runs the save inside the context's retrying execution strategy
   and in a transaction opened there (ADR 0001 §1). The audit trail needs that: it writes its rows in the
   transaction of the change and refuses to open one outside the strategy.
+  The digest store is the one store with two statements that must go together (the move to aggregated and
+  the deliveries); it opens its transaction the same way, inside the strategy.
 - EF Core command logging is at Warning (DESIGN §14).
 
 **Enforced by:** the architecture test "conversion methods live where the conventions say" (arrives with
