@@ -7,7 +7,8 @@
 #   - protected files + anything else -> FAIL, and nothing can bypass it: split the PR
 # "Protected" is every file that shapes what CI checks: the workflows, analyzer config,
 # build props, coverage config, the gitleaks config, the CI tool manifest, the
-# license-audit policy and the CI scripts pr.yaml and license-audit.yaml run.
+# license-audit policy, the Stryker floors and the CI scripts the workflows run from the
+# PR's tree.
 # Because pr.yaml runs on the PR's own copies of those files, a mixed PR would otherwise
 # be able to weaken a gate and pass it in the same change.
 name: Protected Files
@@ -84,6 +85,13 @@ jobs:
             # MSBuild imports.
             lower=$(printf '%s' "$file" | tr '[:upper:]' '[:lower:]')
             case "$lower" in              .editorconfig|directory.build.props|directory.build.targets|bannedsymbols.txt|coverlet.runsettings|.config/dotnet-tools.json|.gitleaks.toml|scripts/changelog.ps1|scripts/tfm-parity.ps1|scripts/build-pr.ps1|scripts/third-party-notices.ps1) protected+=("$file") ;;
+              # Run from the PR's tree by migration-check.yaml and third-party-notices.yaml:
+              # a mixed PR could gut or delete the check it is then judged by.
+              scripts/check-migration.sh|scripts/generate-thirdpartynotices.ps1) protected+=("$file") ;;
+              # thresholds.break in a stryker-config.json is the mutation floor stryker.yaml
+              # enforces; the architecture test only asks that it is above zero, so a mixed PR
+              # could lower it next to the code that needs the lower floor.
+              stryker-config.json|*/stryker-config.json) protected+=("$file") ;;
               # MSBuild imports Directory.Build.props/.targets by DIRECTORY, so a nested copy
               # (src/Directory.Build.props and friends) shapes the build exactly as the root one
               # does. Matching only the root names let a mixed PR change one of those unnoticed.
