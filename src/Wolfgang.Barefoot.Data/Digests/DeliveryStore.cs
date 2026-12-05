@@ -47,7 +47,8 @@ public sealed class DeliveryStore : IDeliveryStore
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        // SQLite cannot order by a DateTimeOffset, so the order is made here; a run has few digests.
+        // The order is made here because its second key is the address without regard to case,
+        // which a database orders by its own collation; a run has few digests.
         return pending
             .OrderBy(row => row.Delivery.CreatedUtc)
             .ThenBy(row => row.Delivery.RecipientAddress, StringComparer.OrdinalIgnoreCase)
