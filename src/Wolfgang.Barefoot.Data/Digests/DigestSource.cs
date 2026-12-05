@@ -241,7 +241,10 @@ public sealed class DigestSource : IDigestSource
             rooms.Count,
             flights.Count(IsDone),
             flights.Count
-        );
+        )
+        {
+            WaitingCount = rooms.Count(status => status == WorkStatus.Pending) + flights.Count(status => status == WorkStatus.Pending),
+        };
     }
 
 
