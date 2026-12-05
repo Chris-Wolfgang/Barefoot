@@ -162,4 +162,32 @@ public sealed class InMemoryUserStoreTests
         Assert.Equal(first, again);
         Assert.Equal(first, await _store.FindAsync(Pat, CancellationToken.None));
     }
+
+
+
+    [Fact]
+    public async Task EndSessionsAsync_when_the_row_is_at_the_version_given_keeps_the_instant()
+    {
+        await _store.RecordSignInAsync(PatSignsIn, Now, CancellationToken.None);
+
+        var pat = await _store.EndSessionsAsync(Pat, 1, Now.AddMinutes(9), CancellationToken.None);
+
+        Assert.NotNull(pat);
+        Assert.Equal(Now.AddMinutes(9), pat.SessionsValidAfterUtc);
+        Assert.Equal(2, pat.Version);
+        Assert.Equal(pat, await _store.FindAsync(Pat, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task EndSessionsAsync_when_the_row_has_changed_since_or_is_not_known_or_the_call_is_cancelled_keeps_nothing()
+    {
+        await _store.RecordSignInAsync(PatSignsIn, Now, CancellationToken.None);
+
+        Assert.Null(await _store.EndSessionsAsync(Pat, 2, Now, CancellationToken.None));
+        Assert.Null(await _store.EndSessionsAsync(Kim, 1, Now, CancellationToken.None));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => _store.EndSessionsAsync(Pat, 1, Now, new CancellationToken(canceled: true)));
+        Assert.Null((await _store.FindAsync(Pat, CancellationToken.None))!.SessionsValidAfterUtc);
+    }
 }

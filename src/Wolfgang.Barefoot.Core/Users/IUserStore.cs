@@ -72,4 +72,27 @@ public interface IUserStore
         UserProfile profile,
         CancellationToken cancellationToken
     );
+
+
+
+    /// <summary>
+    /// Ends every session a person has (ADR 0005): a sign-in older than the instant given is no
+    /// longer honoured. It is applied when their row is still at the version the caller read
+    /// (ADR 0012 §3).
+    /// </summary>
+    /// <param name="oid">The person's object id in the directory.</param>
+    /// <param name="version">The version their row was read at.</param>
+    /// <param name="validAfterUtc">The instant a sign-in has to be newer than.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>
+    /// The person as stored afterwards, or <see langword="null"/> when no row has that id at that
+    /// version: the person is not known, or their row has changed since. Nothing is stored then.
+    /// </returns>
+    Task<StoredUser?> EndSessionsAsync
+    (
+        Guid oid,
+        long version,
+        DateTimeOffset validAfterUtc,
+        CancellationToken cancellationToken
+    );
 }

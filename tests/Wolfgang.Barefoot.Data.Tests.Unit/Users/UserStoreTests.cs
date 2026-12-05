@@ -384,4 +384,40 @@ public sealed class UserStoreTests
         Assert.Equal(Now.AddDays(-7), pat.DisclaimerAcceptedUtc);
         Assert.Equal(1, pat.Version);
     }
+
+
+
+    [Fact]
+    public async Task EndSessionsAsync_when_the_row_is_at_the_version_given_stores_the_instant()
+    {
+        await using var database = await SeededAsync();
+
+        StoredUser? ended;
+        await using (var context = database.NewContext())
+        {
+            ended = await new UserStore(context).EndSessionsAsync(Kim, 1, Now.AddMinutes(9), CancellationToken.None);
+        }
+
+        await using var check = database.NewContext();
+        var kim = await new UserStore(check).FindAsync(Kim, CancellationToken.None);
+
+        Assert.NotNull(ended);
+        Assert.Equal(Now.AddMinutes(9), ended.SessionsValidAfterUtc);
+        Assert.Equal(2, ended.Version);
+        Assert.Equal(ended, kim);
+    }
+
+
+
+    [Fact]
+    public async Task EndSessionsAsync_when_the_row_has_changed_since_or_is_not_known_stores_nothing()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+        var store = new UserStore(context);
+
+        Assert.Null(await store.EndSessionsAsync(Pat, 7, Now, CancellationToken.None));
+        Assert.Null(await store.EndSessionsAsync(Id(99), 1, Now, CancellationToken.None));
+        Assert.Equal(Now.AddDays(-1), (await store.FindAsync(Pat, CancellationToken.None))!.SessionsValidAfterUtc);
+    }
 }

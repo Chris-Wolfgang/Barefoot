@@ -118,6 +118,30 @@ public sealed class InMemoryUserStore : IUserStore
 
 
 
+    /// <inheritdoc />
+    public Task<StoredUser?> EndSessionsAsync
+    (
+        Guid oid,
+        long version,
+        DateTimeOffset validAfterUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!_users.TryGetValue(oid, out var known) || known.Version != version)
+        {
+            return Task.FromResult<StoredUser?>(null);
+        }
+
+        var ended = known with { SessionsValidAfterUtc = validAfterUtc, Version = known.Version + 1 };
+        _users[oid] = ended;
+
+        return Task.FromResult<StoredUser?>(ended);
+    }
+
+
+
     private static StoredUser SeenFirst(SignIn signIn, DateTimeOffset seenUtc)
     {
         return new StoredUser
