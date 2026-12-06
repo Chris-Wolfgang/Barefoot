@@ -154,6 +154,23 @@ public sealed class DigestSendingTests
 
 
     [Fact]
+    public async Task SendPendingAsync_when_cancelled_right_after_a_message_went_out_still_records_it_as_sent()
+    {
+        _store.Hold(RunId, Delivery(ToLee, "lee@example.com"));
+        _store.Hold(RunId, Delivery(ToSam, "sam@example.com"));
+        using var cancelled = new CancellationTokenSource();
+        _client.AfterNextSend = cancelled.Cancel;
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _sending.SendPendingAsync(RunId, cancelled.Token));
+
+        Assert.Equal(DeliveryStatus.Sent, _store.StatusOf(ToLee));
+        Assert.Equal(DeliveryStatus.Pending, _store.StatusOf(ToSam));
+        Assert.Equal(["lee@example.com"], _client.Sent.Select(mail => mail.ToAddress));
+    }
+
+
+
+    [Fact]
     public async Task SendPendingAsync_when_repeated_finds_nothing_waiting_and_mails_nothing_more()
     {
         _store.Hold(RunId, Delivery(ToLee, "lee@example.com"));
