@@ -135,6 +135,31 @@ public sealed class DigestStoreTests
 
 
     [Fact]
+    public async Task StoreAsync_when_another_call_stores_the_digest_between_its_read_and_its_write_stores_nothing_more()
+    {
+        await using var database = await SeededAsync(SearchRunStage.Downloaded);
+        await using var overtaken = database.NewContextThatIsOvertakenBeforeItsTransaction
+        (
+            async meanwhile =>
+            {
+                await using var other = meanwhile.NewContext();
+                await new DigestStore(other).StoreAsync(Digest(), CancellationToken.None);
+            }
+        );
+
+        var stored = await new DigestStore(overtaken).StoreAsync(Digest() with { Subject = "Another" }, CancellationToken.None);
+
+        await using var read = database.NewContext();
+        var deliveries = await read.DigestDeliveries.ToListAsync();
+        Assert.False(stored);
+        Assert.Equal(2, deliveries.Count);
+        Assert.All(deliveries, delivery => Assert.Equal("Winter week: from $6,142", delivery.Subject));
+        Assert.Null(overtaken.Database.CurrentTransaction);
+    }
+
+
+
+    [Fact]
     public async Task StoreAsync_when_called_twice_keeps_the_first_digest()
     {
         await using var database = await SeededAsync(SearchRunStage.Downloaded);
