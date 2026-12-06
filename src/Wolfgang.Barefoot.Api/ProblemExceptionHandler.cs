@@ -28,6 +28,7 @@ internal sealed class ProblemExceptionHandler : IExceptionHandler
     {
         var traceId = TraceIdOf(httpContext);
 
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         await ProblemWriter
             .WriteAsync
             (

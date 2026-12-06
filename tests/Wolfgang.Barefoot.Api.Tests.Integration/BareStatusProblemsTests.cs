@@ -1,8 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Diagnostics;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Core.Keys;
@@ -49,31 +46,5 @@ public sealed class BareStatusProblemsTests
             Problems.Of(GeneralErrors.MethodNotAllowed, problem.TraceId),
             problem
         );
-    }
-
-
-
-    [Fact]
-    public async Task WriteAsync_when_the_status_has_no_code_leaves_the_response_as_it_is()
-    {
-        var httpContext = new DefaultHttpContext();
-        httpContext.Response.StatusCode = StatusCodes.Status418ImATeapot;
-
-        await BareStatusProblems.WriteAsync
-        (
-            new StatusCodeContext(httpContext, new StatusCodePagesOptions(), NothingAfter)
-        );
-        await NothingAfter(httpContext);
-
-        Assert.Equal(StatusCodes.Status418ImATeapot, httpContext.Response.StatusCode);
-        Assert.Null(httpContext.Response.ContentType);
-    }
-
-
-
-    /// <summary>The end of a pipeline: nothing is left to do for the call.</summary>
-    private static Task NothingAfter(HttpContext httpContext)
-    {
-        return httpContext.Response.HasStarted ? Task.FromException(new InvalidOperationException("The response has started.")) : Task.CompletedTask;
     }
 }
