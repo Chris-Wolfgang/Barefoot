@@ -70,13 +70,14 @@ public sealed class RunResults
             return;
         }
 
-        await _store
+        var isStored = await _store
             .StoreRoomsAsync
             (
                 new RoomsToStore
                 {
                     RunId = runId,
                     RequestId = requestId,
+                    Attempt = result.Attempt,
                     Status = status,
                     ResultSha256 = hash,
                     CapturedUtc = now,
@@ -86,6 +87,16 @@ public sealed class RunResults
                 cancellationToken
             )
             .ConfigureAwait(false);
+
+        if (!isStored)
+        {
+            var after = await _store
+                .ReadLookupAttemptAsync(runId, requestId, cancellationToken)
+                .ConfigureAwait(false)
+                ?? throw new ErrorCodeException(RunErrors.WorkNotFound, requestId, runId);
+
+            AnswerOvertaken(after, result.Attempt, hash, now);
+        }
     }
 
 
@@ -127,13 +138,14 @@ public sealed class RunResults
             return;
         }
 
-        await _store
+        var isStored = await _store
             .StoreFlightsAsync
             (
                 new FlightsToStore
                 {
                     RunId = runId,
                     FlightSetId = flightSetId,
+                    Attempt = result.Attempt,
                     Status = status,
                     ResultSha256 = hash,
                     CapturedUtc = now,
@@ -143,6 +155,16 @@ public sealed class RunResults
                 cancellationToken
             )
             .ConfigureAwait(false);
+
+        if (!isStored)
+        {
+            var after = await _store
+                .ReadFlightSetAttemptAsync(runId, flightSetId, cancellationToken)
+                .ConfigureAwait(false)
+                ?? throw new ErrorCodeException(RunErrors.WorkNotFound, flightSetId, runId);
+
+            AnswerOvertaken(after, result.Attempt, hash, now);
+        }
     }
 
 
@@ -177,6 +199,32 @@ public sealed class RunResults
             ResultVerdict.Conflict => throw new ErrorCodeException(RunErrors.ResultConflict),
             _ => throw new ErrorCodeException(RunErrors.AttemptSuperseded),
         };
+    }
+
+
+
+    /// <summary>
+    /// The answer for a result the store did not write because the row changed after it was read:
+    /// the answer the row gives now. A retry that lost to the same result changes nothing; a
+    /// different result or a newer attempt is refused as it would have been.
+    /// </summary>
+    /// <exception cref="ErrorCodeException">
+    /// A different result is stored for the attempt, or the attempt is not the current one.
+    /// </exception>
+    private static void AnswerOvertaken
+    (
+        WorkAttempt row,
+        Guid attempt,
+        string hash,
+        DateTimeOffset now
+    )
+    {
+        if (IsToBeStored(row, attempt, hash, now))
+        {
+            // The row says the result could be stored after all: it changed twice. The worker
+            // reports again and is answered from what is stored then.
+            throw new ErrorCodeException(RunErrors.AttemptSuperseded);
+        }
     }
 
 

@@ -23,6 +23,14 @@ public sealed record FlightsToStore
 
 
 
+    /// <summary>
+    /// The attempt the result is of. The store writes only while the row still says this attempt
+    /// and has no result: the check and the write are then one step (ADR 0003).
+    /// </summary>
+    public required Guid Attempt { get; init; }
+
+
+
     /// <summary>Where the flight set stands from now on: succeeded, failed or not available.</summary>
     public required WorkStatus Status { get; init; }
 

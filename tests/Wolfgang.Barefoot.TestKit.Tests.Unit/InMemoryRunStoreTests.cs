@@ -495,8 +495,9 @@ public sealed class InMemoryRunStoreTests
         _store.SetLookupAttempt(Mine, Theirs, new WorkAttempt(Other, Instant, ResultSha256: null));
         var rooms = Rooms("abc");
 
-        await _store.StoreRoomsAsync(rooms, CancellationToken.None);
+        var isStored = await _store.StoreRoomsAsync(rooms, CancellationToken.None);
 
+        Assert.True(isStored);
         Assert.Equal([rooms], _store.StoredRooms);
         Assert.Equal
         (
@@ -524,6 +525,60 @@ public sealed class InMemoryRunStoreTests
 
 
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StoreRoomsAsync_when_the_lookup_says_another_attempt_or_has_a_result_stores_nothing_and_says_so(bool hasResult)
+    {
+        var held = hasResult
+            ? new WorkAttempt(Other, Instant, "abc")
+            : new WorkAttempt(Mine, Instant, ResultSha256: null);
+        _store.SetLookupAttempt(Mine, Theirs, held);
+
+        Assert.False(await _store.StoreRoomsAsync(Rooms("abc"), CancellationToken.None));
+        Assert.Empty(_store.StoredRooms);
+        Assert.Same(held, await _store.ReadLookupAttemptAsync(Mine, Theirs, CancellationToken.None));
+    }
+
+
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StoreFlightsAsync_when_the_flight_set_says_another_attempt_or_has_a_result_stores_nothing_and_says_so(bool hasResult)
+    {
+        var held = hasResult
+            ? new WorkAttempt(Other, Instant, "abc")
+            : new WorkAttempt(Mine, Instant, ResultSha256: null);
+        _store.SetFlightSetAttempt(Mine, Theirs, held);
+
+        Assert.False(await _store.StoreFlightsAsync(FlightsResult("abc"), CancellationToken.None));
+        Assert.Empty(_store.StoredFlights);
+        Assert.Same(held, await _store.ReadFlightSetAttemptAsync(Mine, Theirs, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task BeforeNextStore_when_set_runs_once_before_the_next_result_is_looked_at()
+    {
+        _store.SetLookupAttempt(Mine, Theirs, new WorkAttempt(Other, Instant, ResultSha256: null));
+        _store.SetFlightSetAttempt(Mine, Theirs, new WorkAttempt(Other, Instant, ResultSha256: null));
+        var runs = 0;
+        _store.BeforeNextStore = () =>
+        {
+            runs++;
+            _store.SetLookupAttempt(Mine, Theirs, new WorkAttempt(Mine, Instant, ResultSha256: null));
+        };
+
+        Assert.False(await _store.StoreRoomsAsync(Rooms("abc"), CancellationToken.None));
+        Assert.True(await _store.StoreFlightsAsync(FlightsResult("abc"), CancellationToken.None));
+        Assert.Equal(1, runs);
+        Assert.Null(_store.BeforeNextStore);
+    }
+
+
+
     [Fact]
     public async Task ReadFlightSetAttemptAsync_when_an_attempt_was_set_gives_it_for_that_run_and_flight_set_only()
     {
@@ -546,8 +601,9 @@ public sealed class InMemoryRunStoreTests
         _store.SetFlightSetAttempt(Mine, Theirs, new WorkAttempt(Other, Instant, ResultSha256: null));
         var flights = FlightsResult("abc");
 
-        await _store.StoreFlightsAsync(flights, CancellationToken.None);
+        var isStored = await _store.StoreFlightsAsync(flights, CancellationToken.None);
 
+        Assert.True(isStored);
         Assert.Equal([flights], _store.StoredFlights);
         Assert.Equal
         (
@@ -677,6 +733,7 @@ public sealed class InMemoryRunStoreTests
         {
             RunId = Mine,
             FlightSetId = Theirs,
+            Attempt = Other,
             Status = WorkStatus.Succeeded,
             ResultSha256 = hash,
             CapturedUtc = Instant,
@@ -691,6 +748,7 @@ public sealed class InMemoryRunStoreTests
         {
             RunId = Mine,
             RequestId = Theirs,
+            Attempt = Other,
             Status = WorkStatus.Succeeded,
             ResultSha256 = hash,
             CapturedUtc = Instant,
