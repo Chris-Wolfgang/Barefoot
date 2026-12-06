@@ -21,6 +21,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="Wolfgang.Barefoot.Api.Tests.Integration" />
+    <InternalsVisibleTo Include="Wolfgang.Barefoot.Api.Tests.Unit" />
     <!-- The architecture tests name a type of every src/ assembly; this one has no public type. -->
     <InternalsVisibleTo Include="Wolfgang.Barefoot.Tests.Architecture" />
   </ItemGroup>
