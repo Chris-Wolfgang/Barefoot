@@ -297,6 +297,44 @@ public sealed class ProjectDependencyTests
 
 
     [Fact]
+    public void ViolationsIn_when_a_shared_build_file_adds_a_framework_or_data_package_reports_it_for_each_project_under_it()
+    {
+        var buildFiles = new[]
+        {
+            ProjectFile.Parse
+            (
+                "src/Directory.Build.props",
+                """
+                <Project>
+                  <ItemGroup>
+                    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.0" />
+                    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+                  </ItemGroup>
+                </Project>
+                """
+            ),
+        };
+        var projects = new[]
+        {
+            Project("Wolfgang.Barefoot.Contracts"),
+            Project("Wolfgang.Barefoot.Admin"),
+        };
+
+        Assert.Empty(ProjectDependencyRules.ViolationsIn(projects));
+        Assert.Equal
+        (
+            [
+                "Wolfgang.Barefoot.Admin: package Microsoft.EntityFrameworkCore",
+                "Wolfgang.Barefoot.Contracts: framework reference Microsoft.AspNetCore.App",
+                "Wolfgang.Barefoot.Contracts: package Microsoft.EntityFrameworkCore",
+            ],
+            ProjectDependencyRules.ViolationsIn([.. projects.Select(project => project.WithSharedItemsFrom(buildFiles))])
+        );
+    }
+
+
+
+    [Fact]
     public void ViolationsIn_when_Presentation_reaches_a_framework_through_another_project_reports_it()
     {
         var projects = new[]
