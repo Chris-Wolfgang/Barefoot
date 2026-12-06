@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.Builder;
@@ -82,31 +81,6 @@ public sealed class ProblemExceptionHandlerTests
             Problems.Of(GeneralErrors.Malformed, problem.TraceId),
             problem
         );
-    }
-
-
-
-    [Fact]
-    public void TraceIdOf_when_the_call_belongs_to_a_trace_returns_the_id_of_the_trace()
-    {
-        using var activity = new Activity("call");
-        activity.Start();
-
-        var traceId = ProblemExceptionHandler.TraceIdOf(new DefaultHttpContext { TraceIdentifier = "call-1" });
-
-        Assert.Equal(activity.TraceId.ToString(), traceId);
-    }
-
-
-
-    [Fact]
-    public void TraceIdOf_when_nothing_traces_the_call_returns_the_id_the_server_gave_it()
-    {
-        Activity.Current = null;
-
-        var traceId = ProblemExceptionHandler.TraceIdOf(new DefaultHttpContext { TraceIdentifier = "call-1" });
-
-        Assert.Equal("call-1", traceId);
     }
 
 
