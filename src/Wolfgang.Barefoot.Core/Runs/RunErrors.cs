@@ -66,4 +66,13 @@ public static class RunErrors
     /// </summary>
     public static readonly ErrorCode SearchNotFound =
         new("run.search_not_found", 404, "There is no search {0} in the run {1}.");
+
+
+
+    /// <summary>
+    /// <c>complete</c> named a search that still has lookups waiting in the run. Its arguments are
+    /// the search and how many lookups wait.
+    /// </summary>
+    public static readonly ErrorCode SearchNotSettled =
+        new("run.search_not_settled", 409, "The search {0} still has {1} lookups waiting. Its digest is made once each has a result or an error.");
 }

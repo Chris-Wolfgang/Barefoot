@@ -145,6 +145,35 @@ public sealed class SearchCompletionTests
 
 
 
+    [Fact]
+    public async Task CompleteAsync_when_lookups_of_the_search_still_wait_is_refused_and_stores_no_digest()
+    {
+        Hold(Search(), SearchRunStage.Exploded);
+        _source.HoldProgress(RunId, SearchId, new DigestProgress(11, 14, 0, 0) { WaitingCount = 2 });
+
+        var refused = await Assert.ThrowsAsync<ErrorCodeException>(() => _completion.CompleteAsync(RunId, SearchId, CancellationToken.None));
+
+        Assert.Same(RunErrors.SearchNotSettled, refused.Code);
+        Assert.Contains("2 lookups waiting", refused.Message, StringComparison.Ordinal);
+        Assert.Empty(_store.Stored);
+    }
+
+
+
+    [Fact]
+    public async Task CompleteAsync_when_the_search_has_a_digest_and_lookups_wait_again_still_answers()
+    {
+        Hold(Search(), SearchRunStage.Aggregated);
+        _source.HoldProgress(RunId, SearchId, new DigestProgress(11, 14, 0, 0) { WaitingCount = 3 });
+
+        var answer = await _completion.CompleteAsync(RunId, SearchId, CancellationToken.None);
+
+        Assert.Equal(new SearchRunResponse(SearchId, RunStatus.Incomplete), answer);
+        Assert.Empty(_store.Stored);
+    }
+
+
+
     [Theory]
     [InlineData(SearchRunStage.Aggregated)]
     [InlineData(SearchRunStage.Emailed)]
