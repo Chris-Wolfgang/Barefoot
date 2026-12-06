@@ -1,0 +1,142 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Json;
+using Microsoft.AspNetCore.Http.Metadata;
+using Microsoft.AspNetCore.OpenApi;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Wolfgang.Barefoot.Api.Endpoints;
+using Wolfgang.Barefoot.Contracts;
+using Wolfgang.Barefoot.Core.Keys;
+
+namespace Wolfgang.Barefoot.Api.Tests.Unit;
+
+/// <summary>
+/// The host as <see cref="ApiHost.Create"/> builds it, read without starting it: no server listens.
+/// A call is made by handing a <see cref="DefaultHttpContext"/> straight to a request delegate.
+/// </summary>
+public sealed class ApiHostTests
+{
+    [Fact]
+    public async Task Create_when_called_maps_the_version_route_under_the_prefix()
+    {
+        await using var app = ApiHost.Create([]);
+
+        var endpoint = VersionRouteOf(app);
+
+        Assert.Equal(VersionEndpoint.OperationId, endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName);
+        Assert.Contains("Version", endpoint.Metadata.GetMetadata<ITagsMetadata>()?.Tags ?? []);
+    }
+
+
+
+    [Fact]
+    public async Task Create_when_called_writes_json_with_the_contract_context_and_strict_numbers()
+    {
+        await using var app = ApiHost.Create([]);
+
+        var options = app.Services.GetRequiredService<IOptions<JsonOptions>>().Value.SerializerOptions;
+
+        Assert.Contains(ContractsJson.Default, options.TypeInfoResolverChain);
+        Assert.Equal(JsonNumberHandling.Strict, options.NumberHandling);
+    }
+
+
+
+    [Fact]
+    public async Task Create_when_the_document_is_generated_describes_the_contract()
+    {
+        await using var app = ApiHost.Create([]);
+
+        var document = await app
+            .Services
+            .GetRequiredKeyedService<IOpenApiDocumentProvider>(ContractVersion.Name)
+            .GetOpenApiDocumentAsync(CancellationToken.None);
+
+        Assert.Equal(ContractVersion.Name, document.Info.Version);
+        Assert.True(document.Extensions?.ContainsKey(ContractDocument.RevisionMember));
+    }
+
+
+
+    [Fact]
+    public async Task Create_when_the_version_route_is_called_writes_the_current_version()
+    {
+        await using var app = ApiHost.Create([]);
+        var httpContext = CallTo(app);
+
+        await VersionRouteOf(app).RequestDelegate!(httpContext);
+        httpContext.Response.Body.Position = 0;
+        var version = await JsonSerializer.DeserializeAsync(httpContext.Response.Body, ContractsJson.Default.VersionResponse);
+
+        Assert.Equal(StatusCodes.Status200OK, httpContext.Response.StatusCode);
+        Assert.Equal(VersionEndpoint.Current, version);
+    }
+
+
+
+    [Fact]
+    public async Task Create_when_nothing_in_the_pipeline_answers_writes_the_problem_of_404()
+    {
+        await using var app = ApiHost.Create([]);
+        var httpContext = CallTo(app);
+
+        await ((IApplicationBuilder)app).Build()(httpContext);
+        var problem = await ProblemBody.ReadAsync(httpContext);
+
+        Assert.Equal(StatusCodes.Status404NotFound, httpContext.Response.StatusCode);
+        Assert.Equal
+        (
+            Problems.Of(GeneralErrors.NoSuchRoute, ProblemExceptionHandler.TraceIdOf(httpContext)),
+            problem
+        );
+    }
+
+
+
+    [Fact]
+    public async Task Create_when_the_pipeline_throws_writes_the_problem_of_the_exception()
+    {
+        await using var app = ApiHost.Create([]);
+        app.Run(_ => throw new InvalidOperationException("the connection string is Server=db1"));
+        var httpContext = CallTo(app);
+
+        await ((IApplicationBuilder)app).Build()(httpContext);
+        var problem = await ProblemBody.ReadAsync(httpContext);
+
+        Assert.Equal(StatusCodes.Status500InternalServerError, httpContext.Response.StatusCode);
+        Assert.Equal
+        (
+            Problems.Unhandled(ProblemExceptionHandler.TraceIdOf(httpContext)),
+            problem
+        );
+    }
+
+
+
+    /// <summary>The endpoint the version route maps to.</summary>
+    private static RouteEndpoint VersionRouteOf(WebApplication app)
+    {
+        return ((IEndpointRouteBuilder)app)
+            .DataSources
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Single(candidate => string.Equals(candidate.RoutePattern.RawText, ApiHost.RoutePrefix + "/version", StringComparison.Ordinal));
+    }
+
+
+
+    /// <summary>A <c>GET</c> to an address no route answers at, with its response body held in memory.</summary>
+    private static DefaultHttpContext CallTo(WebApplication app)
+    {
+        var httpContext = new DefaultHttpContext { RequestServices = app.Services, TraceIdentifier = "call-1" };
+        httpContext.Request.Method = HttpMethods.Get;
+        httpContext.Request.Path = ApiHost.RoutePrefix + "/no-such-route";
+        httpContext.Response.Body = new MemoryStream();
+
+        return httpContext;
+    }
+}

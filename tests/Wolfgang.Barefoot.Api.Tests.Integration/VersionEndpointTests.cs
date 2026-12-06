@@ -1,6 +1,4 @@
 using System.Net.Http.Json;
-using System.Reflection;
-using System.Reflection.Emit;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Wolfgang.Barefoot.Api.Endpoints;
 using Wolfgang.Barefoot.Contracts;
@@ -40,30 +38,5 @@ public sealed class VersionEndpointTests
 
         Assert.Contains("\"contractVersion\":\"v0\"", body, StringComparison.Ordinal);
         Assert.Contains($"\"revision\":{ContractVersion.Revision}", body, StringComparison.Ordinal);
-    }
-
-
-
-    [Fact]
-    public void BuildVersionOf_when_the_build_recorded_a_version_returns_it()
-    {
-        var version = VersionEndpoint.BuildVersionOf(typeof(VersionEndpoint).Assembly);
-
-        Assert.NotEmpty(version);
-        Assert.Equal(version, VersionEndpoint.Current.BuildVersion);
-    }
-
-
-
-    [Fact]
-    public void BuildVersionOf_when_the_build_recorded_none_returns_the_assembly_version()
-    {
-        var unstamped = AssemblyBuilder.DefineDynamicAssembly
-        (
-            new AssemblyName("Unstamped") { Version = new Version(4, 3, 2, 1) },
-            AssemblyBuilderAccess.Run
-        );
-
-        Assert.Equal("4.3.2.1", VersionEndpoint.BuildVersionOf(unstamped));
     }
 }
