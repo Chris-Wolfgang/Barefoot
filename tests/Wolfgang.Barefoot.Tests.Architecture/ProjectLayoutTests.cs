@@ -36,6 +36,7 @@ public sealed class ProjectLayoutTests
             "tests/Wolfgang.Barefoot.TestKit/Wolfgang.Barefoot.TestKit.csproj",
             "tests/Wolfgang.Barefoot.TestKit.Tests.Unit/Wolfgang.Barefoot.TestKit.Tests.Unit.csproj",
             "tests/Wolfgang.Barefoot.Tests.Architecture/Wolfgang.Barefoot.Tests.Architecture.csproj",
+            "tests/Wolfgang.Barefoot.Tests.Fuzz/Wolfgang.Barefoot.Tests.Fuzz.csproj",
         };
 
         var violations = ProjectLayoutRules.ViolationsIn
@@ -70,8 +71,8 @@ public sealed class ProjectLayoutTests
         (
             [
                 "src/Wolfgang.Barefoot.Helpers/Wolfgang.Barefoot.Helpers.csproj: is not a project the design names (DESIGN §2)",
-                "tests/Wolfgang.Barefoot.Core.Tests/Wolfgang.Barefoot.Core.Tests.csproj: is not the test kit, the architecture tests, or <project>.Tests.Unit / .Tests.Integration",
-                "tests/Wolfgang.Barefoot.Helpers.Tests.Unit/Wolfgang.Barefoot.Helpers.Tests.Unit.csproj: is not the test kit, the architecture tests, or <project>.Tests.Unit / .Tests.Integration",
+                "tests/Wolfgang.Barefoot.Core.Tests/Wolfgang.Barefoot.Core.Tests.csproj: is not the test kit, the architecture tests, the fuzz tests, or <project>.Tests.Unit / .Tests.Integration",
+                "tests/Wolfgang.Barefoot.Helpers.Tests.Unit/Wolfgang.Barefoot.Helpers.Tests.Unit.csproj: is not the test kit, the architecture tests, the fuzz tests, or <project>.Tests.Unit / .Tests.Integration",
                 "tools/Wolfgang.Barefoot.Core/Wolfgang.Barefoot.Core.csproj: is outside src/ and tests/",
             ],
             violations
