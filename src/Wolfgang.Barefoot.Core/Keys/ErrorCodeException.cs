@@ -1,3 +1,5 @@
+using Wolfgang.Barefoot.Core.Validation;
+
 namespace Wolfgang.Barefoot.Core.Keys;
 
 /// <summary>
@@ -24,8 +26,30 @@ public sealed class ErrorCodeException : Exception
 
 
 
+    private ErrorCodeException(ValidationFailure failure)
+        : base(failure.Message)
+    {
+        Code = failure.Code;
+    }
+
+
+
     /// <summary>The error.</summary>
     public ErrorCode Code { get; }
+
+
+
+    /// <summary>
+    /// The exception of a rule a value broke, with the message the failure already carries.
+    /// </summary>
+    /// <param name="failure">The broken rule, as a validator reported it.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="failure"/> is <see langword="null"/>.</exception>
+    public static ErrorCodeException Of(ValidationFailure failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+
+        return new ErrorCodeException(failure);
+    }
 
 
 
