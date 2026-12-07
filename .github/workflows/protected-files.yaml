@@ -7,7 +7,8 @@
 #   - protected files + anything else -> FAIL, and nothing can bypass it: split the PR
 # "Protected" is every file that shapes what CI checks: the workflows, analyzer config,
 # build props, coverage config, the gitleaks config, the CI tool manifest, the
-# license-audit policy and the CI scripts pr.yaml and license-audit.yaml run.
+# license-audit policy, the Stryker floors and the CI scripts the workflows run from the
+# PR's tree.
 # Because pr.yaml runs on the PR's own copies of those files, a mixed PR would otherwise
 # be able to weaken a gate and pass it in the same change.
 name: Protected Files
@@ -52,11 +53,25 @@ jobs:
           # paginated `gh api` would leave all_changed empty and this guard would cheerfully
           # report "no protected files changed". A guard that cannot list the diff must fail
           # closed, not open.
-          if ! changed_raw=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[] | .filename, (.previous_filename // empty)'); then
+          # One line per name, tagged: "F<tab>name" for the file itself and "P<tab>name" for
+          # the name a renamed file had before. Both names are classified; only the F lines
+          # are files (see the truncation check below).
+          if ! changed_raw=$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[] | "F\t" + .filename, (if .previous_filename then "P\t" + .previous_filename else empty end)'); then
             echo "::error::Could not list this PR's changed files - refusing to classify the change."
             exit 1
           fi
-          mapfile -t all_changed < <(printf '%s' "$changed_raw")
+          mapfile -t tagged < <(printf '%s' "$changed_raw")
+          all_changed=(); listed_files=0
+          for entry in "${tagged[@]}"; do
+            case "$entry" in
+              F$'\t'?*) listed_files=$((listed_files + 1)) ;;
+              P$'\t'?*) ;;
+              *)
+                echo "::error::Unexpected line in the changed-file listing - refusing to classify."
+                exit 1 ;;
+            esac
+            all_changed+=("${entry:2}")
+          done
           if [ ${#all_changed[@]} -eq 0 ]; then
             echo "::error::The PR's changed-file list came back empty, which cannot be true for a pull request - refusing to classify."
             exit 1
@@ -65,14 +80,20 @@ jobs:
           # requested, so --paginate alone cannot prove the list is complete. A PR above the cap
           # could hide a protected file outside the returned set and be classified on the rest.
           # Compare against the PR's own changed_files count and refuse if anything is missing.
-          # all_changed also carries previous_filename for renames, so it may legitimately exceed
-          # that count - only a SHORTFALL means truncation.
+          # changed_files counts a renamed file once, so the count compared with it is the
+          # number of files listed, not the number of names: all_changed also carries the
+          # previous name of every rename, and counting those let renames fill the gap that
+          # truncation left.
           if ! expected=$(gh api "repos/$REPO/pulls/$PR_NUMBER" --jq '.changed_files'); then
             echo "::error::Could not read the PR's changed_files count - refusing to classify."
             exit 1
           fi
-          if [ "${#all_changed[@]}" -lt "$expected" ]; then
-            echo "::error::Listed ${#all_changed[@]} changed files but the PR reports $expected - the listing is truncated (the endpoint caps at 3000). Refusing to classify."
+          if ! [[ "$expected" =~ ^[0-9]+$ ]]; then
+            echo "::error::The PR's changed_files count is not a number - refusing to classify."
+            exit 1
+          fi
+          if [ "$listed_files" -lt "$expected" ]; then
+            echo "::error::Listed $listed_files changed files but the PR reports $expected - the listing is truncated (the endpoint caps at 3000). Refusing to classify."
             exit 1
           fi
           protected=(); other=()
@@ -84,6 +105,16 @@ jobs:
             # MSBuild imports.
             lower=$(printf '%s' "$file" | tr '[:upper:]' '[:lower:]')
             case "$lower" in              .editorconfig|directory.build.props|directory.build.targets|bannedsymbols.txt|coverlet.runsettings|.config/dotnet-tools.json|.gitleaks.toml|scripts/changelog.ps1|scripts/tfm-parity.ps1|scripts/build-pr.ps1|scripts/third-party-notices.ps1) protected+=("$file") ;;
+              # Run from the PR's tree by migration-check.yaml and third-party-notices.yaml:
+              # a mixed PR could gut or delete the check it is then judged by.
+              scripts/check-migration.sh|scripts/generate-thirdpartynotices.ps1) protected+=("$file") ;;
+              # thresholds.break in a stryker-config.json is the mutation floor stryker.yaml
+              # enforces; the architecture test only asks that it is above zero, so a mixed PR
+              # could lower it next to the code that needs the lower floor.
+              stryker-config.json|*/stryker-config.json) protected+=("$file") ;;
+              # zizmor's configuration: the pin policy actions-audit.yaml enforces. It is the
+              # one place a workflow finding could be switched off without touching a workflow.
+              .github/zizmor.yml|.github/zizmor.yaml) protected+=("$file") ;;
               # MSBuild imports Directory.Build.props/.targets by DIRECTORY, so a nested copy
               # (src/Directory.Build.props and friends) shapes the build exactly as the root one
               # does. Matching only the root names let a mixed PR change one of those unnoticed.

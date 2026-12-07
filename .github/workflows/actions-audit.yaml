@@ -8,6 +8,13 @@ name: Actions Audit
 #    over-broad permissions, ...). Every finding uploads to the Security tab
 #    (SARIF); High-severity findings also fail the job. Deliberate patterns
 #    are accepted with an inline `# zizmor: ignore[rule]` on the flagged key.
+#    What fails and what does not, as zizmor 1.32.0 rates them:
+#      - an action referenced by a tag or a branch instead of a commit SHA is
+#        High (`unpinned-uses`; .github/zizmor.yml requires a hash for every
+#        action) and fails the job;
+#      - a workflow with no `permissions:` block is Medium
+#        (`excessive-permissions`): it is uploaded as a warning and does NOT
+#        fail the job.
 #
 # Installed via `go install` / `pip install` (pinned) rather than third-party
 # wrapper actions, to keep the supply chain small.
@@ -106,8 +113,9 @@ jobs:
         # upload as warning/note for the Security tab but do not block. A
         # finding that is deliberate (e.g. pr.yaml's pull_request_target) is
         # accepted with an inline `# zizmor: ignore[rule]` next to the flagged
-        # key — do NOT use a .zizmor.yml at the repo root: zizmor only reads
-        # .github/zizmor.yml, so a root file is silently ignored.
+        # key, not in .github/zizmor.yml, which holds the pin policy and no
+        # ignores — and do NOT use a .zizmor.yml at the repo root: zizmor only
+        # reads .github/zizmor.yml, so a root file is silently ignored.
         run: |
           count=$(jq '[.runs[].results[] | select(.level == "error")] | length' zizmor.sarif)
           if [ "$count" -gt 0 ]; then
