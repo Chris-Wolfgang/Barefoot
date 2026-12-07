@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Core.Keys;
+using Wolfgang.Barefoot.Core.Validation;
 
 namespace Wolfgang.Barefoot.Core.Tests.Unit.Keys;
 
@@ -46,5 +47,26 @@ public sealed class ErrorCodeExceptionTests
     public void Constructor_when_given_too_few_values_throws()
     {
         Assert.Throws<ArgumentException>(() => new ErrorCodeException(Limit, 3));
+    }
+
+
+
+    [Fact]
+    public void Of_when_given_a_failure_carries_its_code_and_its_message()
+    {
+        var failure = ValidationFailure.Of(Limit, "Count", 5, "recipients");
+
+        var thrown = ErrorCodeException.Of(failure);
+
+        Assert.Same(Limit, thrown.Code);
+        Assert.Equal("At most 5 of recipients.", thrown.Message);
+    }
+
+
+
+    [Fact]
+    public void Of_when_given_no_failure_throws()
+    {
+        Assert.Throws<ArgumentNullException>("failure", () => ErrorCodeException.Of(null!));
     }
 }
