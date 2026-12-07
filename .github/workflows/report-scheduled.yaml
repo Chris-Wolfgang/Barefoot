@@ -5,8 +5,8 @@ name: Report Scheduled Outcome
 # failure reporting"). A red scheduled run that nobody opens is not a report.
 #
 # This workflow starts when one of the workflows below completes, and acts only
-# when that run was started by its schedule. The five workflows are not edited, so
-# they stay identical to the repository template.
+# when that run was started by its schedule. The workflows that come from the
+# repository template are not edited, so they stay identical to it.
 #
 # Why workflow_run is safe here: this workflow never checks out, downloads or
 # executes anything the triggering run produced. It checks out one script from the
@@ -18,6 +18,7 @@ on:
   workflow_run:  # no artifact or code from the triggering run is used - see the note above
     workflows:
       - "CodeQL Security Analysis"
+      - "Fuzz"
       - "License Audit"
       - "OSSF Scorecard"
       - "Security Alert Triage"
