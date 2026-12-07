@@ -22,4 +22,12 @@ public enum SearchWriteOutcome
     /// Nothing was stored.
     /// </summary>
     ChoiceUnknown = 4,
+
+
+
+    /// <summary>
+    /// The search may not be changed that way: a delete of a search that is not a Draft, or of one
+    /// that has run. Nothing was stored.
+    /// </summary>
+    StatusConflict = 5,
 }

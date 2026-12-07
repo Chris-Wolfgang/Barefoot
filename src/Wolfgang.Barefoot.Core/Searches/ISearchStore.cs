@@ -86,4 +86,60 @@ public interface ISearchStore
         Visibility visibility,
         CancellationToken cancellationToken
     );
+
+
+
+    /// <summary>
+    /// How many of an owner's searches are Active.
+    /// </summary>
+    /// <param name="ownerId">The owner.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<int> CountActiveAsync(Guid ownerId, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// Puts a search that is still at the version the caller read into a status. Which moves are
+    /// allowed is not decided here.
+    /// </summary>
+    /// <param name="searchId">The search.</param>
+    /// <param name="version">The version the search was read at.</param>
+    /// <param name="status">The status it is to have.</param>
+    /// <param name="visibility">Whose searches may be changed.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>
+    /// <see cref="SearchWriteOutcome.Stored"/> with the search as stored, or
+    /// <see cref="SearchWriteOutcome.NotFound"/> or <see cref="SearchWriteOutcome.Stale"/>.
+    /// </returns>
+    Task<SearchWrite> SetStatusAsync
+    (
+        Guid searchId,
+        long version,
+        SearchStatus status,
+        Visibility visibility,
+        CancellationToken cancellationToken
+    );
+
+
+
+    /// <summary>
+    /// Deletes a Draft that never ran and is still at the version the caller read, with the rows it
+    /// names.
+    /// </summary>
+    /// <param name="searchId">The search.</param>
+    /// <param name="version">The version the search was read at.</param>
+    /// <param name="visibility">Whose searches may be deleted.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>
+    /// <see cref="SearchWriteOutcome.Stored"/> once it is deleted, or
+    /// <see cref="SearchWriteOutcome.NotFound"/>, <see cref="SearchWriteOutcome.Stale"/>, or
+    /// <see cref="SearchWriteOutcome.StatusConflict"/> for a search that is not a Draft or has run.
+    /// </returns>
+    Task<SearchWriteOutcome> DeleteAsync
+    (
+        Guid searchId,
+        long version,
+        Visibility visibility,
+        CancellationToken cancellationToken
+    );
 }
