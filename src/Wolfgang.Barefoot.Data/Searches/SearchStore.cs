@@ -155,12 +155,7 @@ public sealed class SearchStore : ISearchStore
         var stored = FlightFields.DropUnused(definition);
         var normalizedName = SearchMatrix.NormalizeName(stored.Name);
 
-        // Serves: one search by its key, to change, when it is seen.
-        var search = await _context
-            .SearchMatrices
-            .Where(visibility.Searches())
-            .SingleOrDefaultAsync(held => held.Id == searchId, cancellationToken)
-            .ConfigureAwait(false);
+        var search = await FindToChangeAsync(searchId, visibility, cancellationToken).ConfigureAwait(false);
 
         if (search is null)
         {
@@ -196,6 +191,141 @@ public sealed class SearchStore : ISearchStore
         LinkRows(searchId, stored, await LinksOfAsync(searchId, cancellationToken).ConfigureAwait(false));
 
         return await SaveAsync(searchId, search.OwnerId, normalizedName, visibility, cancellationToken).ConfigureAwait(false);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<int> CountActiveAsync(Guid ownerId, CancellationToken cancellationToken)
+    {
+        // Serves: how many of one owner's searches are Active. Uses the unique index on
+        // search_matrix (owner_id, normalized_name) to find the owner's searches.
+        return _context
+            .SearchMatrices
+            .CountAsync(search => search.OwnerId == ownerId && search.Status == SearchStatus.Active, cancellationToken);
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<SearchWrite> SetStatusAsync
+    (
+        Guid searchId,
+        long version,
+        SearchStatus status,
+        Visibility visibility,
+        CancellationToken cancellationToken
+    )
+    {
+        var search = await FindToChangeAsync(searchId, visibility, cancellationToken).ConfigureAwait(false);
+
+        if (search is null)
+        {
+            return new SearchWrite(SearchWriteOutcome.NotFound);
+        }
+
+        if (search.Version != version)
+        {
+            return new SearchWrite(SearchWriteOutcome.Stale);
+        }
+
+        search.Status = status;
+
+        return await SaveAsync(searchId, search.OwnerId, search.NormalizedName, visibility, cancellationToken).ConfigureAwait(false);
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<SearchWriteOutcome> DeleteAsync
+    (
+        Guid searchId,
+        long version,
+        Visibility visibility,
+        CancellationToken cancellationToken
+    )
+    {
+        var search = await FindToChangeAsync(searchId, visibility, cancellationToken).ConfigureAwait(false);
+
+        if (search is null)
+        {
+            return SearchWriteOutcome.NotFound;
+        }
+
+        if (search.Version != version)
+        {
+            return SearchWriteOutcome.Stale;
+        }
+
+        if (search.Status != SearchStatus.Draft || await HasRunAsync(searchId, cancellationToken).ConfigureAwait(false))
+        {
+            return SearchWriteOutcome.StatusConflict;
+        }
+
+        var links = await LinksOfAsync(searchId, cancellationToken).ConfigureAwait(false);
+        _context.SearchResorts.RemoveRange(links.Resorts);
+        _context.SearchDepartureAirports.RemoveRange(links.Airports);
+        _context.SearchRoomFilters.RemoveRange(links.Filters);
+        _context.SearchRecipients.RemoveRange(links.Recipients);
+        _context.SearchMatrices.Remove(search);
+
+        try
+        {
+            await _context
+                .SaveAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Someone else changed the search between this read and this delete.
+            _context.ChangeTracker.Clear();
+
+            return SearchWriteOutcome.Stale;
+        }
+        catch (DbUpdateException)
+        {
+            // A run can take the search between the check and the delete; its row then holds the
+            // search, and the delete is refused like that of any search that ran. Any other failure
+            // goes on.
+            _context.ChangeTracker.Clear();
+
+            if (!await HasRunAsync(searchId, cancellationToken).ConfigureAwait(false))
+            {
+                throw;
+            }
+
+            return SearchWriteOutcome.StatusConflict;
+        }
+
+        _context.ChangeTracker.Clear();
+
+        return SearchWriteOutcome.Stored;
+    }
+
+
+
+    /// <summary>
+    /// One search by its key, tracked to be changed, or <see langword="null"/> when there is none or
+    /// it is not seen.
+    /// </summary>
+    private Task<SearchMatrix?> FindToChangeAsync(Guid searchId, Visibility visibility, CancellationToken cancellationToken)
+    {
+        // Serves: one search by its key, to change, when it is seen.
+        return _context
+            .SearchMatrices
+            .Where(visibility.Searches())
+            .SingleOrDefaultAsync(held => held.Id == searchId, cancellationToken);
+    }
+
+
+
+    private Task<bool> HasRunAsync(Guid searchId, CancellationToken cancellationToken)
+    {
+        // Serves: whether a search ever took part in a run. Uses the index EF gives the foreign key
+        // matrix_run (search_matrix_id).
+        return _context
+            .MatrixRuns
+            .AnyAsync(part => part.SearchMatrixId == searchId, cancellationToken);
     }
 
 
