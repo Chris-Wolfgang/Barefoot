@@ -100,6 +100,350 @@ public sealed class SearchStore : ISearchStore
 
 
 
+    /// <inheritdoc />
+    public async Task<SearchWrite> AddAsync(NewSearch search, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+
+        var definition = FlightFields.DropUnused(search.Definition);
+        var normalizedName = SearchMatrix.NormalizeName(definition.Name);
+
+        if (await UnknownChoiceAsync(search.OwnerId, definition, cancellationToken).ConfigureAwait(false) is { } unknown)
+        {
+            return unknown;
+        }
+
+        if (await IsNameTakenAsync(search.OwnerId, normalizedName, searchId: null, cancellationToken).ConfigureAwait(false))
+        {
+            return new SearchWrite(SearchWriteOutcome.NameTaken);
+        }
+
+        var added = new SearchMatrix
+        {
+            Id = Guid.NewGuid(),
+            OwnerId = search.OwnerId,
+            Name = definition.Name,
+            NormalizedName = normalizedName,
+            Brand = definition.Brand,
+            Status = SearchStatus.Draft,
+            NightCount = definition.NightCount,
+            AdultCount = definition.AdultCount,
+            WindowKind = definition.WindowKind,
+            CreatedUtc = search.CreatedUtc,
+        };
+        Apply(added, definition);
+        _context.SearchMatrices.Add(added);
+        LinkRows(added.Id, definition, new Links([], [], [], []));
+
+        return await SaveAsync(added.Id, search.OwnerId, normalizedName, Visibility.OnlyOf(search.OwnerId), cancellationToken).ConfigureAwait(false);
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<SearchWrite> UpdateAsync
+    (
+        Guid searchId,
+        long version,
+        SearchDefinition definition,
+        Visibility visibility,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+
+        var stored = FlightFields.DropUnused(definition);
+        var normalizedName = SearchMatrix.NormalizeName(stored.Name);
+
+        // Serves: one search by its key, to change, when it is seen.
+        var search = await _context
+            .SearchMatrices
+            .Where(visibility.Searches())
+            .SingleOrDefaultAsync(held => held.Id == searchId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (search is null)
+        {
+            return new SearchWrite(SearchWriteOutcome.NotFound);
+        }
+
+        if (search.Version != version)
+        {
+            return new SearchWrite(SearchWriteOutcome.Stale);
+        }
+
+        if (await UnknownChoiceAsync(search.OwnerId, stored, cancellationToken).ConfigureAwait(false) is { } unknown)
+        {
+            return unknown;
+        }
+
+        if (await IsNameTakenAsync(search.OwnerId, normalizedName, searchId, cancellationToken).ConfigureAwait(false))
+        {
+            return new SearchWrite(SearchWriteOutcome.NameTaken);
+        }
+
+        search.Name = stored.Name;
+        search.NormalizedName = normalizedName;
+        Apply(search, stored);
+
+        // A definition is replaced as a whole, its rows included: the version moves on even when
+        // only the rows it names changed, so that the ETag of the search changes with them.
+        _context
+            .Entry(search)
+            .Property(held => held.Name)
+            .IsModified = true;
+
+        LinkRows(searchId, stored, await LinksOfAsync(searchId, cancellationToken).ConfigureAwait(false));
+
+        return await SaveAsync(searchId, search.OwnerId, normalizedName, visibility, cancellationToken).ConfigureAwait(false);
+    }
+
+
+
+    /// <summary>
+    /// Saves the search put into the context and gives it back as stored.
+    /// </summary>
+    /// <exception cref="DbUpdateException">The save failed for a reason other than a lost race.</exception>
+    private async Task<SearchWrite> SaveAsync
+    (
+        Guid searchId,
+        Guid ownerId,
+        string normalizedName,
+        Visibility visibility,
+        CancellationToken cancellationToken
+    )
+    {
+        try
+        {
+            await _context
+                .SaveAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Someone else changed the search between this read and this write.
+            _context.ChangeTracker.Clear();
+
+            return new SearchWrite(SearchWriteOutcome.Stale);
+        }
+        catch (DbUpdateException)
+        {
+            // Two saves of the same name can both pass the check; the unique index then refuses the
+            // second, which is answered as taken, like any other. Any other failure goes on.
+            _context.ChangeTracker.Clear();
+
+            if (!await IsNameTakenAsync(ownerId, normalizedName, searchId, cancellationToken).ConfigureAwait(false))
+            {
+                throw;
+            }
+
+            return new SearchWrite(SearchWriteOutcome.NameTaken);
+        }
+
+        _context.ChangeTracker.Clear();
+
+        var saved = await FindAsync(searchId, visibility, cancellationToken).ConfigureAwait(false);
+
+        return SearchWrite.Stored(saved!);
+    }
+
+
+
+    private Task<bool> IsNameTakenAsync
+    (
+        Guid ownerId,
+        string normalizedName,
+        Guid? searchId,
+        CancellationToken cancellationToken
+    )
+    {
+        // Serves: the rule that an owner has a name once. Uses the unique index on search_matrix
+        // (owner_id, normalized_name).
+        return _context
+            .SearchMatrices
+            .AnyAsync(held => held.OwnerId == ownerId && held.NormalizedName == normalizedName && held.Id != searchId, cancellationToken);
+    }
+
+
+
+    /// <summary>
+    /// The first thing the definition names that the owner's search cannot name, in the order of
+    /// the fields, or <see langword="null"/> when it names nothing of the kind.
+    /// </summary>
+    private async Task<SearchWrite?> UnknownChoiceAsync
+    (
+        Guid ownerId,
+        SearchDefinition definition,
+        CancellationToken cancellationToken
+    )
+    {
+        var resortIds = definition.ResortIds;
+        var airportIds = definition.DepartureAirportIds;
+        var recipientIds = definition.RecipientIds;
+
+        var knownResorts = await _context
+            .Resorts
+            .Where(resort => resortIds.Contains(resort.Id))
+            .Select(resort => resort.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var knownAirports = await _context
+            .Airports
+            .Where(airport => airportIds.Contains(airport.Id))
+            .Select(airport => airport.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var knownRecipients = await _context
+            .Recipients
+            .Where(recipient => recipient.OwnerId == ownerId && recipientIds.Contains(recipient.Id))
+            .Select(recipient => recipient.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var valueIds = FiltersOf(definition)
+            .Select(filter => filter.Id)
+            .ToList();
+        var kinds = await _context
+            .VocabularyValues
+            .Where(value => valueIds.Contains(value.Id))
+            .ToDictionaryAsync(value => value.Id, value => value.Kind, cancellationToken)
+            .ConfigureAwait(false);
+
+        var unknown = resortIds
+            .Select(id => (Field: nameof(SearchDefinition.ResortIds), Id: id, IsKnown: knownResorts.Contains(id)))
+            .Concat(airportIds.Select(id => (Field: nameof(SearchDefinition.DepartureAirportIds), Id: id, IsKnown: knownAirports.Contains(id))))
+            .Concat(FiltersOf(definition).Select(filter => (filter.Field, filter.Id, IsKnown: kinds.TryGetValue(filter.Id, out var kind) && kind == filter.Kind)))
+            .Concat(recipientIds.Select(id => (Field: nameof(SearchDefinition.RecipientIds), Id: id, IsKnown: knownRecipients.Contains(id))))
+            .FirstOrDefault(choice => !choice.IsKnown);
+
+        return unknown.Field is null
+            ? null
+            : SearchWrite.ChoiceUnknown(unknown.Field, unknown.Id);
+    }
+
+
+
+    /// <summary>The rows a search names now, as tracked rows.</summary>
+    private async Task<Links> LinksOfAsync(Guid searchId, CancellationToken cancellationToken)
+    {
+        // Serves: everything one search names, to change. Each uses the unique index of its table,
+        // which leads with the search.
+        return new Links
+        (
+            await _context.SearchResorts.Where(link => link.SearchMatrixId == searchId).ToListAsync(cancellationToken).ConfigureAwait(false),
+            await _context.SearchDepartureAirports.Where(link => link.SearchMatrixId == searchId).ToListAsync(cancellationToken).ConfigureAwait(false),
+            await _context.SearchRoomFilters.Where(link => link.SearchMatrixId == searchId).ToListAsync(cancellationToken).ConfigureAwait(false),
+            await _context.SearchRecipients.Where(link => link.SearchMatrixId == searchId).ToListAsync(cancellationToken).ConfigureAwait(false)
+        );
+    }
+
+
+
+    /// <summary>
+    /// Puts into the context the rows the definition names and the search does not, and takes out
+    /// the rows the search names and the definition does not. A row named twice is one row.
+    /// </summary>
+    private void LinkRows(Guid searchId, SearchDefinition definition, Links links)
+    {
+        Sync
+        (
+            _context.SearchResorts,
+            links.Resorts,
+            definition.ResortIds,
+            link => link.ResortId,
+            id => new SearchResort { Id = Guid.NewGuid(), SearchMatrixId = searchId, ResortId = id }
+        );
+        Sync
+        (
+            _context.SearchDepartureAirports,
+            links.Airports,
+            definition.DepartureAirportIds,
+            link => link.AirportId,
+            id => new SearchDepartureAirport { Id = Guid.NewGuid(), SearchMatrixId = searchId, AirportId = id }
+        );
+        Sync
+        (
+            _context.SearchRoomFilters,
+            links.Filters,
+            FiltersOf(definition).Select(filter => filter.Id),
+            link => link.VocabularyValueId,
+            id => new SearchRoomFilter { Id = Guid.NewGuid(), SearchMatrixId = searchId, VocabularyValueId = id }
+        );
+        Sync
+        (
+            _context.SearchRecipients,
+            links.Recipients,
+            definition.RecipientIds,
+            link => link.RecipientId,
+            id => new SearchRecipient { Id = Guid.NewGuid(), SearchMatrixId = searchId, RecipientId = id }
+        );
+    }
+
+
+
+    private static void Sync<TLink>
+    (
+        DbSet<TLink> rows,
+        List<TLink> held,
+        IEnumerable<Guid> wanted,
+        Func<TLink, Guid> idOf,
+        Func<Guid, TLink> create
+    )
+        where TLink : class
+    {
+        var wantedIds = wanted.ToHashSet();
+        var heldIds = held
+            .Select(idOf)
+            .ToHashSet();
+
+        rows.RemoveRange(held.Where(link => !wantedIds.Contains(idOf(link))));
+        rows.AddRange
+        (
+            wantedIds
+                .Where(id => !heldIds.Contains(id))
+                .Select(create)
+        );
+    }
+
+
+
+    /// <summary>The room values a definition filters by, each with its list and the kind the list holds.</summary>
+    private static IEnumerable<(string Field, Guid Id, VocabularyKind Kind)> FiltersOf(SearchDefinition definition)
+    {
+        return definition.RoomLevelIds.Select(id => (nameof(SearchDefinition.RoomLevelIds), id, VocabularyKind.RoomLevel))
+            .Concat(definition.RoomViewIds.Select(id => (nameof(SearchDefinition.RoomViewIds), id, VocabularyKind.RoomView)))
+            .Concat(definition.RoomTypeIds.Select(id => (nameof(SearchDefinition.RoomTypeIds), id, VocabularyKind.RoomType)))
+            .Concat(definition.MustHaveFeatureIds.Select(id => (nameof(SearchDefinition.MustHaveFeatureIds), id, VocabularyKind.RoomFeature)));
+    }
+
+
+
+    /// <summary>Copies the values of a definition that live on the search's own row, except its name.</summary>
+    private static void Apply(SearchMatrix search, SearchDefinition definition)
+    {
+        search.Brand = definition.Brand;
+        search.NightCount = definition.NightCount;
+        search.AdultCount = definition.AdultCount;
+        search.ChildCount = definition.ChildCount;
+        search.InfantCount = definition.InfantCount;
+        search.WindowKind = definition.WindowKind;
+        search.RecurringFirstMonth = definition.RecurringFirstMonth;
+        search.RecurringFirstDay = definition.RecurringFirstDay;
+        search.RecurringLastMonth = definition.RecurringLastMonth;
+        search.RecurringLastDay = definition.RecurringLastDay;
+        search.FirstCheckIn = definition.FirstCheckIn;
+        search.LastCheckIn = definition.LastCheckIn;
+        search.IncludeFlights = definition.IncludeFlights;
+        search.Cabin = definition.Cabin;
+        search.MaxTotalAmount = definition.MaxTotalAmount;
+        search.MaxDriveMinutes = definition.MaxDriveMinutes;
+        search.MaxFlightMinutes = definition.MaxFlightMinutes;
+        search.MaxStopCount = definition.MaxStopCount;
+        search.RunOrder = definition.RunOrder;
+    }
+
+
+
     /// <summary>
     /// The searches that are seen and match the filter, unordered.
     /// </summary>
@@ -283,6 +627,17 @@ public sealed class SearchStore : ISearchStore
 
     /// <summary>A vocabulary value one search filters by.</summary>
     private sealed record Filter(Guid SearchId, Guid Id, VocabularyKind Kind, string Value);
+
+
+
+    /// <summary>The rows one search names, as tracked rows.</summary>
+    private sealed record Links
+    (
+        List<SearchResort> Resorts,
+        List<SearchDepartureAirport> Airports,
+        List<SearchRoomFilter> Filters,
+        List<SearchRecipient> Recipients
+    );
 
 
 

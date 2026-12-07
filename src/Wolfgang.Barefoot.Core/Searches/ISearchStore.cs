@@ -44,4 +44,46 @@ public interface ISearchStore
         PageQuery query,
         CancellationToken cancellationToken
     );
+
+
+
+    /// <summary>
+    /// Stores a new search as a Draft. Without flights, no flight value is stored.
+    /// </summary>
+    /// <param name="search">The search.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>
+    /// <see cref="SearchWriteOutcome.Stored"/> with the search as stored;
+    /// <see cref="SearchWriteOutcome.NameTaken"/> when the owner has a search whose name is the same
+    /// once trimmed and with case ignored; <see cref="SearchWriteOutcome.ChoiceUnknown"/> when the
+    /// definition names a resort, airport or room value that does not exist, a room value of
+    /// another kind than its list, or a recipient that is not in the owner's address book.
+    /// </returns>
+    Task<SearchWrite> AddAsync(NewSearch search, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// Replaces the definition of a search that is still at the version the caller read. Its
+    /// status and owner stay as they are. Without flights, no flight value is kept.
+    /// </summary>
+    /// <param name="searchId">The search.</param>
+    /// <param name="version">The version the search was read at.</param>
+    /// <param name="definition">The new definition, as it is to be stored.</param>
+    /// <param name="visibility">Whose searches may be changed.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>
+    /// <see cref="SearchWriteOutcome.Stored"/> with the search as stored, or one of
+    /// <see cref="SearchWriteOutcome.NotFound"/>, <see cref="SearchWriteOutcome.Stale"/>,
+    /// <see cref="SearchWriteOutcome.NameTaken"/> and <see cref="SearchWriteOutcome.ChoiceUnknown"/>
+    /// as for <see cref="AddAsync"/>.
+    /// </returns>
+    Task<SearchWrite> UpdateAsync
+    (
+        Guid searchId,
+        long version,
+        SearchDefinition definition,
+        Visibility visibility,
+        CancellationToken cancellationToken
+    );
 }
