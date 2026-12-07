@@ -39,6 +39,44 @@ public sealed class VisibilityTests
 
 
     [Fact]
+    public void Of_when_the_roles_grant_managing_any_user_sees_every_owner()
+    {
+        Assert.Equal(Visibility.EveryOwner, Visibility.Of(Me, [AppRoles.Viewer, AppRoles.Admin]));
+        Assert.Equal(Visibility.EveryOwner, Visibility.Of(personId: null, [AppRoles.Admin]));
+    }
+
+
+
+    [Theory]
+    [InlineData(AppRoles.Editor)]
+    [InlineData(AppRoles.Viewer)]
+    [InlineData(AppRoles.Scraper)]
+    [InlineData("NotARole")]
+    public void Of_when_the_roles_do_not_grant_managing_any_user_sees_only_the_signed_in_person(string role)
+    {
+        Assert.Equal(Visibility.OnlyOf(Me), Visibility.Of(Me, [role]));
+    }
+
+
+
+    [Fact]
+    public void Of_when_nobody_is_signed_in_and_no_role_grants_managing_any_user_sees_nothing()
+    {
+        Assert.Equal(Visibility.Nothing, Visibility.Of(personId: null, [AppRoles.Scraper]));
+        Assert.Equal(Visibility.Nothing, Visibility.Of(personId: null, []));
+    }
+
+
+
+    [Fact]
+    public void Of_when_the_roles_are_null_throws()
+    {
+        Assert.Throws<ArgumentNullException>("roles", () => Visibility.Of(Me, null!));
+    }
+
+
+
+    [Fact]
     public void Sees_when_nobody_set_the_value_sees_nobody()
     {
         Visibility unset = default;

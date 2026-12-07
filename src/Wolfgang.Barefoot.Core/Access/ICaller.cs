@@ -12,4 +12,13 @@ public interface ICaller
     /// an unattended tool acting as itself.
     /// </summary>
     Guid? PersonId { get; }
+
+
+
+    /// <summary>
+    /// The app roles the caller holds, as the token's claims carry them (<see cref="AppRoles"/>);
+    /// empty when they hold none. They decide what the caller may do and whose rows they see; the
+    /// role stored on the user is for display only.
+    /// </summary>
+    IReadOnlyCollection<string> Roles { get; }
 }

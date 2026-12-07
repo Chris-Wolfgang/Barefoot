@@ -30,4 +30,29 @@ public sealed class TestCallerTests
 
         Assert.Null(seen.PersonId);
     }
+
+
+
+    [Fact]
+    public void Roles_when_nothing_was_set_is_empty()
+    {
+        ICaller caller = new TestCaller();
+
+        Assert.Empty(caller.Roles);
+    }
+
+
+
+    [Fact]
+    public void Roles_when_set_is_read_back_and_can_be_changed()
+    {
+        var caller = new TestCaller { Roles = [AppRoles.Editor] };
+        ICaller seen = caller;
+
+        Assert.Equal([AppRoles.Editor], seen.Roles);
+
+        caller.Roles = [AppRoles.Admin];
+
+        Assert.Equal([AppRoles.Admin], seen.Roles);
+    }
 }

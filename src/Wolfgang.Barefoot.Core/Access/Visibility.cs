@@ -52,6 +52,29 @@ public readonly record struct Visibility
 
 
     /// <summary>
+    /// What a caller sees: every owner's rows when their roles grant
+    /// <see cref="Permissions.ManageAnyUser"/>, otherwise the rows of the signed-in person, and
+    /// nothing when nobody is signed in.
+    /// </summary>
+    /// <param name="personId">The signed-in person, or <see langword="null"/> for nobody.</param>
+    /// <param name="roles">The caller's roles, as the claims carry them.</param>
+    public static Visibility Of(Guid? personId, IEnumerable<string> roles)
+    {
+        ArgumentNullException.ThrowIfNull(roles);
+
+        if (RolePermissions.Grants(roles, Permissions.ManageAnyUser))
+        {
+            return EveryOwner;
+        }
+
+        return personId is { } person
+            ? OnlyOf(person)
+            : Nothing;
+    }
+
+
+
+    /// <summary>
     /// Whether a row owned by <paramref name="ownerId"/> is seen.
     /// </summary>
     /// <param name="ownerId">The owner of the row.</param>
