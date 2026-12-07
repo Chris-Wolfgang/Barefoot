@@ -109,9 +109,11 @@ internal static class MaintenanceHost
 
         try
         {
-            return await parsed
+            var exitCode = await parsed
                 .InvokeAsync(invocation, cancellationToken)
                 .ConfigureAwait(false);
+
+            return Known(exitCode);
         }
 #pragma warning disable CA1031 // The host is the last place an exception can be turned into an exit code (docs/MIGRATE.md, Output and logging).
         catch (Exception exception)
@@ -121,5 +123,20 @@ internal static class MaintenanceHost
 
             return (int)ExitCode.Failed;
         }
+    }
+
+
+
+    /// <summary>
+    /// An exit code of the table (<see cref="ExitCode"/>). The command-line library can answer with
+    /// a code of its own, for example when a cancelled command does not end in the time it allows;
+    /// a caller that reads exit codes is given <see cref="ExitCode.Failed"/> for any such code.
+    /// </summary>
+    /// <param name="exitCode">What the command line answered.</param>
+    internal static int Known(int exitCode)
+    {
+        return Enum.IsDefined((ExitCode)exitCode)
+            ? exitCode
+            : (int)ExitCode.Failed;
     }
 }

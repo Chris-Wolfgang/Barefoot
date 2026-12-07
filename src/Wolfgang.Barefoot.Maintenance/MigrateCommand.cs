@@ -1,8 +1,10 @@
 using System.CommandLine;
 using System.CommandLine.Parsing;
+using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Wolfgang.Barefoot.Core.Hosting;
@@ -96,7 +98,8 @@ internal static class MigrateCommand
                     parsed.GetValue(options.Status)
                         ? StatusAsync
                         : (context, streams, cancellation) => MoveAsync(context, streams, new MoveRequest(target, confirmed, roles), cancellation),
-                    cancellationToken
+                    cancellationToken,
+                    parsed.GetValue(options.Status) ? null : context => UnknownTarget(context, target)
                 );
             }
         );
@@ -283,7 +286,8 @@ internal static class MigrateCommand
         InvocationConfiguration streams,
         DatabaseAccess database,
         Func<BarefootDbContext, InvocationConfiguration, CancellationToken, Task<int>> work,
-        CancellationToken cancellationToken
+        CancellationToken cancellationToken,
+        Func<BarefootDbContext, string?>? usageProblem = null
     )
     {
         var connectionString = database.Configuration.GetConnectionString(ConnectionStringName);
@@ -321,10 +325,14 @@ internal static class MigrateCommand
 
         await using (context.ConfigureAwait(false))
         {
-            var canConnect = await context
-                .Database
-                .CanConnectAsync(cancellationToken)
-                .ConfigureAwait(false);
+            // What is wrong with the command line itself is said before the database is touched: a
+            // mistyped target must not wait for a database that is paused or away (ADR 0016 §1).
+            if (usageProblem?.Invoke(context) is { } problem)
+            {
+                return await RefuseAsync(streams, problem, ExitCode.Usage).ConfigureAwait(false);
+            }
+
+            var canConnect = await CanOpenAsync(context, cancellationToken).ConfigureAwait(false);
 
             if (!canConnect)
             {
@@ -332,6 +340,61 @@ internal static class MigrateCommand
             }
 
             return await work(context, streams, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+
+
+    /// <summary>
+    /// What is wrong with a <c>--to</c> that names no shipped migration, or <see langword="null"/>.
+    /// The shipped migrations are in the tool; no database is read.
+    /// </summary>
+    private static string? UnknownTarget(BarefootDbContext context, string? to)
+    {
+        if (to is null)
+        {
+            return null;
+        }
+
+        IReadOnlyList<string> shipped = [.. context.Database.GetMigrations()];
+        var target = MigrationTarget.Resolve(shipped, to);
+
+        return target.Id is null
+            ? TargetProblem(to, target, shipped)
+            : null;
+    }
+
+
+
+    /// <summary>
+    /// Whether the database opens. The connection is opened inside the context's execution strategy,
+    /// so a database that is resuming is waited for within the retry budget (ADR 0001 §1). EF's own
+    /// <c>CanConnect</c> does not do that: it takes "cannot open database", which a resuming
+    /// database can answer, as "there is no such database" and gives up at once.
+    /// </summary>
+    private static async Task<bool> CanOpenAsync(BarefootDbContext context, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await context
+                .Database
+                .CreateExecutionStrategy()
+                .ExecuteAsync
+                (
+                    async attempt =>
+                    {
+                        await context.Database.OpenConnectionAsync(attempt).ConfigureAwait(false);
+                        await context.Database.CloseConnectionAsync().ConfigureAwait(false);
+                    },
+                    cancellationToken
+                )
+                .ConfigureAwait(false);
+
+            return true;
+        }
+        catch (Exception exception) when (exception is DbException or InvalidOperationException or RetryLimitExceededException or TimeoutException)
+        {
+            return false;
         }
     }
 

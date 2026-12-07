@@ -27,7 +27,8 @@ write "not applicable" under its heading in the pull request body. Do not delete
 - Label the pull request with its phase (`phase-0` … `phase-7`).
 - **Protected files go alone.** Workflows, `.editorconfig`, `*.globalconfig`, `*.DotSettings`,
   `Directory.Build.props`, `BannedSymbols.txt`, `coverlet.runsettings`,
-  `.config/dotnet-tools.json`, `.github/license-audit/*.json` and the CI scripts are changed in a
+  `.config/dotnet-tools.json`, `.github/license-audit/*.json`, `stryker-config.json` and the CI
+  scripts (the full list is in DELIVERY-PROCESS, "Protected files") are changed in a
   `config/<short-name>` pull request with nothing else in it. `Protected Files Guard` fails a mixed
   pull request and nothing waives it.
 

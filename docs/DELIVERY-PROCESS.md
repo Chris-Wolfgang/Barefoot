@@ -14,9 +14,9 @@ exist today.
 
 | Gate | Trigger | What runs | Workflow or skill |
 |---|---|---|---|
-| **PR** | Every pull request into `develop` or `main` | Secrets scan, project detection, changelog fragment check, InspectCode, tests and coverage gate on Linux and Windows, DevSkim, CodeQL, Semgrep, license audit, SBOM, SourceLink, workflow lint, the protected-files guard, Stryker when test or source files changed | `pr.yaml`, `protected-files.yaml`, `codeql.yaml`, `semgrep.yaml`, `license-audit.yaml`, `sbom.yaml`, `sourcelink.yaml`, `actions-audit.yaml`, `stryker.yaml`; skill `pr-gate` |
+| **PR** | Every pull request into `develop` or `main` | Secrets scan, project detection, changelog fragment check, InspectCode, tests and coverage gate on Linux and Windows, DevSkim, CodeQL, Semgrep, license audit, SBOM, SourceLink, workflow lint, the protected-files guard, the migration check on SQL Server, the third-party notices check, Stryker when test or source files changed | `pr.yaml`, `protected-files.yaml`, `codeql.yaml`, `semgrep.yaml`, `license-audit.yaml`, `sbom.yaml`, `sourcelink.yaml`, `actions-audit.yaml`, `migration-check.yaml`, `third-party-notices.yaml`, `stryker.yaml`; skill `pr-gate` |
 | **develop** | A pull request is squash-merged into `develop` | Nothing new. No workflow runs on a push to `develop`; the gate is the PR gate of the pull request that merged | none |
-| **main** | A push to `main` (the release pull request, or a Dependabot pull request, merged) | The PR checks again on the merged result, CodeQL, Semgrep, license audit, SBOM, SourceLink, workflow lint, Scorecard; benchmarks when `src/` or `benchmarks/` changed | `pr.yaml`, `codeql.yaml`, `semgrep.yaml`, `license-audit.yaml`, `sbom.yaml`, `sourcelink.yaml`, `actions-audit.yaml`, `scorecard.yaml`, `benchmarks.yaml` |
+| **main** | A push to `main` (the release pull request, or a Dependabot pull request, merged) | The PR checks again on the merged result, CodeQL, Semgrep, license audit, SBOM, SourceLink, workflow lint, the migration check, the third-party notices check, Scorecard; benchmarks when `src/` or `benchmarks/` changed | `pr.yaml`, `codeql.yaml`, `semgrep.yaml`, `license-audit.yaml`, `sbom.yaml`, `sourcelink.yaml`, `actions-audit.yaml`, `migration-check.yaml`, `third-party-notices.yaml`, `scorecard.yaml`, `benchmarks.yaml` |
 | **prerelease** | `develop` is a release candidate, before the release pull request is opened | A read of every change since the last release; the scraper soak from phase 5 | skill `prerelease-review` |
 | **release** | A GitHub release is published from tag `vX.Y.Z` on `main` | Tag and version check, Release build, all tests, coverage gate, documentation build and deploy | `release.yaml`; skill `release` |
 
@@ -41,9 +41,11 @@ until then a fix is an ordinary pull request and the next release carries it.
 - **Stacked pull requests.** A phase is one stack of small pull requests on `develop`, each
   reviewable alone. Each branch starts from the branch below it and its pull request targets that
   branch. After the bottom pull request is squash-merged, the rest are restacked with
-  `scripts/restack.ps1`. The whole procedure is in [STACKED-PRS.md](STACKED-PRS.md); read
-  `develop` wherever that page says `main`. *Enforced by* `restack.ps1`, which replays only each
-  pull request's own commits and checks each pull request's base.
+  `scripts/restack.ps1 -Stack <branches> -Base develop`. The whole procedure is in
+  [STACKED-PRS.md](STACKED-PRS.md); read `develop` wherever that page says `main`. *Enforced by*
+  `restack.ps1`, which replays only each pull request's own commits and checks each pull request's
+  base. Without `-Base` it takes the base from the bottom pull request on GitHub; it never assumes
+  `main`.
 - **One concern per pull request.** A pull request that grows is split. *Enforced by* review and
   the `pr-gate` skill.
 - **`main` flows down into `develop`.** Dependabot opens its pull requests against `main`
@@ -130,10 +132,12 @@ check.
 only changes protected files is a *configuration-only* pull request and is reviewed as one.
 
 **Protected:** `.github/workflows/*`, `.github/license-audit/*.json`, `.github/requirements/*`,
-`.editorconfig` (any directory), `*.globalconfig`, `*.ruleset`, `*.DotSettings`,
+`.github/zizmor.yml`, `.editorconfig` (any directory), `*.globalconfig`, `*.ruleset`, `*.DotSettings`,
 `Directory.Build.props` and `Directory.Build.targets` (any directory), `BannedSymbols.txt`,
-`coverlet.runsettings`, `.config/dotnet-tools.json`, `.gitleaks.toml`, `scripts/changelog.ps1`,
-`scripts/tfm-parity.ps1`, `scripts/build-pr.ps1`, `scripts/third-party-notices.ps1`.
+`coverlet.runsettings`, `.config/dotnet-tools.json`, `.gitleaks.toml`, `stryker-config.json` (any
+directory), `scripts/changelog.ps1`, `scripts/tfm-parity.ps1`, `scripts/build-pr.ps1`,
+`scripts/third-party-notices.ps1`, `scripts/check-migration.sh`,
+`scripts/Generate-ThirdPartyNotices.ps1`.
 
 **Enforced by** `protected-files.yaml`, job `Protected Files Guard`. It runs from `main`'s copy of
 the workflow, never checks out the pull request, and lists the changed files through the API. A
@@ -237,7 +241,7 @@ and by the `release` skill, which runs `-Check` again.
 |---|---|---|
 | `security-alerts.yml` | Daily 03:17 | One issue per open code-scanning, secret-scanning or Dependabot alert; closes the issue when the alert closes |
 | `codeql.yaml` | Sundays 00:00 | CodeQL on `main` |
-| `stryker.yaml` | Sundays 06:00 | Full mutation run; keeps one `kind:mutation-survives` issue current |
+| `stryker.yaml` | Nightly 23:00 New York time (03:00 UTC in summer, 04:00 in winter) | Full mutation run of `main` and of `develop`, each only when its `src/` has a commit newer than the last scheduled run that succeeded; a night with no such commit runs nothing. Keeps one `kind:mutation-survives` issue per branch current |
 | `scorecard.yaml` | Mondays 06:31 | OpenSSF Scorecard; results go to code scanning |
 | `license-audit.yaml` | Tuesdays 06:15 | License audit of `main` |
 | `fuzz.yaml` | Wednesdays 06:45 | The fuzz tests with a million inputs per property (a test run uses 1000) |
@@ -284,8 +288,8 @@ phase 6. Its steps are gated on the shared exit codes: stop on 5, 7, 8, 9, 10 an
 
 | Rule | Enforced by |
 |---|---|
-| Every action is pinned to a commit SHA | `actions-audit.yaml` (zizmor); Dependabot updates the pins weekly |
-| Every workflow declares `permissions:` | `actions-audit.yaml` (zizmor), Scorecard |
+| Every action is pinned to a commit SHA | `actions-audit.yaml` (zizmor): `.github/zizmor.yml` requires a hash for every action, first-party ones included, and a tag or branch reference is a High finding that fails the job. Dependabot updates the pins weekly |
+| Every workflow declares `permissions:` | Review of the configuration-only pull request. zizmor rates a workflow with no `permissions:` block Medium: `actions-audit.yaml` uploads it to code scanning as a warning and does not fail. Scorecard reports token permissions on `main` the same way. No check fails on it |
 | A CycloneDX SBOM exists for every pull request and every push to `main` | `sbom.yaml` |
 | NuGet packages, actions and the Python tools are updated weekly | `.github/dependabot.yml` |
 | Tools used by CI are pinned | `.config/dotnet-tools.json`, a protected file |

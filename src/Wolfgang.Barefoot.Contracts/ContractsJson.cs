@@ -8,13 +8,18 @@ namespace Wolfgang.Barefoot.Contracts;
 /// </summary>
 /// <remarks>
 /// Names are camelCase and an enum is written as its name. A member the reader does not know is
-/// ignored, so a client keeps working when the API adds one. A record is added here in the pull
+/// ignored, so a client keeps working when the API adds one. A member a record needs is needed in
+/// the JSON too: one that is missing, or <c>null</c> where the record does not allow it, makes the
+/// text unreadable, so code that takes a record can trust what its declaration says and a caller
+/// that leaves a member out hears of it as a malformed request. A record is added here in the pull
 /// request that adds the endpoint that carries it.
 /// </remarks>
 [JsonSourceGenerationOptions
 (
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
-    UseStringEnumConverter = true
+    UseStringEnumConverter = true,
+    RespectNullableAnnotations = true,
+    RespectRequiredConstructorParameters = true
 )]
 [JsonSerializable(typeof(ProblemResponse))]
 [JsonSerializable(typeof(VersionResponse))]

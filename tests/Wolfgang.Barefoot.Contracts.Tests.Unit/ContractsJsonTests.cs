@@ -55,4 +55,15 @@ public sealed class ContractsJsonTests
             JsonSerializer.Deserialize(Json, ContractsJson.Default.VersionResponse)
         );
     }
+
+
+
+    [Theory]
+    [InlineData("""{"buildVersion":"1.2.3","contractVersion":"v0"}""")]
+    [InlineData("""{"buildVersion":null,"contractVersion":"v0","revision":4}""")]
+    [InlineData("""{}""")]
+    public void Deserialize_when_a_member_the_record_needs_is_missing_or_null_refuses_the_text(string json)
+    {
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize(json, ContractsJson.Default.VersionResponse));
+    }
 }

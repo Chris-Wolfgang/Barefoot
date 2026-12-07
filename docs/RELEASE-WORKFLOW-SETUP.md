@@ -1,5 +1,19 @@
 # Release Workflow Setup Guide
 
+> **This page came with the repository template and describes a NuGet library's release.**
+> Barefoot is an application and publishes no NuGet package. What a release is here, and what
+> `release.yaml` does and does not do yet, is in
+> [DELIVERY-PROCESS.md, "The release gate"](DELIVERY-PROCESS.md#the-release-gate). Where the two
+> pages disagree, that one is right. In particular:
+>
+> - the coverage gate is 95 % line coverage for `src/` and 100 % for `tests/`, not the 90 % this
+>   page gives;
+> - the required checks are the ones listed in
+>   [DELIVERY-PROCESS.md, "Branches"](DELIVERY-PROCESS.md#branches), whose names are not the ones
+>   listed below;
+> - `scripts/Setup-BranchRuleset.ps1` is the template's script and is not in this repository;
+> - nothing here is published to NuGet.org, so the trusted-publishing setup does not apply.
+
 This guide explains how to configure a repository to use the standard `release.yaml` workflow. The same checklist applies whether you are bootstrapping a new repo from `repo-template` or auditing an existing one.
 
 ## Overview

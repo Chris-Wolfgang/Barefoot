@@ -1,6 +1,6 @@
 # Stacked pull requests with linear history
 
-Repositories that enable **Require linear history** on `main` (baseline item 9; `Setup-BranchRuleset.ps1 -RequireLinearHistory`)
+Repositories that enable **Require linear history** on `main` (baseline item 9; the repository template's `Setup-BranchRuleset.ps1 -RequireLinearHistory`, a script that is not in this repository)
 accept only squash or rebase merges. That keeps `main` a straight line, one commit per PR, at the cost of one
 extra step when PRs are stacked. This page is the whole workflow.
 
@@ -27,8 +27,15 @@ branch has to be re-resolved every time the stack is replayed.
 2. **Restack** from a clean clone:
 
    ```powershell
-   pwsh ./scripts/restack.ps1 -Stack feat/pick-confirm,feat/pick-audit
+   pwsh ./scripts/restack.ps1 -Stack feat/pick-confirm,feat/pick-audit -Base develop
    ```
+
+   `-Base` is the branch the bottom PR merges into. In Barefoot a stack lives on `develop`, so it is
+   `develop`; the examples above say `main` because this page came with the repository template. Without
+   `-Base` the script reads the base from the bottom branch's open PR on GitHub and prints it in the plan;
+   it has no fixed default and stops when there is no such PR. The bottom branch is rebased onto that
+   base and its PR is retargeted at it, so a wrong base is a force-push in the wrong place: check the
+   plan line (`-DryRun` prints it and changes nothing).
 
    For each remaining branch, bottom to top, the script runs
    `git rebase --onto <new base> <old cut point> <branch>` so only that PR's own commits are replayed, then
