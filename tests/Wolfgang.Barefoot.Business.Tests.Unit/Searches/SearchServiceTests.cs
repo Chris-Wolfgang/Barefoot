@@ -114,15 +114,39 @@ public sealed class SearchServiceTests
         await CreateForAsync(Pat, "Winter");
         await CreateForAsync(Kim, "Spring");
 
-        var mine = await _service.ListAsync(new PageRequest(), CancellationToken.None);
+        var mine = await _service.ListAsync(new SearchFilter(), new PageRequest(), CancellationToken.None);
 
         Assert.Equal(["Winter"], mine.Items.Select(search => search.Definition.Name));
 
         _caller.Roles = [AppRoles.Admin];
 
-        var everyone = await _service.ListAsync(new PageRequest(), CancellationToken.None);
+        var everyone = await _service.ListAsync(new SearchFilter(), new PageRequest(), CancellationToken.None);
 
         Assert.Equal(["Spring", "Winter"], everyone.Items.Select(search => search.Definition.Name));
+    }
+
+
+
+    [Fact]
+    public async Task ListAsync_when_given_a_filter_lists_only_the_searches_it_matches()
+    {
+        var winter = await _service.CreateAsync(Complete("Winter"), ownerId: null, CancellationToken.None);
+        await _service.CreateAsync(Complete("Summer"), ownerId: null, CancellationToken.None);
+        await _service.ActivateAsync(winter.Id, winter.Version, CancellationToken.None);
+
+        var active = await _service.ListAsync(new SearchFilter(Status: SearchStatus.Active), new PageRequest(), CancellationToken.None);
+        var found = await _service.ListAsync(new SearchFilter(Find: "summ"), new PageRequest(), CancellationToken.None);
+
+        Assert.Equal(["Winter"], active.Items.Select(search => search.Definition.Name));
+        Assert.Equal(["Summer"], found.Items.Select(search => search.Definition.Name));
+    }
+
+
+
+    [Fact]
+    public async Task ListAsync_when_the_filter_is_null_throws()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>("filter", () => _service.ListAsync(null!, new PageRequest(), CancellationToken.None));
     }
 
 

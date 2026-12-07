@@ -50,9 +50,14 @@ public sealed class SearchService : ISearchService
 
 
     /// <inheritdoc />
-    public Task<Page<SearchResponse>> ListAsync(PageRequest page, CancellationToken cancellationToken)
+    public Task<Page<SearchResponse>> ListAsync
+    (
+        SearchFilter filter,
+        PageRequest page,
+        CancellationToken cancellationToken
+    )
     {
-        return _book.ListAsync(Seen, new SearchFilter(), page, cancellationToken);
+        return _book.ListAsync(Seen, filter, page, cancellationToken);
     }
 
 

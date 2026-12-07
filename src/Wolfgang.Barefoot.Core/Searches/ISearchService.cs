@@ -14,11 +14,17 @@ namespace Wolfgang.Barefoot.Core.Searches;
 public interface ISearchService
 {
     /// <summary>
-    /// One page of the searches visible to the caller.
+    /// One page of the searches visible to the caller, narrowed by a filter.
     /// </summary>
+    /// <param name="filter">What to narrow the list to: a status, text to find, or neither.</param>
     /// <param name="page">Which page.</param>
     /// <param name="cancellationToken">Stops the call.</param>
-    Task<Page<SearchResponse>> ListAsync(PageRequest page, CancellationToken cancellationToken);
+    Task<Page<SearchResponse>> ListAsync
+    (
+        SearchFilter filter,
+        PageRequest page,
+        CancellationToken cancellationToken
+    );
 
 
 
