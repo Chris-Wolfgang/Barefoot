@@ -1,5 +1,5 @@
 # Sequential PR validation workflow with coverage gating
-# Stage 1: Linux tests with 90% coverage requirement
+# Stage 1: Linux tests with the coverage gate (CODECOV_MINIMUM for src/, CODECOV_TEST_MINIMUM for tests/)
 # Stage 2: Windows .NET (5.0-10.0) and .NET Framework (4.6.2-4.8.1) tests (only if Linux passes)
 # Stage 3: macOS tests (only if Stage 2 passes)
 #
@@ -83,7 +83,7 @@ jobs:
         # update scripts/build-pr.ps1 to the same version.
         run: |
           GITLEAKS_VERSION="8.30.1"
-          GITLEAKS_SHA256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+          GITLEAKS_SHA256="551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"  # DevSkim: ignore DS173237 - a published checksum, not a key
           mkdir -p "$HOME/.local/bin"
           TARBALL="$(mktemp)"
           curl -sSfL -o "$TARBALL" "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
@@ -208,18 +208,35 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
 
+      - name: Make sure the base commit is in the checkout
+        # A step of its own, so the job token is in the environment of `git` alone. It used
+        # to share a step with scripts/changelog.ps1, which is the PR's copy of that script
+        # and could read the variable.
+        # The checkout above has the full history, so the base commit is normally there
+        # already and nothing is fetched. When it is not, the fetch needs the token: the
+        # checkout uses persist-credentials:false, so a bare `git fetch origin` has no auth
+        # and fails on a private repository. The token is never written to git config, and a
+        # fetch that fails fails the step.
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          TRUSTED_MAIN_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "The base commit $BASE_SHA is already in the checkout - nothing to fetch."
+            exit 0
+          fi
+          echo "The base commit $BASE_SHA is not in the checkout - fetching it."
+          git fetch "$TRUSTED_MAIN_URL" "$BASE_SHA" --depth=1
+          git cat-file -e "${BASE_SHA}^{commit}"
+
       - name: Check for a changelog fragment
         shell: pwsh
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-          # The checkout uses persist-credentials:false (nothing in .git/config for
-          # PR-controlled build steps to read), so a bare `git fetch origin` has no
-          # auth and fails on a private repository. Pass the job token on this one
-          # command only; it is never written to git config.
-          TRUSTED_MAIN_URL: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}
         run: |
-          git fetch "$env:TRUSTED_MAIN_URL" $env:BASE_SHA --depth=1
           pwsh ./scripts/changelog.ps1 check -BaseRef $env:BASE_SHA -Labels $env:PR_LABELS
 
   # ============================================================================
@@ -816,7 +833,7 @@ jobs:
             -targetdir:"CoverageReport" \
             -reporttypes:"Html;TextSummary;MarkdownSummaryGithub;CsvSummary"
 
-      - name: Enforce 90% coverage threshold
+      - name: Enforce the coverage thresholds
         if: steps.check-coverage.outputs.has-coverage == 'true'
         run: |
           if [ ! -f CoverageReport/Summary.txt ]; then
@@ -829,7 +846,7 @@ jobs:
           echo ""
           
           failed_projects=""
-          threshold=${CODECOV_MINIMUM:-90}
+          threshold=${CODECOV_MINIMUM:-95}
           test_threshold=${CODECOV_TEST_MINIMUM:-100}
           matched_count=0
 
@@ -927,6 +944,24 @@ jobs:
                 failed_projects="$failed_projects $asm (no coverage data)"
               fi
             done < <(sort -u "$ran_assemblies_file")
+          fi
+
+          # Every project under src/ must have a row too. The loop above gates only the
+          # rows that exist: a src/ assembly that no test project loads is not in the
+          # report at all, so "every src/ assembly meets the threshold" would pass with
+          # that one at 0 %. Same assembly-name rule as for the test projects.
+          if [ -d ./src ]; then
+            while IFS= read -r -d '' proj; do
+              asm=$(grep -oE '<AssemblyName>[^<]+' "$proj" 2>/dev/null | head -1 | cut -d'>' -f2)
+              if [ -z "$asm" ]; then
+                asm=$(basename "$proj"); asm="${asm%.*}"
+              fi
+              if ! awk -v asm="$asm" '/^[^ ]/ && $1 == asm { found = 1 } END { exit !found }' CoverageReport/Summary.txt; then
+                echo "Checking src module: '$asm' - Coverage: none collected"
+                echo "  ❌ FAIL: no row in the coverage report - no test project loads this assembly"
+                failed_projects="$failed_projects $asm (no coverage data, needs ${threshold}%)"
+              fi
+            done < <(find ./src -type f \( -name '*.csproj' -o -name '*.vbproj' -o -name '*.fsproj' \) -print0)
           fi
 
           if [ -n "$failed_projects" ]; then
@@ -1312,7 +1347,7 @@ jobs:
           }
           Write-Host "Every test assembly that collected coverage is present in the report."
 
-      - name: Enforce 90% coverage threshold
+      - name: Enforce the coverage thresholds
         if: steps.check-coverage.outputs.has-coverage == 'true'
         shell: pwsh
         run: |
@@ -1325,7 +1360,7 @@ jobs:
           Get-Content "CoverageReport/Summary.txt"
           Write-Host ""
 
-          $threshold     = if ($env:CODECOV_MINIMUM) { [int]$env:CODECOV_MINIMUM } else { 90 }
+          $threshold     = if ($env:CODECOV_MINIMUM) { [int]$env:CODECOV_MINIMUM } else { 95 }
           $testThreshold = if ($env:CODECOV_TEST_MINIMUM) { [int]$env:CODECOV_TEST_MINIMUM } else { 100 }
           $failedProjects = @()
           $matchedCount   = 0
@@ -1400,6 +1435,23 @@ jobs:
           if ($matchedCount -eq 0) {
             Write-Error "❌ Coverage parser matched 0 modules in Summary.txt — regex or report format is out of sync. Refusing to silently pass the gate."
             exit 1
+          }
+
+          # Every project under src/ must have a row. The loop above gates only the rows
+          # that exist: a src/ assembly that no test project loads is not in the report at
+          # all, so "every src/ assembly meets the threshold" would pass with that one at 0 %.
+          # Same assembly-name rule as for the test projects.
+          $coverageRows = @(Get-Content "CoverageReport/Summary.txt" | Where-Object { $_ -match '^\S' } | ForEach-Object { ($_ -split '\s+')[0] })
+          if (Test-Path "src") {
+            Get-ChildItem -Path "src" -Recurse -File -Include *.csproj,*.vbproj,*.fsproj | ForEach-Object {
+              $m = [regex]::Match((Get-Content $_.FullName -Raw), '<AssemblyName>([^<]+)</AssemblyName>')
+              $srcAssembly = if ($m.Success) { $m.Groups[1].Value.Trim() } else { $_.BaseName }
+              if ($coverageRows -notcontains $srcAssembly) {
+                Write-Host "Checking src module: '$srcAssembly' - Coverage: none collected"
+                Write-Host "  ❌ FAIL: no row in the coverage report - no test project loads this assembly" -ForegroundColor Red
+                $failedProjects += "$srcAssembly (no coverage data, needs ${threshold}%)"
+              }
+            }
           }
 
           if ($failedProjects.Count -gt 0) {
@@ -1743,7 +1795,7 @@ jobs:
             echo "ℹ️  No coverage files found - skipping report generation"
           fi
 
-      - name: Enforce 90% coverage threshold
+      - name: Enforce the coverage thresholds
         run: |
           # If no cobertura files were produced (no tests, all test projects
           # skipped, etc.), the preceding step explicitly skipped report
@@ -1763,7 +1815,7 @@ jobs:
           cat CoverageReport/Summary.txt
           echo ""
 
-          THRESHOLD=${CODECOV_MINIMUM:-90}
+          THRESHOLD=${CODECOV_MINIMUM:-95}
           TEST_THRESHOLD=${CODECOV_TEST_MINIMUM:-100}
           FAILED=0
           MATCHED=0
@@ -1810,6 +1862,21 @@ jobs:
           if [ "$MATCHED" -eq 0 ]; then
             echo "❌ Coverage parser matched 0 modules in Summary.txt — regex or report format is out of sync. Refusing to silently pass the gate."
             exit 1
+          fi
+
+          # Every project under src/ must have a row too - see the matching Stage 1 block.
+          if [ -d ./src ]; then
+            while IFS= read -r -d '' proj; do
+              asm=$(grep -oE '<AssemblyName>[^<]+' "$proj" 2>/dev/null | head -1 | cut -d'>' -f2)
+              if [ -z "$asm" ]; then
+                asm=$(basename "$proj"); asm="${asm%.*}"
+              fi
+              if ! awk -v asm="$asm" '/^[^ ]/ && $1 == asm { found = 1 } END { exit !found }' CoverageReport/Summary.txt; then
+                echo "Checking src module: '$asm' - Coverage: none collected"
+                echo "  ❌ FAIL: no row in the coverage report - no test project loads this assembly"
+                FAILED=1
+              fi
+            done < <(find ./src -type f \( -name '*.csproj' -o -name '*.vbproj' -o -name '*.fsproj' \) -print0)
           fi
 
           if [ "$FAILED" -ne 0 ]; then
@@ -1865,7 +1932,7 @@ jobs:
           echo "=========================================="
           echo "✅ ALL STAGES PASSED"
           echo "=========================================="
-          echo "Stage 1: Linux tests + 90% coverage ✅"
+          echo "Stage 1: Linux tests + coverage gate ✅"
           echo "Stage 2: Windows .NET Core & .NET Framework tests ✅"
           echo "Stage 3: macOS tests ✅"
           echo ""
@@ -1889,38 +1956,66 @@ jobs:
         run: dotnet tool restore
 
       - name: Run DevSkim security scan
+        # SARIF, so the gate below counts results instead of searching text for words.
+        # DevSkim's severities are Critical, Important, Moderate, BestPractice and
+        # ManualReview: a search for "error|critical|high" passed every Important finding
+        # and failed on a clean file whose path contained "Error".
+        # Not scanned, and why (keep in step with scripts/build-pr.ps1):
+        #   **/api/**, **/CoverageReport/**, **/TestResults/**  generated output
+        #   .github/license-audit/url-license-mappings.json  licence policy data; its keys are
+        #                                 the http:// URLs packages declare (DS137138)
+        #   scripts/check-migration.sh    a throwaway local SQL Server container (DS114352,
+        #                                 DS162092)
+        #   nine test files, each by name fixtures: made-up SHA-256 digests read as tokens
+        #                                 (DS173237), hashing of sample text (DS197836), a
+        #                                 throwaway local SQL Server (DS114352, DS162092)
+        # Each file is named; no folder is left out. A finding anywhere else fails the job,
+        # a new test file with such a fixture included, until its name is added here in a
+        # pull request of its own. A finding that is wrong on one line is silenced on that
+        # line with `DevSkim: ignore <rule>` and a reason, not by a wider glob.
         run: |
           dotnet devskim analyze \
             --source-code . \
-            --file-format text \
-            --output-file devskim-results.txt \
+            --file-format sarif \
+            --output-file devskim-results.sarif \
             --ignore-rule-ids DS176209 \
-            --ignore-globs "**/api/**,**/CoverageReport/**,**/TestResults/**"
+            --ignore-globs "**/api/**,**/CoverageReport/**,**/TestResults/**,**/.github/license-audit/url-license-mappings.json,**/scripts/check-migration.sh,**/tests/Wolfgang.Barefoot.Business.Tests.Unit/Runs/ResultAcceptanceTests.cs,**/tests/Wolfgang.Barefoot.Business.Tests.Unit/Runs/ResultBodyTests.cs,**/tests/Wolfgang.Barefoot.Core.Tests.Unit/Entities/ResultEntitiesTests.cs,**/tests/Wolfgang.Barefoot.Core.Tests.Unit/Entities/RunEntitiesTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreClaimFlightSetTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreClaimTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreFlightsTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreRoomsTests.cs,**/tests/Wolfgang.Barefoot.Maintenance.Tests.Unit/SqlServerDatabaseTests.cs"
 
-      - name: Display security scan results
+      - name: Fail on any DevSkim finding
         if: always()
+        shell: bash
         run: |
-          if [ -f devskim-results.txt ]; then
-            echo "=========================================="
-            echo "DevSkim Security Scan Results"
-            echo "=========================================="
-            cat devskim-results.txt
-            echo ""
-            
-            if grep -qi "error\|critical\|high" devskim-results.txt; then
-              echo "❌ Security issues detected - review required"
-              exit 1
-            else
-              echo "✅ No critical security issues found"
-            fi
-          else
-            echo "✅ No security issues found"
+          set -euo pipefail
+          # No results file means the scan did not run to the end. That is a failure, not
+          # "no findings".
+          if [ ! -s devskim-results.sarif ]; then
+            echo "::error::DevSkim wrote no devskim-results.sarif - the scan did not complete, so nothing was checked."
+            exit 1
           fi
+          # A clean scan still writes one run with an empty results array. Anything else is
+          # not a DevSkim result file.
+          if ! jq -e '(.runs | type == "array" and length > 0) and all(.runs[]; (.results | type) == "array")' devskim-results.sarif > /dev/null; then
+            echo "::error::devskim-results.sarif is not a SARIF file with a results array - refusing to read it as clean."
+            exit 1
+          fi
+          count=$(jq '[.runs[].results[]] | length' devskim-results.sarif)
+          if [ "$count" -eq 0 ]; then
+            echo "✅ DevSkim reported no findings"
+            exit 0
+          fi
+          echo "=========================================="
+          echo "DevSkim findings: $count"
+          echo "=========================================="
+          jq -r '.runs[].results[]
+                 | (.locations[0].physicalLocation // {}) as $l
+                 | "::error file=\($l.artifactLocation.uri // "" | gsub("\\\\"; "/")),line=\($l.region.startLine // 1)::\(.ruleId) [\(.properties.DevSkimSeverity // .level)] \(.message.text)"' devskim-results.sarif
+          echo "❌ DevSkim reported $count finding(s). Every finding fails, whatever its severity."
+          exit 1
 
       - name: Upload security scan results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: devskim-results
-          path: devskim-results.txt
+          path: devskim-results.sarif
           if-no-files-found: warn

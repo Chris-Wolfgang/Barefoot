@@ -160,6 +160,11 @@ function Get-PrSuffix
     if ($LASTEXITCODE -ne 0 -or -not $subjects) { return '' }
     foreach ($s in @($subjects))
     {
+        # The squash suffix first: it is the pull request that merged. A subject can name
+        # an issue earlier on ("fix(data): handle #300 (#360)"), and taking the first
+        # "#n" cited that issue as the pull request. Only a subject with no trailing
+        # "(#n)" falls back to its first "#n" ("Merge pull request #123 from ...").
+        if ($s -match '\(#(\d+)\)\s*$') { return " (#$($Matches[1]))" }
         if ($s -match '#(\d+)') { return " (#$($Matches[1]))" }
     }
     return ''
