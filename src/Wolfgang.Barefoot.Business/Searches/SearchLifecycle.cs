@@ -53,9 +53,9 @@ public sealed class SearchLifecycle
     /// <param name="visibility">Whose searches the caller sees.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     /// <exception cref="ErrorCodeException">
-    /// <see cref="StoredSearchErrors.NotFound"/>; <see cref="PreconditionErrors.Failed"/>: the search changed
+    /// <see cref="SearchStateErrors.NotFound"/>; <see cref="PreconditionErrors.Failed"/>: the search changed
     /// since it was read; a rule of <see cref="SearchEntry.RequireComplete"/> the definition breaks;
-    /// <see cref="StoredSearchErrors.ActiveLimitReached"/>.
+    /// <see cref="SearchStateErrors.ActiveLimitReached"/>.
     /// </exception>
     public async Task<SearchResponse> ActivateAsync
     (
@@ -81,7 +81,7 @@ public sealed class SearchLifecycle
 
         if (active >= limit)
         {
-            throw new ErrorCodeException(StoredSearchErrors.ActiveLimitReached, limit);
+            throw new ErrorCodeException(SearchStateErrors.ActiveLimitReached, limit);
         }
 
         return await SetStatusAsync(current, SearchStatus.Active, visibility, cancellationToken).ConfigureAwait(false);
@@ -97,8 +97,8 @@ public sealed class SearchLifecycle
     /// <param name="visibility">Whose searches the caller sees.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     /// <exception cref="ErrorCodeException">
-    /// <see cref="StoredSearchErrors.NotFound"/>; <see cref="PreconditionErrors.Failed"/>: the search changed
-    /// since it was read; <see cref="StoredSearchErrors.StatusConflict"/>: the search is a Draft.
+    /// <see cref="SearchStateErrors.NotFound"/>; <see cref="PreconditionErrors.Failed"/>: the search changed
+    /// since it was read; <see cref="SearchStateErrors.StatusConflict"/>: the search is a Draft.
     /// </exception>
     public async Task<SearchResponse> DeactivateAsync
     (
@@ -117,7 +117,7 @@ public sealed class SearchLifecycle
 
         if (current.Status != SearchStatus.Active)
         {
-            throw new ErrorCodeException(StoredSearchErrors.StatusConflict, searchId, current.Status, "deactivated");
+            throw new ErrorCodeException(SearchStateErrors.StatusConflict, searchId, current.Status, "deactivated");
         }
 
         return await SetStatusAsync(current, SearchStatus.Inactive, visibility, cancellationToken).ConfigureAwait(false);
@@ -133,8 +133,8 @@ public sealed class SearchLifecycle
     /// <param name="visibility">Whose searches the caller sees.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     /// <exception cref="ErrorCodeException">
-    /// <see cref="StoredSearchErrors.NotFound"/>; <see cref="PreconditionErrors.Failed"/>: the search changed
-    /// since it was read; <see cref="StoredSearchErrors.NotDeletable"/>: it is not a Draft, or it has run.
+    /// <see cref="SearchStateErrors.NotFound"/>; <see cref="PreconditionErrors.Failed"/>: the search changed
+    /// since it was read; <see cref="SearchStateErrors.NotDeletable"/>: it is not a Draft, or it has run.
     /// </exception>
     public async Task DeleteAsync
     (
@@ -165,11 +165,11 @@ public sealed class SearchLifecycle
             case SearchWriteOutcome.Stored:
                 return;
             case SearchWriteOutcome.NotFound:
-                throw new ErrorCodeException(StoredSearchErrors.NotFound, searchId);
+                throw new ErrorCodeException(SearchStateErrors.NotFound, searchId);
             case SearchWriteOutcome.Stale:
                 throw new ErrorCodeException(PreconditionErrors.Failed);
             case SearchWriteOutcome.StatusConflict:
-                throw new ErrorCodeException(StoredSearchErrors.NotDeletable, searchId);
+                throw new ErrorCodeException(SearchStateErrors.NotDeletable, searchId);
             default:
                 throw new InvalidOperationException($"The store answered a change of status with {outcome}, which it does not give.");
         }
@@ -180,7 +180,7 @@ public sealed class SearchLifecycle
     /// <summary>
     /// The search as it is now, refused when it is not seen or not at the version read.
     /// </summary>
-    /// <exception cref="ErrorCodeException"><see cref="StoredSearchErrors.NotFound"/> or <see cref="PreconditionErrors.Failed"/>.</exception>
+    /// <exception cref="ErrorCodeException"><see cref="SearchStateErrors.NotFound"/> or <see cref="PreconditionErrors.Failed"/>.</exception>
     private async Task<SearchResponse> CurrentAsync
     (
         Guid searchId,
@@ -190,7 +190,7 @@ public sealed class SearchLifecycle
     )
     {
         var current = await _store.FindAsync(searchId, visibility, cancellationToken).ConfigureAwait(false)
-            ?? throw new ErrorCodeException(StoredSearchErrors.NotFound, searchId);
+            ?? throw new ErrorCodeException(SearchStateErrors.NotFound, searchId);
 
         if (current.Version != version)
         {

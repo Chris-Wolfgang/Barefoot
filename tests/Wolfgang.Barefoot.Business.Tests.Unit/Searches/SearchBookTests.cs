@@ -145,7 +145,7 @@ public sealed class SearchBookTests
 
         var refused = await Assert.ThrowsAsync<ErrorCodeException>(() => _book.CreateAsync(Pat, Complete(" WINTER "), Mine, CancellationToken.None));
 
-        Assert.Same(StoredSearchErrors.NameTaken, refused.Code);
+        Assert.Same(SearchStateErrors.NameTaken, refused.Code);
         Assert.Equal("You already have a search named 'WINTER'.", refused.Message);
         Assert.Equal(409, refused.Code.Status);
     }
@@ -159,7 +159,7 @@ public sealed class SearchBookTests
 
         var refused = await Assert.ThrowsAsync<ErrorCodeException>(() => _book.CreateAsync(Pat, Complete("Winter") with { ResortIds = [unknown] }, Mine, CancellationToken.None));
 
-        Assert.Same(StoredSearchErrors.ChoiceUnknown, refused.Code);
+        Assert.Same(SearchStateErrors.ChoiceUnknown, refused.Code);
         Assert.Equal($"ResortIds names {unknown}, which cannot be chosen.", refused.Message);
     }
 
@@ -202,7 +202,7 @@ public sealed class SearchBookTests
     {
         var refused = await Assert.ThrowsAsync<ErrorCodeException>(() => _book.CreateAsync(Lee, Complete("Winter"), Visibility.EveryOwner, CancellationToken.None));
 
-        Assert.Same(StoredSearchErrors.OwnerCannotOwn, refused.Code);
+        Assert.Same(SearchStateErrors.OwnerCannotOwn, refused.Code);
     }
 
 
@@ -234,7 +234,7 @@ public sealed class SearchBookTests
 
         var refused = await Assert.ThrowsAsync<ErrorCodeException>(() => _book.GetAsync(created.Id, Mine, CancellationToken.None));
 
-        Assert.Same(StoredSearchErrors.NotFound, refused.Code);
+        Assert.Same(SearchStateErrors.NotFound, refused.Code);
         Assert.Equal(404, refused.Code.Status);
     }
 
@@ -326,7 +326,7 @@ public sealed class SearchBookTests
 
         var refused = await Assert.ThrowsAsync<ErrorCodeException>(() => _book.UpdateAsync(created.Id, created.Version, Complete("spring"), Mine, CancellationToken.None));
 
-        Assert.Same(StoredSearchErrors.NameTaken, refused.Code);
+        Assert.Same(SearchStateErrors.NameTaken, refused.Code);
     }
 
 
@@ -338,7 +338,7 @@ public sealed class SearchBookTests
 
         var refused = await Assert.ThrowsAsync<ErrorCodeException>(() => _book.UpdateAsync(created.Id, created.Version, Complete("Winter"), Mine, CancellationToken.None));
 
-        Assert.Same(StoredSearchErrors.NotFound, refused.Code);
+        Assert.Same(SearchStateErrors.NotFound, refused.Code);
     }
 
 
@@ -359,7 +359,7 @@ public sealed class SearchBookTests
         var lost = Assert.Throws<ErrorCodeException>(() => SearchBook.Accepted(new SearchWrite(SearchWriteOutcome.NotFound), Pat, entry));
         var stale = Assert.Throws<ErrorCodeException>(() => SearchBook.Accepted(new SearchWrite(SearchWriteOutcome.Stale), Pat, entry));
 
-        Assert.Same(StoredSearchErrors.NotFound, lost.Code);
+        Assert.Same(SearchStateErrors.NotFound, lost.Code);
         Assert.Same(PreconditionErrors.Failed, stale.Code);
     }
 

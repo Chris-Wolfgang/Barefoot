@@ -99,7 +99,7 @@ public sealed class SearchServiceTests
 
         var refused = await Assert.ThrowsAsync<ErrorCodeException>(() => _service.GetAsync(kims.Id, CancellationToken.None));
 
-        Assert.Same(StoredSearchErrors.NotFound, refused.Code);
+        Assert.Same(SearchStateErrors.NotFound, refused.Code);
 
         _caller.Roles = [AppRoles.Admin];
 
@@ -188,7 +188,7 @@ public sealed class SearchServiceTests
 
         var refused = await Assert.ThrowsAsync<ErrorCodeException>(() => _service.GetAsync(created.Id, CancellationToken.None));
 
-        Assert.Same(StoredSearchErrors.NotFound, refused.Code);
+        Assert.Same(SearchStateErrors.NotFound, refused.Code);
     }
 
 

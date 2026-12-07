@@ -88,7 +88,7 @@ public sealed class SearchLifecycleTests
 
         var refused = await Assert.ThrowsAsync<ErrorCodeException>(() => _lifecycle.ActivateAsync(third.Id, third.Version, Mine, CancellationToken.None));
 
-        Assert.Same(StoredSearchErrors.ActiveLimitReached, refused.Code);
+        Assert.Same(SearchStateErrors.ActiveLimitReached, refused.Code);
         Assert.Equal("An owner may have at most 2 active searches; deactivate one first.", refused.Message);
         Assert.Equal(422, refused.Code.Status);
         Assert.Equal(2, await _store.CountActiveAsync(Pat, CancellationToken.None));
@@ -127,7 +127,7 @@ public sealed class SearchLifecycleTests
 
         var refused = await Assert.ThrowsAsync<ErrorCodeException>(() => _lifecycle.ActivateAsync(kims.Id, kims.Version, Mine, CancellationToken.None));
 
-        Assert.Same(StoredSearchErrors.NotFound, refused.Code);
+        Assert.Same(SearchStateErrors.NotFound, refused.Code);
     }
 
 
@@ -164,7 +164,7 @@ public sealed class SearchLifecycleTests
 
         var refused = await Assert.ThrowsAsync<ErrorCodeException>(() => _lifecycle.DeactivateAsync(draft.Id, draft.Version, Mine, CancellationToken.None));
 
-        Assert.Same(StoredSearchErrors.StatusConflict, refused.Code);
+        Assert.Same(SearchStateErrors.StatusConflict, refused.Code);
         Assert.Equal($"Search {draft.Id} is Draft, so it cannot be deactivated.", refused.Message);
         Assert.Equal(409, refused.Code.Status);
     }
@@ -193,8 +193,8 @@ public sealed class SearchLifecycleTests
         var activeRefused = await Assert.ThrowsAsync<ErrorCodeException>(() => _lifecycle.DeleteAsync(active.Id, active.Version, Mine, CancellationToken.None));
         var ranRefused = await Assert.ThrowsAsync<ErrorCodeException>(() => _lifecycle.DeleteAsync(ran.Id, ran.Version, Mine, CancellationToken.None));
 
-        Assert.Same(StoredSearchErrors.NotDeletable, activeRefused.Code);
-        Assert.Same(StoredSearchErrors.NotDeletable, ranRefused.Code);
+        Assert.Same(SearchStateErrors.NotDeletable, activeRefused.Code);
+        Assert.Same(SearchStateErrors.NotDeletable, ranRefused.Code);
         Assert.NotNull(await _store.FindAsync(ran.Id, Mine, CancellationToken.None));
     }
 
@@ -210,7 +210,7 @@ public sealed class SearchLifecycleTests
         var unseen = await Assert.ThrowsAsync<ErrorCodeException>(() => _lifecycle.DeleteAsync(kims.Id, kims.Version, Mine, CancellationToken.None));
 
         Assert.Same(PreconditionErrors.Failed, stale.Code);
-        Assert.Same(StoredSearchErrors.NotFound, unseen.Code);
+        Assert.Same(SearchStateErrors.NotFound, unseen.Code);
     }
 
 
