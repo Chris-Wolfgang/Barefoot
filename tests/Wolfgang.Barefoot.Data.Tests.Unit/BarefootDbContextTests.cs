@@ -181,6 +181,7 @@ public sealed class BarefootDbContextTests
                 "ix_search_departure_airport_airport_id",
                 "ix_search_item_flight_set_flight_set_id",
                 "ix_search_item_search_request_id",
+                "ix_search_matrix_normalized_name_id",
                 "ix_search_recipient_recipient_id",
                 "ix_search_request_resort_id",
                 "ix_search_resort_resort_id",

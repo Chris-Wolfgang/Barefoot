@@ -985,6 +985,11 @@ namespace Wolfgang.Barefoot.Data.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "ix_search_matrix_normalized_name_id",
+                table: "search_matrix",
+                columns: new[] { "normalized_name", "id" });
+
+            migrationBuilder.CreateIndex(
                 name: "ux_search_matrix_owner_id_normalized_name",
                 table: "search_matrix",
                 columns: new[] { "owner_id", "normalized_name" },

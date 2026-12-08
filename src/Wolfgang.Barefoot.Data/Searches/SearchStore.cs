@@ -81,8 +81,8 @@ public sealed class SearchStore : ISearchStore
             : 0;
 
         // Serves: one page of searches in name order. One owner's list uses the unique index on
-        // search_matrix (owner_id, normalized_name); there a name is one search, and the id only
-        // breaks the ties of the list of every owner.
+        // search_matrix (owner_id, normalized_name), where a name is one search. The list of every
+        // owner uses the index on (normalized_name, id), where the id breaks the ties.
         var fetched = await Keyset
             .FromCursor(matching, query, search => search.NormalizedName, search => search.Id)
             .Take(query.Size + 1)

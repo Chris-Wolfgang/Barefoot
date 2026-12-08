@@ -40,5 +40,9 @@ internal sealed class SearchMatrixConfiguration : IEntityTypeConfiguration<Searc
         builder
             .HasIndex(search => new { search.OwnerId, search.NormalizedName })
             .IsUnique();
+
+        // Serves: listing every owner's searches in name order (ADR 0012 §5). Two owners may each
+        // have a search of the same name, so the id breaks the tie.
+        builder.HasIndex(search => new { search.NormalizedName, search.Id });
     }
 }

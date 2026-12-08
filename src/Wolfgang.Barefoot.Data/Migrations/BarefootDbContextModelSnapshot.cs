@@ -1268,6 +1268,9 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_search_matrix");
 
+                    b.HasIndex("NormalizedName", "Id")
+                        .HasDatabaseName("ix_search_matrix_normalized_name_id");
+
                     b.HasIndex("OwnerId", "NormalizedName")
                         .IsUnique()
                         .HasDatabaseName("ux_search_matrix_owner_id_normalized_name");
