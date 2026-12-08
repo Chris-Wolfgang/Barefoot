@@ -191,6 +191,20 @@ public sealed class InMemorySearchStoreTests
 
 
     [Fact]
+    public async Task ListAsync_when_narrowed_to_an_owner_gives_only_their_searches_and_never_more_than_is_seen()
+    {
+        var store = Store();
+        var winter = await AddAsync(store, Pat, "Winter");
+        var autumn = await AddAsync(store, Kim, "Autumn");
+
+        Assert.Equal([autumn], await IdsAsync(store, Visibility.EveryOwner, new SearchFilter(OwnerId: Kim)));
+        Assert.Equal([winter], await IdsAsync(store, Visibility.EveryOwner, new SearchFilter(OwnerId: Pat)));
+        Assert.Empty(await IdsAsync(store, Visibility.OnlyOf(Pat), new SearchFilter(OwnerId: Kim)));
+    }
+
+
+
+    [Fact]
     public async Task ListAsync_when_the_filter_or_the_query_is_missing_or_the_call_is_cancelled_throws()
     {
         var store = Store();

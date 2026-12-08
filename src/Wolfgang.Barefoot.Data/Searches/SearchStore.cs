@@ -589,6 +589,12 @@ public sealed class SearchStore : ISearchStore
             matching = matching.Where(search => search.Status == status);
         }
 
+        // Serves: one owner's searches, by the unique index on search_matrix (owner_id, normalized_name).
+        if (filter.OwnerId is { } owner)
+        {
+            matching = matching.Where(search => search.OwnerId == owner);
+        }
+
         if (string.IsNullOrWhiteSpace(filter.Find))
         {
             return matching;

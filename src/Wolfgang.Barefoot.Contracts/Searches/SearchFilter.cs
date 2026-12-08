@@ -9,4 +9,8 @@ namespace Wolfgang.Barefoot.Contracts.Searches;
 /// Only searches whose name contains this text, or that name a resort or a departure airport whose
 /// code or name contains it. Case is ignored.
 /// </param>
-public sealed record SearchFilter(SearchStatus? Status = null, string? Find = null);
+/// <param name="OwnerId">
+/// Only the searches of this person. It narrows what the caller sees and never widens it: naming
+/// someone whose searches the caller does not see gives an empty list.
+/// </param>
+public sealed record SearchFilter(SearchStatus? Status = null, string? Find = null, Guid? OwnerId = null);

@@ -133,6 +133,7 @@ public sealed class InMemorySearchStore : ISearchStore
             (
                 held => visibility.Sees(held.OwnerId)
                     && (filter.Status is not { } status || held.Status == status)
+                    && (filter.OwnerId is not { } owner || held.OwnerId == owner)
                     && Finds(filter.Find, held.Definition)
             )
             .Select(held => held.Response)

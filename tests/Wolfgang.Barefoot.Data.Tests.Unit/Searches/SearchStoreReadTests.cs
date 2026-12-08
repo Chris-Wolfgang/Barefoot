@@ -298,6 +298,37 @@ public sealed class SearchStoreReadTests
 
 
     [Fact]
+    public async Task ListAsync_when_narrowed_to_an_owner_gives_only_their_searches()
+    {
+        await using var database = await CreateAsync();
+        await using var context = database.NewContext();
+        var store = new SearchStore(context);
+
+        var kims = await store.ListAsync(Visibility.EveryOwner, new SearchFilter(OwnerId: Kim), Query(), CancellationToken.None);
+        var pats = await store.ListAsync(Visibility.EveryOwner, new SearchFilter(OwnerId: Pat), Query(), CancellationToken.None);
+
+        Assert.Equal([KimsWinter], kims.Items.Select(search => search.Id));
+        Assert.Equal(1, kims.TotalCount);
+        Assert.Equal(3, pats.TotalCount);
+    }
+
+
+
+    [Fact]
+    public async Task ListAsync_when_narrowed_to_an_owner_the_caller_does_not_see_gives_nothing()
+    {
+        await using var database = await CreateAsync();
+        await using var context = database.NewContext();
+
+        var page = await new SearchStore(context).ListAsync(Visibility.OnlyOf(Pat), new SearchFilter(OwnerId: Kim), Query(), CancellationToken.None);
+
+        Assert.Empty(page.Items);
+        Assert.Equal(0, page.TotalCount);
+    }
+
+
+
+    [Fact]
     public async Task ListAsync_when_the_text_is_blank_does_not_narrow_the_list()
     {
         await using var database = await CreateAsync();
