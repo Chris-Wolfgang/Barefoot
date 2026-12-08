@@ -230,6 +230,7 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     max_flight_minutes = table.Column<int>(type: "int", nullable: true),
                     max_stop_count = table.Column<int>(type: "int", nullable: true),
                     created_utc = table.Column<DateTime>(type: "datetime2(3)", precision: 3, nullable: false),
+                    modified_at_utc = table.Column<DateTime>(type: "datetime2(3)", precision: 3, nullable: false),
                     version = table.Column<long>(type: "bigint", nullable: false)
                 },
                 constraints: table =>

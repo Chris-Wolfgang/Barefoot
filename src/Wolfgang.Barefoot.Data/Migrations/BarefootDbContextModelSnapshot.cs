@@ -1212,6 +1212,11 @@ namespace Wolfgang.Barefoot.Data.Migrations
                         .HasColumnType("decimal(10,2)")
                         .HasColumnName("max_total_amount");
 
+                    b.Property<DateTime>("ModifiedAtUtc")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("modified_at_utc");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)

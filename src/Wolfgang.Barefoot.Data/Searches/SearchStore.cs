@@ -130,6 +130,7 @@ public sealed class SearchStore : ISearchStore
             AdultCount = definition.AdultCount,
             WindowKind = definition.WindowKind,
             CreatedUtc = search.CreatedUtc,
+            ModifiedAtUtc = search.CreatedUtc,
         };
         Apply(added, definition);
         _context.SearchMatrices.Add(added);

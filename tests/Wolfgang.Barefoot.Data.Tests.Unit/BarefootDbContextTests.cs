@@ -240,7 +240,7 @@ public sealed class BarefootDbContextTests
             .Where(property => (Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType) == typeof(DateTimeOffset))
             .ToList();
 
-        Assert.Equal(25, instants.Count);
+        Assert.Equal(26, instants.Count);
         Assert.All
         (
             instants,
