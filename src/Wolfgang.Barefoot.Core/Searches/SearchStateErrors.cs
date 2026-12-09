@@ -8,7 +8,7 @@ namespace Wolfgang.Barefoot.Core.Searches;
 /// of Active searches, or when its status does not allow a change. The rules of a
 /// definition itself are <see cref="SearchErrors"/>.
 /// </summary>
-public static class StoredSearchErrors
+public static class SearchStateErrors
 {
     private const int Refused = 422;
 

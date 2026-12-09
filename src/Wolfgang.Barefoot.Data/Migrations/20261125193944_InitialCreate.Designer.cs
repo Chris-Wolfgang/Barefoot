@@ -1215,6 +1215,11 @@ namespace Wolfgang.Barefoot.Data.Migrations
                         .HasColumnType("decimal(10,2)")
                         .HasColumnName("max_total_amount");
 
+                    b.Property<DateTime>("ModifiedAtUtc")
+                        .HasPrecision(3)
+                        .HasColumnType("datetime2(3)")
+                        .HasColumnName("modified_at_utc");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1270,6 +1275,9 @@ namespace Wolfgang.Barefoot.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_search_matrix");
+
+                    b.HasIndex("NormalizedName", "Id")
+                        .HasDatabaseName("ix_search_matrix_normalized_name_id");
 
                     b.HasIndex("OwnerId", "NormalizedName")
                         .IsUnique()

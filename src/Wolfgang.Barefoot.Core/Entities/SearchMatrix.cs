@@ -138,6 +138,14 @@ public sealed class SearchMatrix
 
 
 
+    /// <summary>
+    /// When the search was last changed. A new search is stamped with its creation time. Changes do
+    /// not stamp it yet: Wolfgang.AuditTrail is to fill it on every save.
+    /// </summary>
+    public DateTimeOffset ModifiedAtUtc { get; set; }
+
+
+
     /// <summary>The concurrency token, which is also the row's ETag (ADR 0004 §10).</summary>
     public long Version { get; set; }
 

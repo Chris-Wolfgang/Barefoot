@@ -46,6 +46,7 @@ public sealed class SearchStoreWriteTests
         Assert.Equal(25, search.Definition.RunOrder);
         Assert.Equal("SUMMER", stored.NormalizedName);
         Assert.Equal(Created, stored.CreatedUtc);
+        Assert.Equal(Created, stored.ModifiedAtUtc);
     }
 
 

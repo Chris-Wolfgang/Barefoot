@@ -54,7 +54,7 @@ public sealed class SearchBook
     /// <param name="searchId">The search.</param>
     /// <param name="visibility">Whose searches the caller sees.</param>
     /// <param name="cancellationToken">Stops the call.</param>
-    /// <exception cref="ErrorCodeException"><see cref="StoredSearchErrors.NotFound"/>: there is no such search, or it is not seen.</exception>
+    /// <exception cref="ErrorCodeException"><see cref="SearchStateErrors.NotFound"/>: there is no such search, or it is not seen.</exception>
     public async Task<SearchResponse> GetAsync
     (
         Guid searchId,
@@ -63,7 +63,7 @@ public sealed class SearchBook
     )
     {
         return await _store.FindAsync(searchId, visibility, cancellationToken).ConfigureAwait(false)
-            ?? throw new ErrorCodeException(StoredSearchErrors.NotFound, searchId);
+            ?? throw new ErrorCodeException(SearchStateErrors.NotFound, searchId);
     }
 
 
@@ -106,9 +106,9 @@ public sealed class SearchBook
     /// <param name="cancellationToken">Stops the call.</param>
     /// <exception cref="ErrorCodeException">
     /// <see cref="UserErrors.NotFound"/>: the owner has never signed in, or is not seen;
-    /// <see cref="StoredSearchErrors.OwnerCannotOwn"/>: the owner has not accepted the terms now in force;
+    /// <see cref="SearchStateErrors.OwnerCannotOwn"/>: the owner has not accepted the terms now in force;
     /// a rule the definition breaks (<see cref="SearchEntry.Of"/>);
-    /// <see cref="StoredSearchErrors.ChoiceUnknown"/> or <see cref="StoredSearchErrors.NameTaken"/>.
+    /// <see cref="SearchStateErrors.ChoiceUnknown"/> or <see cref="SearchStateErrors.NameTaken"/>.
     /// </exception>
     public async Task<SearchResponse> CreateAsync
     (
@@ -131,7 +131,7 @@ public sealed class SearchBook
 
         if (owner.DisclaimerVersionAccepted != Terms.CurrentVersion)
         {
-            throw new ErrorCodeException(StoredSearchErrors.OwnerCannotOwn, ownerId);
+            throw new ErrorCodeException(SearchStateErrors.OwnerCannotOwn, ownerId);
         }
 
         var entry = SearchEntry.Of(WithParty(definition, owner), SearchStatus.Draft);
@@ -154,9 +154,9 @@ public sealed class SearchBook
     /// <param name="visibility">Whose searches the caller sees.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     /// <exception cref="ErrorCodeException">
-    /// <see cref="StoredSearchErrors.NotFound"/>; <see cref="PreconditionErrors.Failed"/>: the search changed
+    /// <see cref="SearchStateErrors.NotFound"/>; <see cref="PreconditionErrors.Failed"/>: the search changed
     /// since it was read; a rule the definition breaks (<see cref="SearchEntry.Of"/>);
-    /// <see cref="StoredSearchErrors.ChoiceUnknown"/> or <see cref="StoredSearchErrors.NameTaken"/>.
+    /// <see cref="SearchStateErrors.ChoiceUnknown"/> or <see cref="SearchStateErrors.NameTaken"/>.
     /// </exception>
     public async Task<SearchResponse> UpdateAsync
     (
@@ -199,10 +199,10 @@ public sealed class SearchBook
         return written.Outcome switch
         {
             SearchWriteOutcome.Stored => written.Search!,
-            SearchWriteOutcome.NotFound => throw new ErrorCodeException(StoredSearchErrors.NotFound, searchId),
+            SearchWriteOutcome.NotFound => throw new ErrorCodeException(SearchStateErrors.NotFound, searchId),
             SearchWriteOutcome.Stale => throw new ErrorCodeException(PreconditionErrors.Failed),
-            SearchWriteOutcome.NameTaken => throw new ErrorCodeException(StoredSearchErrors.NameTaken, entry.Name),
-            SearchWriteOutcome.ChoiceUnknown => throw new ErrorCodeException(StoredSearchErrors.ChoiceUnknown, written.Field, written.ChoiceId),
+            SearchWriteOutcome.NameTaken => throw new ErrorCodeException(SearchStateErrors.NameTaken, entry.Name),
+            SearchWriteOutcome.ChoiceUnknown => throw new ErrorCodeException(SearchStateErrors.ChoiceUnknown, written.Field, written.ChoiceId),
             _ => throw new InvalidOperationException($"The store answered a write with {written.Outcome}, which a write of a definition does not give."),
         };
     }

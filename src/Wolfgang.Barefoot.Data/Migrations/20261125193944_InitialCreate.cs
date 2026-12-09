@@ -230,6 +230,7 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     max_flight_minutes = table.Column<int>(type: "int", nullable: true),
                     max_stop_count = table.Column<int>(type: "int", nullable: true),
                     created_utc = table.Column<DateTime>(type: "datetime2(3)", precision: 3, nullable: false),
+                    modified_at_utc = table.Column<DateTime>(type: "datetime2(3)", precision: 3, nullable: false),
                     version = table.Column<long>(type: "bigint", nullable: false)
                 },
                 constraints: table =>
@@ -983,6 +984,11 @@ namespace Wolfgang.Barefoot.Data.Migrations
                 table: "search_item_flight_set",
                 columns: new[] { "search_item_id", "flight_set_id" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_search_matrix_normalized_name_id",
+                table: "search_matrix",
+                columns: new[] { "normalized_name", "id" });
 
             migrationBuilder.CreateIndex(
                 name: "ux_search_matrix_owner_id_normalized_name",

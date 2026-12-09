@@ -181,6 +181,7 @@ public sealed class BarefootDbContextTests
                 "ix_search_departure_airport_airport_id",
                 "ix_search_item_flight_set_flight_set_id",
                 "ix_search_item_search_request_id",
+                "ix_search_matrix_normalized_name_id",
                 "ix_search_recipient_recipient_id",
                 "ix_search_request_resort_id",
                 "ix_search_resort_resort_id",
@@ -239,7 +240,7 @@ public sealed class BarefootDbContextTests
             .Where(property => (Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType) == typeof(DateTimeOffset))
             .ToList();
 
-        Assert.Equal(25, instants.Count);
+        Assert.Equal(26, instants.Count);
         Assert.All
         (
             instants,
