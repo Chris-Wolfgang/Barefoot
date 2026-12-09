@@ -140,9 +140,8 @@ readiness state of ADR 0001 and answers `503` with one of these codes until the 
 - `ApiClient` retries a readiness `503` inside the retry budget of ADR 0001 §1. A headless host that runs out
   of budget exits with a code from the shared `ExitCode` enum ([MIGRATE.md](MIGRATE.md) has the table).
 
-**Enforced by:** the readiness state-machine unit tests, driven by a fake connector and a fake clock
-(arrive with phase 2, where `DatabaseReadiness` lives in `Data`); the API contract tests for the `503`
-mapping (phase 4).
+**Enforced by:** `DatabaseReadinessTests` in `Wolfgang.Barefoot.Data.Tests.Unit`, the readiness state
+machine driven by a probe delegate and a fake clock; the API contract tests for the `503` mapping (phase 4).
 
 ## Concurrency: `Version` is the ETag
 
