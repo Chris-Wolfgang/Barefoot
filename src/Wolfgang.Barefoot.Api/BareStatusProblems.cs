@@ -4,9 +4,10 @@ using Wolfgang.Barefoot.Core.Keys;
 namespace Wolfgang.Barefoot.Api;
 
 /// <summary>
-/// Gives a problem detail to an answer that would leave with a status and no body: the <c>404</c> of
-/// an address no route answers at, and the <c>405</c> of a method the address does not take. Neither
-/// is an exception, so <see cref="ProblemExceptionHandler"/> never sees them.
+/// Gives a problem detail to an answer that would leave with a status and no body: the <c>401</c> of
+/// a request nobody is signed in for, the <c>403</c> of a caller the endpoint does not allow, the
+/// <c>404</c> of an address no route answers at, and the <c>405</c> of a method the address does not
+/// take. None is an exception, so <see cref="ProblemExceptionHandler"/> never sees them.
 /// </summary>
 internal static class BareStatusProblems
 {
@@ -19,6 +20,8 @@ internal static class BareStatusProblems
     {
         return status switch
         {
+            StatusCodes.Status401Unauthorized => GeneralErrors.NotSignedIn,
+            StatusCodes.Status403Forbidden => GeneralErrors.Forbidden,
             StatusCodes.Status404NotFound => GeneralErrors.NoSuchRoute,
             StatusCodes.Status405MethodNotAllowed => GeneralErrors.MethodNotAllowed,
             _ => null,

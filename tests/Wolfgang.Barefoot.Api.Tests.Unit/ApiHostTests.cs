@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Json;
@@ -29,6 +30,22 @@ public sealed class ApiHostTests
 
         Assert.Equal(VersionEndpoint.OperationId, endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName);
         Assert.Contains("Version", endpoint.Metadata.GetMetadata<ITagsMetadata>()?.Tags ?? []);
+    }
+
+
+
+    [Fact]
+    public async Task Create_when_called_maps_the_openapi_document_for_anyone()
+    {
+        await using var app = ApiHost.Create([]);
+
+        var document = ((IEndpointRouteBuilder)app)
+            .DataSources
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Single(candidate => string.Equals(candidate.RoutePattern.RawText, "/openapi/{documentName}.json", StringComparison.Ordinal));
+
+        Assert.NotNull(document.Metadata.GetMetadata<IAllowAnonymous>());
     }
 
 
@@ -129,10 +146,13 @@ public sealed class ApiHostTests
 
 
 
-    /// <summary>A <c>GET</c> to an address no route answers at, with its response body held in memory.</summary>
+    /// <summary>
+    /// A <c>GET</c> to an address no route answers at, with its response body held in memory. It has a
+    /// scope of its own, as a request served by the host has: the sign-in resolves scoped services.
+    /// </summary>
     private static DefaultHttpContext CallTo(WebApplication app)
     {
-        var httpContext = new DefaultHttpContext { RequestServices = app.Services, TraceIdentifier = "call-1" };
+        var httpContext = new DefaultHttpContext { RequestServices = app.Services.CreateScope().ServiceProvider, TraceIdentifier = "call-1" };
         httpContext.Request.Method = HttpMethods.Get;
         httpContext.Request.Path = ApiHost.RoutePrefix + "/no-such-route";
         httpContext.Response.Body = new MemoryStream();

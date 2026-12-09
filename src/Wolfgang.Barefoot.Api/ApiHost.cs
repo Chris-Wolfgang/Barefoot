@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Wolfgang.Barefoot.Api.Access;
 using Wolfgang.Barefoot.Api.Endpoints;
 using Wolfgang.Barefoot.Contracts;
 
@@ -47,6 +48,9 @@ internal static class ApiHost
             .Services
             .AddOpenApi(ContractVersion.Name, ContractDocument.Configure);
 
+        // Auth:Mode decides who a request is signed in as; a wrong value stops the API here.
+        builder.AddSignIn();
+
         var app = builder.Build();
 
         // First in the pipeline, so that a failure anywhere after it is answered as a problem detail.
@@ -56,6 +60,10 @@ internal static class ApiHost
 
         // An answer that would leave with a status and no body gets the problem detail of that status.
         app.UseStatusCodePages(BareStatusProblems.WriteAsync);
+
+        // After the status-code pages, so a challenge (401) or a refusal (403) is answered as a problem.
+        app.UseAuthentication();
+        app.UseAuthorization();
 
         app
             .MapGroup(RoutePrefix)
