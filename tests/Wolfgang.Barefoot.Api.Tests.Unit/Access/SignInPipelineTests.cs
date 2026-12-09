@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Wolfgang.Barefoot.Api.Access;
 using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Keys;
 
@@ -53,6 +54,32 @@ public sealed class SignInPipelineTests
 
         Assert.Equal(StatusCodes.Status200OK, httpContext.Response.StatusCode);
         Assert.Equal($"{Guid.Empty}|{AppRoles.Admin}", await reader.ReadToEndAsync());
+    }
+
+
+
+    [Fact]
+    public async Task Create_when_the_signed_in_caller_holds_the_permission_lets_the_request_through()
+    {
+        await using var app = ApiHost.Create(LocalInDevelopment);
+        app.MapGet(Probe, () => Results.Ok()).RequirePermission(Permissions.ManageSettings);
+
+        var httpContext = await CallAsync(app);
+
+        Assert.Equal(StatusCodes.Status200OK, httpContext.Response.StatusCode);
+    }
+
+
+
+    [Fact]
+    public async Task Create_when_nobody_is_signed_in_answers_an_endpoint_of_a_permission_with_the_problem_of_401()
+    {
+        await using var app = ApiHost.Create([]);
+        app.MapGet(Probe, () => Results.Ok()).RequirePermission(Permissions.ReadOwn);
+
+        var httpContext = await CallAsync(app);
+
+        Assert.Equal(StatusCodes.Status401Unauthorized, httpContext.Response.StatusCode);
     }
 
 

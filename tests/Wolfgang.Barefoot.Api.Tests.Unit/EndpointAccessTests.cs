@@ -1,5 +1,8 @@
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Wolfgang.Barefoot.Api.Access;
+using Wolfgang.Barefoot.Core.Access;
 
 namespace Wolfgang.Barefoot.Api.Tests.Unit;
 
@@ -27,12 +30,31 @@ public sealed class EndpointAccessTests
         app.MapPost("/also-open", () => Results.Ok());
         app.Map("/any-method", () => Results.Ok());
         app.MapGet("/public", () => Results.Ok()).AllowAnonymous();
-        app.MapGet("/guarded", () => Results.Ok()).RequireAuthorization("a policy");
-        app.MapGroup("/group").RequireAuthorization().MapGet("/inside", () => Results.Ok());
+        app.MapGet("/permitted", () => Results.Ok()).RequirePermission(Permissions.ReadOwn);
+        app.MapGroup("/group").RequirePermission(Permissions.ReadOwn).MapGet("/inside", () => Results.Ok());
 
         Assert.Equal
         (
             ["ANY /any-method", "GET /open", "POST /also-open"],
+            EndpointAccess.UndeclaredIn(app)
+        );
+    }
+
+
+
+    [Fact]
+    public async Task UndeclaredIn_when_endpoints_name_other_authorization_reports_each()
+    {
+        await using var app = WebApplication.CreateBuilder().Build();
+        app.MapGet("/bare", () => Results.Ok()).RequireAuthorization();
+        app.MapGet("/other-policy", () => Results.Ok()).RequireAuthorization("a policy");
+        app.MapGet("/role", () => Results.Ok()).RequireAuthorization(new AuthorizeAttribute(PermissionPolicies.NameOf(Permissions.ReadOwn)) { Roles = AppRoles.Admin });
+        app.MapGet("/scheme", () => Results.Ok()).RequireAuthorization(new AuthorizeAttribute(PermissionPolicies.NameOf(Permissions.ReadOwn)) { AuthenticationSchemes = "Other" });
+        app.MapGet("/role-too", () => Results.Ok()).RequirePermission(Permissions.ReadOwn).RequireAuthorization(new AuthorizeAttribute { Roles = AppRoles.Admin });
+
+        Assert.Equal
+        (
+            ["GET /bare", "GET /other-policy", "GET /role", "GET /role-too", "GET /scheme"],
             EndpointAccess.UndeclaredIn(app)
         );
     }
