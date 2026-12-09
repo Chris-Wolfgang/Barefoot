@@ -115,9 +115,9 @@ an operation returns and is reviewed with the PR (phase 4).
 - `GET /version` is anonymous and never touches the database.
 - Authentication endpoints are never response-compressed (BREACH).
 
-**Enforced by:** the architecture test that fails any endpoint declaring neither a permission nor
-`AllowAnonymous()` (scanner and positive-control fixture arrive with phase 0; it has endpoints to scan from
-phase 4); the API contract tests (phase 4).
+**Enforced by:** `EndpointAccessTests` in `Wolfgang.Barefoot.Api.Tests.Unit`, which fails any endpoint of
+`ApiHost` declaring neither an authorization requirement nor `AllowAnonymous()`, with a positive-control
+application that breaks the rule on purpose; the API contract tests (phase 4).
 
 ## Readiness: `503` with a typed code
 
