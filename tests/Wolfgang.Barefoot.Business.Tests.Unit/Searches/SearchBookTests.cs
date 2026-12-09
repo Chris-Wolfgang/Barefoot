@@ -374,6 +374,36 @@ public sealed class SearchBookTests
 
 
     [Fact]
+    public async Task ListAsync_when_the_filter_is_missing_and_the_page_is_not_valid_throws_for_the_filter()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>("filter", () => _book.ListAsync(Mine, null!, new PageRequest(Sort: "status"), CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task UpdateAsync_when_the_search_changed_and_a_value_is_wrong_refuses_it_as_stale_before_reading_the_definition()
+    {
+        var created = await _book.CreateAsync(Pat, Complete("Winter"), Mine, CancellationToken.None);
+
+        var refused = await Assert.ThrowsAsync<ErrorCodeException>(() => _book.UpdateAsync(created.Id, created.Version + 1, Complete("Winter") with { NightCount = 90 }, Mine, CancellationToken.None));
+
+        Assert.Same(PreconditionErrors.Failed, refused.Code);
+    }
+
+
+
+    [Fact]
+    public void Accepted_when_the_store_answers_what_a_write_of_a_definition_never_gives_names_the_outcome()
+    {
+        var thrown = Assert.Throws<InvalidOperationException>(() => SearchBook.Accepted(new SearchWrite(SearchWriteOutcome.StatusConflict), Pat, Complete("Winter")));
+
+        Assert.Equal("The store answered a write with StatusConflict, which a write of a definition does not give.", thrown.Message);
+    }
+
+
+
+    [Fact]
     public void Constructor_when_a_part_is_missing_throws()
     {
         Assert.Throws<ArgumentNullException>("store", () => new SearchBook(null!, _users, TestClock.Create()));
