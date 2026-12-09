@@ -1,0 +1,55 @@
+using Microsoft.Extensions.DependencyInjection;
+using Wolfgang.Barefoot.Business.Searches;
+using Wolfgang.Barefoot.Business.Settings;
+using Wolfgang.Barefoot.Core.Searches;
+using Wolfgang.Barefoot.Core.Settings;
+using Wolfgang.Barefoot.Core.Users;
+
+namespace Wolfgang.Barefoot.Api.Tests.Unit;
+
+/// <summary>The composition root as <see cref="ApiHost.Create"/> builds it. No connection is opened.</summary>
+public sealed class ApiServicesTests
+{
+    [Theory]
+    [InlineData(typeof(ISearchService))]
+    [InlineData(typeof(SearchBook))]
+    [InlineData(typeof(SearchLifecycle))]
+    [InlineData(typeof(ISearchStore))]
+    [InlineData(typeof(IUserStore))]
+    [InlineData(typeof(ISettingStore))]
+    [InlineData(typeof(ISettings))]
+    public async Task AddBarefoot_when_a_request_asks_for_a_service_gives_one_per_request(Type service)
+    {
+        await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example"]);
+        using var first = app.Services.CreateScope();
+        using var second = app.Services.CreateScope();
+
+        var once = first.ServiceProvider.GetRequiredService(service);
+
+        Assert.Same(once, first.ServiceProvider.GetRequiredService(service));
+        Assert.NotSame(once, second.ServiceProvider.GetRequiredService(service));
+    }
+
+
+
+    [Fact]
+    public async Task AddBarefoot_when_called_shares_the_system_clock_and_one_setting_cache()
+    {
+        await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example"]);
+        using var first = app.Services.CreateScope();
+        using var second = app.Services.CreateScope();
+
+        // TimeProvider.System is banned outside a composition root, so the test names its type.
+        Assert.Equal("SystemTimeProvider", app.Services.GetRequiredService<TimeProvider>().GetType().Name);
+        Assert.Same(app.Services.GetRequiredService<TimeProvider>(), first.ServiceProvider.GetRequiredService<TimeProvider>());
+        Assert.Same(first.ServiceProvider.GetRequiredService<SettingCache>(), second.ServiceProvider.GetRequiredService<SettingCache>());
+    }
+
+
+
+    [Fact]
+    public void AddBarefoot_when_given_no_builder_throws()
+    {
+        Assert.Throws<ArgumentNullException>("builder", () => ApiServices.AddBarefoot(null!));
+    }
+}

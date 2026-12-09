@@ -51,6 +51,9 @@ internal static class ApiHost
         // Auth:Mode decides who a request is signed in as; a wrong value stops the API here.
         builder.AddSignIn();
 
+        // The database and the services; a missing or wrong connection is refused at start, by key.
+        builder.AddBarefoot();
+
         var app = builder.Build();
 
         // First in the pipeline, so that a failure anywhere after it is answered as a problem detail.
