@@ -304,6 +304,29 @@ public sealed class RunStoreRoomsTests
 
 
     [Fact]
+    public async Task StoreRoomsAsync_when_a_known_value_is_named_by_no_card_keeps_it_as_it_was()
+    {
+        await using var database = await SeededAsync();
+        var unseen = Id(75);
+        await using (var seed = database.NewContext())
+        {
+            seed.VocabularyValues.Add(Value(unseen, VocabularyKind.RoomFeature, "Rooftop terrace"));
+            await seed.SaveChangesAsync();
+        }
+
+        await StoreAsync(database, Result(Card()));
+
+        await using var context = database.NewContext();
+        var kept = await context.VocabularyValues.SingleAsync(row => row.Id == unseen);
+        Assert.Equal("Rooftop terrace", kept.Value);
+        Assert.Equal(Leased.AddDays(-30), kept.FirstSeenUtc);
+        Assert.Equal(Leased.AddDays(-30), kept.LastSeenUtc);
+        Assert.Equal(5, await context.VocabularyValues.CountAsync());
+    }
+
+
+
+    [Fact]
     public async Task StoreRoomsAsync_when_several_cards_share_a_category_and_values_stores_each_once()
     {
         await using var database = await SeededAsync();
