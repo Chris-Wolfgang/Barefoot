@@ -172,6 +172,7 @@ by definition.**
 | the connection string | API, `bf-maint` | needed to reach the database at all |
 | the `Database` options (table below) | API, `bf-maint` | they govern connecting and retrying |
 | Entra tenant and client ids | API, web host, `bf`, `bf-scraper` | needed to validate or acquire a token |
+| the sign-in mode (`Auth:Mode`: `None`, the default, or `Local`) | API | read at start-up, before anyone is signed in. `Local` signs every request in as the seeded Unassigned user, an Admin, until Entra is connected; only a Development environment may use it, and any other value stops the API with the key named |
 | hosting flags (`Hosting:BehindProxy`) | API, web host | applied at start-up |
 | logging | every host | applied at start-up |
 | the CORS allow-list (empty by default) | API | applied at start-up, whether or not the database is awake. The browser never calls the API; the web host does |

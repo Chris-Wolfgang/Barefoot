@@ -31,7 +31,7 @@ public sealed class SearchWriteTests
 
         Assert.Equal
         (
-            new SearchWrite(SearchWriteOutcome.Stored, search, null, null),
+            new SearchWrite(SearchWriteOutcome.Stored, search),
             write
         );
     }
