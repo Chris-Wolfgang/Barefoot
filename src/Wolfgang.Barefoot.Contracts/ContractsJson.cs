@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Wolfgang.Barefoot.Contracts.SystemStatus;
 
 namespace Wolfgang.Barefoot.Contracts;
 
@@ -22,5 +23,6 @@ namespace Wolfgang.Barefoot.Contracts;
     RespectRequiredConstructorParameters = true
 )]
 [JsonSerializable(typeof(ProblemResponse))]
+[JsonSerializable(typeof(ReadinessResponse))]
 [JsonSerializable(typeof(VersionResponse))]
 public sealed partial class ContractsJson : JsonSerializerContext;
