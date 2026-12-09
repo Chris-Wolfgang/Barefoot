@@ -24,10 +24,100 @@
           }
         }
       }
+    },
+    "/api/v0/readiness": {
+      "get": {
+        "tags": [
+          "Readiness"
+        ],
+        "operationId": "getReadiness",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ReadinessResponse": {
+        "required": [
+          "state",
+          "code",
+          "message",
+          "attempts",
+          "elapsedSeconds",
+          "resetsAtUtc",
+          "pendingMigrations"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "description": "Where the API stands with its database.",
+            "$ref": "#/components/schemas/ReadinessStatus"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The `503` code of the state; `null` when ready."
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the caller is told; `null` when ready."
+          },
+          "attempts": {
+            "type": "integer",
+            "description": "How many probes have started since the API did.",
+            "format": "int32"
+          },
+          "elapsedSeconds": {
+            "type": "number",
+            "description": "How long the last probe took, or has taken so far.",
+            "format": "double"
+          },
+          "resetsAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the free allowance comes back; set only when it is used up.",
+            "format": "date-time"
+          },
+          "pendingMigrations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The migrations the database lacks; empty unless one is missing."
+          }
+        },
+        "description": "The answer of `GET /readiness`: the state, and while it is not\r\nReadinessStatus.Ready the error code and message a data endpoint answers with."
+      },
+      "ReadinessStatus": {
+        "enum": [
+          "Unknown",
+          "Waking",
+          "Ready",
+          "QuotaExhausted",
+          "MissingMigration",
+          "NewerSchema",
+          "Unavailable"
+        ],
+        "description": "Where the API stands with its database (ADR 0001 §2)."
+      },
       "VersionResponse": {
         "required": [
           "buildVersion",
@@ -57,6 +147,9 @@
   "tags": [
     {
       "name": "Version"
+    },
+    {
+      "name": "Readiness"
     }
   ],
   "x-contract-revision": 1

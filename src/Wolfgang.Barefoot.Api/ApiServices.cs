@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Api.Data;
+using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Business.Searches;
 using Wolfgang.Barefoot.Business.Settings;
 using Wolfgang.Barefoot.Core.Searches;
@@ -29,6 +30,7 @@ internal static class ApiServices
         var services = builder.Services;
 
         return services
+            .AddReadiness()
             .AddSingleton<SettingCache>()
             .AddScoped<ISettingStore, SettingStore>()
             .AddScoped<ISettings, CachedSettings>()

@@ -1,3 +1,5 @@
+using Wolfgang.Barefoot.Data.Readiness;
+
 namespace Wolfgang.Barefoot.Api.Data;
 
 /// <summary>
@@ -45,4 +47,14 @@ internal sealed class DatabaseOptions
 
     /// <summary>SQL Server error numbers retried on top of the provider's own list.</summary>
     public IList<int> AdditionalTransientErrorNumbers { get; set; } = [4060];
+
+
+
+    /// <summary>SQL Server error numbers that mean the monthly free allowance is used up.</summary>
+    public IList<int> FreeQuotaErrorNumbers { get; set; } = [.. FreeQuotaClassifier.DefaultErrorNumbers];
+
+
+
+    /// <summary>A second sign of the used-up allowance: a pattern the failure's message matches.</summary>
+    public string FreeQuotaMessagePattern { get; set; } = FreeQuotaClassifier.DefaultMessagePattern;
 }

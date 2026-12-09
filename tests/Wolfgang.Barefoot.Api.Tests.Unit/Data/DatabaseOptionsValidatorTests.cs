@@ -71,6 +71,18 @@ public sealed class DatabaseOptionsValidatorTests
 
 
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("(?<=used) up")]
+    public void Validate_when_the_quota_pattern_cannot_be_used_names_its_key(string pattern)
+    {
+        var result = new DatabaseOptionsValidator().Validate(null, new DatabaseOptions { ConnectionString = Connection, FreeQuotaMessagePattern = pattern });
+
+        Assert.Equal(["Database:FreeQuotaMessagePattern is not a pattern the quota check can use."], result.Failures);
+    }
+
+
+
     [Fact]
     public void Validate_when_given_no_options_throws()
     {
