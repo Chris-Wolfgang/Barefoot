@@ -224,6 +224,29 @@ public sealed class SearchLifecycleTests
 
 
     [Fact]
+    public async Task ActivateAsync_when_the_search_is_Active_already_and_the_owner_is_at_the_limit_gives_it_back()
+    {
+        _settings.Set(RunSettings.MaxActiveSearchesPerUser, 1);
+        var active = await ActivatedAsync(await AddAsync(Pat, "Winter"));
+
+        var again = await _lifecycle.ActivateAsync(active.Id, active.Version, Mine, CancellationToken.None);
+
+        Assert.Equal((SearchStatus.Active, active.Version), (again.Status, again.Version));
+    }
+
+
+
+    [Fact]
+    public void Refuse_when_the_store_answers_what_a_change_of_status_never_gives_names_the_outcome()
+    {
+        var thrown = Assert.Throws<InvalidOperationException>(() => SearchLifecycle.Refuse(SearchWriteOutcome.NameTaken, Pat));
+
+        Assert.Equal("The store answered a change of status with NameTaken, which it does not give.", thrown.Message);
+    }
+
+
+
+    [Fact]
     public void Constructor_when_a_part_is_missing_throws()
     {
         Assert.Throws<ArgumentNullException>("store", () => new SearchLifecycle(null!, _settings));
