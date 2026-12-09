@@ -110,13 +110,15 @@ an operation returns and is reviewed with the PR (phase 4).
 - `403 auth.forbidden`: the caller lacks the permission the endpoint declares. The decision is made before
   any row is looked up.
 - `404`: the row does not exist or the caller may not see it. Another user's row is never `403`.
-- Every endpoint declares `RequirePermission(Permission.X)`, or `AllowAnonymous()` with a comment that says
-  why. Permissions are typed keys (`Permission`), mapped to roles in one table.
+- Every endpoint declares `RequirePermission(Permissions.X)`, or `AllowAnonymous()` with a comment that says
+  why. Permissions are typed keys (`Permission`), mapped to roles in one table (`RolePermissions`); each
+  has one authorization policy, named `permission:<name>`. A bare `RequireAuthorization()`, a role check or
+  any other policy does not count as a declaration.
 - `GET /version` is anonymous and never touches the database.
 - Authentication endpoints are never response-compressed (BREACH).
 
 **Enforced by:** `EndpointAccessTests` in `Wolfgang.Barefoot.Api.Tests.Unit`, which fails any endpoint of
-`ApiHost` declaring neither an authorization requirement nor `AllowAnonymous()`, with a positive-control
+`ApiHost` declaring neither a permission policy nor `AllowAnonymous()`, with a positive-control
 application that breaks the rule on purpose; the API contract tests (phase 4).
 
 ## Readiness: `503` with a typed code

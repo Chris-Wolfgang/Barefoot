@@ -1,9 +1,10 @@
+using Microsoft.AspNetCore.Authorization;
 using Wolfgang.Barefoot.Core.Access;
 
 namespace Wolfgang.Barefoot.Api.Access;
 
 /// <summary>
-/// Adds the API's sign-in: the scheme of <see cref="SignInHandler"/>, authorization, and the
+/// Adds the API's sign-in: the scheme of <see cref="SignInHandler"/>, a policy per permission, and the
 /// <see cref="ICaller"/> of each request.
 /// </summary>
 internal static class SignIn
@@ -33,7 +34,8 @@ internal static class SignIn
 
         builder
             .Services
-            .AddAuthorization();
+            .AddAuthorization(options => options.AddPermissionPolicies())
+            .AddSingleton<IAuthorizationHandler, PermissionHandler>();
 
         builder
             .Services
