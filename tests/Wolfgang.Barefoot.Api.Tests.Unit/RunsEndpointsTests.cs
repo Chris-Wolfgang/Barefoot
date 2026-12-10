@@ -37,7 +37,11 @@ public sealed class RunsEndpointsTests
             .DataSources
             .SelectMany(source => source.Endpoints)
             .OfType<RouteEndpoint>()
-            .Single(candidate => string.Equals(candidate.RoutePattern.RawText, ApiHost.RoutePrefix + route, StringComparison.Ordinal));
+            .Single
+            (
+                candidate => string.Equals(candidate.RoutePattern.RawText, ApiHost.RoutePrefix + route, StringComparison.Ordinal)
+                    && candidate.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.Contains("GET")
+            );
 
         Assert.Equal
         (

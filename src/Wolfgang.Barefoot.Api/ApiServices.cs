@@ -9,6 +9,7 @@ using Wolfgang.Barefoot.Business.Settings;
 using Wolfgang.Barefoot.Business.Users;
 using Wolfgang.Barefoot.Core.Catalog;
 using Wolfgang.Barefoot.Core.Digests;
+using Wolfgang.Barefoot.Core.Issues;
 using Wolfgang.Barefoot.Core.Results;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
@@ -16,6 +17,7 @@ using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.Core.Users;
 using Wolfgang.Barefoot.Data.Catalog;
 using Wolfgang.Barefoot.Data.Digests;
+using Wolfgang.Barefoot.Data.Issues;
 using Wolfgang.Barefoot.Data.Results;
 using Wolfgang.Barefoot.Data.Runs;
 using Wolfgang.Barefoot.Data.Searches;
@@ -69,6 +71,10 @@ internal static class ApiServices
             .AddScoped<IRunStore, RunStore>()
             .AddScoped<RunClaims>()
             .AddScoped<RunResults>()
+            .AddScoped<IRunNoticeStore, RunNoticeStore>()
+            .AddScoped<IIssueStore, IssueStore>()
+            .AddScoped<RunNotices>()
+            .AddScoped<RunStarter>()
             .AddScoped<IDigestSource, DigestSource>()
             .AddScoped<IResultStore, ResultStore>()
             .AddScoped<IResultService, ResultService>()

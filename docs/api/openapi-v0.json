@@ -2069,6 +2069,85 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Starts a run over every active search, with its whole work list; 409 while a worker holds a lease.",
+        "operationId": "startRun",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v0/runs/current": {
@@ -2101,6 +2180,77 @@
           },
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v0/runs/resume": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Puts the last unfinished run back in progress; 404 when there is none.",
+        "operationId": "resumeRun",
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -4526,6 +4676,39 @@
         },
         "description": "The run in flight, as the Admin's Runs page shows it while it happens (DESIGN §12)."
       },
+      "RunResponse": {
+        "required": [
+          "id",
+          "status",
+          "searchIds",
+          "worker"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The run's id.",
+            "format": "uuid"
+          },
+          "status": {
+            "description": "The run's state.",
+            "$ref": "#/components/schemas/RunStatus"
+          },
+          "searchIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The searches the run covers; the worker completes each one when its work is done."
+          },
+          "worker": {
+            "description": "The values the worker must use for this run.",
+            "$ref": "#/components/schemas/WorkerSettings"
+          }
+        },
+        "description": "A run, as `POST /runs`, `POST /runs/resume` and `POST /runs/{id}/finish` return it\n(DESIGN §5)."
+      },
       "RunStatus": {
         "enum": [
           "InProgress",
@@ -5119,6 +5302,19 @@
         },
         "description": "One entry of the settings registry, as `GET /settings` and `GET /settings/{key}` return\nit (ADR 0011 §2). Values travel as the invariant text they are stored as."
       },
+      "StartRunRequest": {
+        "required": [
+          "trigger"
+        ],
+        "type": "object",
+        "properties": {
+          "trigger": {
+            "type": "string",
+            "description": "What started the run, for example the scheduled job or a person."
+          }
+        },
+        "description": "The body of `POST /runs` (DESIGN §5)."
+      },
       "UpdateProfileRequest": {
         "required": [
           "timeZoneId",
@@ -5362,6 +5558,26 @@
           "OneTime"
         ],
         "description": "Which of the two kinds of check-in window a search definition describes."
+      },
+      "WorkerSettings": {
+        "required": [
+          "politenessDelayMs",
+          "politenessJitterMs"
+        ],
+        "type": "object",
+        "properties": {
+          "politenessDelayMs": {
+            "type": "integer",
+            "description": "The pause between two lookups, in milliseconds.",
+            "format": "int32"
+          },
+          "politenessJitterMs": {
+            "type": "integer",
+            "description": "The most that is added to the pause at random, in milliseconds.",
+            "format": "int32"
+          }
+        },
+        "description": "The values the API hands a worker with its run, so that the scraper reads no settings of its own\n(ADR 0011 §9). They are read when the call is answered, so a resumed run picks up a change."
       },
       "WorkProgress": {
         "required": [
