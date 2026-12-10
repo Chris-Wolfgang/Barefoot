@@ -49,7 +49,7 @@ public sealed class RunMonitorStore : IRunMonitorStore
             .Where(request => request.RunId == run.Id)
             .ToDictionaryAsync(request => request.Id, request => request.Status, cancellationToken)
             .ConfigureAwait(false);
-        var flightSets = await FlightSetCountsAsync([run.Id], cancellationToken).ConfigureAwait(false);
+        var flightSets = await FlightSetCountsAsync(run.Id, cancellationToken).ConfigureAwait(false);
         var searches = await ReadSearchesAsync(run.Id, lookups, cancellationToken).ConfigureAwait(false);
 
         return new RunProgressResponse
@@ -136,13 +136,13 @@ public sealed class RunMonitorStore : IRunMonitorStore
 
 
 
-    private Task<List<StatusCount>> FlightSetCountsAsync(List<Guid> runIds, CancellationToken cancellationToken)
+    private Task<List<StatusCount>> FlightSetCountsAsync(Guid runId, CancellationToken cancellationToken)
     {
         return _context
             .FlightSets
-            .Where(flights => runIds.Contains(flights.RunId))
-            .GroupBy(flights => new { flights.RunId, flights.Status })
-            .Select(same => new StatusCount(same.Key.RunId, same.Key.Status, same.Count()))
+            .Where(flights => flights.RunId == runId)
+            .GroupBy(flights => flights.Status)
+            .Select(same => new StatusCount(same.Key, same.Count()))
             .ToListAsync(cancellationToken);
     }
 
@@ -150,7 +150,7 @@ public sealed class RunMonitorStore : IRunMonitorStore
 
     private static WorkProgress ProgressOf(IEnumerable<WorkStatus> statuses)
     {
-        return ProgressOf(statuses.Select(status => new StatusCount(Guid.Empty, status, 1)));
+        return ProgressOf(statuses.Select(status => new StatusCount(status, 1)));
     }
 
 
@@ -177,5 +177,5 @@ public sealed class RunMonitorStore : IRunMonitorStore
 
 
 
-    private sealed record StatusCount(Guid RunId, WorkStatus Status, int Count);
+    private sealed record StatusCount(WorkStatus Status, int Count);
 }
