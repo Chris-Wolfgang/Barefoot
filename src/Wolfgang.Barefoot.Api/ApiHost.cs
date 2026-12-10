@@ -84,6 +84,7 @@ internal static class ApiHost
         api.MapSystemSchema();
         api.MapRecipients();
         api.MapDigests();
+        api.MapSearches();
 
         // Anonymous: the contract is public, and it is committed in this repository.
         app
