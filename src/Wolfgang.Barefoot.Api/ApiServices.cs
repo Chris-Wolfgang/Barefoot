@@ -1,10 +1,13 @@
 using Wolfgang.Barefoot.Api.Data;
 using Wolfgang.Barefoot.Api.Readiness;
+using Wolfgang.Barefoot.Business.Digests;
 using Wolfgang.Barefoot.Business.Searches;
 using Wolfgang.Barefoot.Business.Settings;
+using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.Core.Users;
+using Wolfgang.Barefoot.Data.Digests;
 using Wolfgang.Barefoot.Data.Searches;
 using Wolfgang.Barefoot.Data.Settings;
 using Wolfgang.Barefoot.Data.Users;
@@ -38,6 +41,10 @@ internal static class ApiServices
             .AddScoped<ISearchStore, SearchStore>()
             .AddScoped<SearchBook>()
             .AddScoped<SearchLifecycle>()
-            .AddScoped<ISearchService, SearchService>();
+            .AddScoped<ISearchService, SearchService>()
+            .AddScoped<IRecipientStore, RecipientStore>()
+            .AddScoped<RecipientBook>()
+            .AddScoped<IDeliveryStore, DeliveryStore>()
+            .AddScoped<DigestContent>();
     }
 }

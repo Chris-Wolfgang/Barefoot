@@ -45,6 +45,200 @@
         }
       }
     },
+    "/api/v0/system/schema": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "The schema the database is at against the one this build expects, as the last probe that reached\nthe database read it; while none has, the `503` of the readiness state.",
+        "description": "A call is a request in ADR 0001's sense: it starts a probe when the state calls for one, and it\nnever opens a connection of its own.",
+        "operationId": "getSystemSchema",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/recipients": {
+      "get": {
+        "tags": [
+          "Recipients"
+        ],
+        "summary": "Every recipient in the caller's own address book, in the order of the addresses.",
+        "operationId": "listRecipients",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipientResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/users/{userId}/recipients": {
+      "get": {
+        "tags": [
+          "Recipients"
+        ],
+        "summary": "Every recipient in a user's address book, in the order of the addresses.",
+        "operationId": "listUserRecipients",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipientResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Recipients"
+        ],
+        "summary": "Adds a recipient to a user's address book. `Location` is the address book it was added to.",
+        "operationId": "createUserRecipient",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipientRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipientResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/digests/{id}": {
+      "get": {
+        "tags": [
+          "Digests"
+        ],
+        "summary": "The stored subject and bodies of one digest, read with what the caller may see.",
+        "operationId": "getDigest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The delivery.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestContentResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/searches": {
       "get": {
         "tags": [
@@ -223,7 +417,7 @@
           "Sandals",
           "Beaches"
         ],
-        "description": "The resort brand a search is for. A search is for one brand, because the brands differ in who may\r\ntravel (DESIGN §4)."
+        "description": "The resort brand a search is for. A search is for one brand, because the brands differ in who may\ntravel (DESIGN §4)."
       },
       "Cabin": {
         "enum": [
@@ -233,6 +427,35 @@
           "First",
           null
         ]
+      },
+      "DigestContentResponse": {
+        "required": [
+          "id",
+          "subject",
+          "htmlBody",
+          "textBody"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The delivery's id.",
+            "format": "uuid"
+          },
+          "subject": {
+            "type": "string",
+            "description": "The subject line."
+          },
+          "htmlBody": {
+            "type": "string",
+            "description": "The HTML part."
+          },
+          "textBody": {
+            "type": "string",
+            "description": "The plain-text part."
+          }
+        },
+        "description": "The stored body of a digest, exactly as it was or will be sent (ADR 0006 §1)."
       },
       "PageOfSearchResponse": {
         "required": [
@@ -267,16 +490,16 @@
           },
           "firstItemIndex": {
             "type": "integer",
-            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\r\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
+            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
             "format": "int32"
           },
           "totalCount": {
             "type": "integer",
-            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\r\nthe cursor, so it can be slightly stale on a later page.",
+            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\nthe cursor, so it can be slightly stale on a later page.",
             "format": "int32"
           }
         },
-        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\r\ncursors, and there are no page numbers."
+        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\ncursors, and there are no page numbers."
       },
       "ProblemResponse": {
         "required": [
@@ -315,7 +538,7 @@
             "description": "The id every log entry of the call carries."
           }
         },
-        "description": "The body of every error the API answers with: a problem detail (`application/problem+json`)\r\nwith the three members every one of them carries (ADR 0012 §1)."
+        "description": "The body of every error the API answers with: a problem detail (`application/problem+json`)\nwith the three members every one of them carries (ADR 0012 §1)."
       },
       "ReadinessResponse": {
         "required": [
@@ -386,6 +609,89 @@
           "Unavailable"
         ],
         "description": "Where the API stands with its database (ADR 0001 §2)."
+      },
+      "RecipientRequest": {
+        "required": [
+          "address",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The e-mail address. It may not be the owner's own sign-in address."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "The name shown for the address."
+          }
+        },
+        "description": "The body that adds or changes an entry of an owner's address book (ADR 0006 §2)."
+      },
+      "RecipientResponse": {
+        "required": [
+          "id",
+          "ownerId",
+          "address",
+          "displayName",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The recipient's id.",
+            "format": "uuid"
+          },
+          "ownerId": {
+            "type": "string",
+            "description": "The user whose address book it is in.",
+            "format": "uuid"
+          },
+          "address": {
+            "type": "string",
+            "description": "The e-mail address, trimmed and lower-cased."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "The name shown for the address."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The row version, which is the recipient's ETag (ADR 0012 §3).",
+            "format": "int64"
+          }
+        },
+        "description": "One entry of an owner's address book: an extra address a search of theirs may mail (ADR 0006 §2)."
+      },
+      "SchemaResponse": {
+        "required": [
+          "current",
+          "expected",
+          "upToDate"
+        ],
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last migration the database has, or `null` when it has none."
+          },
+          "expected": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last migration this build knows, or `null` when it knows none."
+          },
+          "upToDate": {
+            "type": "boolean",
+            "description": "Whether the database is exactly at the schema this build expects."
+          }
+        },
+        "description": "What `GET /system/schema` returns: the schema the database is at against the one this\nbuild expects (docs/API-CONVENTIONS.md, Readiness). It is answerable whatever the state."
       },
       "SearchDefinition": {
         "required": [
@@ -514,7 +820,7 @@
               "type": "string",
               "format": "uuid"
             },
-            "description": "Digest filter: the room levels to show, as ids of room-vocabulary values. A room is shown when its\r\nlevel is one of them. Empty shows every level."
+            "description": "Digest filter: the room levels to show, as ids of room-vocabulary values. A room is shown when its\nlevel is one of them. Empty shows every level."
           },
           "roomViewIds": {
             "type": "array",
@@ -522,7 +828,7 @@
               "type": "string",
               "format": "uuid"
             },
-            "description": "Digest filter: the room views to show. A room is shown when its view is one of them. Empty shows\r\nevery view."
+            "description": "Digest filter: the room views to show. A room is shown when its view is one of them. Empty shows\nevery view."
           },
           "roomTypeIds": {
             "type": "array",
@@ -530,7 +836,7 @@
               "type": "string",
               "format": "uuid"
             },
-            "description": "Digest filter: the room types to show. A room is shown when its type is one of them. Empty shows\r\nevery type."
+            "description": "Digest filter: the room types to show. A room is shown when its type is one of them. Empty shows\nevery type."
           },
           "mustHaveFeatureIds": {
             "type": "array",
@@ -538,7 +844,7 @@
               "type": "string",
               "format": "uuid"
             },
-            "description": "Digest filter: the features a room must have. A room is shown only when it has every one of them.\r\nEmpty asks for none."
+            "description": "Digest filter: the features a room must have. A room is shown only when it has every one of them.\nEmpty asks for none."
           },
           "maxTotalAmount": {
             "type": [
@@ -578,7 +884,7 @@
               "type": "string",
               "format": "uuid"
             },
-            "description": "The extra addresses the search's digest is mailed to, chosen from the owner's address book\r\n(ADR 0006 §2). The owner's own sign-in address always gets the digest and is not listed."
+            "description": "The extra addresses the search's digest is mailed to, chosen from the owner's address book\n(ADR 0006 §2). The owner's own sign-in address always gets the digest and is not listed."
           },
           "runOrder": {
             "type": "integer",
@@ -586,7 +892,7 @@
             "format": "int32"
           }
         },
-        "description": "What a person entered for a search, before it is known to be valid: the two halves of DESIGN §4,\r\n\"what to search\" and the digest filters, plus the run order."
+        "description": "What a person entered for a search, before it is known to be valid: the two halves of DESIGN §4,\n\"what to search\" and the digest filters, plus the run order."
       },
       "SearchResponse": {
         "required": [
@@ -614,7 +920,7 @@
           },
           "version": {
             "type": "integer",
-            "description": "The row version. It is the search's ETag: a change or a delete must name the version it was read\r\nat (ADR 0012 §3).",
+            "description": "The row version. It is the search's ETag: a change or a delete must name the version it was read\nat (ADR 0012 §3).",
             "format": "int64"
           },
           "definition": {
@@ -672,6 +978,15 @@
     },
     {
       "name": "Readiness"
+    },
+    {
+      "name": "System"
+    },
+    {
+      "name": "Recipients"
+    },
+    {
+      "name": "Digests"
     },
     {
       "name": "Searches"

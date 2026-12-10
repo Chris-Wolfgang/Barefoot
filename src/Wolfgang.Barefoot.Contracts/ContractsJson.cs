@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Contracts.SystemStatus;
 
@@ -23,9 +24,14 @@ namespace Wolfgang.Barefoot.Contracts;
     RespectNullableAnnotations = true,
     RespectRequiredConstructorParameters = true
 )]
-[JsonSerializable(typeof(Page<SearchResponse>))]
+[JsonSerializable(typeof(DigestContentResponse))]
 [JsonSerializable(typeof(ProblemResponse))]
 [JsonSerializable(typeof(ReadinessResponse))]
+[JsonSerializable(typeof(RecipientRequest))]
+[JsonSerializable(typeof(IReadOnlyList<RecipientResponse>))]
+[JsonSerializable(typeof(RecipientResponse))]
+[JsonSerializable(typeof(SchemaResponse))]
+[JsonSerializable(typeof(Page<SearchResponse>))]
 [JsonSerializable(typeof(SearchResponse))]
 [JsonSerializable(typeof(VersionResponse))]
 public sealed partial class ContractsJson : JsonSerializerContext;
