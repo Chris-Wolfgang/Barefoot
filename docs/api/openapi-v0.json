@@ -68,6 +68,81 @@
           }
         }
       }
+    },
+    "/api/v0/users/{userId}/recipients": {
+      "get": {
+        "tags": [
+          "Recipients"
+        ],
+        "summary": "Every recipient in a user's address book, in the order of the addresses.",
+        "operationId": "listUserRecipients",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipientResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Recipients"
+        ],
+        "summary": "Adds a recipient to a user's address book. `Location` is the address book it was added to.",
+        "operationId": "createUserRecipient",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipientRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipientResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -141,6 +216,24 @@
           "Unavailable"
         ],
         "description": "Where the API stands with its database (ADR 0001 §2)."
+      },
+      "RecipientRequest": {
+        "required": [
+          "address",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The e-mail address. It may not be the owner's own sign-in address."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "The name shown for the address."
+          }
+        },
+        "description": "The body that adds or changes an entry of an owner's address book (ADR 0006 §2)."
       },
       "RecipientResponse": {
         "required": [
