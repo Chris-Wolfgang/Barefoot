@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Options;
+using Wolfgang.Barefoot.Data.Readiness;
 
 namespace Wolfgang.Barefoot.Api.Data;
 
@@ -28,6 +29,11 @@ internal sealed class DatabaseOptionsValidator : IValidateOptions<DatabaseOption
         AddIfNotPositive(failures, nameof(DatabaseOptions.CommandTimeoutSeconds), options.CommandTimeoutSeconds);
         AddIfNotPositive(failures, nameof(DatabaseOptions.MaxRetryDelaySeconds), options.MaxRetryDelaySeconds);
 
+        if (!IsMessagePattern(options.FreeQuotaMessagePattern))
+        {
+            failures.Add($"{DatabaseOptions.SectionName}:{nameof(DatabaseOptions.FreeQuotaMessagePattern)} is not a pattern the quota check can use.");
+        }
+
         if (options.MaxRetryCount < 0)
         {
             failures.Add($"{DatabaseOptions.SectionName}:{nameof(DatabaseOptions.MaxRetryCount)} is {options.MaxRetryCount}; it cannot be negative.");
@@ -53,6 +59,22 @@ internal sealed class DatabaseOptionsValidator : IValidateOptions<DatabaseOption
             return false;
         }
         catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+
+
+    private static bool IsMessagePattern(string? pattern)
+    {
+        try
+        {
+            _ = new FreeQuotaClassifier([], pattern!, _ => []);
+
+            return true;
+        }
+        catch (ArgumentException)
         {
             return false;
         }

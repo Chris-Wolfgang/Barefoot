@@ -24,10 +24,253 @@
           }
         }
       }
+    },
+    "/api/v0/readiness": {
+      "get": {
+        "tags": [
+          "Readiness"
+        ],
+        "operationId": "getReadiness",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadinessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/recipients": {
+      "get": {
+        "tags": [
+          "Recipients"
+        ],
+        "summary": "Every recipient in the caller's own address book, in the order of the addresses.",
+        "operationId": "listRecipients",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipientResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/users/{userId}/recipients": {
+      "get": {
+        "tags": [
+          "Recipients"
+        ],
+        "summary": "Every recipient in a user's address book, in the order of the addresses.",
+        "operationId": "listUserRecipients",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipientResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Recipients"
+        ],
+        "summary": "Adds a recipient to a user's address book. `Location` is the address book it was added to.",
+        "operationId": "createUserRecipient",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipientRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipientResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ReadinessResponse": {
+        "required": [
+          "state",
+          "code",
+          "message",
+          "attempts",
+          "elapsedSeconds",
+          "resetsAtUtc",
+          "pendingMigrations"
+        ],
+        "type": "object",
+        "properties": {
+          "state": {
+            "description": "Where the API stands with its database.",
+            "$ref": "#/components/schemas/ReadinessStatus"
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The `503` code of the state; `null` when ready."
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the caller is told; `null` when ready."
+          },
+          "attempts": {
+            "type": "integer",
+            "description": "How many probes have started since the API did.",
+            "format": "int32"
+          },
+          "elapsedSeconds": {
+            "type": "number",
+            "description": "How long the last probe took, or has taken so far.",
+            "format": "double"
+          },
+          "resetsAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the free allowance comes back; set only when it is used up.",
+            "format": "date-time"
+          },
+          "pendingMigrations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The migrations the database lacks; empty unless one is missing."
+          }
+        },
+        "description": "The answer of `GET /readiness`: the state, and while it is not\nReadinessStatus.Ready the error code and message a data endpoint answers with."
+      },
+      "ReadinessStatus": {
+        "enum": [
+          "Unknown",
+          "Waking",
+          "Ready",
+          "QuotaExhausted",
+          "MissingMigration",
+          "NewerSchema",
+          "Unavailable"
+        ],
+        "description": "Where the API stands with its database (ADR 0001 §2)."
+      },
+      "RecipientRequest": {
+        "required": [
+          "address",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The e-mail address. It may not be the owner's own sign-in address."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "The name shown for the address."
+          }
+        },
+        "description": "The body that adds or changes an entry of an owner's address book (ADR 0006 §2)."
+      },
+      "RecipientResponse": {
+        "required": [
+          "id",
+          "ownerId",
+          "address",
+          "displayName",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The recipient's id.",
+            "format": "uuid"
+          },
+          "ownerId": {
+            "type": "string",
+            "description": "The user whose address book it is in.",
+            "format": "uuid"
+          },
+          "address": {
+            "type": "string",
+            "description": "The e-mail address, trimmed and lower-cased."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "The name shown for the address."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The row version, which is the recipient's ETag (ADR 0012 §3).",
+            "format": "int64"
+          }
+        },
+        "description": "One entry of an owner's address book: an extra address a search of theirs may mail (ADR 0006 §2)."
+      },
       "VersionResponse": {
         "required": [
           "buildVersion",
@@ -57,6 +300,12 @@
   "tags": [
     {
       "name": "Version"
+    },
+    {
+      "name": "Readiness"
+    },
+    {
+      "name": "Recipients"
     }
   ],
   "x-contract-revision": 1

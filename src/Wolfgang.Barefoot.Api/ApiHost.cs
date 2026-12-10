@@ -68,9 +68,10 @@ internal static class ApiHost
         app.UseAuthentication();
         app.UseAuthorization();
 
-        app
-            .MapGroup(RoutePrefix)
-            .MapVersion();
+        var api = app.MapGroup(RoutePrefix);
+        api.MapVersion();
+        api.MapReadiness();
+        api.MapRecipients();
 
         // Anonymous: the contract is public, and it is committed in this repository.
         app
