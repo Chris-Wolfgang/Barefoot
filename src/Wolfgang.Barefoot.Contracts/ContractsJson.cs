@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Wolfgang.Barefoot.Contracts.Catalog;
 using Wolfgang.Barefoot.Contracts.SystemStatus;
 
 namespace Wolfgang.Barefoot.Contracts;
@@ -22,6 +23,9 @@ namespace Wolfgang.Barefoot.Contracts;
     RespectNullableAnnotations = true,
     RespectRequiredConstructorParameters = true
 )]
+[JsonSerializable(typeof(CatalogStatusResponse))]
+[JsonSerializable(typeof(Page<AirportResponse>))]
+[JsonSerializable(typeof(Page<ResortResponse>))]
 [JsonSerializable(typeof(ProblemResponse))]
 [JsonSerializable(typeof(ReadinessResponse))]
 [JsonSerializable(typeof(VersionResponse))]
