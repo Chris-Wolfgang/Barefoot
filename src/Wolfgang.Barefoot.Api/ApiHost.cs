@@ -71,6 +71,7 @@ internal static class ApiHost
         var api = app.MapGroup(RoutePrefix);
         api.MapVersion();
         api.MapReadiness();
+        api.MapSearchLifecycle();
 
         // Anonymous: the contract is public, and it is committed in this repository.
         app
