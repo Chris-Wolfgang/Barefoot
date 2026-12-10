@@ -1,6 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
+using Wolfgang.Barefoot.Business.Catalog;
+using Wolfgang.Barefoot.Business.Digests;
 using Wolfgang.Barefoot.Business.Searches;
 using Wolfgang.Barefoot.Business.Settings;
+using Wolfgang.Barefoot.Core.Catalog;
+using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.Core.Users;
@@ -18,6 +22,14 @@ public sealed class ApiServicesTests
     [InlineData(typeof(IUserStore))]
     [InlineData(typeof(ISettingStore))]
     [InlineData(typeof(ISettings))]
+    [InlineData(typeof(IRecipientStore))]
+    [InlineData(typeof(RecipientBook))]
+    [InlineData(typeof(IDeliveryStore))]
+    [InlineData(typeof(DigestContent))]
+    [InlineData(typeof(ReferenceData))]
+    [InlineData(typeof(IReferenceDataStore))]
+    [InlineData(typeof(VocabularyAges))]
+    [InlineData(typeof(IVocabularyStore))]
     [InlineData(typeof(ISettingService))]
     public async Task AddBarefoot_when_a_request_asks_for_a_service_gives_one_per_request(Type service)
     {

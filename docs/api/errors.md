@@ -133,6 +133,12 @@ is the message with the placeholders filled in. The codes are grouped by the cla
 | <a id="search-owner_cannot_own"></a>`search.owner_cannot_own` | 422 | warning | A search can be made for {0} once they have accepted the terms of use. |
 | <a id="search-status_conflict"></a>`search.status_conflict` | 409 | warning | Search {0} is {1}, so it cannot be {2}. |
 
+## SettingErrors
+
+| Code | Status | Severity | Message |
+|---|---|---|---|
+| <a id="setting-not_found"></a>`setting.not_found` | 404 | warning | There is no setting called '{0}'. |
+
 ## UserErrors
 
 | Code | Status | Severity | Message |
