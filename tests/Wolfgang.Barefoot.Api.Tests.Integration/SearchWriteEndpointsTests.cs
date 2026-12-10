@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Wolfgang.Barefoot.Api.Access;
+using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Core.Concurrency;
 using Wolfgang.Barefoot.Core.Keys;
@@ -84,7 +85,7 @@ public sealed class SearchWriteEndpointsTests
         var readiness = new DatabaseReadiness
         (
             _ => Task.FromResult(current),
-            new FreeQuotaClassifier(FreeQuotaClassifier.DefaultErrorNumbers, FreeQuotaClassifier.DefaultMessagePattern, _ => []),
+            new FreeQuotaClassifier(FreeQuotaClassifier.DefaultErrorNumbers, FreeQuotaClassifier.DefaultMessagePattern, ApiReadiness.ErrorNumbersOf),
             TestClock.Create()
         );
         await readiness.WaitUntilReadyAsync(CancellationToken.None);
