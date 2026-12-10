@@ -68,9 +68,20 @@ internal static class ApiHost
         app.UseAuthentication();
         app.UseAuthorization();
 
+        MapRoutes(app);
+
+        return app;
+    }
+
+
+
+    /// <summary>Maps every endpoint under <see cref="RoutePrefix"/>, and the OpenAPI document.</summary>
+    private static void MapRoutes(WebApplication app)
+    {
         var api = app.MapGroup(RoutePrefix);
         api.MapVersion();
         api.MapReadiness();
+        api.MapSystemSchema();
         api.MapRecipients();
         api.MapDigests();
 
@@ -78,7 +89,5 @@ internal static class ApiHost
         app
             .MapOpenApi()
             .AllowAnonymous();
-
-        return app;
     }
 }

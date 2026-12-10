@@ -45,6 +45,38 @@
         }
       }
     },
+    "/api/v0/system/schema": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "The schema the database is at against the one this build expects, as the last probe that reached\nthe database read it; while none has, the `503` of the readiness state.",
+        "description": "A call is a request in ADR 0001's sense: it starts a probe when the state calls for one, and it\nnever opens a connection of its own.",
+        "operationId": "getSystemSchema",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/recipients": {
       "get": {
         "tags": [
@@ -402,6 +434,35 @@
         },
         "description": "One entry of an owner's address book: an extra address a search of theirs may mail (ADR 0006 §2)."
       },
+      "SchemaResponse": {
+        "required": [
+          "current",
+          "expected",
+          "upToDate"
+        ],
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last migration the database has, or `null` when it has none."
+          },
+          "expected": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last migration this build knows, or `null` when it knows none."
+          },
+          "upToDate": {
+            "type": "boolean",
+            "description": "Whether the database is exactly at the schema this build expects."
+          }
+        },
+        "description": "What `GET /system/schema` returns: the schema the database is at against the one this\nbuild expects (docs/API-CONVENTIONS.md, Readiness). It is answerable whatever the state."
+      },
       "VersionResponse": {
         "required": [
           "buildVersion",
@@ -434,6 +495,9 @@
     },
     {
       "name": "Readiness"
+    },
+    {
+      "name": "System"
     },
     {
       "name": "Recipients"
