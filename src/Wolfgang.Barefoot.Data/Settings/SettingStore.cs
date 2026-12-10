@@ -4,8 +4,8 @@ using Wolfgang.Barefoot.Core.Settings;
 namespace Wolfgang.Barefoot.Data.Settings;
 
 /// <summary>
-/// The stored settings as the reader needs them, from the <c>setting</c> table (ADR 0011 §4). Both
-/// reads are one statement each and track nothing.
+/// The stored settings, from the <c>setting</c> table (ADR 0011 §2 and §4). Every read is one
+/// statement and tracks nothing.
 /// </summary>
 public sealed class SettingStore : ISettingStore
 {
@@ -65,6 +65,33 @@ public sealed class SettingStore : ISettingStore
                 StringComparer.Ordinal,
                 cancellationToken
             )
+            .ConfigureAwait(false);
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<StoredSetting>> ReadStoredAsync(CancellationToken cancellationToken)
+    {
+        // The person who changed a value is a foreign key, so the join loses no row.
+        return await _context
+            .Settings
+            .AsNoTracking()
+            .Join
+            (
+                _context.AppUsers,
+                setting => setting.UpdatedByUserId,
+                user => user.Oid,
+                (setting, user) => new StoredSetting
+                (
+                    setting.Key,
+                    setting.Value,
+                    setting.Version,
+                    setting.UpdatedUtc,
+                    user.DisplayName
+                )
+            )
+            .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
     }
 }

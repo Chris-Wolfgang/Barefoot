@@ -44,10 +44,157 @@
           }
         }
       }
+    },
+    "/api/v0/settings": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Every setting of the registry, with its value, default and description.",
+        "operationId": "listSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SettingResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/settings/{key}": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "One setting, with its version as the ETag. An `If-None-Match` that names that version is\r\nanswered `304` with no body.",
+        "operationId": "getSetting",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ProblemResponse": {
+        "required": [
+          "type",
+          "status",
+          "detail",
+          "code",
+          "severity",
+          "traceId"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Where the error is described: the catalogue of errors, at this code's anchor."
+          },
+          "status": {
+            "type": "integer",
+            "description": "The HTTP status, the same as the response's.",
+            "format": "int32"
+          },
+          "detail": {
+            "type": "string",
+            "description": "The message for a person. For an error nobody foresaw it holds the trace id and nothing else about the failure."
+          },
+          "code": {
+            "type": "string",
+            "description": "The stable name a client branches on, for example `search.name_taken`."
+          },
+          "severity": {
+            "type": "string",
+            "description": "How serious it is for whoever receives it: `information`, `warning` or `error`."
+          },
+          "traceId": {
+            "type": "string",
+            "description": "The id every log entry of the call carries."
+          }
+        },
+        "description": "The body of every error the API answers with: a problem detail (`application/problem+json`)\r\nwith the three members every one of them carries (ADR 0012 §1)."
+      },
       "ReadinessResponse": {
         "required": [
           "state",
@@ -118,6 +265,67 @@
         ],
         "description": "Where the API stands with its database (ADR 0001 §2)."
       },
+      "SettingResponse": {
+        "required": [
+          "key",
+          "type",
+          "default",
+          "description",
+          "value",
+          "version",
+          "requiresRestart",
+          "updatedUtc",
+          "updatedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The setting's name, for example `run.lease_seconds`."
+          },
+          "type": {
+            "type": "string",
+            "description": "The name of the value's type, for a person to read."
+          },
+          "default": {
+            "type": "string",
+            "description": "The value used when none is stored."
+          },
+          "description": {
+            "type": "string",
+            "description": "One line saying what the setting controls."
+          },
+          "value": {
+            "type": "string",
+            "description": "The current value: the stored one, or the default when none is stored."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The row version, which is the setting's ETag. A setting with no stored value reports 0, and its\r\nfirst write names 0 (ADR 0011 §5).",
+            "format": "int64"
+          },
+          "requiresRestart": {
+            "type": "boolean",
+            "description": "Whether a changed value takes effect only after the API restarts."
+          },
+          "updatedUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the value was last stored, or `null` when none is stored.",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who last stored the value, or `null` when none is stored."
+          }
+        },
+        "description": "One entry of the settings registry, as `GET /settings` and `GET /settings/{key}` return\r\nit (ADR 0011 §2). Values travel as the invariant text they are stored as."
+      },
       "VersionResponse": {
         "required": [
           "buildVersion",
@@ -150,6 +358,9 @@
     },
     {
       "name": "Readiness"
+    },
+    {
+      "name": "Settings"
     }
   ],
   "x-contract-revision": 1

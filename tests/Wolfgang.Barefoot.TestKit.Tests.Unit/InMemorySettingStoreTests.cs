@@ -136,4 +136,47 @@ public sealed class InMemorySettingStoreTests
 
         Assert.Equal("name", exception.ParamName);
     }
+
+
+
+    [Fact]
+    public void Set_when_given_no_updater_throws()
+    {
+        var exception = Assert.Throws<ArgumentNullException>(() => new InMemorySettingStore().Set("a.one", "1", Noon, null!));
+
+        Assert.Equal("updatedBy", exception.ParamName);
+    }
+
+
+
+    [Fact]
+    public async Task ReadStoredAsync_when_values_are_set_gives_each_row_with_its_version_and_updater()
+    {
+        var store = new InMemorySettingStore();
+        store.Set("a.one", "1", Noon);
+        store.Set("a.one", "2", Noon.AddMinutes(1), "Pat");
+        store.Set("a.two", "x", Noon);
+
+        var rows = await store.ReadStoredAsync(CancellationToken.None);
+
+        Assert.Equal
+        (
+            [
+                new StoredSetting("a.one", "2", 2, Noon.AddMinutes(1), "Pat"),
+                new StoredSetting("a.two", "x", 1, Noon, InMemorySettingStore.DefaultUpdatedBy),
+            ],
+            rows.OrderBy(row => row.Key, StringComparer.Ordinal)
+        );
+    }
+
+
+
+    [Fact]
+    public async Task ReadStoredAsync_when_cancelled_throws()
+    {
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => new InMemorySettingStore().ReadStoredAsync(cancellation.Token));
+    }
 }

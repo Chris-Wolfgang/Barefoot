@@ -143,6 +143,63 @@ public sealed class SettingStoreTests
 
 
     [Fact]
+    public async Task ReadStoredAsync_when_nothing_is_stored_gives_nothing()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.NewContext();
+
+        Assert.Empty(await new SettingStore(context).ReadStoredAsync(CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task ReadStoredAsync_when_values_are_stored_gives_each_with_its_version_and_who_changed_it()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        var admin = Guid.NewGuid();
+        await using (var writer = database.NewContext())
+        {
+            writer.AppUsers.Add(new AppUser { Oid = admin, DisplayName = "Pat Example", Email = "pat@example.com", LastSeenUtc = Noon });
+            writer.Settings.Add(new Setting { Key = "sample.one", Value = "1", UpdatedUtc = Noon, UpdatedByUserId = admin });
+            await writer.SaveChangesAsync();
+        }
+
+        await AddAsync(database, "sample.two", "2", Noon.AddMinutes(1));
+        await using var context = database.NewContext();
+
+        var rows = await new SettingStore(context).ReadStoredAsync(CancellationToken.None);
+
+        Assert.Equal
+        (
+            [
+                new StoredSetting("sample.one", "1", 1, Noon, "Pat Example"),
+                new StoredSetting("sample.two", "2", 1, Noon.AddMinutes(1), AppUser.UnassignedDisplayName),
+            ],
+            rows.OrderBy(row => row.Key, StringComparer.Ordinal)
+        );
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+
+
+    [Fact]
+    public async Task ReadStoredAsync_when_cancelled_throws()
+    {
+        await using var database = await TestDatabase.CreateAsync();
+        await using var context = database.NewContext();
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>
+        (
+            () => new SettingStore(context).ReadStoredAsync(cancellation.Token)
+        );
+    }
+
+
+
+    [Fact]
     public void Constructor_when_given_no_context_throws()
     {
         var exception = Assert.Throws<ArgumentNullException>(() => new SettingStore(null!));

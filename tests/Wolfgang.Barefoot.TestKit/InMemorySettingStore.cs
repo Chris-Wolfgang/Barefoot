@@ -8,7 +8,10 @@ namespace Wolfgang.Barefoot.TestKit;
 /// </summary>
 public sealed class InMemorySettingStore : ISettingStore
 {
-    private readonly Dictionary<string, (string Value, DateTimeOffset UpdatedUtc)> _rows = new(StringComparer.Ordinal);
+    /// <summary>Who a stored value was changed by when a test does not say.</summary>
+    public const string DefaultUpdatedBy = "Test Admin";
+
+    private readonly Dictionary<string, StoredSetting> _rows = new(StringComparer.Ordinal);
 
 
 
@@ -40,17 +43,30 @@ public sealed class InMemorySettingStore : ISettingStore
 
     /// <summary>
     /// Stores <paramref name="value"/> for the setting called <paramref name="name"/>, as changed at
-    /// <paramref name="updatedUtc"/>.
+    /// <paramref name="updatedUtc"/> by <paramref name="updatedBy"/>. The row's version goes up by
+    /// one; a first value is version 1.
     /// </summary>
     /// <param name="name">The setting's name.</param>
     /// <param name="value">The value as stored text.</param>
     /// <param name="updatedUtc">When the value was changed.</param>
-    public void Set(string name, string value, DateTimeOffset updatedUtc)
+    /// <param name="updatedBy">The display name of the person who changed it.</param>
+    public void Set
+    (
+        string name,
+        string value,
+        DateTimeOffset updatedUtc,
+        string updatedBy = DefaultUpdatedBy
+    )
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(value);
+        ArgumentNullException.ThrowIfNull(updatedBy);
 
-        _rows[name] = (value, updatedUtc);
+        var version = _rows.TryGetValue(name, out var before)
+            ? before.Version + 1
+            : 1;
+
+        _rows[name] = new StoredSetting(name, value, version, updatedUtc, updatedBy);
     }
 
 
@@ -109,5 +125,19 @@ public sealed class InMemorySettingStore : ISettingStore
         }
 
         return values;
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<StoredSetting>> ReadStoredAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        IReadOnlyList<StoredSetting> rows = _rows
+            .Values
+            .ToList();
+
+        return Task.FromResult(rows);
     }
 }
