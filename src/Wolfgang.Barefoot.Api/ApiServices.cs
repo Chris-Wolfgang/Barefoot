@@ -75,6 +75,7 @@ internal static class ApiServices
             .AddScoped<IIssueStore, IssueStore>()
             .AddScoped<RunNotices>()
             .AddScoped<RunStarter>()
+            .AddScoped<RunEnding>()
             .AddScoped<IDigestSource, DigestSource>()
             .AddScoped<IResultStore, ResultStore>()
             .AddScoped<IResultService, ResultService>()

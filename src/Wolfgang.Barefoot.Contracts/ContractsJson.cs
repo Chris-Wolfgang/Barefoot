@@ -30,6 +30,7 @@ namespace Wolfgang.Barefoot.Contracts;
     RespectNullableAnnotations = true,
     RespectRequiredConstructorParameters = true
 )]
+[JsonSerializable(typeof(AbortRunRequest))]
 [JsonSerializable(typeof(AcceptDisclaimerRequest))]
 [JsonSerializable(typeof(Page<AirportResponse>))]
 [JsonSerializable(typeof(CatalogStatusResponse))]
