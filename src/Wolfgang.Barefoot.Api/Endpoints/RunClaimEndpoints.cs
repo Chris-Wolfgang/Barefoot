@@ -99,9 +99,9 @@ internal static class RunClaimEndpoints
     {
         ArgumentNullException.ThrowIfNull(claims);
 
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         var claimed = await claims
             .ClaimLookupAsync(id, Named(request), cancellationToken)
-            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             .ConfigureAwait(false);
 
         return claimed is null
@@ -132,9 +132,9 @@ internal static class RunClaimEndpoints
     {
         ArgumentNullException.ThrowIfNull(claims);
 
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         var claimed = await claims
             .ClaimFlightSetAsync(id, Named(request), cancellationToken)
-            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             .ConfigureAwait(false);
 
         return claimed is null
