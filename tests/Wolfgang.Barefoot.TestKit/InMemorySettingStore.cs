@@ -98,6 +98,7 @@ public sealed class InMemorySettingStore : ISettingStore
 
         if (WhileProbing is { } hold)
         {
+            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             await hold().ConfigureAwait(false);
         }
 
@@ -121,6 +122,7 @@ public sealed class InMemorySettingStore : ISettingStore
 
         if (WhileReading is { } hold)
         {
+            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             await hold().ConfigureAwait(false);
         }
 

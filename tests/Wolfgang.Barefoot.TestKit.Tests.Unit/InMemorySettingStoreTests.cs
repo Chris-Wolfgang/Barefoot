@@ -179,4 +179,46 @@ public sealed class InMemorySettingStoreTests
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => new InMemorySettingStore().ReadStoredAsync(cancellation.Token));
     }
+
+
+
+    [Fact]
+    public async Task ProbeAsync_when_WhileProbing_is_set_runs_it_and_answers_what_was_stored_before_it()
+    {
+        var store = new InMemorySettingStore();
+        store.Set("a.one", "1", Noon);
+        var held = 0;
+        store.WhileProbing = () =>
+        {
+            held++;
+            store.Set("a.two", "2", Noon.AddMinutes(5));
+            return Task.CompletedTask;
+        };
+
+        var generation = await store.ProbeAsync(CancellationToken.None);
+
+        Assert.Equal(1, held);
+        Assert.Equal(new SettingGeneration(1, Noon), generation);
+    }
+
+
+
+    [Fact]
+    public async Task ReadAllAsync_when_WhileReading_is_set_runs_it_and_gives_what_was_stored_before_it()
+    {
+        var store = new InMemorySettingStore();
+        store.Set("a.one", "1", Noon);
+        var held = 0;
+        store.WhileReading = () =>
+        {
+            held++;
+            store.Set("a.one", "2", Noon.AddMinutes(5));
+            return Task.CompletedTask;
+        };
+
+        var values = await store.ReadAllAsync(CancellationToken.None);
+
+        Assert.Equal(1, held);
+        Assert.Equal("1", values["a.one"]);
+    }
 }
