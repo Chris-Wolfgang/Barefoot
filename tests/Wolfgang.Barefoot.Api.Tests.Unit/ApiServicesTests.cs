@@ -20,6 +20,8 @@ public sealed class ApiServicesTests
     [InlineData(typeof(IUserStore))]
     [InlineData(typeof(ISettingStore))]
     [InlineData(typeof(ISettings))]
+    [InlineData(typeof(IRecipientStore))]
+    [InlineData(typeof(RecipientBook))]
     [InlineData(typeof(IDeliveryStore))]
     [InlineData(typeof(DigestContent))]
     public async Task AddBarefoot_when_a_request_asks_for_a_service_gives_one_per_request(Type service)
