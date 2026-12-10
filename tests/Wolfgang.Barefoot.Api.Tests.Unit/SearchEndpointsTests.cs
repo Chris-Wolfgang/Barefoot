@@ -64,7 +64,11 @@ public sealed class SearchEndpointsTests
             .DataSources
             .SelectMany(source => source.Endpoints)
             .OfType<RouteEndpoint>()
-            .Single(candidate => string.Equals(candidate.RoutePattern.RawText, ApiHost.RoutePrefix + route, StringComparison.Ordinal));
+            .Single
+            (
+                candidate => string.Equals(candidate.RoutePattern.RawText, ApiHost.RoutePrefix + route, StringComparison.Ordinal)
+                    && candidate.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods.Contains("GET", StringComparer.Ordinal)
+            );
 
         Assert.Equal(PermissionPolicies.NameOf(Permissions.ReadOwn), endpoint.Metadata.GetRequiredMetadata<IAuthorizeData>().Policy);
         Assert.Equal(operationId, endpoint.Metadata.GetRequiredMetadata<IEndpointNameMetadata>().EndpointName);
