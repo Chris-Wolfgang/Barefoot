@@ -1,7 +1,9 @@
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,9 +39,40 @@ public sealed class UsersEndpointsTests
     [InlineData("/users", UsersEndpoints.ListOperationId, "users.manage")]
     [InlineData("/users/me", UsersEndpoints.GetCurrentOperationId, "own.read")]
     [InlineData("/users/{id:guid}", UsersEndpoints.GetOperationId, "users.manage")]
-    public async Task MapUsers_when_the_api_is_built_maps_each_route_under_the_prefix_with_its_permission
+    public async Task MapUsers_when_the_api_is_built_maps_each_read_under_the_prefix_with_its_permission
     (
         string route,
+        string operationId,
+        string permission
+    )
+    {
+        await AssertMappedAsync(route, "GET", operationId, permission);
+    }
+
+
+
+    [Theory]
+    [InlineData("/users/me/sign-in", "POST", UsersEndpoints.SignInOperationId, "own.read")]
+    [InlineData("/users/me/terms", "POST", UsersEndpoints.AcceptDisclaimerOperationId, "own.read")]
+    [InlineData("/users/me/profile", "PUT", UsersEndpoints.UpdateProfileOperationId, "own.read")]
+    [InlineData("/users/{id:guid}/sign-out-everywhere", "POST", UsersEndpoints.SignOutEverywhereOperationId, "users.manage")]
+    public async Task MapUsers_when_the_api_is_built_maps_each_change_under_the_prefix_with_its_permission
+    (
+        string route,
+        string method,
+        string operationId,
+        string permission
+    )
+    {
+        await AssertMappedAsync(route, method, operationId, permission);
+    }
+
+
+
+    private static async Task AssertMappedAsync
+    (
+        string route,
+        string method,
         string operationId,
         string permission
     )
@@ -55,7 +88,7 @@ public sealed class UsersEndpointsTests
         Assert.Equal(operationId, endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()!.EndpointName);
         Assert.Equal(["Users"], endpoint.Metadata.GetMetadata<ITagsMetadata>()!.Tags);
         Assert.Equal([PermissionPolicies.Prefix + permission], endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Select(data => data.Policy));
-        Assert.Equal(["GET"], endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods);
+        Assert.Equal([method], endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods);
     }
 
 
@@ -168,6 +201,135 @@ public sealed class UsersEndpointsTests
 
 
 
+    [Fact]
+    public async Task SignIn_when_the_caller_holds_a_person_role_records_them_and_answers_their_row_with_its_ETag()
+    {
+        _caller.DisplayName = "Pat Example";
+        _caller.Email = "pat@example.com";
+        await using var app = App();
+
+        var (status, body, headers) = await CallAsync(app, "/users/me/sign-in");
+
+        Assert.Equal(StatusCodes.Status200OK, status);
+        Assert.Equal("\"1\"", headers.ETag.ToString());
+        using var user = JsonDocument.Parse(body);
+        Assert.Equal("Pat Example", user.RootElement.GetProperty("displayName").GetString());
+        Assert.Equal(UserRole.Admin, (await _store.FindAsync(Pat, CancellationToken.None))!.Role);
+    }
+
+
+
+    [Fact]
+    public async Task AcceptTerms_when_the_version_is_the_one_in_force_answers_the_row_with_its_new_ETag()
+    {
+        Put(Pat, "Pat Example");
+        await using var app = App();
+
+        var (status, body, headers) = await CallAsync(app, "/users/me/terms", context => Json(context, $"{{\"version\":{Terms.CurrentVersion}}}"));
+
+        Assert.Equal(StatusCodes.Status200OK, status);
+        Assert.Equal("\"2\"", headers.ETag.ToString());
+        using var user = JsonDocument.Parse(body);
+        Assert.True(user.RootElement.GetProperty("canOwnSearch").GetBoolean());
+    }
+
+
+
+    [Fact]
+    public async Task UpdateProfile_when_If_Match_names_the_version_read_answers_the_changed_row()
+    {
+        Put(Pat, "Pat Example");
+        await using var app = App();
+
+        var (status, body, headers) = await CallAsync
+        (
+            app,
+            "/users/me/profile",
+            context =>
+            {
+                context.Request.Headers.IfMatch = "\"1\"";
+                Json(context, "{\"timeZoneId\":\"Europe/London\",\"defaultAdultCount\":3}");
+            }
+        );
+
+        Assert.Equal(StatusCodes.Status200OK, status);
+        Assert.Equal("\"2\"", headers.ETag.ToString());
+        using var user = JsonDocument.Parse(body);
+        Assert.Equal(3, user.RootElement.GetProperty("defaultAdultCount").GetInt32());
+    }
+
+
+
+    [Fact]
+    public async Task SignOutEverywhere_when_If_Match_names_the_version_read_ends_the_sessions()
+    {
+        Put(Kim, "Kim Example");
+        await using var app = App();
+
+        var (status, _, headers) = await CallAsync
+        (
+            app,
+            "/users/{id:guid}/sign-out-everywhere",
+            context =>
+            {
+                context.Request.RouteValues["id"] = Kim.ToString();
+                context.Request.Headers.IfMatch = "\"1\"";
+            }
+        );
+
+        Assert.Equal(StatusCodes.Status200OK, status);
+        Assert.Equal("\"2\"", headers.ETag.ToString());
+        Assert.Equal(TestClock.DefaultStart, (await _store.FindAsync(Kim, CancellationToken.None))!.SessionsValidAfterUtc);
+    }
+
+
+
+    [Theory]
+    [InlineData(null, "precondition.required")]
+    [InlineData(" ", "precondition.required")]
+    [InlineData(" * ", "precondition.required")]
+    [InlineData("1", "precondition.failed")]
+    [InlineData("\"2\"", "precondition.failed")]
+    public async Task SignOutEverywhere_when_If_Match_is_missing_or_does_not_name_the_version_is_refused_and_changes_nothing
+    (
+        string? ifMatch,
+        string code
+    )
+    {
+        Put(Kim, "Kim Example");
+        await using var app = App();
+
+        var thrown = await Assert.ThrowsAsync<ErrorCodeException>
+        (
+            () => CallAsync
+            (
+                app,
+                "/users/{id:guid}/sign-out-everywhere",
+                context =>
+                {
+                    context.Request.RouteValues["id"] = Kim.ToString();
+                    context.Request.Headers.IfMatch = ifMatch;
+                }
+            )
+        );
+
+        Assert.Equal(code, thrown.Code.Name);
+        Assert.Null((await _store.FindAsync(Kim, CancellationToken.None))!.SessionsValidAfterUtc);
+    }
+
+
+
+    private static void Json(HttpContext context, string json)
+    {
+        var bytes = Encoding.UTF8.GetBytes(json);
+        context.Request.ContentType = "application/json";
+        context.Request.ContentLength = bytes.Length;
+        context.Request.Body = new MemoryStream(bytes);
+        context.Features.Set<IHttpRequestBodyDetectionFeature>(new BodySent());
+    }
+
+
+
     private void Put(Guid oid, string name)
     {
         _store.Put
@@ -226,10 +388,19 @@ public sealed class UsersEndpointsTests
             .Endpoints
             .OfType<RouteEndpoint>()
             .Single(candidate => string.Equals(candidate.RoutePattern.RawText, route, StringComparison.Ordinal));
+        context.Request.Method = endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods[0];
         await endpoint.RequestDelegate!(context);
 
         context.Response.Body.Position = 0;
 
         return (context.Response.StatusCode, await new StreamReader(context.Response.Body).ReadToEndAsync(), context.Response.Headers);
+    }
+
+
+
+    /// <summary>What a server says of a request that came with a body: it has one to read.</summary>
+    private sealed class BodySent : IHttpRequestBodyDetectionFeature
+    {
+        public bool CanHaveBody => true;
     }
 }

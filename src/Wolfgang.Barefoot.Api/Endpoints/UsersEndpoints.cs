@@ -4,6 +4,7 @@ using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Users;
 using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Concurrency;
+using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Users;
 
 namespace Wolfgang.Barefoot.Api.Endpoints;
@@ -11,8 +12,10 @@ namespace Wolfgang.Barefoot.Api.Endpoints;
 /// <summary>
 /// The people who have signed in (ADR 0004 §8, ADR 0005; Barefoot#120), through
 /// <see cref="IUserService"/>: <c>GET /users</c> and <c>GET /users/{id}</c> for an Admin, and
-/// <c>GET /users/me</c> for anyone signed in. A single row carries its <c>ETag</c>, and a read that
-/// names it in <c>If-None-Match</c> is answered <c>304</c> (ADR 0012 §3).
+/// <c>GET /users/me</c> for anyone signed in; the caller's own sign-in, acceptance of the terms and
+/// profile; and Sign out everywhere for an Admin. A single row carries its <c>ETag</c>: a read that
+/// names it in <c>If-None-Match</c> is answered <c>304</c>, and a change names the version it read
+/// in <c>If-Match</c> (ADR 0012 §3).
 /// </summary>
 internal static class UsersEndpoints
 {
@@ -22,6 +25,14 @@ internal static class UsersEndpoints
 
     internal const string GetCurrentOperationId = "getCurrentUser";
 
+    internal const string SignInOperationId = "signInCurrentUser";
+
+    internal const string AcceptDisclaimerOperationId = "acceptTerms";
+
+    internal const string UpdateProfileOperationId = "updateCurrentUserProfile";
+
+    internal const string SignOutEverywhereOperationId = "signOutUserEverywhere";
+
     private const string Tag = "Users";
 
     private const string ProblemType = "application/problem+json";
@@ -29,10 +40,20 @@ internal static class UsersEndpoints
 
 
     /// <summary>
-    /// Maps the reads of <c>/users</c>.
+    /// Maps <c>/users</c>.
     /// </summary>
     /// <param name="routes">The routes under the version prefix.</param>
     public static IEndpointRouteBuilder MapUsers(this IEndpointRouteBuilder routes)
+    {
+        MapReads(routes);
+        MapChanges(routes);
+
+        return routes;
+    }
+
+
+
+    private static void MapReads(IEndpointRouteBuilder routes)
     {
         routes
             .MapGet("/users", ListAsync)
@@ -64,8 +85,57 @@ internal static class UsersEndpoints
             .Produces<ProblemResponse>(StatusCodes.Status403Forbidden, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemType)
             .RequirePermission(Permissions.ManageUsers);
+    }
 
-        return routes;
+
+
+    private static void MapChanges(IEndpointRouteBuilder routes)
+    {
+        routes
+            .MapPost("/users/me/sign-in", SignInAsync)
+            .WithName(SignInOperationId)
+            .WithTags(Tag)
+            .Produces<ProblemResponse>(StatusCodes.Status401Unauthorized, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status403Forbidden, ProblemType)
+            // Every person role holds it; a service principal holds none and is refused.
+            .RequirePermission(Permissions.ReadOwn);
+
+        routes
+            .MapPost("/users/me/terms", AcceptDisclaimerAsync)
+            .WithName(AcceptDisclaimerOperationId)
+            .WithTags(Tag)
+            .Produces<ProblemResponse>(StatusCodes.Status400BadRequest, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status401Unauthorized, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status403Forbidden, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status422UnprocessableEntity, ProblemType)
+            // A Viewer accepts the terms too: it is their own row.
+            .RequirePermission(Permissions.ReadOwn);
+
+        routes
+            .MapPut("/users/me/profile", UpdateProfileAsync)
+            .WithName(UpdateProfileOperationId)
+            .WithTags(Tag)
+            .Produces<ProblemResponse>(StatusCodes.Status400BadRequest, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status401Unauthorized, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status403Forbidden, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status412PreconditionFailed, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status422UnprocessableEntity, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status428PreconditionRequired, ProblemType)
+            // A Viewer sets their own time zone and party too: it is their own row.
+            .RequirePermission(Permissions.ReadOwn);
+
+        routes
+            .MapPost("/users/{id:guid}/sign-out-everywhere", SignOutEverywhereAsync)
+            .WithName(SignOutEverywhereOperationId)
+            .WithTags(Tag)
+            .Produces<ProblemResponse>(StatusCodes.Status401Unauthorized, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status403Forbidden, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status412PreconditionFailed, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status428PreconditionRequired, ProblemType)
+            .RequirePermission(Permissions.ManageUsers);
     }
 
 
@@ -113,6 +183,96 @@ internal static class UsersEndpoints
     )
     {
         return Tagged(http, await users.GetAsync(id, cancellationToken).ConfigureAwait(false));
+    }
+
+
+
+    private static async Task<Ok<UserResponse>> SignInAsync
+    (
+        IUserService users,
+        HttpContext http,
+        CancellationToken cancellationToken
+    )
+    {
+        return Changed(http, await users.SignInAsync(cancellationToken).ConfigureAwait(false));
+    }
+
+
+
+    private static async Task<Ok<UserResponse>> AcceptDisclaimerAsync
+    (
+        AcceptDisclaimerRequest request,
+        IUserService users,
+        HttpContext http,
+        CancellationToken cancellationToken
+    )
+    {
+        return Changed(http, await users.AcceptDisclaimerAsync(request, cancellationToken).ConfigureAwait(false));
+    }
+
+
+
+    private static async Task<Ok<UserResponse>> UpdateProfileAsync
+    (
+        UpdateProfileRequest request,
+        IUserService users,
+        HttpContext http,
+        CancellationToken cancellationToken
+    )
+    {
+        var version = VersionRead(http);
+
+        return Changed(http, await users.UpdateProfileAsync(version, request, cancellationToken).ConfigureAwait(false));
+    }
+
+
+
+    private static async Task<Ok<UserResponse>> SignOutEverywhereAsync
+    (
+        Guid id,
+        IUserService users,
+        HttpContext http,
+        CancellationToken cancellationToken
+    )
+    {
+        var version = VersionRead(http);
+
+        return Changed(http, await users.SignOutEverywhereAsync(id, version, cancellationToken).ConfigureAwait(false));
+    }
+
+
+
+    /// <summary>
+    /// The version the caller read, from <c>If-Match</c>: <c>428</c> when there is none or it is
+    /// <c>*</c>, <c>412</c> when it is not a tag this API gives.
+    /// </summary>
+    /// <exception cref="ErrorCodeException">
+    /// <see cref="PreconditionErrors.Required"/> or <see cref="PreconditionErrors.Failed"/>.
+    /// </exception>
+    internal static long VersionRead(HttpContext http)
+    {
+        var sent = http.Request.Headers.IfMatch.ToString();
+
+        if (string.IsNullOrWhiteSpace(sent) || string.Equals(sent.Trim(), "*", StringComparison.Ordinal))
+        {
+            throw new ErrorCodeException(PreconditionErrors.Required);
+        }
+
+        return EntityTag.TryParse(sent, out var version)
+            ? version
+            : throw new ErrorCodeException(PreconditionErrors.Failed);
+    }
+
+
+
+    /// <summary>
+    /// A changed row with its new <c>ETag</c>.
+    /// </summary>
+    private static Ok<UserResponse> Changed(HttpContext http, UserResponse user)
+    {
+        http.Response.Headers.ETag = EntityTag.Of(user.Version);
+
+        return TypedResults.Ok(user);
     }
 
 
