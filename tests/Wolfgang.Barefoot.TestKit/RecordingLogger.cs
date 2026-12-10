@@ -21,9 +21,7 @@ public sealed class RecordingLogger : ILogger
     /// <inheritdoc/>
     public IDisposable? BeginScope<TState>(TState state)
         where TState : notnull
-    {
-        return null;
-    }
+        => null;
 
 
 
