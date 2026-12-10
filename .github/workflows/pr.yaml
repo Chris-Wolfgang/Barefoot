@@ -1966,9 +1966,11 @@ jobs:
         #                                 the http:// URLs packages declare (DS137138)
         #   scripts/check-migration.sh    a throwaway local SQL Server container (DS114352,
         #                                 DS162092)
-        #   nine test files, each by name fixtures: made-up SHA-256 digests read as tokens
+        #   eleven test files, by name    fixtures: made-up SHA-256 digests read as tokens
         #                                 (DS173237), hashing of sample text (DS197836), a
-        #                                 throwaway local SQL Server (DS114352, DS162092)
+        #                                 throwaway local SQL Server (DS114352, DS162092), and
+        #                                 an Encrypt=False connection string the API must
+        #                                 override to Mandatory (DS114352)
         # Each file is named; no folder is left out. A finding anywhere else fails the job,
         # a new test file with such a fixture included, until its name is added here in a
         # pull request of its own. A finding that is wrong on one line is silenced on that
@@ -1979,7 +1981,7 @@ jobs:
             --file-format sarif \
             --output-file devskim-results.sarif \
             --ignore-rule-ids DS176209 \
-            --ignore-globs "**/api/**,**/CoverageReport/**,**/TestResults/**,**/.github/license-audit/url-license-mappings.json,**/scripts/check-migration.sh,**/tests/Wolfgang.Barefoot.Api.Tests.Unit/ContractDocumentTests.cs,**/tests/Wolfgang.Barefoot.Business.Tests.Unit/Runs/ResultAcceptanceTests.cs,**/tests/Wolfgang.Barefoot.Business.Tests.Unit/Runs/ResultBodyTests.cs,**/tests/Wolfgang.Barefoot.Core.Tests.Unit/Entities/ResultEntitiesTests.cs,**/tests/Wolfgang.Barefoot.Core.Tests.Unit/Entities/RunEntitiesTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreClaimFlightSetTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreClaimTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreFlightsTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreRoomsTests.cs,**/tests/Wolfgang.Barefoot.Maintenance.Tests.Unit/SqlServerDatabaseTests.cs"
+            --ignore-globs "**/api/**,**/CoverageReport/**,**/TestResults/**,**/.github/license-audit/url-license-mappings.json,**/scripts/check-migration.sh,**/tests/Wolfgang.Barefoot.Api.Tests.Unit/ContractDocumentTests.cs,**/tests/Wolfgang.Barefoot.Api.Tests.Unit/Data/ApiDatabaseTests.cs,**/tests/Wolfgang.Barefoot.Business.Tests.Unit/Runs/ResultAcceptanceTests.cs,**/tests/Wolfgang.Barefoot.Business.Tests.Unit/Runs/ResultBodyTests.cs,**/tests/Wolfgang.Barefoot.Core.Tests.Unit/Entities/ResultEntitiesTests.cs,**/tests/Wolfgang.Barefoot.Core.Tests.Unit/Entities/RunEntitiesTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreClaimFlightSetTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreClaimTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreFlightsTests.cs,**/tests/Wolfgang.Barefoot.Data.Tests.Unit/Runs/RunStoreRoomsTests.cs,**/tests/Wolfgang.Barefoot.Maintenance.Tests.Unit/SqlServerDatabaseTests.cs"
 
       - name: Fail on any DevSkim finding
         if: always()
