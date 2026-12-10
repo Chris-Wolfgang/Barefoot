@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Core.Hosting;
+using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Tests.Architecture.Scanning;
 
 namespace Wolfgang.Barefoot.Tests.Architecture;
@@ -15,6 +16,21 @@ public sealed class GeneratedDocumentTests
         var committed = await RepositoryFiles.ReadAsync("docs/EXIT-CODES.md");
 
         Assert.Equal(ExitCodes.ToMarkdown(), WithLineFeeds(committed));
+    }
+
+
+
+    [Fact]
+    public async Task ToMarkdown_when_compared_with_the_committed_error_catalogue_is_identical()
+    {
+        var committed = await RepositoryFiles.ReadAsync("docs/api/errors.md");
+
+        Assert.True
+        (
+            string.Equals(ErrorCodes.ToMarkdown(), WithLineFeeds(committed), StringComparison.Ordinal),
+            "docs/api/errors.md differs from the error codes in Wolfgang.Barefoot.Core. Run "
+            + "'pwsh ./scripts/Update-GeneratedDocs.ps1' and commit docs/api/errors.md."
+        );
     }
 
 
