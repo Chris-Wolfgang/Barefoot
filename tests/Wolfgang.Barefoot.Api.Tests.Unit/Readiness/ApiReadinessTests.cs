@@ -42,11 +42,12 @@ public sealed class ApiReadinessTests
         var state = await readiness.WaitUntilReadyAsync(CancellationToken.None);
         ApiReadiness.Log(log, readiness, state);
 
-        var failure = Assert.IsType<SqlException>(readiness.LastError);
+        var failure = Assert.IsType<SqlException>(Innermost(readiness.LastError!));
         var numbers = failure.Errors.Cast<SqlError>().Select(error => error.Number).ToList();
         Assert.Equal(ReadinessState.Unavailable, state);
         Assert.NotEmpty(numbers);
         Assert.Equal(numbers, ApiReadiness.ErrorNumbersOf(failure));
+        Assert.Equal(numbers, ApiReadiness.ErrorNumbersIn(readiness.LastError!));
         Assert.Contains($"SQL error numbers [{string.Join(", ", numbers)}]", Assert.Single(log.Entries).Message, StringComparison.Ordinal);
     }
 
@@ -123,11 +124,19 @@ public sealed class ApiReadinessTests
 
 
 
-    /// <summary>A host whose database is a closed local port, tried once, for a second.</summary>
+    /// <summary>The innermost exception of <paramref name="failure"/>: EF wraps one it treated as transient.</summary>
+    private static Exception Innermost(Exception failure)
+    {
+        return failure.InnerException is { } inner ? Innermost(inner) : failure;
+    }
+
+
+
+    /// <summary>A host whose database name cannot resolve (the reserved <c>.invalid</c> domain), tried once, for a second.</summary>
     private static string[] Unreachable =>
     [
         "--environment=Production",
-        "--ConnectionStrings:Barefoot=Server=tcp:127.0.0.1,1;TrustServerCertificate=True",
+        "--ConnectionStrings:Barefoot=Server=tcp:barefoot.invalid,1433",
         "--Database:ConnectTimeoutSeconds=1",
         "--Database:MaxRetryCount=0",
     ];
