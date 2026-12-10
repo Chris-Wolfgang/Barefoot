@@ -1,6 +1,8 @@
 using Microsoft.Extensions.DependencyInjection;
 using Wolfgang.Barefoot.Business.Searches;
 using Wolfgang.Barefoot.Business.Settings;
+using Wolfgang.Barefoot.Business.Users;
+using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.Core.Users;
@@ -16,6 +18,9 @@ public sealed class ApiServicesTests
     [InlineData(typeof(SearchLifecycle))]
     [InlineData(typeof(ISearchStore))]
     [InlineData(typeof(IUserStore))]
+    [InlineData(typeof(IUserService))]
+    [InlineData(typeof(UserAccounts))]
+    [InlineData(typeof(ICallerIdentity))]
     [InlineData(typeof(ISettingStore))]
     [InlineData(typeof(ISettings))]
     public async Task AddBarefoot_when_a_request_asks_for_a_service_gives_one_per_request(Type service)

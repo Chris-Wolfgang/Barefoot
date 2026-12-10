@@ -2,6 +2,7 @@ using Wolfgang.Barefoot.Api.Data;
 using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Business.Searches;
 using Wolfgang.Barefoot.Business.Settings;
+using Wolfgang.Barefoot.Business.Users;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.Core.Users;
@@ -35,6 +36,8 @@ internal static class ApiServices
             .AddScoped<ISettingStore, SettingStore>()
             .AddScoped<ISettings, CachedSettings>()
             .AddScoped<IUserStore, UserStore>()
+            .AddScoped<UserAccounts>()
+            .AddScoped<IUserService, UserService>()
             .AddScoped<ISearchStore, SearchStore>()
             .AddScoped<SearchBook>()
             .AddScoped<SearchLifecycle>()
