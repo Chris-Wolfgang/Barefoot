@@ -156,6 +156,7 @@ public sealed class BarefootDbContextTests
         Assert.Equal
         (
             [
+                "ix_app_user_display_name_oid",
                 "ix_audit_detail_column_name",
                 "ix_audit_detail_header_id",
                 "ix_audit_header_audited_at_utc",
