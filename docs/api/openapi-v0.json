@@ -44,10 +44,134 @@
           }
         }
       }
+    },
+    "/api/v0/runs": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "One page of the runs that are over, the latest first unless the caller names another order.",
+        "operationId": "listRuns",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `nextCursor` of the page before the one wanted.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "The `previousCursor` of the page after the one wanted.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "The order: `started`, or `-started` (the default) for the latest first.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "The number of runs wanted. The default is 25 and the cap 200.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfRunHistoryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/runs/current": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "The run in progress, or `204` when there is none.",
+        "operationId": "getCurrentRun",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunProgressResponse"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "PageOfRunHistoryResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "previousCursor",
+          "firstItemIndex",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunHistoryResponse"
+            },
+            "description": "The rows of this page, in the order of the requested sort."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `after` for the next page, or `null` on the last page."
+          },
+          "previousCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `before` for the previous page, or `null` on the first page."
+          },
+          "firstItemIndex": {
+            "type": "integer",
+            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\r\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\r\nthe cursor, so it can be slightly stale on a later page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\r\ncursors, and there are no page numbers."
+      },
       "ReadinessResponse": {
         "required": [
           "state",
@@ -118,6 +242,212 @@
         ],
         "description": "Where the API stands with its database (ADR 0001 §2)."
       },
+      "RunHistoryResponse": {
+        "required": [
+          "id",
+          "trigger",
+          "startedUtc",
+          "resumedUtc",
+          "status",
+          "durationMinutes",
+          "lookups",
+          "flightSets",
+          "sentDigestCount",
+          "failedDigestCount",
+          "secondsPerLookup",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The run's id.",
+            "format": "uuid"
+          },
+          "trigger": {
+            "type": "string",
+            "description": "What started the run, as the caller named it."
+          },
+          "startedUtc": {
+            "type": "string",
+            "description": "When the run was created.",
+            "format": "date-time"
+          },
+          "resumedUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the run was last resumed, or `null` when it never was.",
+            "format": "date-time"
+          },
+          "status": {
+            "description": "How the run ended.",
+            "$ref": "#/components/schemas/RunStatus"
+          },
+          "durationMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How long the worker was at it, a resume's time added to the first attempt's and the wait between\r\nthem left out. It is `null` when the run was never finished.",
+            "format": "int32"
+          },
+          "lookups": {
+            "description": "The run's room lookups.",
+            "$ref": "#/components/schemas/WorkProgress"
+          },
+          "flightSets": {
+            "description": "The run's flight sets.",
+            "$ref": "#/components/schemas/WorkProgress"
+          },
+          "sentDigestCount": {
+            "type": "integer",
+            "description": "How many of the run's digests were sent.",
+            "format": "int32"
+          },
+          "failedDigestCount": {
+            "type": "integer",
+            "description": "How many could not be delivered.",
+            "format": "int32"
+          },
+          "secondsPerLookup": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The run's time divided by the lookups and flight sets done, or `null` when none\r\nwas done.",
+            "format": "double"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the worker stopped early, as it reported it, or `null` when it did not. It is\r\nshown under the row."
+          }
+        },
+        "description": "One past run: a row of the history on the Admin's Runs page (DESIGN §12)."
+      },
+      "RunProgressResponse": {
+        "required": [
+          "id",
+          "trigger",
+          "startedUtc",
+          "workerName",
+          "lastClaimUtc",
+          "lookups",
+          "flightSets",
+          "searches"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The run's id.",
+            "format": "uuid"
+          },
+          "trigger": {
+            "type": "string",
+            "description": "What started the run, as the caller named it."
+          },
+          "startedUtc": {
+            "type": "string",
+            "description": "When the run was created.",
+            "format": "date-time"
+          },
+          "workerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The worker that last claimed work, or `null` when nothing has been claimed yet."
+          },
+          "lastClaimUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When work was last claimed, or `null` when nothing has been. A long silence means\r\nthe worker has stopped.",
+            "format": "date-time"
+          },
+          "lookups": {
+            "description": "The run's room lookups.",
+            "$ref": "#/components/schemas/WorkProgress"
+          },
+          "flightSets": {
+            "description": "The run's flight sets, which start when the room lookups are done.",
+            "$ref": "#/components/schemas/WorkProgress"
+          },
+          "searches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchProgressResponse"
+            },
+            "description": "The searches the run covers, in the order their work is handed out."
+          }
+        },
+        "description": "The run in flight, as the Admin's Runs page shows it while it happens (DESIGN §12)."
+      },
+      "RunStatus": {
+        "enum": [
+          "InProgress",
+          "Complete",
+          "Incomplete",
+          "Failed"
+        ],
+        "description": "The state of a run, and the outcome of a run for one search (DESIGN §1 and §5)."
+      },
+      "SearchProgressResponse": {
+        "required": [
+          "searchId",
+          "searchName",
+          "ownerName",
+          "stage",
+          "lookups",
+          "runOrder"
+        ],
+        "type": "object",
+        "properties": {
+          "searchId": {
+            "type": "string",
+            "description": "The search's id.",
+            "format": "uuid"
+          },
+          "searchName": {
+            "type": "string",
+            "description": "The search's name."
+          },
+          "ownerName": {
+            "type": "string",
+            "description": "The display name of the person the search belongs to."
+          },
+          "stage": {
+            "description": "How far the search has come.",
+            "$ref": "#/components/schemas/SearchRunStage"
+          },
+          "lookups": {
+            "description": "The room lookups the search wants. A lookup wanted by several searches is made once and counted\r\nunder each.",
+            "$ref": "#/components/schemas/WorkProgress"
+          },
+          "runOrder": {
+            "type": "integer",
+            "description": "The search's run order, 1 (last) to 99 (first).",
+            "format": "int32"
+          }
+        },
+        "description": "One search of the run in flight: a row of the Admin's Runs page (DESIGN §12)."
+      },
+      "SearchRunStage": {
+        "enum": [
+          "NotSet",
+          "Exploded",
+          "Downloaded",
+          "Aggregated",
+          "Emailed"
+        ],
+        "description": "How far one search has come within a run (DESIGN §8). The stages are passed in order. The Admin's\r\nRuns page shows it for each search of the run in flight."
+      },
       "VersionResponse": {
         "required": [
           "buildVersion",
@@ -141,6 +471,32 @@
           }
         },
         "description": "What `GET /version` returns (ADR 0010 §8). The call is anonymous and never touches the database."
+      },
+      "WorkProgress": {
+        "required": [
+          "doneCount",
+          "totalCount",
+          "failedCount"
+        ],
+        "type": "object",
+        "properties": {
+          "doneCount": {
+            "type": "integer",
+            "description": "How many have a result or an error.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "How many there are.",
+            "format": "int32"
+          },
+          "failedCount": {
+            "type": "integer",
+            "description": "How many of the done ones ended in an error.",
+            "format": "int32"
+          }
+        },
+        "description": "How far one kind of a run's work has come: its room lookups or its flight sets. A run knows all\r\nits work when it is created, so the total does not change."
       }
     }
   },
@@ -150,6 +506,9 @@
     },
     {
       "name": "Readiness"
+    },
+    {
+      "name": "Runs"
     }
   ],
   "x-contract-revision": 1
