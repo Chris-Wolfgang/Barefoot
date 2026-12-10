@@ -55,4 +55,33 @@ public sealed class TestCallerTests
 
         Assert.Equal([AppRoles.Admin], seen.Roles);
     }
+
+
+
+    [Fact]
+    public void Identity_when_nothing_was_set_gives_no_name_and_no_address()
+    {
+        ICallerIdentity identity = new TestCaller();
+
+        Assert.Null(identity.DisplayName);
+        Assert.Null(identity.Email);
+    }
+
+
+
+    [Fact]
+    public void Identity_when_set_is_read_back_and_can_be_changed()
+    {
+        var caller = new TestCaller { DisplayName = "Pat Example", Email = "pat@example.com" };
+        ICallerIdentity seen = caller;
+
+        Assert.Equal("Pat Example", seen.DisplayName);
+        Assert.Equal("pat@example.com", seen.Email);
+
+        caller.DisplayName = null;
+        caller.Email = null;
+
+        Assert.Null(seen.DisplayName);
+        Assert.Null(seen.Email);
+    }
 }

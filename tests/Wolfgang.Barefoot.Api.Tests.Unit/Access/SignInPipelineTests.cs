@@ -43,17 +43,17 @@ public sealed class SignInPipelineTests
 
 
     [Fact]
-    public async Task Create_when_the_mode_is_Local_signs_the_request_in_as_the_Unassigned_Admin()
+    public async Task Create_when_the_mode_is_Local_signs_the_request_in_as_the_Unassigned_Admin_by_name()
     {
         await using var app = ApiHost.Create(LocalInDevelopment);
-        app.MapGet(Probe, (ICaller caller) => Results.Text($"{caller.PersonId}|{string.Join(',', caller.Roles)}")).RequireAuthorization();
+        app.MapGet(Probe, (ICaller caller, ICallerIdentity identity) => Results.Text($"{caller.PersonId}|{string.Join(',', caller.Roles)}|{identity.DisplayName}|{identity.Email}")).RequireAuthorization();
 
         var httpContext = await CallAsync(app);
         httpContext.Response.Body.Position = 0;
         using var reader = new StreamReader(httpContext.Response.Body);
 
         Assert.Equal(StatusCodes.Status200OK, httpContext.Response.StatusCode);
-        Assert.Equal($"{Guid.Empty}|{AppRoles.Admin}", await reader.ReadToEndAsync());
+        Assert.Equal($"{Guid.Empty}|{AppRoles.Admin}|Unassigned|", await reader.ReadToEndAsync());
     }
 
 
