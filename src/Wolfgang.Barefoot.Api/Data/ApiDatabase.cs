@@ -1,6 +1,7 @@
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Data;
 using Wolfgang.Barefoot.Data.Audit;
@@ -10,7 +11,7 @@ namespace Wolfgang.Barefoot.Api.Data;
 
 /// <summary>
 /// The API's <see cref="BarefootDbContext"/>: SQL Server by <see cref="DatabaseOptions"/>, the
-/// connection always encrypted, failures recorded for readiness, and every change audited under
+/// connection always encrypted, failures recorded and reported to readiness, and every change audited under
 /// <see cref="AuditName"/> on behalf of the caller of the request (ADR 0005).
 /// </summary>
 internal static class ApiDatabase
@@ -63,7 +64,11 @@ internal static class ApiDatabase
                     .EnableRetryOnFailure(database.MaxRetryCount, TimeSpan.FromSeconds(database.MaxRetryDelaySeconds), database.AdditionalTransientErrorNumbers)
                     .CommandTimeout(database.CommandTimeoutSeconds)
             )
-            .AddInterceptors(new ConnectionFailureRecorder())
+            .AddInterceptors
+            (
+                new ConnectionFailureRecorder(),
+                new ConnectionLossReporter(services.GetRequiredService<DatabaseReadiness>())
+            )
             .UseAuditTrail
             (
                 new CallerAuditUserProvider(AuditName, services.GetRequiredService<ICaller>()),

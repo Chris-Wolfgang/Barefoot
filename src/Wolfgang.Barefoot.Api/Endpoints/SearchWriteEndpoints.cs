@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
 using Wolfgang.Barefoot.Api.Access;
-using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Concurrency;
@@ -185,18 +184,5 @@ internal static class SearchWriteEndpoints
     internal static string LocationOf(Guid id)
     {
         return $"{ApiHost.RoutePrefix}{Collection}/{id}";
-    }
-
-
-
-    /// <summary>Lists, in the OpenAPI document, each status the operation answers with a problem detail.</summary>
-    private static RouteHandlerBuilder ProducesProblems(this RouteHandlerBuilder builder, params int[] statuses)
-    {
-        foreach (var status in statuses)
-        {
-            builder.Produces<ProblemResponse>(status, ProblemWriter.ContentType);
-        }
-
-        return builder;
     }
 }

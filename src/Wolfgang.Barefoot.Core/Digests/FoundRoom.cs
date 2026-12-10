@@ -36,6 +36,22 @@ public sealed record FoundRoom
 
 
 
+    /// <summary>
+    /// The id of the stored room result. A digest does not read it; the Results screen names a row
+    /// by it.
+    /// </summary>
+    public Guid RoomResultId { get; init; }
+
+
+
+    /// <summary>
+    /// The room category's code as the site writes it. A digest does not read it; the Results
+    /// screen compares a room across runs by it (DESIGN §7).
+    /// </summary>
+    public string RoomCategoryCode { get; init; } = "";
+
+
+
     /// <summary>The room's level, or <see langword="null"/> when it was not read.</summary>
     public NamedValue? Level { get; init; }
 

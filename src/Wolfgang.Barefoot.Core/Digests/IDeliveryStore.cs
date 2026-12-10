@@ -1,5 +1,8 @@
+using Wolfgang.Barefoot.Contracts;
+using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Core.Access;
+using Wolfgang.Barefoot.Core.Paging;
 
 namespace Wolfgang.Barefoot.Core.Digests;
 
@@ -56,6 +59,33 @@ public interface IDeliveryStore
     (
         Guid deliveryId,
         Visibility visibility,
+        CancellationToken cancellationToken
+    );
+
+
+
+    /// <summary>
+    /// One page of the stored digests the caller may see, one row per address, without their
+    /// bodies (ADR 0006 §5). A digest belongs to the owner of its search. The page is ordered by
+    /// <see cref="DigestLists.Created"/> and then by the delivery's id, both in the direction of
+    /// the sort.
+    /// </summary>
+    /// <param name="visibility">Whose digests the caller may see.</param>
+    /// <param name="filter">
+    /// What to narrow the list to: one search; a first and a last day, in UTC, on which the digest
+    /// was stored; text that the subject or the plain-text body contains, whatever its case; or
+    /// only the digests that were not sent (pending or failed).
+    /// </param>
+    /// <param name="query">
+    /// Which page, read by <see cref="DigestLists.TryResolve"/>: its cursor, when there is one,
+    /// carries an instant.
+    /// </param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<Page<DigestDeliveryResponse>> ListAsync
+    (
+        Visibility visibility,
+        DigestFilter filter,
+        PageQuery query,
         CancellationToken cancellationToken
     );
 }

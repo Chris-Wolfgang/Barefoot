@@ -51,5 +51,9 @@ internal sealed class DigestDeliveryConfiguration : IEntityTypeConfiguration<Dig
         // Serves: finding the digests that wait to be sent, oldest first, which bf send-digests asks
         // for on every run (ADR 0006: it only ever sends Pending rows).
         builder.HasIndex(delivery => new { delivery.Status, delivery.CreatedUtc });
+
+        // Serves: the digest lists, newest first (ADR 0006 §5; ADR 0012 §5). Two digests may be stored
+        // at the same instant, so the id breaks the tie.
+        builder.HasIndex(delivery => new { delivery.CreatedUtc, delivery.Id });
     }
 }

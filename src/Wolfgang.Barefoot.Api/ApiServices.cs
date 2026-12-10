@@ -2,16 +2,22 @@ using Wolfgang.Barefoot.Api.Data;
 using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Business.Catalog;
 using Wolfgang.Barefoot.Business.Digests;
+using Wolfgang.Barefoot.Business.Results;
+using Wolfgang.Barefoot.Business.Runs;
 using Wolfgang.Barefoot.Business.Searches;
 using Wolfgang.Barefoot.Business.Settings;
 using Wolfgang.Barefoot.Business.Users;
 using Wolfgang.Barefoot.Core.Catalog;
 using Wolfgang.Barefoot.Core.Digests;
+using Wolfgang.Barefoot.Core.Results;
+using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.Core.Users;
 using Wolfgang.Barefoot.Data.Catalog;
 using Wolfgang.Barefoot.Data.Digests;
+using Wolfgang.Barefoot.Data.Results;
+using Wolfgang.Barefoot.Data.Runs;
 using Wolfgang.Barefoot.Data.Searches;
 using Wolfgang.Barefoot.Data.Settings;
 using Wolfgang.Barefoot.Data.Users;
@@ -57,6 +63,14 @@ internal static class ApiServices
             .AddScoped<IReferenceDataStore, ReferenceDataStore>()
             .AddScoped<ReferenceData>()
             .AddScoped<IVocabularyStore, VocabularyStore>()
-            .AddScoped<VocabularyAges>();
+            .AddScoped<VocabularyAges>()
+            .AddScoped<IRunMonitorStore, RunMonitorStore>()
+            .AddScoped<IRunMonitorService, RunMonitorService>()
+            .AddScoped<IRunStore, RunStore>()
+            .AddScoped<RunClaims>()
+            .AddScoped<IDigestSource, DigestSource>()
+            .AddScoped<IResultStore, ResultStore>()
+            .AddScoped<IResultService, ResultService>()
+            .AddScoped<DigestList>();
     }
 }

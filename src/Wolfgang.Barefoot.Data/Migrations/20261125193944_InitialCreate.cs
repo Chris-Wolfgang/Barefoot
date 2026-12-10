@@ -823,6 +823,11 @@ namespace Wolfgang.Barefoot.Data.Migrations
                 columns: new[] { "kind", "received_utc" });
 
             migrationBuilder.CreateIndex(
+                name: "ix_digest_delivery_created_utc_id",
+                table: "digest_delivery",
+                columns: new[] { "created_utc", "id" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_digest_delivery_matrix_run_id",
                 table: "digest_delivery",
                 column: "matrix_run_id");

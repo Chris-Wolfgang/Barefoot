@@ -2,10 +2,16 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
 using Wolfgang.Barefoot.Api.Access;
+using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Core.Concurrency;
 using Wolfgang.Barefoot.Core.Keys;
+using Wolfgang.Barefoot.Data.Readiness;
+using Wolfgang.Barefoot.Data.Schema;
+using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Api.Tests.Integration;
 
@@ -51,7 +57,7 @@ public sealed class SearchWriteEndpointsTests
     [Fact]
     public async Task Put_when_If_Match_is_missing_answers_428_precondition_required()
     {
-        await using var factory = SignedIn();
+        await using var factory = await SignedInWithTheDatabaseReadyAsync();
         using var client = factory.CreateClient();
 
         using var response = await client.PutAsync(new Uri($"{Collection}/{Guid.NewGuid()}", UriKind.Relative), Json(ValidBody));
@@ -65,6 +71,27 @@ public sealed class SearchWriteEndpointsTests
     {
         return new WebApplicationFactory<Program>()
             .WithWebHostBuilder(builder => builder.UseSetting(SignIn.ModeKey, nameof(SignInMode.Local)));
+    }
+
+
+
+    /// <summary>
+    /// A signed-in host whose database reads as ready, so the readiness gate lets a call through to
+    /// the checks that come before the database is asked anything.
+    /// </summary>
+    private static async Task<WebApplicationFactory<Program>> SignedInWithTheDatabaseReadyAsync()
+    {
+        var current = SchemaProbe.Compare(["001_a"], ["001_a"]);
+        var readiness = new DatabaseReadiness
+        (
+            _ => Task.FromResult(current),
+            new FreeQuotaClassifier(FreeQuotaClassifier.DefaultErrorNumbers, FreeQuotaClassifier.DefaultMessagePattern, ApiReadiness.ErrorNumbersOf),
+            TestClock.Create()
+        );
+        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+
+        return SignedIn()
+            .WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton(readiness)));
     }
 
 

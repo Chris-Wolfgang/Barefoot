@@ -49,7 +49,7 @@ public sealed class DigestEndpointsTests
         Assert.Equal(["Digests"], endpoint.Metadata.GetRequiredMetadata<ITagsMetadata>().Tags);
         Assert.Equal
         (
-            [StatusCodes.Status200OK, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound],
+            [StatusCodes.Status200OK, StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden, StatusCodes.Status404NotFound, StatusCodes.Status503ServiceUnavailable],
             endpoint
                 .Metadata
                 .GetOrderedMetadata<IProducesResponseTypeMetadata>()

@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Wolfgang.AuditTrail;
 using Wolfgang.Barefoot.Api.Data;
+using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Data;
 using Wolfgang.Barefoot.Data.Readiness;
 
@@ -46,6 +47,23 @@ public sealed class ApiDatabaseTests
 
         Assert.Contains(interceptors, interceptor => interceptor is ConnectionFailureRecorder);
         Assert.Contains(interceptors, interceptor => interceptor is AuditSaveChangesInterceptor);
+    }
+
+
+
+    [Fact]
+    public async Task Create_when_the_connection_is_set_reports_a_lost_connection_to_the_readiness_of_the_host()
+    {
+        await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example"]);
+        using var scope = app.Services.CreateScope();
+
+        var context = scope.ServiceProvider.GetRequiredService<BarefootDbContext>();
+        var interceptors = context
+            .GetService<IDbContextOptions>()
+            .FindExtension<CoreOptionsExtension>()!
+            .Interceptors!;
+
+        Assert.Single(interceptors.OfType<ConnectionLossReporter>());
     }
 
 

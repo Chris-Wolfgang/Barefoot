@@ -158,6 +158,50 @@ public sealed class RoomCardsTests
 
 
 
+    [Fact]
+    public void Shows_when_a_room_passes_the_filters_its_price_and_its_flights_says_so()
+    {
+        var search = Search() with { Levels = [Club], MaxDriveMinutes = 60, MaxTotalAmount = 5500 };
+
+        Assert.True(RoomCards.Shows(search, Room() with { Level = Club }, [Fare(Stay, "AAA", 700m)]));
+        Assert.True(RoomCards.Shows(search, Room() with { Level = Club }, []));
+    }
+
+
+
+    [Fact]
+    public void Shows_when_a_rule_of_the_digest_keeps_the_room_out_says_no()
+    {
+        var search = Search() with { Levels = [Club], MaxDriveMinutes = 60, MaxTotalAmount = 5500 };
+
+        Assert.False(RoomCards.Shows(search, Room(), []));
+        Assert.False(RoomCards.Shows(search, Room() with { Level = Club, ResortId = South }, []));
+        Assert.False(RoomCards.Shows(search, Room() with { Level = Club, IsSoldOut = true }, []));
+        Assert.False(RoomCards.Shows(search, Room() with { Level = Club }, [Fare(Stay, "AAA", 701m)]));
+    }
+
+
+
+    [Fact]
+    public void Shows_when_the_resort_is_not_in_the_search_does_not_limit_the_drive()
+    {
+        var search = Search() with { MaxDriveMinutes = 60 };
+
+        Assert.True(RoomCards.Shows(search, Room() with { ResortId = Stay }, []));
+    }
+
+
+
+    [Fact]
+    public void Shows_when_a_part_is_missing_throws()
+    {
+        Assert.Throws<ArgumentNullException>("search", () => RoomCards.Shows(null!, Room(), []));
+        Assert.Throws<ArgumentNullException>("room", () => RoomCards.Shows(Search(), null!, []));
+        Assert.Throws<ArgumentNullException>("faresOfStay", () => RoomCards.Shows(Search(), Room(), null!));
+    }
+
+
+
     private static DigestSearch Search()
     {
         return new DigestSearch

@@ -71,8 +71,8 @@ public sealed class SearchWriteEndpointsTests
 
 
     [Theory]
-    [InlineData("POST", "/searches", new[] { 400, 401, 403, 404, 409, 422 })]
-    [InlineData("PUT", "/searches/{id:guid}", new[] { 400, 401, 403, 404, 409, 412, 422, 428 })]
+    [InlineData("POST", "/searches", new[] { 400, 401, 403, 404, 409, 422, 503 })]
+    [InlineData("PUT", "/searches/{id:guid}", new[] { 400, 401, 403, 404, 409, 412, 422, 428, 503 })]
     public async Task MapSearchWrites_when_the_api_is_built_lists_each_problem_status_of_the_route(string method, string route, int[] statuses)
     {
         await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example"]);
