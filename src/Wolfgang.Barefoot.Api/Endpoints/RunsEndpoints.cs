@@ -65,6 +65,7 @@ internal static class RunsEndpoints
     {
         var page = new PageRequest(after, before, sort, size);
 
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         return TypedResults.Ok(await runs.ListHistoryAsync(page, cancellationToken).ConfigureAwait(false));
     }
 
@@ -81,6 +82,7 @@ internal static class RunsEndpoints
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         var current = await runs.GetCurrentAsync(cancellationToken).ConfigureAwait(false);
 
         return current is null
