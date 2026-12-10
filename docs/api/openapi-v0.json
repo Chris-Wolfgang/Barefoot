@@ -44,10 +44,286 @@
           }
         }
       }
+    },
+    "/api/v0/searches": {
+      "post": {
+        "tags": [
+          "Searches"
+        ],
+        "summary": "Creates a search for the caller, as a Draft.",
+        "operationId": "createSearch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/searches/{id}": {
+      "put": {
+        "tags": [
+          "Searches"
+        ],
+        "summary": "Replaces a search's definition, at the version If-Match names.",
+        "operationId": "updateSearch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "Brand": {
+        "enum": [
+          "NotSet",
+          "Sandals",
+          "Beaches"
+        ],
+        "description": "The resort brand a search is for. A search is for one brand, because the brands differ in who may\r\ntravel (DESIGN §4)."
+      },
+      "Cabin": {
+        "enum": [
+          "Economy",
+          "PremiumEconomy",
+          "Business",
+          "First",
+          null
+        ]
+      },
+      "ProblemResponse": {
+        "required": [
+          "type",
+          "status",
+          "detail",
+          "code",
+          "severity",
+          "traceId"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Where the error is described: the catalogue of errors, at this code's anchor."
+          },
+          "status": {
+            "type": "integer",
+            "description": "The HTTP status, the same as the response's.",
+            "format": "int32"
+          },
+          "detail": {
+            "type": "string",
+            "description": "The message for a person. For an error nobody foresaw it holds the trace id and nothing else about the failure."
+          },
+          "code": {
+            "type": "string",
+            "description": "The stable name a client branches on, for example `search.name_taken`."
+          },
+          "severity": {
+            "type": "string",
+            "description": "How serious it is for whoever receives it: `information`, `warning` or `error`."
+          },
+          "traceId": {
+            "type": "string",
+            "description": "The id every log entry of the call carries."
+          }
+        },
+        "description": "The body of every error the API answers with: a problem detail (`application/problem+json`)\r\nwith the three members every one of them carries (ADR 0012 §1)."
+      },
       "ReadinessResponse": {
         "required": [
           "state",
@@ -118,6 +394,251 @@
         ],
         "description": "Where the API stands with its database (ADR 0001 §2)."
       },
+      "SearchDefinition": {
+        "required": [
+          "name",
+          "brand",
+          "nightCount",
+          "adultCount",
+          "windowKind"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The search's name, unique per owner."
+          },
+          "brand": {
+            "description": "The brand the search is for.",
+            "$ref": "#/components/schemas/Brand"
+          },
+          "resortIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The resorts to look up. At least one."
+          },
+          "nightCount": {
+            "type": "integer",
+            "description": "The length of the stay in nights. At least one.",
+            "format": "int32"
+          },
+          "adultCount": {
+            "type": "integer",
+            "description": "The number of adults. At least one.",
+            "format": "int32"
+          },
+          "childCount": {
+            "type": "integer",
+            "description": "The number of children. Only a Beaches search may have any.",
+            "format": "int32"
+          },
+          "infantCount": {
+            "type": "integer",
+            "description": "The number of infants. Only a Beaches search may have any.",
+            "format": "int32"
+          },
+          "windowKind": {
+            "description": "Which kind of check-in window the fields below describe.",
+            "$ref": "#/components/schemas/WindowKind"
+          },
+          "recurringFirstMonth": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Recurring window: the month of the first check-in day.",
+            "format": "int32"
+          },
+          "recurringFirstDay": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Recurring window: the day of the month of the first check-in day.",
+            "format": "int32"
+          },
+          "recurringLastMonth": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Recurring window: the month of the last check-in day.",
+            "format": "int32"
+          },
+          "recurringLastDay": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Recurring window: the day of the month of the last check-in day.",
+            "format": "int32"
+          },
+          "firstCheckIn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "One-time window: the first check-in date.",
+            "format": "date"
+          },
+          "lastCheckIn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "One-time window: the last check-in date.",
+            "format": "date"
+          },
+          "includeFlights": {
+            "type": "boolean",
+            "description": "Whether flights are looked up as well as rooms."
+          },
+          "cabin": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The cabin flights are looked up in. Set only when flights are included.",
+                "$ref": "#/components/schemas/Cabin"
+              }
+            ]
+          },
+          "departureAirportIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The departure airports. At least one when flights are included, none otherwise."
+          },
+          "roomLevelIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Digest filter: the room levels to show, as ids of room-vocabulary values. A room is shown when its\r\nlevel is one of them. Empty shows every level."
+          },
+          "roomViewIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Digest filter: the room views to show. A room is shown when its view is one of them. Empty shows\r\nevery view."
+          },
+          "roomTypeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Digest filter: the room types to show. A room is shown when its type is one of them. Empty shows\r\nevery type."
+          },
+          "mustHaveFeatureIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Digest filter: the features a room must have. A room is shown only when it has every one of them.\r\nEmpty asks for none."
+          },
+          "maxTotalAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Digest filter: the highest total price to show. Greater than zero when set.",
+            "format": "double"
+          },
+          "maxDriveMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Digest filter: the longest drive from the gateway airport to the resort, in minutes.",
+            "format": "int32"
+          },
+          "maxFlightMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Digest filter, flights only: the longest flight time including layovers, in minutes.",
+            "format": "int32"
+          },
+          "maxStopCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Digest filter, flights only: the most stops. Zero means non-stop only.",
+            "format": "int32"
+          },
+          "recipientIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The extra addresses the search's digest is mailed to, chosen from the owner's address book\r\n(ADR 0006 §2). The owner's own sign-in address always gets the digest and is not listed."
+          },
+          "runOrder": {
+            "type": "integer",
+            "description": "When the search runs relative to the owner's others: 1 (last) to 99 (first). 50 is normal.",
+            "format": "int32"
+          }
+        },
+        "description": "What a person entered for a search, before it is known to be valid: the two halves of DESIGN §4,\r\n\"what to search\" and the digest filters, plus the run order."
+      },
+      "SearchResponse": {
+        "required": [
+          "id",
+          "ownerId",
+          "status",
+          "version",
+          "definition"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The search's id, minted by the API (ADR 0012 §4).",
+            "format": "uuid"
+          },
+          "ownerId": {
+            "type": "string",
+            "description": "The user the search belongs to.",
+            "format": "uuid"
+          },
+          "status": {
+            "description": "Where the search is in its life.",
+            "$ref": "#/components/schemas/SearchStatus"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The row version. It is the search's ETag: a change or a delete must name the version it was read\r\nat (ADR 0012 §3).",
+            "format": "int64"
+          },
+          "definition": {
+            "description": "What the search looks for and what its digest shows.",
+            "$ref": "#/components/schemas/SearchDefinition"
+          }
+        },
+        "description": "A stored search, as the API returns it."
+      },
+      "SearchStatus": {
+        "enum": [
+          "Draft",
+          "Active",
+          "Inactive"
+        ],
+        "description": "Where a search is in its life (DESIGN §4): Draft → Active → Inactive."
+      },
       "VersionResponse": {
         "required": [
           "buildVersion",
@@ -141,6 +662,14 @@
           }
         },
         "description": "What `GET /version` returns (ADR 0010 §8). The call is anonymous and never touches the database."
+      },
+      "WindowKind": {
+        "enum": [
+          "NotSet",
+          "Recurring",
+          "OneTime"
+        ],
+        "description": "Which of the two kinds of check-in window a search definition describes."
       }
     }
   },
@@ -150,6 +679,9 @@
     },
     {
       "name": "Readiness"
+    },
+    {
+      "name": "Searches"
     }
   ],
   "x-contract-revision": 1
