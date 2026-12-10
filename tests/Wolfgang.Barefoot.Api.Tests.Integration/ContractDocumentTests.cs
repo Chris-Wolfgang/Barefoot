@@ -94,6 +94,7 @@ public sealed class ContractDocumentTests
     [Theory]
     [InlineData("one\r\ntwo\r\n", "one\ntwo\n")]
     [InlineData("one\ntwo\n", "one\ntwo\n")]
+    [InlineData(@"""one\r\ntwo""", @"""one\ntwo""")]
     public void WithLineFeeds_when_given_either_line_ending_returns_line_feeds(string text, string expected)
     {
         Assert.Equal(expected, WithLineFeeds(text));
@@ -134,10 +135,13 @@ public sealed class ContractDocumentTests
 
     /// <summary>
     /// The text with Windows line endings turned into line feeds, so a checkout that converted them
-    /// still compares equal.
+    /// still compares equal; and the same inside a JSON string, where a multi-line XML doc comment is
+    /// written with the line ending of the machine that serves the document.
     /// </summary>
     private static string WithLineFeeds(string text)
     {
-        return text.Replace("\r\n", "\n", StringComparison.Ordinal);
+        return text
+            .Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Replace(@"\r\n", @"\n", StringComparison.Ordinal);
     }
 }
