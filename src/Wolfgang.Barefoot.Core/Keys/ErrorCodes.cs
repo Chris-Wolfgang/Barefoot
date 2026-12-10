@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Reflection;
+using System.Text;
 
 namespace Wolfgang.Barefoot.Core.Keys;
 
@@ -59,5 +61,62 @@ public static class ErrorCodes
         }
 
         return codes;
+    }
+
+
+
+    /// <summary>
+    /// The catalogue of errors as Markdown: the content of <c>docs/api/errors.md</c>. Lines end in a
+    /// line feed and the text does not depend on the machine's culture.
+    /// </summary>
+    public static string ToMarkdown()
+    {
+        return ToMarkdown(typeof(ErrorCodes).Assembly.GetExportedTypes());
+    }
+
+
+
+    /// <summary>
+    /// The catalogue of the error codes some types define, as Markdown: one section per static class
+    /// that declares a code, the sections ordered by class name and the codes in each by name.
+    /// </summary>
+    /// <param name="types">The types to read. Only static classes are looked at.</param>
+    /// <exception cref="InvalidOperationException">Two of the codes have the same name.</exception>
+    internal static string ToMarkdown(IReadOnlyCollection<Type> types)
+    {
+        _ = Of(types);
+
+        var sections = types
+            .Select(type => (Type: type, Codes: Of([type])))
+            .Where(section => section.Codes.Count > 0)
+            .OrderBy(section => section.Type.Name, StringComparer.Ordinal);
+
+        var text = new StringBuilder();
+
+        text.Append("# Error codes\n\n");
+        text.Append("Generated from the `ErrorCode` fields of `Wolfgang.Barefoot.Core` by `ErrorCodes.ToMarkdown()`. Do not\n");
+        text.Append("edit this file by hand; change the code and run `scripts/Update-GeneratedDocs.ps1`. A test fails when the\n");
+        text.Append("two differ.\n\n");
+        text.Append("Every error the API answers with is `application/problem+json` (ADR 0012). Its `type` points at the\n");
+        text.Append("row of its code here; its `code`, `status` and `severity` are the first three columns; and its `detail`\n");
+        text.Append("is the message with the placeholders filled in. The codes are grouped by the class that declares them.\n");
+
+        foreach (var section in sections)
+        {
+            text.Append(CultureInfo.InvariantCulture, $"\n## {section.Type.Name}\n\n");
+            text.Append("| Code | Status | Severity | Message |\n");
+            text.Append("|---|---|---|---|\n");
+
+            foreach (var code in section.Codes)
+            {
+                text.Append
+                (
+                    CultureInfo.InvariantCulture,
+                    $"| <a id=\"{code.Anchor}\"></a>`{code.Name}` | {code.Status} | {Problems.NameOf(code.Severity)} | {code.Template.Replace("|", "\\|", StringComparison.Ordinal)} |\n"
+                );
+            }
+        }
+
+        return text.ToString();
     }
 }
