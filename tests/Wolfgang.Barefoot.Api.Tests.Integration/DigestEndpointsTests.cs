@@ -1,0 +1,28 @@
+using System.Net;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Wolfgang.Barefoot.Contracts;
+using Wolfgang.Barefoot.Core.Keys;
+
+namespace Wolfgang.Barefoot.Api.Tests.Integration;
+
+public sealed class DigestEndpointsTests
+{
+    [Fact]
+    public async Task Get_when_the_caller_sends_no_token_answers_401_not_signed_in()
+    {
+        await using var factory = new WebApplicationFactory<Program>();
+        using var client = factory.CreateClient();
+
+        using var response = await client.GetAsync(new Uri($"/api/v0/digests/{Guid.NewGuid()}", UriKind.Relative));
+        var problem = await response.Content.ReadFromJsonAsync(ContractsJson.Default.ProblemResponse);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.NotNull(problem);
+        Assert.Equal
+        (
+            Problems.Of(GeneralErrors.NotSignedIn, problem.TraceId),
+            problem
+        );
+    }
+}
