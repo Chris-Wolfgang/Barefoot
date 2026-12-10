@@ -42,7 +42,7 @@ public sealed class ApiReadinessTests
         var state = await readiness.WaitUntilReadyAsync(CancellationToken.None);
         ApiReadiness.Log(log, readiness, state);
 
-        var failure = Assert.IsType<SqlException>(Innermost(readiness.LastError!));
+        var failure = SqlServerFailureIn(readiness.LastError!);
         var numbers = failure.Errors.Cast<SqlError>().Select(error => error.Number).ToList();
         Assert.Equal(ReadinessState.Unavailable, state);
         Assert.NotEmpty(numbers);
@@ -124,10 +124,10 @@ public sealed class ApiReadinessTests
 
 
 
-    /// <summary>The innermost exception of <paramref name="failure"/>: EF wraps one it treated as transient.</summary>
-    private static Exception Innermost(Exception failure)
+    /// <summary>The SQL Server failure in <paramref name="failure"/> or inside it: EF wraps one it treated as transient.</summary>
+    private static SqlException SqlServerFailureIn(Exception failure)
     {
-        return failure.InnerException is { } inner ? Innermost(inner) : failure;
+        return failure as SqlException ?? SqlServerFailureIn(Assert.IsType<Exception>(failure.InnerException, exactMatch: false));
     }
 
 
