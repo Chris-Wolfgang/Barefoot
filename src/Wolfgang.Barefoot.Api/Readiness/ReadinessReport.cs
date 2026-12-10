@@ -19,16 +19,29 @@ internal static class ReadinessReport
     /// </summary>
     public static (ErrorCode Code, string Message)? ErrorOf(DatabaseReadiness readiness)
     {
+        return RefusalOf(readiness) is { } refusal
+            ? (refusal.Code, refusal.Message)
+            : null;
+    }
+
+
+
+    /// <summary>
+    /// What a data endpoint refuses with in <paramref name="readiness"/>'s state (the code and message of
+    /// <see cref="ErrorOf"/>), or <see langword="null"/> when it is <see cref="ReadinessState.Ready"/>.
+    /// </summary>
+    public static ErrorCodeException? RefusalOf(DatabaseReadiness readiness)
+    {
         ArgumentNullException.ThrowIfNull(readiness);
 
         return readiness.State switch
         {
             ReadinessState.Ready => null,
-            ReadinessState.QuotaExhausted => With(DatabaseErrors.QuotaExhausted, readiness.ResetsAtUtc!.Value.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)),
-            ReadinessState.MissingMigration => With(DatabaseErrors.MissingMigration, string.Join(", ", readiness.Schema!.Pending)),
-            ReadinessState.NewerSchema => With(DatabaseErrors.NewerSchema),
-            ReadinessState.Unavailable => With(DatabaseErrors.Unavailable),
-            _ => With(DatabaseErrors.Waking),
+            ReadinessState.QuotaExhausted => new ErrorCodeException(DatabaseErrors.QuotaExhausted, readiness.ResetsAtUtc!.Value.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)),
+            ReadinessState.MissingMigration => new ErrorCodeException(DatabaseErrors.MissingMigration, string.Join(", ", readiness.Schema!.Pending)),
+            ReadinessState.NewerSchema => new ErrorCodeException(DatabaseErrors.NewerSchema),
+            ReadinessState.Unavailable => new ErrorCodeException(DatabaseErrors.Unavailable),
+            _ => new ErrorCodeException(DatabaseErrors.Waking),
         };
     }
 
@@ -49,12 +62,5 @@ internal static class ReadinessReport
             readiness.ResetsAtUtc,
             readiness.State == ReadinessState.MissingMigration ? readiness.Schema!.Pending : []
         );
-    }
-
-
-
-    private static (ErrorCode Code, string Message) With(ErrorCode code, params object?[] arguments)
-    {
-        return (code, code.Format(arguments));
     }
 }

@@ -44,6 +44,10 @@ internal sealed class AppUserConfiguration : IEntityTypeConfiguration<AppUser>
             .Property(user => user.Version)
             .IsConcurrencyToken();
 
+        // Serves: listing the people in name order (ADR 0012 §5). Two people may have the same
+        // name, so the id breaks the tie.
+        builder.HasIndex(user => new { user.DisplayName, user.Oid });
+
         // Seeded rows are not written by SaveChanges, so the row states its own first version.
         builder.HasData
         (

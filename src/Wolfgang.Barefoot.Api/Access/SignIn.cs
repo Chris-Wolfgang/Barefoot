@@ -40,7 +40,8 @@ internal static class SignIn
         builder
             .Services
             .AddHttpContextAccessor()
-            .AddScoped<ICaller, RequestCaller>();
+            .AddScoped<ICaller, RequestCaller>()
+            .AddScoped<ICallerIdentity, RequestCaller>();
     }
 
 

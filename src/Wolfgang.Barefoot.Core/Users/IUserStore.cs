@@ -1,3 +1,7 @@
+using Wolfgang.Barefoot.Contracts;
+using Wolfgang.Barefoot.Contracts.Users;
+using Wolfgang.Barefoot.Core.Paging;
+
 namespace Wolfgang.Barefoot.Core.Users;
 
 /// <summary>
@@ -11,6 +15,22 @@ public interface IUserStore
     /// <param name="oid">The person's object id in the directory.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     Task<StoredUser?> FindAsync(Guid oid, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// One page of the people who have signed in, narrowed by the filter, in the order the query
+    /// names (<see cref="UserLists"/>). The seeded "Unassigned" user is not a person and is never listed.
+    /// </summary>
+    /// <param name="filter">What to narrow the list to.</param>
+    /// <param name="query">Which page, in which order.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<Page<StoredUser>> ListAsync
+    (
+        UserFilter filter,
+        PageQuery query,
+        CancellationToken cancellationToken
+    );
 
 
 

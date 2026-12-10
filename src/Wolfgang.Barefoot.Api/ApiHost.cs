@@ -68,15 +68,32 @@ internal static class ApiHost
         app.UseAuthentication();
         app.UseAuthorization();
 
+        MapRoutes(app);
+
+        return app;
+    }
+
+
+
+    /// <summary>Maps every endpoint under <see cref="RoutePrefix"/>, and the OpenAPI document.</summary>
+    private static void MapRoutes(WebApplication app)
+    {
         var api = app.MapGroup(RoutePrefix);
         api.MapVersion();
         api.MapReadiness();
+        api.MapSystemSchema();
+        api.MapRecipients();
+        api.MapDigests();
+        api.MapSearches();
+        api.MapReferenceData();
+        api.MapSearchLifecycle();
+        api.MapSearchWrites();
+        api.MapSettings();
+        api.MapUsers();
 
         // Anonymous: the contract is public, and it is committed in this repository.
         app
             .MapOpenApi()
             .AllowAnonymous();
-
-        return app;
     }
 }
