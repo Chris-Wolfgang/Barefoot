@@ -69,8 +69,9 @@ The other conditions in the status table have no code name yet *(open: gap A-1)*
 **Enforced by:**
 - the `ErrorCode` type itself: names and templates are validated at construction and at startup
   (arrives with phase 1; startup validation with phase 4);
-- the generated-catalogue test: it fails when the committed `docs/api/errors.md` differs from the registry
-  (arrives with phase 4);
+- the generated-catalogue test, `GeneratedDocumentTests.ToMarkdown_when_compared_with_the_committed_error_catalogue_is_identical`
+  in `Wolfgang.Barefoot.Tests.Architecture`: it fails when the committed `docs/api/errors.md` differs from
+  `ErrorCodes.ToMarkdown()`, and its message says to run `scripts/Update-GeneratedDocs.ps1`;
 - the API contract tests over `WebApplicationFactory` + SQLite through `ApiClient` (arrive with phase 4);
 - review checklist line: "a handler picks an `ErrorCode`; it never writes a status code or a message of its
   own" (pr-gate skill, phase 0).
