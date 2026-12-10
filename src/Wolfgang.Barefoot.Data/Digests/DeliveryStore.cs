@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Entities;
+using Wolfgang.Barefoot.Core.Paging;
 using Wolfgang.Barefoot.Data.Configurations;
 
 namespace Wolfgang.Barefoot.Data.Digests;
@@ -202,10 +204,184 @@ public sealed class DeliveryStore : IDeliveryStore
 
 
 
+    /// <inheritdoc />
+    public async Task<Page<DigestDeliveryResponse>> ListAsync
+    (
+        Visibility visibility,
+        DigestFilter filter,
+        PageQuery query,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        ArgumentNullException.ThrowIfNull(query);
+
+        var matching = Matching(visibility, filter);
+
+        // The total is counted once, for the first page; later pages carry it in their cursor.
+        var total = query.Cursor is null
+            ? await matching.CountAsync(cancellationToken).ConfigureAwait(false)
+            : 0;
+
+        // Serves: one page of digests in the order they were stored, by the index on
+        // digest_delivery (created_utc, id).
+        var fetched = await FromCursor(matching, query)
+            .Take(query.Size + 1)
+            .Select
+            (
+                row => new DigestDeliveryResponse
+                (
+                    row.Delivery.Id,
+                    row.SearchId,
+                    row.RunId,
+                    row.Delivery.RecipientAddress,
+                    row.Delivery.Subject,
+                    row.Delivery.Status,
+                    row.Delivery.AttemptCount,
+                    row.Delivery.CreatedUtc,
+                    row.Delivery.SentUtc
+                )
+            )
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return PageSlice.Of
+        (
+            query,
+            fetched,
+            total,
+            delivery => (DigestLists.SortValueOf(delivery.CreatedUtc), delivery.Id)
+        );
+    }
+
+
+
+    /// <summary>
+    /// The rows from the cursor onwards in the direction to fetch: the order of the list, or its
+    /// reverse for a page that lies before the cursor. Two digests stored at the same instant are
+    /// told apart by their id, in the same direction.
+    /// </summary>
+    /// <exception cref="ArgumentException">The cursor does not carry an instant.</exception>
+    private static IQueryable<Listed> FromCursor(IQueryable<Listed> rows, PageQuery query)
+    {
+        var cursor = query.Cursor;
+        var ascending = query.Sort.IsDescending == (cursor?.IsBefore == true);
+
+        if (cursor is not null)
+        {
+            var at = DigestLists.TryReadSortValue(cursor.SortValue, out var instant)
+                ? instant
+                : throw new ArgumentException("The cursor does not carry an instant.", nameof(query));
+            var id = cursor.RowId;
+
+            rows = ascending
+                ? rows.Where(row => row.Delivery.CreatedUtc > at || (row.Delivery.CreatedUtc == at && row.Delivery.Id > id))
+                : rows.Where(row => row.Delivery.CreatedUtc < at || (row.Delivery.CreatedUtc == at && row.Delivery.Id < id));
+        }
+
+        return ascending
+            ? rows
+                .OrderBy(row => row.Delivery.CreatedUtc)
+                .ThenBy(row => row.Delivery.Id)
+            : rows
+                .OrderByDescending(row => row.Delivery.CreatedUtc)
+                .ThenByDescending(row => row.Delivery.Id);
+    }
+
+
+
+    /// <summary>
+    /// The digests the caller may see, narrowed by the filter, each with its run and its search.
+    /// </summary>
+    private IQueryable<Listed> Matching(Visibility visibility, DigestFilter filter)
+    {
+        var matching = _context
+            .DigestDeliveries
+            .AsNoTracking()
+            .Join
+            (
+                _context.MatrixRuns,
+                delivery => delivery.MatrixRunId,
+                part => part.Id,
+                (delivery, part) => new { Delivery = delivery, part.RunId, part.SearchMatrixId }
+            )
+            .Join
+            (
+                _context.SearchMatrices.Where(visibility.Searches()),
+                row => row.SearchMatrixId,
+                search => search.Id,
+                (row, _) => new Listed { Delivery = row.Delivery, RunId = row.RunId, SearchId = row.SearchMatrixId }
+            );
+
+        if (filter.SearchId is { } searchId)
+        {
+            matching = matching.Where(row => row.SearchId == searchId);
+        }
+
+        if (filter.From is { } from)
+        {
+            var start = StartOf(from);
+            matching = matching.Where(row => row.Delivery.CreatedUtc >= start);
+        }
+
+        // The last day is kept whole: the list ends where the day after it starts.
+        if (filter.To is { } to && to < DateOnly.MaxValue)
+        {
+            var end = StartOf(to.AddDays(1));
+            matching = matching.Where(row => row.Delivery.CreatedUtc < end);
+        }
+
+        if (filter.UndeliveredOnly)
+        {
+            matching = matching.Where(row => row.Delivery.Status != DeliveryStatus.Sent);
+        }
+
+        if (string.IsNullOrWhiteSpace(filter.Text))
+        {
+            return matching;
+        }
+
+        // Case is ignored. Both sides are made upper case, so that a database with a binary
+        // collation finds the same digests as one that ignores case.
+        var text = filter
+            .Text
+            .Trim()
+            .ToUpperInvariant();
+
+        return matching.Where
+        (
+            row => row.Delivery.Subject.ToUpper().Contains(text)
+                || row.Delivery.TextBody.ToUpper().Contains(text)
+        );
+    }
+
+
+
+    private static DateTimeOffset StartOf(DateOnly day)
+    {
+        return new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+    }
+
+
+
     private Task<DigestDelivery?> FindAsync(Guid deliveryId, CancellationToken cancellationToken)
     {
         return _context
             .DigestDeliveries
             .SingleOrDefaultAsync(delivery => delivery.Id == deliveryId, cancellationToken);
+    }
+
+
+
+    /// <summary>
+    /// A digest as the lists read it: the delivery, with the run it reports and the search it is for.
+    /// </summary>
+    private sealed class Listed
+    {
+        public required DigestDelivery Delivery { get; init; }
+
+        public required Guid RunId { get; init; }
+
+        public required Guid SearchId { get; init; }
     }
 }

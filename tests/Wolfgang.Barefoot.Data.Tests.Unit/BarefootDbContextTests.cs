@@ -162,6 +162,7 @@ public sealed class BarefootDbContextTests
                 "ix_audit_header_entity_type_entity_key",
                 "ix_audit_header_transaction_id",
                 "ix_catalog_refresh_kind_received_utc",
+                "ix_digest_delivery_created_utc_id",
                 "ix_digest_delivery_matrix_run_id",
                 "ix_digest_delivery_recipient_user_id",
                 "ix_digest_delivery_status_created_utc",

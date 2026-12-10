@@ -386,6 +386,9 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_digest_delivery");
 
+                    b.HasIndex("CreatedUtc", "Id")
+                        .HasDatabaseName("ix_digest_delivery_created_utc_id");
+
                     b.HasIndex("MatrixRunId")
                         .HasDatabaseName("ix_digest_delivery_matrix_run_id");
 

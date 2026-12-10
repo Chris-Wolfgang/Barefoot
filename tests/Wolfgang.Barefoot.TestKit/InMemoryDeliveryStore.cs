@@ -1,6 +1,8 @@
+using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Digests;
+using Wolfgang.Barefoot.Core.Paging;
 
 namespace Wolfgang.Barefoot.TestKit;
 
@@ -191,28 +193,100 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
             return Task.FromResult<StoredDelivery?>(null);
         }
 
-        var delivery = found.Delivery;
-
         return Task.FromResult<StoredDelivery?>
         (
             new StoredDelivery
             (
-                new DigestDeliveryResponse
-                (
-                    delivery.Id,
-                    delivery.SearchId,
-                    found.RunId,
-                    delivery.Address,
-                    delivery.Subject,
-                    found.Status,
-                    found.AttemptCount,
-                    found.CreatedUtc,
-                    found.SentUtc
-                ),
-                delivery.HtmlBody,
-                delivery.TextBody
+                found.Response,
+                found.Delivery.HtmlBody,
+                found.Delivery.TextBody
             )
         );
+    }
+
+
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Like the real store: by when the digest was built, then by id, in the direction of the
+    /// sort; the days are UTC days, and text is found in the subject or the plain-text body
+    /// whatever its case.
+    /// </remarks>
+    /// <exception cref="ArgumentException">The cursor does not carry an instant.</exception>
+    public Task<Page<DigestDeliveryResponse>> ListAsync
+    (
+        Visibility visibility,
+        DigestFilter filter,
+        PageQuery query,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        ArgumentNullException.ThrowIfNull(query);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var matching = _held
+            .Where(held => visibility.Sees(held.OwnerId) && Matches(filter, held))
+            .ToList();
+        var cursor = query.Cursor;
+        var ascending = query.Sort.IsDescending == (cursor?.IsBefore == true);
+        IEnumerable<Held> rows = matching;
+
+        if (cursor is not null)
+        {
+            if (!DigestLists.TryReadSortValue(cursor.SortValue, out var at))
+            {
+                throw new ArgumentException("The cursor does not carry an instant.", nameof(query));
+            }
+
+            var sign = ascending ? 1 : -1;
+
+            rows = rows.Where
+            (
+                held => Math.Sign(held.CreatedUtc.CompareTo(at)) == sign
+                    || (held.CreatedUtc == at && Math.Sign(held.Delivery.Id.CompareTo(cursor.RowId)) == sign)
+            );
+        }
+
+        var ordered = ascending
+            ? rows
+                .OrderBy(held => held.CreatedUtc)
+                .ThenBy(held => held.Delivery.Id)
+            : rows
+                .OrderByDescending(held => held.CreatedUtc)
+                .ThenByDescending(held => held.Delivery.Id);
+
+        var page = PageSlice.Of
+        (
+            query,
+            ordered
+                .Take(query.Size + 1)
+                .Select(held => held.Response)
+                .ToList(),
+            matching.Count,
+            response => (DigestLists.SortValueOf(response.CreatedUtc), response.Id)
+        );
+
+        return Task.FromResult(page);
+    }
+
+
+
+    /// <summary>
+    /// Whether a held digest is one the filter keeps.
+    /// </summary>
+    private static bool Matches(DigestFilter filter, Held held)
+    {
+        var day = DateOnly.FromDateTime(held.CreatedUtc.UtcDateTime);
+        var text = filter.Text?.Trim();
+
+        return (filter.SearchId is not { } searchId || held.Delivery.SearchId == searchId)
+            && (filter.From is not { } from || day >= from)
+            && (filter.To is not { } to || day <= to)
+            && (!filter.UndeliveredOnly || held.Status != DeliveryStatus.Sent)
+            && (string.IsNullOrEmpty(text)
+                || held.Delivery.Subject.Contains(text, StringComparison.OrdinalIgnoreCase)
+                || held.Delivery.TextBody.Contains(text, StringComparison.OrdinalIgnoreCase));
     }
 
 
@@ -261,5 +335,18 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
         public string? Error { get; set; }
 
         public DateTimeOffset? SentUtc { get; set; }
+
+        public DigestDeliveryResponse Response => new
+        (
+            Delivery.Id,
+            Delivery.SearchId,
+            RunId,
+            Delivery.Address,
+            Delivery.Subject,
+            Status,
+            AttemptCount,
+            CreatedUtc,
+            SentUtc
+        );
     }
 }
