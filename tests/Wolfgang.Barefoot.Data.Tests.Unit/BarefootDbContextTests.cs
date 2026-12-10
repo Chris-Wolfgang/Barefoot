@@ -156,6 +156,7 @@ public sealed class BarefootDbContextTests
         Assert.Equal
         (
             [
+                "ix_app_user_display_name_oid",
                 "ix_audit_detail_column_name",
                 "ix_audit_detail_header_id",
                 "ix_audit_header_audited_at_utc",
@@ -179,6 +180,7 @@ public sealed class BarefootDbContextTests
                 "ix_room_result_room_type_id",
                 "ix_room_result_room_view_id",
                 "ix_room_result_search_request_id",
+                "ix_run_started_utc_id",
                 "ix_search_departure_airport_airport_id",
                 "ix_search_item_flight_set_flight_set_id",
                 "ix_search_item_search_request_id",

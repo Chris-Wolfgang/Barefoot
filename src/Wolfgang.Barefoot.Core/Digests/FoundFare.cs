@@ -11,6 +11,14 @@ public sealed record FoundFare
 
 
 
+    /// <summary>
+    /// The flight set the round trip belongs to. A digest does not read it; the Results screen
+    /// pages a set's round trips by it (DESIGN §6).
+    /// </summary>
+    public Guid FlightSetId { get; init; }
+
+
+
     /// <summary>The departure airport the round trip starts from.</summary>
     public required string OriginAirportCode { get; init; }
 

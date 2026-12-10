@@ -1,4 +1,6 @@
+using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Users;
+using Wolfgang.Barefoot.Core.Paging;
 using Wolfgang.Barefoot.Core.Users;
 
 namespace Wolfgang.Barefoot.TestKit.Tests.Unit;
@@ -189,5 +191,90 @@ public sealed class InMemoryUserStoreTests
         Assert.Null(await _store.EndSessionsAsync(Kim, 1, Now, CancellationToken.None));
         await Assert.ThrowsAsync<OperationCanceledException>(() => _store.EndSessionsAsync(Pat, 1, Now, new CancellationToken(canceled: true)));
         Assert.Null((await _store.FindAsync(Pat, CancellationToken.None))!.SessionsValidAfterUtc);
+    }
+
+
+
+    [Fact]
+    public async Task ListAsync_when_followed_by_its_cursors_walks_the_people_by_name_then_id_and_back()
+    {
+        var firstSam = Guid.Parse("00000000-0000-4000-8000-000000000001");
+        var secondSam = Guid.Parse("00000000-0000-4000-8000-000000000002");
+        _store.Put(Stored(secondSam, "Sam Example"));
+        _store.Put(Stored(Pat, "Pat Example"));
+        _store.Put(Stored(firstSam, "Sam Example"));
+        _store.Put(Stored(Guid.Empty, "Unassigned"));
+
+        var first = await _store.ListAsync(new UserFilter(), Query(size: 2), CancellationToken.None);
+        var second = await _store.ListAsync(new UserFilter(), Query(size: 2, after: first.NextCursor), CancellationToken.None);
+        var back = await _store.ListAsync(new UserFilter(), Query(size: 1, before: second.PreviousCursor), CancellationToken.None);
+        var descending = await _store.ListAsync(new UserFilter(), Query(size: 3, sort: "-name"), CancellationToken.None);
+
+        Assert.Equal([Pat, firstSam], first.Items.Select(user => user.Oid));
+        Assert.Equal(3, first.TotalCount);
+        Assert.Equal([secondSam], second.Items.Select(user => user.Oid));
+        Assert.Equal([firstSam], back.Items.Select(user => user.Oid));
+        Assert.Equal([secondSam, firstSam, Pat], descending.Items.Select(user => user.Oid));
+    }
+
+
+
+    [Fact]
+    public async Task ListAsync_when_the_filter_narrows_the_list_gives_the_people_it_names()
+    {
+        _store.Put(Stored(Pat, "Pat Example") with { DisclaimerVersionAccepted = Terms.CurrentVersion });
+        _store.Put(Stored(Kim, "Kim Example"));
+
+        var found = await _store.ListAsync(new UserFilter(" KIM@example "), Query(size: 5), CancellationToken.None);
+        var named = await _store.ListAsync(new UserFilter("pat ex"), Query(size: 5), CancellationToken.None);
+        var owners = await _store.ListAsync(new UserFilter(CanOwnSearchOnly: true), Query(size: 5), CancellationToken.None);
+
+        Assert.Equal([Kim], found.Items.Select(user => user.Oid));
+        Assert.Equal([Pat], named.Items.Select(user => user.Oid));
+        Assert.Equal([Pat], owners.Items.Select(user => user.Oid));
+    }
+
+
+
+    [Fact]
+    public async Task ListAsync_when_an_argument_is_missing_or_the_call_is_cancelled_throws()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>("filter", () => _store.ListAsync(null!, Query(size: 1), CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentNullException>("query", () => _store.ListAsync(new UserFilter(), null!, CancellationToken.None));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => _store.ListAsync(new UserFilter(), Query(size: 1), new CancellationToken(canceled: true)));
+    }
+
+
+
+    private static PageQuery Query
+    (
+        int size,
+        string? sort = null,
+        string? after = null,
+        string? before = null
+    )
+    {
+        Assert.True(PageQuery.TryResolve(new PageRequest(after, before, sort, size), UserLists.Fields, UserLists.ByName, out var query));
+
+        return query;
+    }
+
+
+
+    private static StoredUser Stored(Guid oid, string name)
+    {
+        return new StoredUser
+        {
+            Oid = oid,
+            DisplayName = name,
+            Email = name.Split(' ')[0].ToLowerInvariant() + "@example.com",
+            Role = UserRole.Viewer,
+            LastSeenUtc = Now,
+            DefaultAdultCount = 2,
+            DefaultChildCount = 0,
+            DefaultInfantCount = 0,
+            Version = 1,
+            ActiveSearchCount = 0,
+        };
     }
 }

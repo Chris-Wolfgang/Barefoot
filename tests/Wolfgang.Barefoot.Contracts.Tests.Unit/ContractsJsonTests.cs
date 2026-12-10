@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Wolfgang.Barefoot.Contracts.Searches;
 
 namespace Wolfgang.Barefoot.Contracts.Tests.Unit;
 
@@ -65,5 +66,29 @@ public sealed class ContractsJsonTests
     public void Deserialize_when_a_member_the_record_needs_is_missing_or_null_refuses_the_text(string json)
     {
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize(json, ContractsJson.Default.VersionResponse));
+    }
+
+
+
+    [Fact]
+    public void Serialize_when_given_a_search_writes_its_status_by_name_and_its_definition()
+    {
+        var search = new SearchResponse
+        (
+            Guid.Parse("40000000-0000-4000-8000-000000000001"),
+            Guid.Parse("40000000-0000-4000-8000-000000000002"),
+            SearchStatus.Active,
+            3,
+            new SearchDefinition { Name = "Winter", Brand = Brand.Sandals, NightCount = 7, AdultCount = 2, WindowKind = WindowKind.OneTime }
+        );
+
+        var json = JsonSerializer.Serialize(search, ContractsJson.Default.SearchResponse);
+
+        Assert.StartsWith
+        (
+            """{"id":"40000000-0000-4000-8000-000000000001","ownerId":"40000000-0000-4000-8000-000000000002","status":"Active","version":3,"definition":{"name":"Winter",""",
+            json,
+            StringComparison.Ordinal
+        );
     }
 }

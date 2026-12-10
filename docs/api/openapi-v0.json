@@ -45,6 +45,2011 @@
         }
       }
     },
+    "/api/v0/system/schema": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "The schema the database is at against the one this build expects, as the last probe that reached\nthe database read it; while none has, the `503` of the readiness state.",
+        "description": "A call is a request in ADR 0001's sense: it starts a probe when the state calls for one, and it\nnever opens a connection of its own.",
+        "operationId": "getSystemSchema",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/recipients": {
+      "get": {
+        "tags": [
+          "Recipients"
+        ],
+        "summary": "Every recipient in the caller's own address book, in the order of the addresses.",
+        "operationId": "listRecipients",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipientResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/users/{userId}/recipients": {
+      "get": {
+        "tags": [
+          "Recipients"
+        ],
+        "summary": "Every recipient in a user's address book, in the order of the addresses.",
+        "operationId": "listUserRecipients",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecipientResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Recipients"
+        ],
+        "summary": "Adds a recipient to a user's address book. `Location` is the address book it was added to.",
+        "operationId": "createUserRecipient",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecipientRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecipientResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/digests/{id}": {
+      "get": {
+        "tags": [
+          "Digests"
+        ],
+        "summary": "The stored subject and bodies of one digest, read with what the caller may see.",
+        "operationId": "getDigest",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "The delivery.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestContentResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/searches": {
+      "get": {
+        "tags": [
+          "Searches"
+        ],
+        "summary": "One page of the searches the caller sees, narrowed by status, by text, or to one owner.",
+        "operationId": "listSearches",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/SearchStatus"
+            }
+          },
+          {
+            "name": "find",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "ownerId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfSearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Searches"
+        ],
+        "summary": "Creates a search for the caller, as a Draft.",
+        "operationId": "createSearch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/searches/{id}": {
+      "get": {
+        "tags": [
+          "Searches"
+        ],
+        "summary": "One search, with its version as a strong ETag; `304` when `If-None-Match` names it.",
+        "operationId": "getSearch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Searches"
+        ],
+        "summary": "Deletes a Draft that never ran.",
+        "operationId": "deleteSearch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Searches"
+        ],
+        "summary": "Replaces a search's definition, at the version If-Match names.",
+        "operationId": "updateSearch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/catalog/status": {
+      "get": {
+        "tags": [
+          "Reference data"
+        ],
+        "summary": "When the reference data was last refreshed from the booking site.",
+        "operationId": "getCatalogStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/airports": {
+      "get": {
+        "tags": [
+          "Reference data"
+        ],
+        "summary": "One page of the airports whose code or name contains find.",
+        "operationId": "listAirports",
+        "parameters": [
+          {
+            "name": "find",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfAirportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/resorts": {
+      "get": {
+        "tags": [
+          "Reference data"
+        ],
+        "summary": "One page of the resorts, offline ones included, whose code, name, short name or island contains find.",
+        "operationId": "listResorts",
+        "parameters": [
+          {
+            "name": "find",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfResortResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/vocabulary": {
+      "get": {
+        "tags": [
+          "Reference data"
+        ],
+        "summary": "The room vocabulary values of one kind, or of all four, stale ones included, each with its age.",
+        "operationId": "listVocabulary",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/VocabularyKind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VocabularyValueResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/searches/{id}/activate": {
+      "post": {
+        "tags": [
+          "Searches"
+        ],
+        "summary": "Makes a Draft or Inactive search Active, and answers with the search and its new tag.",
+        "operationId": "activateSearch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/searches/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "Searches"
+        ],
+        "summary": "Makes an Active search Inactive, and answers with the search and its new tag.",
+        "operationId": "deactivateSearch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/settings": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Every setting of the registry, with its value, default and description.",
+        "operationId": "listSettings",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SettingResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/settings/{key}": {
+      "get": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "One setting, with its version as the ETag. An `If-None-Match` that names that version is\nanswered `304` with no body.",
+        "operationId": "getSetting",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Settings"
+        ],
+        "summary": "Stores a value for one setting, if it is still at the version `If-Match` names\n(ADR 0011 §5; ADR 0012 §3). A setting with no stored value is at version 0. The answer is the\nsetting as stored, with its new version as the ETag.",
+        "description": "No `If-Match`, or `*`, is `428`. A tag that is not one of this application's is\n`412`, as is one that names a version the setting is no longer at.",
+        "operationId": "setSetting",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetSettingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/users": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "listUsers",
+        "parameters": [
+          {
+            "name": "find",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "canOwnSearchOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfUserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/users/me": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "getCurrentUser",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/users/{id}": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "getUser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Not Modified"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/users/me/sign-in": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "signInCurrentUser",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/users/me/terms": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "acceptTerms",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptDisclaimerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/users/me/profile": {
+      "put": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "updateCurrentUserProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/users/{id}/sign-out-everywhere": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "operationId": "signOutUserEverywhere",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/runs": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "One page of the runs that are over, the latest first unless the caller names another order.",
+        "operationId": "listRuns",
+        "parameters": [
+          {
+            "name": "after",
+            "in": "query",
+            "description": "The `nextCursor` of the page before the one wanted.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "description": "The `previousCursor` of the page after the one wanted.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "The order: `started`, or `-started` (the default) for the latest first.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "description": "The number of runs wanted. The default is 25 and the cap 200.",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfRunHistoryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/runs/current": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "The run in progress, or `204` when there is none.",
+        "operationId": "getCurrentRun",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunProgressResponse"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v0/searches/{searchId}/runs": {
+      "get": {
+        "tags": [
+          "Results"
+        ],
+        "operationId": "listSearchRuns",
+        "parameters": [
+          {
+            "name": "searchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfResultRunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/results/{searchRunId}/summary": {
+      "get": {
+        "tags": [
+          "Results"
+        ],
+        "operationId": "getResultSummary",
+        "parameters": [
+          {
+            "name": "searchRunId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultSummaryResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/results/{searchRunId}": {
+      "get": {
+        "tags": [
+          "Results"
+        ],
+        "operationId": "listResults",
+        "parameters": [
+          {
+            "name": "searchRunId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ResultScope"
+            }
+          },
+          {
+            "name": "find",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfResultRowResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/digests/mine": {
       "get": {
         "tags": [
@@ -288,6 +2293,150 @@
   },
   "components": {
     "schemas": {
+      "AcceptDisclaimerRequest": {
+        "required": [
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "description": "The version of the terms the person ticked.",
+            "format": "int32"
+          }
+        },
+        "description": "A person's acceptance of the terms of use (ADR 0008 §6). It names the version they were shown, so\nthat accepting an old text does not count for a newer one."
+      },
+      "AirportResponse": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "timeZoneId",
+          "isDeparture",
+          "isGateway",
+          "firstSeenUtc",
+          "searchCount",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The airport's id.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "The three-letter airport code."
+          },
+          "name": {
+            "type": "string",
+            "description": "The airport's name."
+          },
+          "timeZoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The IANA time zone, or `null` when none is known. Until one is set the airport's\nflight times are shown as the site gave them."
+          },
+          "isDeparture": {
+            "type": "boolean",
+            "description": "Whether the site offers the airport to fly from."
+          },
+          "isGateway": {
+            "type": "boolean",
+            "description": "Whether a resort is reached through the airport."
+          },
+          "firstSeenUtc": {
+            "type": "string",
+            "description": "When a snapshot first held the airport.",
+            "format": "date-time"
+          },
+          "searchCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The number of searches that use the airport. Only an Admin is told; it is\n`null` for anyone else.",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The row version: the airport's ETag (ADR 0012 §3).",
+            "format": "int64"
+          }
+        },
+        "description": "An airport, as the API returns it (DESIGN §7). The code and the name are the booking site's facts;\nthe time zone comes from a list built into the API, or from the Admin when that list does not\nknow the airport."
+      },
+      "Brand": {
+        "enum": [
+          "NotSet",
+          "Sandals",
+          "Beaches"
+        ],
+        "description": "The resort brand a search is for. A search is for one brand, because the brands differ in who may\ntravel (DESIGN §4)."
+      },
+      "Cabin": {
+        "enum": [
+          "Economy",
+          "PremiumEconomy",
+          "Business",
+          "First",
+          null
+        ]
+      },
+      "CatalogStatusResponse": {
+        "required": [
+          "lastRefreshedUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "lastRefreshedUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When a catalog snapshot was last applied, or `null` when none ever was.",
+            "format": "date-time"
+          }
+        },
+        "description": "How current the reference data is: the \"last refreshed\" line of the Reference data page."
+      },
+      "CheapestTotalResponse": {
+        "required": [
+          "totalAmount",
+          "resortName",
+          "checkIn",
+          "airportCode"
+        ],
+        "type": "object",
+        "properties": {
+          "totalAmount": {
+            "type": "number",
+            "description": "The room price plus the cheapest airfare, or the room price alone without flights.",
+            "format": "double"
+          },
+          "resortName": {
+            "type": "string",
+            "description": "The resort's short name."
+          },
+          "checkIn": {
+            "type": "string",
+            "description": "The check-in date.",
+            "format": "date"
+          },
+          "airportCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The departure airport the airfare is from, or `null` when the total has no flights."
+          }
+        },
+        "description": "The cheapest total of a run for one search, and where it is: \"$6,142 (Grande St. Lucian, Feb 24,\nfrom PHL)\"."
+      },
       "DeliveryStatus": {
         "enum": [
           "Pending",
@@ -295,6 +2444,35 @@
           "Failed"
         ],
         "description": "Where one digest delivery stands (ADR 0006 §1)."
+      },
+      "DigestContentResponse": {
+        "required": [
+          "id",
+          "subject",
+          "htmlBody",
+          "textBody"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The delivery's id.",
+            "format": "uuid"
+          },
+          "subject": {
+            "type": "string",
+            "description": "The subject line."
+          },
+          "htmlBody": {
+            "type": "string",
+            "description": "The HTML part."
+          },
+          "textBody": {
+            "type": "string",
+            "description": "The plain-text part."
+          }
+        },
+        "description": "The stored body of a digest, exactly as it was or will be sent (ADR 0006 §1)."
       },
       "DigestDeliveryResponse": {
         "required": [
@@ -356,7 +2534,51 @@
             "format": "date-time"
           }
         },
-        "description": "One digest sent, or to be sent, to one address: a row of the digest lists (ADR 0006 §5). The\r\nbody is not included; it is read separately."
+        "description": "One digest sent, or to be sent, to one address: a row of the digest lists (ADR 0006 §5). The\nbody is not included; it is read separately."
+      },
+      "PageOfAirportResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "previousCursor",
+          "firstItemIndex",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AirportResponse"
+            },
+            "description": "The rows of this page, in the order of the requested sort."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `after` for the next page, or `null` on the last page."
+          },
+          "previousCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `before` for the previous page, or `null` on the first page."
+          },
+          "firstItemIndex": {
+            "type": "integer",
+            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\nthe cursor, so it can be slightly stale on a later page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\ncursors, and there are no page numbers."
       },
       "PageOfDigestDeliveryResponse": {
         "required": [
@@ -391,16 +2613,280 @@
           },
           "firstItemIndex": {
             "type": "integer",
-            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\r\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
+            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
             "format": "int32"
           },
           "totalCount": {
             "type": "integer",
-            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\r\nthe cursor, so it can be slightly stale on a later page.",
+            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\nthe cursor, so it can be slightly stale on a later page.",
             "format": "int32"
           }
         },
-        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\r\ncursors, and there are no page numbers."
+        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\ncursors, and there are no page numbers."
+      },
+      "PageOfResortResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "previousCursor",
+          "firstItemIndex",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResortResponse"
+            },
+            "description": "The rows of this page, in the order of the requested sort."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `after` for the next page, or `null` on the last page."
+          },
+          "previousCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `before` for the previous page, or `null` on the first page."
+          },
+          "firstItemIndex": {
+            "type": "integer",
+            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\nthe cursor, so it can be slightly stale on a later page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\ncursors, and there are no page numbers."
+      },
+      "PageOfResultRowResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "previousCursor",
+          "firstItemIndex",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultRowResponse"
+            },
+            "description": "The rows of this page, in the order of the requested sort."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `after` for the next page, or `null` on the last page."
+          },
+          "previousCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `before` for the previous page, or `null` on the first page."
+          },
+          "firstItemIndex": {
+            "type": "integer",
+            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\nthe cursor, so it can be slightly stale on a later page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\ncursors, and there are no page numbers."
+      },
+      "PageOfResultRunResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "previousCursor",
+          "firstItemIndex",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultRunResponse"
+            },
+            "description": "The rows of this page, in the order of the requested sort."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `after` for the next page, or `null` on the last page."
+          },
+          "previousCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `before` for the previous page, or `null` on the first page."
+          },
+          "firstItemIndex": {
+            "type": "integer",
+            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\nthe cursor, so it can be slightly stale on a later page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\ncursors, and there are no page numbers."
+      },
+      "PageOfRunHistoryResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "previousCursor",
+          "firstItemIndex",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunHistoryResponse"
+            },
+            "description": "The rows of this page, in the order of the requested sort."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `after` for the next page, or `null` on the last page."
+          },
+          "previousCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `before` for the previous page, or `null` on the first page."
+          },
+          "firstItemIndex": {
+            "type": "integer",
+            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\nthe cursor, so it can be slightly stale on a later page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\ncursors, and there are no page numbers."
+      },
+      "PageOfSearchResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "previousCursor",
+          "firstItemIndex",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchResponse"
+            },
+            "description": "The rows of this page, in the order of the requested sort."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `after` for the next page, or `null` on the last page."
+          },
+          "previousCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `before` for the previous page, or `null` on the first page."
+          },
+          "firstItemIndex": {
+            "type": "integer",
+            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\nthe cursor, so it can be slightly stale on a later page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\ncursors, and there are no page numbers."
+      },
+      "PageOfUserResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "previousCursor",
+          "firstItemIndex",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserResponse"
+            },
+            "description": "The rows of this page, in the order of the requested sort."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `after` for the next page, or `null` on the last page."
+          },
+          "previousCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `before` for the previous page, or `null` on the first page."
+          },
+          "firstItemIndex": {
+            "type": "integer",
+            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\nthe cursor, so it can be slightly stale on a later page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\ncursors, and there are no page numbers."
       },
       "ProblemResponse": {
         "required": [
@@ -439,7 +2925,7 @@
             "description": "The id every log entry of the call carries."
           }
         },
-        "description": "The body of every error the API answers with: a problem detail (`application/problem+json`)\r\nwith the three members every one of them carries (ADR 0012 §1)."
+        "description": "The body of every error the API answers with: a problem detail (`application/problem+json`)\nwith the three members every one of them carries (ADR 0012 §1)."
       },
       "ReadinessResponse": {
         "required": [
@@ -511,6 +2997,1107 @@
         ],
         "description": "Where the API stands with its database (ADR 0001 §2)."
       },
+      "RecipientRequest": {
+        "required": [
+          "address",
+          "displayName"
+        ],
+        "type": "object",
+        "properties": {
+          "address": {
+            "type": "string",
+            "description": "The e-mail address. It may not be the owner's own sign-in address."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "The name shown for the address."
+          }
+        },
+        "description": "The body that adds or changes an entry of an owner's address book (ADR 0006 §2)."
+      },
+      "RecipientResponse": {
+        "required": [
+          "id",
+          "ownerId",
+          "address",
+          "displayName",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The recipient's id.",
+            "format": "uuid"
+          },
+          "ownerId": {
+            "type": "string",
+            "description": "The user whose address book it is in.",
+            "format": "uuid"
+          },
+          "address": {
+            "type": "string",
+            "description": "The e-mail address, trimmed and lower-cased."
+          },
+          "displayName": {
+            "type": "string",
+            "description": "The name shown for the address."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The row version, which is the recipient's ETag (ADR 0012 §3).",
+            "format": "int64"
+          }
+        },
+        "description": "One entry of an owner's address book: an extra address a search of theirs may mail (ADR 0006 §2)."
+      },
+      "ResortResponse": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "shortName",
+          "brand",
+          "island",
+          "gatewayAirportCode",
+          "driveMinutes",
+          "offlineSince",
+          "firstSeenUtc",
+          "searchCount",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The resort's id.",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "The resort's code on the site."
+          },
+          "name": {
+            "type": "string",
+            "description": "The resort's full name."
+          },
+          "shortName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name used in lists and digests, or `null` for a newly seen resort nobody has named yet."
+          },
+          "brand": {
+            "description": "The brand the resort belongs to.",
+            "$ref": "#/components/schemas/Brand"
+          },
+          "island": {
+            "type": "string",
+            "description": "The island the resort is on."
+          },
+          "gatewayAirportCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The code of the airport the resort is reached through, or `null` when the site gave none."
+          },
+          "driveMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The drive from the gateway airport to the resort, or `null` when nobody has entered it yet.",
+            "format": "int32"
+          },
+          "offlineSince": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The date the site stopped listing the resort, or `null` while it is listed.",
+            "format": "date"
+          },
+          "firstSeenUtc": {
+            "type": "string",
+            "description": "When a snapshot first held the resort.",
+            "format": "date-time"
+          },
+          "searchCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The number of searches that include the resort. Only an Admin is told; it is\n`null` for anyone else, who must not learn what other people search for.",
+            "format": "int32"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The row version: the resort's ETag (ADR 0012 §3).",
+            "format": "int64"
+          }
+        },
+        "description": "A resort, as the API returns it (DESIGN §7). The code, name, brand, island, gateway and whether it\nis listed are the booking site's facts; the short name and the drive time are the Admin's, because\nthe site gives neither."
+      },
+      "ResultFlightsResponse": {
+        "required": [
+          "flightSetId",
+          "airportCode",
+          "cheapestFareAmount",
+          "dearestFareAmount",
+          "optionCount"
+        ],
+        "type": "object",
+        "properties": {
+          "flightSetId": {
+            "type": "string",
+            "description": "The flight set the options belong to.",
+            "format": "uuid"
+          },
+          "airportCode": {
+            "type": "string",
+            "description": "The three-letter code of the departure airport."
+          },
+          "cheapestFareAmount": {
+            "type": "number",
+            "description": "The lowest airfare among the options.",
+            "format": "double"
+          },
+          "dearestFareAmount": {
+            "type": "number",
+            "description": "The highest airfare among the options.",
+            "format": "double"
+          },
+          "optionCount": {
+            "type": "integer",
+            "description": "The number of round trips found.",
+            "format": "int32"
+          }
+        },
+        "description": "The flights of one departure airport for one room option, as the grid's airport button shows them:\nthe fare range and the number of options. The options themselves are read a page at a time by\nFlightSetId (DESIGN §6)."
+      },
+      "ResultRowResponse": {
+        "required": [
+          "id",
+          "resortId",
+          "resortName",
+          "checkIn",
+          "nightCount",
+          "roomCategoryCode",
+          "roomName",
+          "level",
+          "view",
+          "roomAmount",
+          "regularAmount",
+          "promotion",
+          "flights",
+          "totalAmount",
+          "changeAmount",
+          "isNew",
+          "matchesFilters"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the stored room result.",
+            "format": "uuid"
+          },
+          "resortId": {
+            "type": "string",
+            "description": "The resort.",
+            "format": "uuid"
+          },
+          "resortName": {
+            "type": "string",
+            "description": "The resort's short name."
+          },
+          "checkIn": {
+            "type": "string",
+            "description": "The check-in date.",
+            "format": "date"
+          },
+          "nightCount": {
+            "type": "integer",
+            "description": "The length of the stay in nights.",
+            "format": "int32"
+          },
+          "roomCategoryCode": {
+            "type": "string",
+            "description": "The room category code. With the resort and the check-in date it identifies the room across runs."
+          },
+          "roomName": {
+            "type": "string",
+            "description": "The room name."
+          },
+          "level": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The room level, or `null` when it was not read."
+          },
+          "view": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The room view, or `null` when it was not read."
+          },
+          "roomAmount": {
+            "type": "number",
+            "description": "The price of the room for the whole stay.",
+            "format": "double"
+          },
+          "regularAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The price before the sale, or `null` when none was read.",
+            "format": "double"
+          },
+          "promotion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The promotion as the site words it, or `null` when none was read."
+          },
+          "flights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultFlightsResponse"
+            },
+            "description": "One entry per departure airport that has options; empty for a search without flights."
+          },
+          "totalAmount": {
+            "type": "number",
+            "description": "The room price plus the cheapest airfare of any departure airport, or the room price alone when\nthere are no flights.",
+            "format": "double"
+          },
+          "changeAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The total less the previous run's total for the same resort, room and check-in: negative is\ncheaper, zero unchanged. It is `null` when the previous run had no such room.",
+            "format": "double"
+          },
+          "isNew": {
+            "type": "boolean",
+            "description": "Whether the previous run had no such room: the row reads \"new this run\"."
+          },
+          "matchesFilters": {
+            "type": "boolean",
+            "description": "Whether the option passes the search's digest filters."
+          }
+        },
+        "description": "One row of the results grid: one room option of one resort for one check-in date\n(DESIGN §12, Results)."
+      },
+      "ResultRunResponse": {
+        "required": [
+          "searchRunId",
+          "capturedUtc",
+          "outcome"
+        ],
+        "type": "object",
+        "properties": {
+          "searchRunId": {
+            "type": "string",
+            "description": "The id of the search's part of the run. Results are read by it.",
+            "format": "uuid"
+          },
+          "capturedUtc": {
+            "type": "string",
+            "description": "The instant the picker shows for the run.",
+            "format": "date-time"
+          },
+          "outcome": {
+            "description": "How the run went for this search.",
+            "$ref": "#/components/schemas/RunStatus"
+          }
+        },
+        "description": "One entry of the Results screen's run picker: one run of one search. A person who is not an Admin\nnever sees a run as an object (DESIGN §12), so the id is the search's own part of the run."
+      },
+      "ResultScope": {
+        "type": "integer"
+      },
+      "ResultSummaryResponse": {
+        "required": [
+          "matchCount",
+          "foundCount",
+          "cheapestRoomAmount",
+          "cheapestTotal",
+          "changeAmount",
+          "previousCapturedUtc",
+          "offlineResorts"
+        ],
+        "type": "object",
+        "properties": {
+          "matchCount": {
+            "type": "integer",
+            "description": "The number of room options that pass the search's digest filters.",
+            "format": "int32"
+          },
+          "foundCount": {
+            "type": "integer",
+            "description": "The number of room options the run found for the search.",
+            "format": "int32"
+          },
+          "cheapestRoomAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The lowest room price among the matches, or `null` when nothing matched.",
+            "format": "double"
+          },
+          "cheapestTotal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The match with the lowest total, or `null` when nothing matched.",
+                "$ref": "#/components/schemas/CheapestTotalResponse"
+              }
+            ]
+          },
+          "changeAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The cheapest total less the previous run's cheapest total: negative is cheaper. It is\n`null` when there is no previous run to compare with.",
+            "format": "double"
+          },
+          "previousCapturedUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The instant of the run the change is measured against, or `null` when there is none.",
+            "format": "date-time"
+          },
+          "offlineResorts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The resorts of the search that were offline on the booking site and were not looked up, by short name."
+          }
+        },
+        "description": "The strip above the results grid: what one run found for one search, in a few numbers\n(DESIGN §12, Results)."
+      },
+      "RunHistoryResponse": {
+        "required": [
+          "id",
+          "trigger",
+          "startedUtc",
+          "resumedUtc",
+          "status",
+          "durationMinutes",
+          "lookups",
+          "flightSets",
+          "sentDigestCount",
+          "failedDigestCount",
+          "secondsPerLookup",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The run's id.",
+            "format": "uuid"
+          },
+          "trigger": {
+            "type": "string",
+            "description": "What started the run, as the caller named it."
+          },
+          "startedUtc": {
+            "type": "string",
+            "description": "When the run was created.",
+            "format": "date-time"
+          },
+          "resumedUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the run was last resumed, or `null` when it never was.",
+            "format": "date-time"
+          },
+          "status": {
+            "description": "How the run ended.",
+            "$ref": "#/components/schemas/RunStatus"
+          },
+          "durationMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How long the worker was at it, a resume's time added to the first attempt's and the wait between\nthem left out. It is `null` when the run was never finished.",
+            "format": "int32"
+          },
+          "lookups": {
+            "description": "The run's room lookups.",
+            "$ref": "#/components/schemas/WorkProgress"
+          },
+          "flightSets": {
+            "description": "The run's flight sets.",
+            "$ref": "#/components/schemas/WorkProgress"
+          },
+          "sentDigestCount": {
+            "type": "integer",
+            "description": "How many of the run's digests were sent.",
+            "format": "int32"
+          },
+          "failedDigestCount": {
+            "type": "integer",
+            "description": "How many could not be delivered.",
+            "format": "int32"
+          },
+          "secondsPerLookup": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The run's time divided by the lookups and flight sets done, or `null` when none\nwas done.",
+            "format": "double"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the worker stopped early, as it reported it, or `null` when it did not. It is\nshown under the row."
+          }
+        },
+        "description": "One past run: a row of the history on the Admin's Runs page (DESIGN §12)."
+      },
+      "RunProgressResponse": {
+        "required": [
+          "id",
+          "trigger",
+          "startedUtc",
+          "workerName",
+          "lastClaimUtc",
+          "lookups",
+          "flightSets",
+          "searches"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The run's id.",
+            "format": "uuid"
+          },
+          "trigger": {
+            "type": "string",
+            "description": "What started the run, as the caller named it."
+          },
+          "startedUtc": {
+            "type": "string",
+            "description": "When the run was created.",
+            "format": "date-time"
+          },
+          "workerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The worker that last claimed work, or `null` when nothing has been claimed yet."
+          },
+          "lastClaimUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When work was last claimed, or `null` when nothing has been. A long silence means\nthe worker has stopped.",
+            "format": "date-time"
+          },
+          "lookups": {
+            "description": "The run's room lookups.",
+            "$ref": "#/components/schemas/WorkProgress"
+          },
+          "flightSets": {
+            "description": "The run's flight sets, which start when the room lookups are done.",
+            "$ref": "#/components/schemas/WorkProgress"
+          },
+          "searches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SearchProgressResponse"
+            },
+            "description": "The searches the run covers, in the order their work is handed out."
+          }
+        },
+        "description": "The run in flight, as the Admin's Runs page shows it while it happens (DESIGN §12)."
+      },
+      "RunStatus": {
+        "enum": [
+          "InProgress",
+          "Complete",
+          "Incomplete",
+          "Failed"
+        ],
+        "description": "The state of a run, and the outcome of a run for one search (DESIGN §1 and §5)."
+      },
+      "SchemaResponse": {
+        "required": [
+          "current",
+          "expected",
+          "upToDate"
+        ],
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last migration the database has, or `null` when it has none."
+          },
+          "expected": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last migration this build knows, or `null` when it knows none."
+          },
+          "upToDate": {
+            "type": "boolean",
+            "description": "Whether the database is exactly at the schema this build expects."
+          }
+        },
+        "description": "What `GET /system/schema` returns: the schema the database is at against the one this\nbuild expects (docs/API-CONVENTIONS.md, Readiness). It is answerable whatever the state."
+      },
+      "SearchDefinition": {
+        "required": [
+          "name",
+          "brand",
+          "nightCount",
+          "adultCount",
+          "windowKind"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The search's name, unique per owner."
+          },
+          "brand": {
+            "description": "The brand the search is for.",
+            "$ref": "#/components/schemas/Brand"
+          },
+          "resortIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The resorts to look up. At least one."
+          },
+          "nightCount": {
+            "type": "integer",
+            "description": "The length of the stay in nights. At least one.",
+            "format": "int32"
+          },
+          "adultCount": {
+            "type": "integer",
+            "description": "The number of adults. At least one.",
+            "format": "int32"
+          },
+          "childCount": {
+            "type": "integer",
+            "description": "The number of children. Only a Beaches search may have any.",
+            "format": "int32"
+          },
+          "infantCount": {
+            "type": "integer",
+            "description": "The number of infants. Only a Beaches search may have any.",
+            "format": "int32"
+          },
+          "windowKind": {
+            "description": "Which kind of check-in window the fields below describe.",
+            "$ref": "#/components/schemas/WindowKind"
+          },
+          "recurringFirstMonth": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Recurring window: the month of the first check-in day.",
+            "format": "int32"
+          },
+          "recurringFirstDay": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Recurring window: the day of the month of the first check-in day.",
+            "format": "int32"
+          },
+          "recurringLastMonth": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Recurring window: the month of the last check-in day.",
+            "format": "int32"
+          },
+          "recurringLastDay": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Recurring window: the day of the month of the last check-in day.",
+            "format": "int32"
+          },
+          "firstCheckIn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "One-time window: the first check-in date.",
+            "format": "date"
+          },
+          "lastCheckIn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "One-time window: the last check-in date.",
+            "format": "date"
+          },
+          "includeFlights": {
+            "type": "boolean",
+            "description": "Whether flights are looked up as well as rooms."
+          },
+          "cabin": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The cabin flights are looked up in. Set only when flights are included.",
+                "$ref": "#/components/schemas/Cabin"
+              }
+            ]
+          },
+          "departureAirportIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The departure airports. At least one when flights are included, none otherwise."
+          },
+          "roomLevelIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Digest filter: the room levels to show, as ids of room-vocabulary values. A room is shown when its\nlevel is one of them. Empty shows every level."
+          },
+          "roomViewIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Digest filter: the room views to show. A room is shown when its view is one of them. Empty shows\nevery view."
+          },
+          "roomTypeIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Digest filter: the room types to show. A room is shown when its type is one of them. Empty shows\nevery type."
+          },
+          "mustHaveFeatureIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Digest filter: the features a room must have. A room is shown only when it has every one of them.\nEmpty asks for none."
+          },
+          "maxTotalAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Digest filter: the highest total price to show. Greater than zero when set.",
+            "format": "double"
+          },
+          "maxDriveMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Digest filter: the longest drive from the gateway airport to the resort, in minutes.",
+            "format": "int32"
+          },
+          "maxFlightMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Digest filter, flights only: the longest flight time including layovers, in minutes.",
+            "format": "int32"
+          },
+          "maxStopCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Digest filter, flights only: the most stops. Zero means non-stop only.",
+            "format": "int32"
+          },
+          "recipientIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The extra addresses the search's digest is mailed to, chosen from the owner's address book\n(ADR 0006 §2). The owner's own sign-in address always gets the digest and is not listed."
+          },
+          "runOrder": {
+            "type": "integer",
+            "description": "When the search runs relative to the owner's others: 1 (last) to 99 (first). 50 is normal.",
+            "format": "int32"
+          }
+        },
+        "description": "What a person entered for a search, before it is known to be valid: the two halves of DESIGN §4,\n\"what to search\" and the digest filters, plus the run order."
+      },
+      "SearchProgressResponse": {
+        "required": [
+          "searchId",
+          "searchName",
+          "ownerName",
+          "stage",
+          "lookups",
+          "runOrder"
+        ],
+        "type": "object",
+        "properties": {
+          "searchId": {
+            "type": "string",
+            "description": "The search's id.",
+            "format": "uuid"
+          },
+          "searchName": {
+            "type": "string",
+            "description": "The search's name."
+          },
+          "ownerName": {
+            "type": "string",
+            "description": "The display name of the person the search belongs to."
+          },
+          "stage": {
+            "description": "How far the search has come.",
+            "$ref": "#/components/schemas/SearchRunStage"
+          },
+          "lookups": {
+            "description": "The room lookups the search wants. A lookup wanted by several searches is made once and counted\nunder each.",
+            "$ref": "#/components/schemas/WorkProgress"
+          },
+          "runOrder": {
+            "type": "integer",
+            "description": "The search's run order, 1 (last) to 99 (first).",
+            "format": "int32"
+          }
+        },
+        "description": "One search of the run in flight: a row of the Admin's Runs page (DESIGN §12)."
+      },
+      "SearchResponse": {
+        "required": [
+          "id",
+          "ownerId",
+          "status",
+          "version",
+          "definition"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The search's id, minted by the API (ADR 0012 §4).",
+            "format": "uuid"
+          },
+          "ownerId": {
+            "type": "string",
+            "description": "The user the search belongs to.",
+            "format": "uuid"
+          },
+          "status": {
+            "description": "Where the search is in its life.",
+            "$ref": "#/components/schemas/SearchStatus"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The row version. It is the search's ETag: a change or a delete must name the version it was read\nat (ADR 0012 §3).",
+            "format": "int64"
+          },
+          "definition": {
+            "description": "What the search looks for and what its digest shows.",
+            "$ref": "#/components/schemas/SearchDefinition"
+          }
+        },
+        "description": "A stored search, as the API returns it."
+      },
+      "SearchRunStage": {
+        "enum": [
+          "NotSet",
+          "Exploded",
+          "Downloaded",
+          "Aggregated",
+          "Emailed"
+        ],
+        "description": "How far one search has come within a run (DESIGN §8). The stages are passed in order. The Admin's\nRuns page shows it for each search of the run in flight."
+      },
+      "SearchStatus": {
+        "enum": [
+          "Draft",
+          "Active",
+          "Inactive"
+        ],
+        "description": "Where a search is in its life (DESIGN §4): Draft → Active → Inactive."
+      },
+      "SetSettingRequest": {
+        "required": [
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "value": {
+            "type": "string",
+            "description": "The new value as invariant text. The API parses and validates it."
+          }
+        },
+        "description": "The body of `PUT /settings/{key}` (ADR 0011 §5)."
+      },
+      "SettingResponse": {
+        "required": [
+          "key",
+          "type",
+          "default",
+          "description",
+          "value",
+          "version",
+          "requiresRestart",
+          "updatedUtc",
+          "updatedBy"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string",
+            "description": "The setting's name, for example `run.lease_seconds`."
+          },
+          "type": {
+            "type": "string",
+            "description": "The name of the value's type, for a person to read."
+          },
+          "default": {
+            "type": "string",
+            "description": "The value used when none is stored."
+          },
+          "description": {
+            "type": "string",
+            "description": "One line saying what the setting controls."
+          },
+          "value": {
+            "type": "string",
+            "description": "The current value: the stored one, or the default when none is stored."
+          },
+          "version": {
+            "type": "integer",
+            "description": "The row version, which is the setting's ETag. A setting with no stored value reports 0, and its\nfirst write names 0 (ADR 0011 §5).",
+            "format": "int64"
+          },
+          "requiresRestart": {
+            "type": "boolean",
+            "description": "Whether a changed value takes effect only after the API restarts."
+          },
+          "updatedUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the value was last stored, or `null` when none is stored.",
+            "format": "date-time"
+          },
+          "updatedBy": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who last stored the value, or `null` when none is stored."
+          }
+        },
+        "description": "One entry of the settings registry, as `GET /settings` and `GET /settings/{key}` return\nit (ADR 0011 §2). Values travel as the invariant text they are stored as."
+      },
+      "UpdateProfileRequest": {
+        "required": [
+          "timeZoneId",
+          "defaultAdultCount"
+        ],
+        "type": "object",
+        "properties": {
+          "timeZoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The IANA time zone to show instants in, or `null` to use the zone of the device\nthey are on."
+          },
+          "defaultAdultCount": {
+            "type": "integer",
+            "description": "The number of adults a new search starts with. At least one.",
+            "format": "int32"
+          },
+          "defaultChildCount": {
+            "type": "integer",
+            "description": "The number of children a new Beaches search starts with.",
+            "format": "int32",
+            "default": 0
+          },
+          "defaultInfantCount": {
+            "type": "integer",
+            "description": "The number of infants a new Beaches search starts with.",
+            "format": "int32",
+            "default": 0
+          }
+        },
+        "description": "The preferences a person sets for themselves on Profile (ADR 0004 §8). Their name and address\ncome from their sign-in and are not among them."
+      },
+      "UserResponse": {
+        "required": [
+          "id",
+          "displayName",
+          "email",
+          "role",
+          "activeSearchCount",
+          "activeSearchLimit",
+          "lastSeenUtc",
+          "disclaimerVersionAccepted",
+          "disclaimerAcceptedUtc",
+          "canOwnSearch",
+          "timeZoneId",
+          "defaultAdultCount",
+          "defaultChildCount",
+          "defaultInfantCount",
+          "sessionsValidAfterUtc",
+          "version"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The person's id: their Entra object id.",
+            "format": "uuid"
+          },
+          "displayName": {
+            "type": "string",
+            "description": "Their name, from their sign-in."
+          },
+          "email": {
+            "type": "string",
+            "description": "Their sign-in address, from their sign-in. Their digests go to it."
+          },
+          "role": {
+            "description": "The role they last signed in with.",
+            "$ref": "#/components/schemas/UserRole"
+          },
+          "activeSearchCount": {
+            "type": "integer",
+            "description": "The number of their searches that are Active.",
+            "format": "int32"
+          },
+          "activeSearchLimit": {
+            "type": "integer",
+            "description": "The number of Active searches one person may have.",
+            "format": "int32"
+          },
+          "lastSeenUtc": {
+            "type": "string",
+            "description": "When they last signed in.",
+            "format": "date-time"
+          },
+          "disclaimerVersionAccepted": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The version of the terms they accepted, or `null` when they have accepted none.",
+            "format": "int32"
+          },
+          "disclaimerAcceptedUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When they accepted it, or `null` when they have accepted none.",
+            "format": "date-time"
+          },
+          "canOwnSearch": {
+            "type": "boolean",
+            "description": "Whether a search can be created for the person: they have accepted the terms now in force\n(ADR 0004 §8). A person who has not is left out of the owner picker."
+          },
+          "timeZoneId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The IANA time zone instants are shown to them in, or `null` to use the zone of\nthe device they are on."
+          },
+          "defaultAdultCount": {
+            "type": "integer",
+            "description": "The number of adults a new search of theirs starts with.",
+            "format": "int32"
+          },
+          "defaultChildCount": {
+            "type": "integer",
+            "description": "The number of children a new Beaches search of theirs starts with.",
+            "format": "int32"
+          },
+          "defaultInfantCount": {
+            "type": "integer",
+            "description": "The number of infants a new Beaches search of theirs starts with.",
+            "format": "int32"
+          },
+          "sessionsValidAfterUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The instant set by the last \"Sign out everywhere\": a sign-in older than it is no longer accepted.\nIt is `null` when that was never done.",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer",
+            "description": "The row version: the person's ETag (ADR 0012 §3).",
+            "format": "int64"
+          }
+        },
+        "description": "A person who has signed in, as the API returns them: to themselves on Profile, and to an Admin on\nthe Users page (DESIGN §8 and §12)."
+      },
+      "UserRole": {
+        "enum": [
+          "Viewer",
+          "Editor",
+          "Admin"
+        ],
+        "description": "The role a person holds (DESIGN §10). Roles are assigned in Entra, never here; the API only\nreports the one the person last signed in with."
+      },
       "VersionResponse": {
         "required": [
           "buildVersion",
@@ -534,6 +4121,99 @@
           }
         },
         "description": "What `GET /version` returns (ADR 0010 §8). The call is anonymous and never touches the database."
+      },
+      "VocabularyKind": {
+        "enum": [
+          "RoomLevel",
+          "RoomView",
+          "RoomType",
+          "RoomFeature"
+        ],
+        "description": "The four room vocabularies (DESIGN §7). Each is discovered from results and is one of a search's\ndigest filters."
+      },
+      "VocabularyValueResponse": {
+        "required": [
+          "id",
+          "kind",
+          "value",
+          "lastSeenUtc",
+          "runsSinceSeenCount",
+          "isStale",
+          "searchCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The value's id. A search's digest filters name values by it.",
+            "format": "uuid"
+          },
+          "kind": {
+            "description": "Which vocabulary the value belongs to.",
+            "$ref": "#/components/schemas/VocabularyKind"
+          },
+          "value": {
+            "type": "string",
+            "description": "The value as the booking site words it."
+          },
+          "lastSeenUtc": {
+            "type": "string",
+            "description": "When a result last carried the value.",
+            "format": "date-time"
+          },
+          "runsSinceSeenCount": {
+            "type": "integer",
+            "description": "The number of runs since then: \"not seen in N runs\".",
+            "format": "int32"
+          },
+          "isStale": {
+            "type": "boolean",
+            "description": "Whether the value has gone unseen for the configured number of runs. A stale value is greyed in\nthe editor and stays valid in a filter."
+          },
+          "searchCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The number of searches that filter on the value. Only an Admin is told; it is\n`null` for anyone else.",
+            "format": "int32"
+          }
+        },
+        "description": "One value of a room vocabulary (DESIGN §7). Values are discovered from results, never typed in,\nand never deleted."
+      },
+      "WindowKind": {
+        "enum": [
+          "NotSet",
+          "Recurring",
+          "OneTime"
+        ],
+        "description": "Which of the two kinds of check-in window a search definition describes."
+      },
+      "WorkProgress": {
+        "required": [
+          "doneCount",
+          "totalCount",
+          "failedCount"
+        ],
+        "type": "object",
+        "properties": {
+          "doneCount": {
+            "type": "integer",
+            "description": "How many have a result or an error.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "How many there are.",
+            "format": "int32"
+          },
+          "failedCount": {
+            "type": "integer",
+            "description": "How many of the done ones ended in an error.",
+            "format": "int32"
+          }
+        },
+        "description": "How far one kind of a run's work has come: its room lookups or its flight sets. A run knows all\nits work when it is created, so the total does not change."
       }
     }
   },
@@ -545,7 +4225,31 @@
       "name": "Readiness"
     },
     {
+      "name": "System"
+    },
+    {
+      "name": "Recipients"
+    },
+    {
       "name": "Digests"
+    },
+    {
+      "name": "Searches"
+    },
+    {
+      "name": "Reference data"
+    },
+    {
+      "name": "Settings"
+    },
+    {
+      "name": "Users"
+    },
+    {
+      "name": "Runs"
+    },
+    {
+      "name": "Results"
     }
   ],
   "x-contract-revision": 1

@@ -1,13 +1,23 @@
 using Wolfgang.Barefoot.Api.Data;
 using Wolfgang.Barefoot.Api.Readiness;
+using Wolfgang.Barefoot.Business.Catalog;
 using Wolfgang.Barefoot.Business.Digests;
+using Wolfgang.Barefoot.Business.Results;
+using Wolfgang.Barefoot.Business.Runs;
 using Wolfgang.Barefoot.Business.Searches;
 using Wolfgang.Barefoot.Business.Settings;
+using Wolfgang.Barefoot.Business.Users;
+using Wolfgang.Barefoot.Core.Catalog;
 using Wolfgang.Barefoot.Core.Digests;
+using Wolfgang.Barefoot.Core.Results;
+using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.Core.Users;
+using Wolfgang.Barefoot.Data.Catalog;
 using Wolfgang.Barefoot.Data.Digests;
+using Wolfgang.Barefoot.Data.Results;
+using Wolfgang.Barefoot.Data.Runs;
 using Wolfgang.Barefoot.Data.Searches;
 using Wolfgang.Barefoot.Data.Settings;
 using Wolfgang.Barefoot.Data.Users;
@@ -18,7 +28,7 @@ namespace Wolfgang.Barefoot.Api;
 /// The one composition root of the API (ADR 0002): the stores of the Data layer behind their Core
 /// interfaces, and the Business services the endpoints call. Each is scoped to a request, as the
 /// <see cref="Wolfgang.Barefoot.Data.BarefootDbContext"/> they share is; the setting cache lives for
-/// the life of the host.
+/// the life of the host, and so does the registry of settings.
 /// </summary>
 internal static class ApiServices
 {
@@ -37,12 +47,28 @@ internal static class ApiServices
             .AddSingleton<SettingCache>()
             .AddScoped<ISettingStore, SettingStore>()
             .AddScoped<ISettings, CachedSettings>()
+            .AddSingleton(BarefootSettings.Registry)
+            .AddScoped<ISettingService, SettingService>()
             .AddScoped<IUserStore, UserStore>()
+            .AddScoped<UserAccounts>()
+            .AddScoped<IUserService, UserService>()
             .AddScoped<ISearchStore, SearchStore>()
             .AddScoped<SearchBook>()
             .AddScoped<SearchLifecycle>()
             .AddScoped<ISearchService, SearchService>()
+            .AddScoped<IRecipientStore, RecipientStore>()
+            .AddScoped<RecipientBook>()
             .AddScoped<IDeliveryStore, DeliveryStore>()
+            .AddScoped<DigestContent>()
+            .AddScoped<IReferenceDataStore, ReferenceDataStore>()
+            .AddScoped<ReferenceData>()
+            .AddScoped<IVocabularyStore, VocabularyStore>()
+            .AddScoped<VocabularyAges>()
+            .AddScoped<IRunMonitorStore, RunMonitorStore>()
+            .AddScoped<IRunMonitorService, RunMonitorService>()
+            .AddScoped<IDigestSource, DigestSource>()
+            .AddScoped<IResultStore, ResultStore>()
+            .AddScoped<IResultService, ResultService>()
             .AddScoped<DigestList>();
     }
 }
