@@ -94,6 +94,21 @@ public sealed class DigestSourceRoomsTests
 
 
     [Fact]
+    public async Task ReadRoomsAsync_when_the_search_found_rooms_gives_each_its_stored_id_and_category_code()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+
+        var rooms = await new DigestSource(context).ReadRoomsAsync(RunId, Mine, CancellationToken.None);
+
+        var full = Assert.Single(rooms, room => room.RoomCategoryId == Suite);
+        Assert.Equal(Id(100), full.RoomResultId);
+        Assert.Equal("BFS", full.RoomCategoryCode);
+    }
+
+
+
+    [Fact]
     public async Task ReadRoomsAsync_when_a_room_carries_vocabulary_values_names_them()
     {
         await using var database = await SeededAsync();

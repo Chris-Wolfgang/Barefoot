@@ -39,16 +39,7 @@ public static class RoomCards
 
         foreach (var room in rooms)
         {
-            var facts = new RoomFacts
-            (
-                room.Level?.Id,
-                room.View?.Id,
-                room.Type?.Id,
-                room.Features
-                    .Select(feature => feature.Id)
-                    .ToHashSet(),
-                driveMinutes.GetValueOrDefault(room.ResortId)
-            );
+            var facts = FactsOf(room, driveMinutes.GetValueOrDefault(room.ResortId));
 
             if (!RoomMatch.Matches(facts, filter) || CardOf(room, search, faresByStay[room.SearchItemId]) is not { } card)
             {
@@ -65,6 +56,48 @@ public static class RoomCards
         }
 
         return cards.ToDictionary(resort => resort.Key, resort => (IReadOnlyList<DigestRoom>)resort.Value);
+    }
+
+
+
+    /// <summary>
+    /// Whether a digest of the search shows a room, by the rules of <see cref="Of"/>.
+    /// </summary>
+    /// <param name="search">The search as the run took it.</param>
+    /// <param name="room">A room the run found for the search.</param>
+    /// <param name="faresOfStay">Every round trip the run found for the room's stay.</param>
+    public static bool Shows(DigestSearch search, FoundRoom room, IEnumerable<FoundFare> faresOfStay)
+    {
+        ArgumentNullException.ThrowIfNull(search);
+        ArgumentNullException.ThrowIfNull(room);
+        ArgumentNullException.ThrowIfNull(faresOfStay);
+
+        var driveMinutes = search
+            .Resorts
+            .FirstOrDefault(resort => resort.Id == room.ResortId)
+            ?.DriveMinutes;
+
+        return RoomMatch.Matches(FactsOf(room, driveMinutes), FilterOf(search))
+            && CardOf(room, search, faresOfStay) is not null;
+    }
+
+
+
+    /// <summary>
+    /// What the room filters look at in a room.
+    /// </summary>
+    private static RoomFacts FactsOf(FoundRoom room, int? driveMinutes)
+    {
+        return new RoomFacts
+        (
+            room.Level?.Id,
+            room.View?.Id,
+            room.Type?.Id,
+            room.Features
+                .Select(feature => feature.Id)
+                .ToHashSet(),
+            driveMinutes
+        );
     }
 
 
