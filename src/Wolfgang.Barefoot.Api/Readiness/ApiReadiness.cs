@@ -36,6 +36,23 @@ internal static class ApiReadiness
 
 
 
+    /// <summary>
+    /// The SQL Server error numbers of <paramref name="failure"/> and every exception inside it: EF wraps a
+    /// failure it retried in a <c>RetryLimitExceededException</c>.
+    /// </summary>
+    internal static IEnumerable<int> ErrorNumbersIn(Exception failure)
+    {
+        for (var exception = failure; exception is not null; exception = exception.InnerException)
+        {
+            foreach (var number in ErrorNumbersOf(exception))
+            {
+                yield return number;
+            }
+        }
+    }
+
+
+
     private static DatabaseReadiness Create(IServiceProvider services)
     {
         var options = services.GetRequiredService<IOptions<DatabaseOptions>>().Value;
@@ -92,7 +109,7 @@ internal static class ApiReadiness
                 state,
                 readiness.Attempts,
                 readiness.Elapsed,
-                string.Join(", ", ErrorNumbersOf(failure)),
+                string.Join(", ", ErrorNumbersIn(failure)),
                 failure.Message
             );
 
