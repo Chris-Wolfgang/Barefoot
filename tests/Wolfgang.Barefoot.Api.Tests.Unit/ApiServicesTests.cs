@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Wolfgang.Barefoot.Core.Digests;
+using Wolfgang.Barefoot.Core.Results;
 using Wolfgang.Barefoot.Business.Searches;
 using Wolfgang.Barefoot.Business.Settings;
 using Wolfgang.Barefoot.Core.Searches;
@@ -11,6 +13,9 @@ namespace Wolfgang.Barefoot.Api.Tests.Unit;
 public sealed class ApiServicesTests
 {
     [Theory]
+    [InlineData(typeof(IResultService))]
+    [InlineData(typeof(IResultStore))]
+    [InlineData(typeof(IDigestSource))]
     [InlineData(typeof(ISearchService))]
     [InlineData(typeof(SearchBook))]
     [InlineData(typeof(SearchLifecycle))]

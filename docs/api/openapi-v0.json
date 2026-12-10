@@ -44,10 +44,385 @@
           }
         }
       }
+    },
+    "/api/v0/searches/{searchId}/runs": {
+      "get": {
+        "tags": [
+          "Results"
+        ],
+        "operationId": "listSearchRuns",
+        "parameters": [
+          {
+            "name": "searchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfResultRunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/results/{searchRunId}/summary": {
+      "get": {
+        "tags": [
+          "Results"
+        ],
+        "operationId": "getResultSummary",
+        "parameters": [
+          {
+            "name": "searchRunId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultSummaryResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/results/{searchRunId}": {
+      "get": {
+        "tags": [
+          "Results"
+        ],
+        "operationId": "listResults",
+        "parameters": [
+          {
+            "name": "searchRunId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ResultScope"
+            }
+          },
+          {
+            "name": "find",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfResultRowResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "CheapestTotalResponse": {
+        "required": [
+          "totalAmount",
+          "resortName",
+          "checkIn",
+          "airportCode"
+        ],
+        "type": "object",
+        "properties": {
+          "totalAmount": {
+            "type": "number",
+            "description": "The room price plus the cheapest airfare, or the room price alone without flights.",
+            "format": "double"
+          },
+          "resortName": {
+            "type": "string",
+            "description": "The resort's short name."
+          },
+          "checkIn": {
+            "type": "string",
+            "description": "The check-in date.",
+            "format": "date"
+          },
+          "airportCode": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The departure airport the airfare is from, or `null` when the total has no flights."
+          }
+        },
+        "description": "The cheapest total of a run for one search, and where it is: \"$6,142 (Grande St. Lucian, Feb 24,\r\nfrom PHL)\"."
+      },
+      "PageOfResultRowResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "previousCursor",
+          "firstItemIndex",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultRowResponse"
+            },
+            "description": "The rows of this page, in the order of the requested sort."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `after` for the next page, or `null` on the last page."
+          },
+          "previousCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `before` for the previous page, or `null` on the first page."
+          },
+          "firstItemIndex": {
+            "type": "integer",
+            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\r\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\r\nthe cursor, so it can be slightly stale on a later page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\r\ncursors, and there are no page numbers."
+      },
+      "PageOfResultRunResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "previousCursor",
+          "firstItemIndex",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultRunResponse"
+            },
+            "description": "The rows of this page, in the order of the requested sort."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `after` for the next page, or `null` on the last page."
+          },
+          "previousCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `before` for the previous page, or `null` on the first page."
+          },
+          "firstItemIndex": {
+            "type": "integer",
+            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\r\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\r\nthe cursor, so it can be slightly stale on a later page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\r\ncursors, and there are no page numbers."
+      },
+      "ProblemResponse": {
+        "required": [
+          "type",
+          "status",
+          "detail",
+          "code",
+          "severity",
+          "traceId"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Where the error is described: the catalogue of errors, at this code's anchor."
+          },
+          "status": {
+            "type": "integer",
+            "description": "The HTTP status, the same as the response's.",
+            "format": "int32"
+          },
+          "detail": {
+            "type": "string",
+            "description": "The message for a person. For an error nobody foresaw it holds the trace id and nothing else about the failure."
+          },
+          "code": {
+            "type": "string",
+            "description": "The stable name a client branches on, for example `search.name_taken`."
+          },
+          "severity": {
+            "type": "string",
+            "description": "How serious it is for whoever receives it: `information`, `warning` or `error`."
+          },
+          "traceId": {
+            "type": "string",
+            "description": "The id every log entry of the call carries."
+          }
+        },
+        "description": "The body of every error the API answers with: a problem detail (`application/problem+json`)\r\nwith the three members every one of them carries (ADR 0012 §1)."
+      },
       "ReadinessResponse": {
         "required": [
           "state",
@@ -118,6 +493,266 @@
         ],
         "description": "Where the API stands with its database (ADR 0001 §2)."
       },
+      "ResultFlightsResponse": {
+        "required": [
+          "flightSetId",
+          "airportCode",
+          "cheapestFareAmount",
+          "dearestFareAmount",
+          "optionCount"
+        ],
+        "type": "object",
+        "properties": {
+          "flightSetId": {
+            "type": "string",
+            "description": "The flight set the options belong to.",
+            "format": "uuid"
+          },
+          "airportCode": {
+            "type": "string",
+            "description": "The three-letter code of the departure airport."
+          },
+          "cheapestFareAmount": {
+            "type": "number",
+            "description": "The lowest airfare among the options.",
+            "format": "double"
+          },
+          "dearestFareAmount": {
+            "type": "number",
+            "description": "The highest airfare among the options.",
+            "format": "double"
+          },
+          "optionCount": {
+            "type": "integer",
+            "description": "The number of round trips found.",
+            "format": "int32"
+          }
+        },
+        "description": "The flights of one departure airport for one room option, as the grid's airport button shows them:\r\nthe fare range and the number of options. The options themselves are read a page at a time by\r\nFlightSetId (DESIGN §6)."
+      },
+      "ResultRowResponse": {
+        "required": [
+          "id",
+          "resortId",
+          "resortName",
+          "checkIn",
+          "nightCount",
+          "roomCategoryCode",
+          "roomName",
+          "level",
+          "view",
+          "roomAmount",
+          "regularAmount",
+          "promotion",
+          "flights",
+          "totalAmount",
+          "changeAmount",
+          "isNew",
+          "matchesFilters"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the stored room result.",
+            "format": "uuid"
+          },
+          "resortId": {
+            "type": "string",
+            "description": "The resort.",
+            "format": "uuid"
+          },
+          "resortName": {
+            "type": "string",
+            "description": "The resort's short name."
+          },
+          "checkIn": {
+            "type": "string",
+            "description": "The check-in date.",
+            "format": "date"
+          },
+          "nightCount": {
+            "type": "integer",
+            "description": "The length of the stay in nights.",
+            "format": "int32"
+          },
+          "roomCategoryCode": {
+            "type": "string",
+            "description": "The room category code. With the resort and the check-in date it identifies the room across runs."
+          },
+          "roomName": {
+            "type": "string",
+            "description": "The room name."
+          },
+          "level": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The room level, or `null` when it was not read."
+          },
+          "view": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The room view, or `null` when it was not read."
+          },
+          "roomAmount": {
+            "type": "number",
+            "description": "The price of the room for the whole stay.",
+            "format": "double"
+          },
+          "regularAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The price before the sale, or `null` when none was read.",
+            "format": "double"
+          },
+          "promotion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The promotion as the site words it, or `null` when none was read."
+          },
+          "flights": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ResultFlightsResponse"
+            },
+            "description": "One entry per departure airport that has options; empty for a search without flights."
+          },
+          "totalAmount": {
+            "type": "number",
+            "description": "The room price plus the cheapest airfare of any departure airport, or the room price alone when\r\nthere are no flights.",
+            "format": "double"
+          },
+          "changeAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The total less the previous run's total for the same resort, room and check-in: negative is\r\ncheaper, zero unchanged. It is `null` when the previous run had no such room.",
+            "format": "double"
+          },
+          "isNew": {
+            "type": "boolean",
+            "description": "Whether the previous run had no such room: the row reads \"new this run\"."
+          },
+          "matchesFilters": {
+            "type": "boolean",
+            "description": "Whether the option passes the search's digest filters."
+          }
+        },
+        "description": "One row of the results grid: one room option of one resort for one check-in date\r\n(DESIGN §12, Results)."
+      },
+      "ResultRunResponse": {
+        "required": [
+          "searchRunId",
+          "capturedUtc",
+          "outcome"
+        ],
+        "type": "object",
+        "properties": {
+          "searchRunId": {
+            "type": "string",
+            "description": "The id of the search's part of the run. Results are read by it.",
+            "format": "uuid"
+          },
+          "capturedUtc": {
+            "type": "string",
+            "description": "The instant the picker shows for the run.",
+            "format": "date-time"
+          },
+          "outcome": {
+            "description": "How the run went for this search.",
+            "$ref": "#/components/schemas/RunStatus"
+          }
+        },
+        "description": "One entry of the Results screen's run picker: one run of one search. A person who is not an Admin\r\nnever sees a run as an object (DESIGN §12), so the id is the search's own part of the run."
+      },
+      "ResultScope": {
+        "type": "integer"
+      },
+      "ResultSummaryResponse": {
+        "required": [
+          "matchCount",
+          "foundCount",
+          "cheapestRoomAmount",
+          "cheapestTotal",
+          "changeAmount",
+          "previousCapturedUtc",
+          "offlineResorts"
+        ],
+        "type": "object",
+        "properties": {
+          "matchCount": {
+            "type": "integer",
+            "description": "The number of room options that pass the search's digest filters.",
+            "format": "int32"
+          },
+          "foundCount": {
+            "type": "integer",
+            "description": "The number of room options the run found for the search.",
+            "format": "int32"
+          },
+          "cheapestRoomAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The lowest room price among the matches, or `null` when nothing matched.",
+            "format": "double"
+          },
+          "cheapestTotal": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The match with the lowest total, or `null` when nothing matched.",
+                "$ref": "#/components/schemas/CheapestTotalResponse"
+              }
+            ]
+          },
+          "changeAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The cheapest total less the previous run's cheapest total: negative is cheaper. It is\r\n`null` when there is no previous run to compare with.",
+            "format": "double"
+          },
+          "previousCapturedUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The instant of the run the change is measured against, or `null` when there is none.",
+            "format": "date-time"
+          },
+          "offlineResorts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The resorts of the search that were offline on the booking site and were not looked up, by short name."
+          }
+        },
+        "description": "The strip above the results grid: what one run found for one search, in a few numbers\r\n(DESIGN §12, Results)."
+      },
+      "RunStatus": {
+        "enum": [
+          "InProgress",
+          "Complete",
+          "Incomplete",
+          "Failed"
+        ],
+        "description": "The state of a run, and the outcome of a run for one search (DESIGN §1 and §5)."
+      },
       "VersionResponse": {
         "required": [
           "buildVersion",
@@ -150,6 +785,9 @@
     },
     {
       "name": "Readiness"
+    },
+    {
+      "name": "Results"
     }
   ],
   "x-contract-revision": 1
