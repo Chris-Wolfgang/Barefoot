@@ -46,6 +46,7 @@ public sealed class ApiServicesTests
     [InlineData(typeof(IRunMonitorStore))]
     [InlineData(typeof(IRunStore))]
     [InlineData(typeof(RunClaims))]
+    [InlineData(typeof(RunResults))]
     [InlineData(typeof(DigestList))]
     public async Task AddBarefoot_when_a_request_asks_for_a_service_gives_one_per_request(Type service)
     {

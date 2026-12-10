@@ -68,6 +68,7 @@ internal static class ApiServices
             .AddScoped<IRunMonitorService, RunMonitorService>()
             .AddScoped<IRunStore, RunStore>()
             .AddScoped<RunClaims>()
+            .AddScoped<RunResults>()
             .AddScoped<IDigestSource, DigestSource>()
             .AddScoped<IResultStore, ResultStore>()
             .AddScoped<IResultService, ResultService>()
