@@ -788,6 +788,11 @@ namespace Wolfgang.Barefoot.Data.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "ix_app_user_display_name_oid",
+                table: "app_user",
+                columns: new[] { "display_name", "oid" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_audit_detail_column_name",
                 table: "audit_detail",
                 column: "column_name");

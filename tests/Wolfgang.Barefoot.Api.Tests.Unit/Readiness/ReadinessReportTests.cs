@@ -109,6 +109,37 @@ public sealed class ReadinessReportTests
 
 
     [Fact]
+    public async Task RefusalOf_when_a_migration_is_missing_carries_the_code_and_the_names()
+    {
+        var readiness = await Readinesses.AfterAsync(_ => Task.FromResult(Readinesses.Behind));
+
+        var refusal = ReadinessReport.RefusalOf(readiness);
+
+        Assert.Equal(DatabaseErrors.MissingMigration, refusal!.Code);
+        Assert.Equal("Missing migration: 002_b, 003_c. Run `bf-maint migrate`.", refusal.Message);
+    }
+
+
+
+    [Fact]
+    public async Task RefusalOf_when_Ready_is_null()
+    {
+        var readiness = await Readinesses.AfterAsync(_ => Task.FromResult(Readinesses.Current));
+
+        Assert.Null(ReadinessReport.RefusalOf(readiness));
+    }
+
+
+
+    [Fact]
+    public void RefusalOf_when_given_no_readiness_throws()
+    {
+        Assert.Throws<ArgumentNullException>("readiness", () => ReadinessReport.RefusalOf(null!));
+    }
+
+
+
+    [Fact]
     public void ResponseOf_when_given_no_readiness_throws()
     {
         Assert.Throws<ArgumentNullException>("readiness", () => ReadinessReport.ResponseOf(null!));

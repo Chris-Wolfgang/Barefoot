@@ -1,7 +1,11 @@
 using Microsoft.EntityFrameworkCore;
+using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Searches;
+using Wolfgang.Barefoot.Contracts.Users;
 using Wolfgang.Barefoot.Core.Entities;
+using Wolfgang.Barefoot.Core.Paging;
 using Wolfgang.Barefoot.Core.Users;
+using Wolfgang.Barefoot.Data.Paging;
 
 namespace Wolfgang.Barefoot.Data.Users;
 
@@ -43,6 +47,59 @@ public sealed class UserStore : IUserStore
         }
 
         return StoredOf(user, await CountActiveSearchesAsync(oid, cancellationToken).ConfigureAwait(false));
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<Page<StoredUser>> ListAsync
+    (
+        UserFilter filter,
+        PageQuery query,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(filter);
+        ArgumentNullException.ThrowIfNull(query);
+
+        var matching = Matching(filter);
+
+        // The total is counted once, for the first page; later pages carry it in their cursor.
+        var total = query.Cursor is null
+            ? await matching.CountAsync(cancellationToken).ConfigureAwait(false)
+            : 0;
+
+        // Serves: one page of people in name order, by the index on app_user (display_name, oid),
+        // where the id breaks the ties between two people of the same name.
+        var fetched = await Keyset
+            .FromCursor(matching, query, user => user.DisplayName, user => user.Oid)
+            .Take(query.Size + 1)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        var oids = fetched
+            .Select(user => user.Oid)
+            .ToList();
+
+        // Serves: how many of each listed person's searches are Active, in one query. Uses the
+        // unique index on search_matrix (owner_id, normalized_name) to find their searches.
+        var activeCounts = await _context
+            .SearchMatrices
+            .Where(search => oids.Contains(search.OwnerId) && search.Status == SearchStatus.Active)
+            .GroupBy(search => search.OwnerId)
+            .Select(owned => new { Owner = owned.Key, Count = owned.Count() })
+            .ToDictionaryAsync(owned => owned.Owner, owned => owned.Count, cancellationToken)
+            .ConfigureAwait(false);
+
+        return PageSlice.Of
+        (
+            query,
+            fetched
+                .Select(user => StoredOf(user, activeCounts.GetValueOrDefault(user.Oid)))
+                .ToList(),
+            total,
+            user => (user.DisplayName, user.Oid)
+        );
     }
 
 
@@ -184,6 +241,34 @@ public sealed class UserStore : IUserStore
     /// <summary>
     /// Puts a new person into the context; nothing is written until the context is saved.
     /// </summary>
+    private IQueryable<AppUser> Matching(UserFilter filter)
+    {
+        var matching = _context
+            .AppUsers
+            .AsNoTracking()
+            .Where(user => user.Oid != AppUser.UnassignedOid);
+
+        if (filter.CanOwnSearchOnly)
+        {
+            matching = matching.Where(user => user.DisclaimerVersionAccepted == Terms.CurrentVersion);
+        }
+
+        if (string.IsNullOrWhiteSpace(filter.Find))
+        {
+            return matching;
+        }
+
+        // Case is ignored: both sides are made upper case, the same on any database's collation.
+        var text = filter
+            .Find
+            .Trim()
+            .ToUpperInvariant();
+
+        return matching.Where(user => user.DisplayName.ToUpper().Contains(text) || user.Email.ToUpper().Contains(text));
+    }
+
+
+
     private AppUser Add(SignIn signIn)
     {
         var added = new AppUser
