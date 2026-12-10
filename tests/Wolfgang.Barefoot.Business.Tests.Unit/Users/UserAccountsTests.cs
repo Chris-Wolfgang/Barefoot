@@ -1,7 +1,10 @@
 using Microsoft.Extensions.Time.Testing;
 using Wolfgang.Barefoot.Business.Users;
+using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Users;
+using Wolfgang.Barefoot.Core.Concurrency;
 using Wolfgang.Barefoot.Core.Keys;
+using Wolfgang.Barefoot.Core.Paging;
 using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.Core.Users;
 using Wolfgang.Barefoot.TestKit;
@@ -222,5 +225,134 @@ public sealed class UserAccountsTests
     public async Task AcceptDisclaimerAsync_when_the_request_is_missing_throws()
     {
         await Assert.ThrowsAsync<ArgumentNullException>("request", () => _accounts.AcceptDisclaimerAsync(Pat, null!, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task ListAsync_when_people_have_signed_in_gives_them_in_name_order_with_the_limit_of_the_settings()
+    {
+        await _accounts.SignInAsync(PatSignsIn, CancellationToken.None);
+        await _accounts.SignInAsync(new SignIn(Kim, "Kim Example", "kim@example.com", UserRole.Viewer), CancellationToken.None);
+
+        var page = await _accounts.ListAsync(new UserFilter(), new PageRequest(Size: 1), CancellationToken.None);
+
+        var kim = Assert.Single(page.Items);
+        Assert.Equal(Kim, kim.Id);
+        Assert.Equal(5, kim.ActiveSearchLimit);
+        Assert.Equal(2, page.TotalCount);
+        Assert.Equal(0, page.FirstItemIndex);
+        Assert.NotNull(page.NextCursor);
+        Assert.Null(page.PreviousCursor);
+        Assert.Equal([Pat], (await _accounts.ListAsync(new UserFilter(), new PageRequest(page.NextCursor, Size: 1), CancellationToken.None)).Items.Select(user => user.Id));
+    }
+
+
+
+    [Theory]
+    [InlineData("name:sideways", 10)]
+    [InlineData(null, 0)]
+    public async Task ListAsync_when_the_page_is_not_valid_is_refused(string? sort, int size)
+    {
+        var thrown = await Assert.ThrowsAsync<ErrorCodeException>(() => _accounts.ListAsync(new UserFilter(), new PageRequest(Sort: sort, Size: size), CancellationToken.None));
+
+        Assert.Same(PageErrors.Malformed, thrown.Code);
+    }
+
+
+
+    [Fact]
+    public async Task ListAsync_when_the_filter_is_missing_throws_before_the_page_is_read()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>("filter", () => _accounts.ListAsync(null!, new PageRequest(Size: 0), CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task UpdateProfileAsync_when_the_row_is_at_the_version_read_replaces_the_preferences()
+    {
+        await _accounts.SignInAsync(PatSignsIn, CancellationToken.None);
+
+        var pat = await _accounts.UpdateProfileAsync(Pat, 1, new UpdateProfileRequest(" America/New_York ", 3, 1, 2), CancellationToken.None);
+
+        Assert.Equal("America/New_York", pat.TimeZoneId);
+        Assert.Equal(3, pat.DefaultAdultCount);
+        Assert.Equal(1, pat.DefaultChildCount);
+        Assert.Equal(2, pat.DefaultInfantCount);
+        Assert.Equal(2, pat.Version);
+        Assert.Equal(5, pat.ActiveSearchLimit);
+        Assert.Equal(pat, await _accounts.GetAsync(Pat, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task UpdateProfileAsync_when_the_row_changed_since_it_was_read_is_refused_and_changes_nothing()
+    {
+        await _accounts.SignInAsync(PatSignsIn, CancellationToken.None);
+
+        var thrown = await Assert.ThrowsAsync<ErrorCodeException>(() => _accounts.UpdateProfileAsync(Pat, 2, new UpdateProfileRequest(null, 3), CancellationToken.None));
+
+        Assert.Same(PreconditionErrors.Failed, thrown.Code);
+        Assert.Equal(2, (await _accounts.GetAsync(Pat, CancellationToken.None)).DefaultAdultCount);
+    }
+
+
+
+    [Fact]
+    public async Task UpdateProfileAsync_when_nobody_with_that_id_has_signed_in_is_not_found()
+    {
+        var thrown = await Assert.ThrowsAsync<ErrorCodeException>(() => _accounts.UpdateProfileAsync(Kim, 1, new UpdateProfileRequest(null, 3), CancellationToken.None));
+
+        Assert.Same(UserErrors.NotFound, thrown.Code);
+    }
+
+
+
+    [Fact]
+    public async Task UpdateProfileAsync_when_the_preferences_break_a_rule_is_refused_before_the_row_is_read()
+    {
+        var thrown = await Assert.ThrowsAsync<ErrorCodeException>(() => _accounts.UpdateProfileAsync(Kim, 1, new UpdateProfileRequest(null, 0), CancellationToken.None));
+
+        Assert.Same(UserErrors.AdultsNotPositive, thrown.Code);
+    }
+
+
+
+    [Fact]
+    public async Task SignOutEverywhereAsync_when_the_row_is_at_the_version_read_ends_the_sessions_at_the_instant_of_the_clock()
+    {
+        await _accounts.SignInAsync(PatSignsIn, CancellationToken.None);
+        _clock.Advance(TimeSpan.FromMinutes(7));
+
+        var pat = await _accounts.SignOutEverywhereAsync(Pat, 1, CancellationToken.None);
+
+        Assert.Equal(TestClock.DefaultStart.AddMinutes(7), pat.SessionsValidAfterUtc);
+        Assert.Equal(2, pat.Version);
+        Assert.Equal(pat, await _accounts.GetAsync(Pat, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task SignOutEverywhereAsync_when_the_row_changed_since_it_was_read_is_refused_and_changes_nothing()
+    {
+        await _accounts.SignInAsync(PatSignsIn, CancellationToken.None);
+
+        var thrown = await Assert.ThrowsAsync<ErrorCodeException>(() => _accounts.SignOutEverywhereAsync(Pat, 7, CancellationToken.None));
+
+        Assert.Same(PreconditionErrors.Failed, thrown.Code);
+        Assert.Null((await _accounts.GetAsync(Pat, CancellationToken.None)).SessionsValidAfterUtc);
+    }
+
+
+
+    [Fact]
+    public async Task SignOutEverywhereAsync_when_nobody_with_that_id_has_signed_in_is_not_found()
+    {
+        var thrown = await Assert.ThrowsAsync<ErrorCodeException>(() => _accounts.SignOutEverywhereAsync(Kim, 1, CancellationToken.None));
+
+        Assert.Same(UserErrors.NotFound, thrown.Code);
     }
 }

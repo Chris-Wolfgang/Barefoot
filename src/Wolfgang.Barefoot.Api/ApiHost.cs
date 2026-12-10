@@ -89,9 +89,19 @@ internal static class ApiHost
         open.MapReadiness();
         open.MapSystemSchema();
 
-        // Every data endpoint maps on this group: until the database is ready it answers the readiness
-        // 503. The first data endpoint keeps the group in a local named api and maps on it.
-        ReadinessGate.MapGated(open);
+        // Every data endpoint maps on this group: until the database is ready it answers the readiness 503.
+        var api = ReadinessGate.MapGated(open);
+        api.MapRecipients();
+        api.MapDigests();
+        api.MapSearches();
+        api.MapReferenceData();
+        api.MapSearchLifecycle();
+        api.MapSearchWrites();
+        api.MapSettings();
+        api.MapUsers();
+        api.MapRuns();
+        api.MapResults();
+        api.MapDigestLists();
 
         // Anonymous: the contract is public, and it is committed in this repository.
         app

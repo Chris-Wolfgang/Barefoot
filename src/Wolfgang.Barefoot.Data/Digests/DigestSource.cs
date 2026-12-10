@@ -316,6 +316,7 @@ public sealed class DigestSource : IDigestSource
         return new FoundFare
         {
             SearchItemId = want.SearchItemId,
+            FlightSetId = want.FlightSetId,
             OriginAirportCode = want.OriginAirportCode,
             FareAmount = option.FareAmount,
             Outbound = LegsOf(flightsOf[(option.Id, false)]),
@@ -391,6 +392,7 @@ public sealed class DigestSource : IDigestSource
                     found.Request.ResortId,
                     found.Request.CheckIn,
                     found.Request.CheckOut,
+                    category.Code,
                     category.Name,
                     found.Result
                 )
@@ -410,6 +412,8 @@ public sealed class DigestSource : IDigestSource
             CheckOut = row.CheckOut,
             RoomCategoryId = row.Result.RoomCategoryId,
             RoomName = row.RoomName,
+            RoomResultId = row.Result.Id,
+            RoomCategoryCode = row.RoomCategoryCode,
             Level = ValueOf(row.Result.RoomLevelId, names),
             View = ValueOf(row.Result.RoomViewId, names),
             Type = ValueOf(row.Result.RoomTypeId, names),
@@ -436,7 +440,7 @@ public sealed class DigestSource : IDigestSource
 
 
     /// <summary>
-    /// One room result with the stay it was found for and its category's name.
+    /// One room result with the stay it was found for and its category's code and name.
     /// </summary>
     private sealed record RoomRow
     (
@@ -444,6 +448,7 @@ public sealed class DigestSource : IDigestSource
         Guid ResortId,
         DateOnly CheckIn,
         DateOnly CheckOut,
+        string RoomCategoryCode,
         string RoomName,
         RoomResult Result
     );

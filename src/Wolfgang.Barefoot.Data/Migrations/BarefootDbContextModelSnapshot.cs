@@ -262,6 +262,9 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     b.HasKey("Oid")
                         .HasName("pk_app_user");
 
+                    b.HasIndex("DisplayName", "Oid")
+                        .HasDatabaseName("ix_app_user_display_name_oid");
+
                     b.ToTable("app_user");
 
                     b.HasData(
@@ -385,6 +388,9 @@ namespace Wolfgang.Barefoot.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_digest_delivery");
+
+                    b.HasIndex("CreatedUtc", "Id")
+                        .HasDatabaseName("ix_digest_delivery_created_utc_id");
 
                     b.HasIndex("MatrixRunId")
                         .HasDatabaseName("ix_digest_delivery_matrix_run_id");
@@ -1058,6 +1064,9 @@ namespace Wolfgang.Barefoot.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_run");
+
+                    b.HasIndex("StartedUtc", "Id")
+                        .HasDatabaseName("ix_run_started_utc_id");
 
                     b.HasIndex("Status")
                         .IsUnique()
