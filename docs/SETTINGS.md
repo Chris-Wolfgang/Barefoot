@@ -169,7 +169,7 @@ by definition.**
 
 | What | Host | Why it is bootstrap |
 |---|---|---|
-| the connection string | API, `bf-maint` | needed to reach the database at all |
+| the connection string (`ConnectionStrings:Barefoot` for the API) | API, `bf-maint` | needed to reach the database at all. The API refuses to start, with the key named, when it is missing or is not a SQL Server connection string, and when a `Database` option below is out of range. Development reads a LocalDB string from `appsettings.Development.json` |
 | the `Database` options (table below) | API, `bf-maint` | they govern connecting and retrying |
 | Entra tenant and client ids | API, web host, `bf`, `bf-scraper` | needed to validate or acquire a token |
 | the sign-in mode (`Auth:Mode`: `None`, the default, or `Local`) | API | read at start-up, before anyone is signed in. `Local` signs every request in as the seeded Unassigned user, an Admin, until Entra is connected; only a Development environment may use it, and any other value stops the API with the key named |

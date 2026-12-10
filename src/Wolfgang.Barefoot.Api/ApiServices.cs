@@ -1,0 +1,41 @@
+using Wolfgang.Barefoot.Api.Data;
+using Wolfgang.Barefoot.Business.Searches;
+using Wolfgang.Barefoot.Business.Settings;
+using Wolfgang.Barefoot.Core.Searches;
+using Wolfgang.Barefoot.Core.Settings;
+using Wolfgang.Barefoot.Core.Users;
+using Wolfgang.Barefoot.Data.Searches;
+using Wolfgang.Barefoot.Data.Settings;
+using Wolfgang.Barefoot.Data.Users;
+
+namespace Wolfgang.Barefoot.Api;
+
+/// <summary>
+/// The one composition root of the API (ADR 0002): the stores of the Data layer behind their Core
+/// interfaces, and the Business services the endpoints call. Each is scoped to a request, as the
+/// <see cref="Wolfgang.Barefoot.Data.BarefootDbContext"/> they share is; the setting cache lives for
+/// the life of the host.
+/// </summary>
+internal static class ApiServices
+{
+    /// <summary>
+    /// Registers the database (<see cref="ApiDatabase.AddDatabase"/>), and the stores and
+    /// services of the endpoints the API maps.
+    /// </summary>
+    public static IServiceCollection AddBarefoot(this WebApplicationBuilder builder)
+    {
+        builder.AddDatabase();
+
+        var services = builder.Services;
+
+        return services
+            .AddSingleton<SettingCache>()
+            .AddScoped<ISettingStore, SettingStore>()
+            .AddScoped<ISettings, CachedSettings>()
+            .AddScoped<IUserStore, UserStore>()
+            .AddScoped<ISearchStore, SearchStore>()
+            .AddScoped<SearchBook>()
+            .AddScoped<SearchLifecycle>()
+            .AddScoped<ISearchService, SearchService>();
+    }
+}
