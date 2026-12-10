@@ -61,6 +61,67 @@ public sealed class ErrorCodesTests
     {
         Assert.Throws<ArgumentNullException>("types", () => ErrorCodes.Of(null!));
         Assert.Throws<ArgumentNullException>("name", () => ErrorCodes.Named(null!));
+        Assert.Throws<ArgumentNullException>("types", () => ErrorCodes.ToMarkdown(null!));
+    }
+
+
+
+    [Fact]
+    public void ToMarkdown_when_types_are_given_writes_a_table_per_static_class_ordered_by_class_and_code_name()
+    {
+        var markdown = ErrorCodes.ToMarkdown([typeof(Sample), typeof(NotStatic), typeof(string), typeof(Piped)]);
+
+        Assert.Equal
+        (
+            "# Error codes\n\n"
+            + "Generated from the `ErrorCode` fields of `Wolfgang.Barefoot.Core` by `ErrorCodes.ToMarkdown()`. Do not\n"
+            + "edit this file by hand; change the code and run `scripts/Update-GeneratedDocs.ps1`. A test fails when the\n"
+            + "two differ.\n\n"
+            + "Every error the API answers with is `application/problem+json` (ADR 0012). Its `type` points at the\n"
+            + "row of its code here; its `code`, `status` and `severity` are the first three columns; and its `detail`\n"
+            + "is the message with the placeholders filled in. The codes are grouped by the class that declares them.\n"
+            + "\n## Piped\n\n"
+            + "| Code | Status | Severity | Message |\n"
+            + "|---|---|---|---|\n"
+            + "| <a id=\"sample-piped\"></a>`sample.piped` | 400 | information | Either {0} \\| or {1}. |\n"
+            + "\n## Sample\n\n"
+            + "| Code | Status | Severity | Message |\n"
+            + "|---|---|---|---|\n"
+            + "| <a id=\"sample-first\"></a>`sample.first` | 404 | error | First. |\n"
+            + "| <a id=\"sample-second\"></a>`sample.second` | 409 | error | Second. |\n",
+            markdown
+        );
+        Assert.Equal("sample.piped", Piped.Either.Name);
+    }
+
+
+
+    [Fact]
+    public void ToMarkdown_when_two_codes_share_a_name_throws_and_names_it()
+    {
+        var exception = Assert.Throws<InvalidOperationException>(() => ErrorCodes.ToMarkdown([typeof(Sample), typeof(Repeat)]));
+
+        Assert.Contains("'sample.first'", exception.Message, StringComparison.Ordinal);
+    }
+
+
+
+    [Fact]
+    public void ToMarkdown_when_read_for_Core_has_a_row_with_an_anchor_for_every_code()
+    {
+        var markdown = ErrorCodes.ToMarkdown();
+
+        Assert.All
+        (
+            ErrorCodes.All,
+            code => Assert.Contains
+            (
+                $"| <a id=\"{code.Anchor}\"></a>`{code.Name}` | {code.Status} | ",
+                markdown,
+                StringComparison.Ordinal
+            )
+        );
+        Assert.Contains("\n## GeneralErrors\n", markdown, StringComparison.Ordinal);
     }
 
 
@@ -74,6 +135,13 @@ public sealed class ErrorCodesTests
         public static readonly string NotACode = "sample.text";
 
         internal static readonly ErrorCode Hidden = new("sample.hidden", 400, "Hidden.");
+    }
+
+
+
+    private static class Piped
+    {
+        public static readonly ErrorCode Either = new("sample.piped", 400, "Either {0} | or {1}.", ErrorSeverity.Information);
     }
 
 
