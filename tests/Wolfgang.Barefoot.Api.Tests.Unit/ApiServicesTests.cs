@@ -22,6 +22,8 @@ public sealed class ApiServicesTests
     [InlineData(typeof(ISettings))]
     [InlineData(typeof(IRecipientStore))]
     [InlineData(typeof(RecipientBook))]
+    [InlineData(typeof(IDeliveryStore))]
+    [InlineData(typeof(DigestContent))]
     public async Task AddBarefoot_when_a_request_asks_for_a_service_gives_one_per_request(Type service)
     {
         await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example"]);

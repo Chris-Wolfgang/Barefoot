@@ -23,6 +23,7 @@ namespace Wolfgang.Barefoot.Contracts;
     RespectNullableAnnotations = true,
     RespectRequiredConstructorParameters = true
 )]
+[JsonSerializable(typeof(DigestContentResponse))]
 [JsonSerializable(typeof(ProblemResponse))]
 [JsonSerializable(typeof(ReadinessResponse))]
 [JsonSerializable(typeof(IReadOnlyList<RecipientResponse>))]

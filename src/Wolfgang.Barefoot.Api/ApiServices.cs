@@ -43,6 +43,8 @@ internal static class ApiServices
             .AddScoped<SearchLifecycle>()
             .AddScoped<ISearchService, SearchService>()
             .AddScoped<IRecipientStore, RecipientStore>()
-            .AddScoped<RecipientBook>();
+            .AddScoped<RecipientBook>()
+            .AddScoped<IDeliveryStore, DeliveryStore>()
+            .AddScoped<DigestContent>();
     }
 }
