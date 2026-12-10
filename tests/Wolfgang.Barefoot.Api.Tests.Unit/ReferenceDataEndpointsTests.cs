@@ -11,8 +11,10 @@ using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Catalog;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Access;
+using Wolfgang.Barefoot.Core.Catalog;
 using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Paging;
+using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Api.Tests.Unit;
@@ -27,6 +29,7 @@ public sealed class ReferenceDataEndpointsTests
     [InlineData("/catalog/status", ReferenceDataEndpoints.StatusOperationId)]
     [InlineData("/airports", ReferenceDataEndpoints.AirportsOperationId)]
     [InlineData("/resorts", ReferenceDataEndpoints.ResortsOperationId)]
+    [InlineData("/vocabulary", ReferenceDataEndpoints.VocabularyOperationId)]
     public async Task MapReferenceData_when_the_api_is_built_maps_a_ReadOwn_route_under_the_prefix(string route, string operationId)
     {
         await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example"]);
@@ -217,6 +220,63 @@ public sealed class ReferenceDataEndpointsTests
 
 
 
+    [Fact]
+    public async Task ListVocabularyAsync_when_given_a_kind_lists_its_values_with_their_age()
+    {
+        var values = await ReferenceDataEndpoints.ListVocabularyAsync(Vocabulary(), VocabularyKind.RoomView, CancellationToken.None);
+
+        Assert.Equal
+        (
+            [new VocabularyValueResponse(new Guid("00000000-0000-0000-0000-000000000022"), VocabularyKind.RoomView, "Oceanview", Seen, 2, true, null)],
+            values
+        );
+    }
+
+
+
+    [Fact]
+    public async Task ListVocabularyAsync_when_given_no_kind_lists_every_vocabulary()
+    {
+        var values = await ReferenceDataEndpoints.ListVocabularyAsync(Vocabulary(), kind: null, CancellationToken.None);
+
+        Assert.Equal(["Club", "Oceanview"], values.Select(value => value.Value));
+        Assert.Equal([false, true], values.Select(value => value.IsStale));
+    }
+
+
+
+    [Fact]
+    public async Task Get_when_the_query_names_a_kind_binds_it_by_name()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder
+            .Services
+            .AddSingleton(new ReferenceData(ResortStore()))
+            .AddSingleton(Vocabulary())
+            .AddSingleton<ICaller>(CallerIn(AppRoles.Viewer));
+        await using var app = builder.Build();
+        app.MapReferenceData();
+        var httpContext = new DefaultHttpContext { RequestServices = app.Services };
+        httpContext.Request.QueryString = new QueryString("?kind=RoomLevel");
+        httpContext.Response.Body = new MemoryStream();
+
+        var endpoint = ((IEndpointRouteBuilder)app)
+            .DataSources
+            .Single()
+            .Endpoints
+            .OfType<RouteEndpoint>()
+            .Single(candidate => string.Equals(candidate.RoutePattern.RawText, "/vocabulary", StringComparison.Ordinal));
+        await endpoint.RequestDelegate!(httpContext);
+
+        Assert.Equal(StatusCodes.Status200OK, httpContext.Response.StatusCode);
+        httpContext.Response.Body.Position = 0;
+        var body = await new StreamReader(httpContext.Response.Body).ReadToEndAsync();
+        Assert.Contains("\"value\":\"Club\"", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("Oceanview", body, StringComparison.Ordinal);
+    }
+
+
+
     [Theory]
     [InlineData(AppRoles.Admin, true)]
     [InlineData(AppRoles.Editor, false)]
@@ -236,6 +296,7 @@ public sealed class ReferenceDataEndpointsTests
         builder
             .Services
             .AddSingleton(new ReferenceData(ResortStore()))
+            .AddSingleton(Vocabulary())
             .AddSingleton<ICaller>(CallerIn(AppRoles.Viewer));
         await using var app = builder.Build();
         app.MapReferenceData();
@@ -312,6 +373,21 @@ public sealed class ReferenceDataEndpointsTests
         store.Hold(new ResortResponse(new Guid("00000000-0000-0000-0000-000000000011"), "SGO", "Sandals Grande St. Lucian", null, Brand.Sandals, "St. Lucia", "UVF", null, null, Seen, 3, 1));
 
         return store;
+    }
+
+
+
+    private static VocabularyAges Vocabulary()
+    {
+        var store = new InMemoryVocabularyStore();
+        store.Hold(new SeenVocabularyValue(new Guid("00000000-0000-0000-0000-000000000021"), VocabularyKind.RoomLevel, "Club", Seen.AddDays(2)));
+        store.Hold(new SeenVocabularyValue(new Guid("00000000-0000-0000-0000-000000000022"), VocabularyKind.RoomView, "Oceanview", Seen));
+        store.HoldRun(Seen.AddDays(1));
+        store.HoldRun(Seen.AddDays(2));
+        var settings = new InMemorySettings();
+        settings.Set(VocabularySettings.StaleAfterRuns, 2);
+
+        return new VocabularyAges(store, settings);
     }
 
 

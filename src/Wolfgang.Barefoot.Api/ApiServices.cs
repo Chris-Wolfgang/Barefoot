@@ -43,6 +43,8 @@ internal static class ApiServices
             .AddScoped<SearchLifecycle>()
             .AddScoped<ISearchService, SearchService>()
             .AddScoped<IReferenceDataStore, ReferenceDataStore>()
-            .AddScoped<ReferenceData>();
+            .AddScoped<ReferenceData>()
+            .AddScoped<IVocabularyStore, VocabularyStore>()
+            .AddScoped<VocabularyAges>();
     }
 }

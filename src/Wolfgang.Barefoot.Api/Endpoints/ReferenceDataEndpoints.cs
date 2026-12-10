@@ -7,9 +7,9 @@ using Wolfgang.Barefoot.Core.Access;
 namespace Wolfgang.Barefoot.Api.Endpoints;
 
 /// <summary>
-/// Reading the reference data (DESIGN §7; Barefoot#94): when it was last refreshed, and the airports
-/// and the resorts a page at a time, for the search editor's pickers and the Admin's Reference data
-/// page. Nothing here refreshes anything: that is the scraper's job.
+/// Reading the reference data (DESIGN §7; Barefoot#94): when it was last refreshed, the airports
+/// and the resorts a page at a time, and the room vocabularies, for the search editor's pickers and
+/// the Admin's Reference data page. Nothing here refreshes anything: that is the scraper's job.
 /// </summary>
 internal static class ReferenceDataEndpoints
 {
@@ -22,13 +22,16 @@ internal static class ReferenceDataEndpoints
     /// <summary>The name of the operation that lists the resorts.</summary>
     internal const string ResortsOperationId = "listResorts";
 
+    /// <summary>The name of the operation that lists the room vocabulary values.</summary>
+    internal const string VocabularyOperationId = "listVocabulary";
+
     /// <summary>The tag the operations are grouped under in the OpenAPI document.</summary>
     internal const string Tag = "Reference data";
 
 
 
     /// <summary>
-    /// Maps <c>GET /catalog/status</c>, <c>GET /airports</c> and <c>GET /resorts</c>.
+    /// Maps <c>GET /catalog/status</c>, <c>GET /airports</c>, <c>GET /resorts</c> and <c>GET /vocabulary</c>.
     /// </summary>
     /// <param name="routes">The routes under the version prefix.</param>
     public static IEndpointRouteBuilder MapReferenceData(this IEndpointRouteBuilder routes)
@@ -50,6 +53,12 @@ internal static class ReferenceDataEndpoints
         routes
             .MapGet("/resorts", ListResortsAsync)
             .WithName(ResortsOperationId)
+            .WithTags(Tag)
+            .RequirePermission(Permissions.ReadOwn);
+
+        routes
+            .MapGet("/vocabulary", ListVocabularyAsync)
+            .WithName(VocabularyOperationId)
             .WithTags(Tag)
             .RequirePermission(Permissions.ReadOwn);
 
@@ -122,6 +131,21 @@ internal static class ReferenceDataEndpoints
                 SeesSearchCounts(caller),
                 cancellationToken
             );
+    }
+
+
+
+    /// <summary>
+    /// The room vocabulary values of one <paramref name="kind"/>, or of all four, stale ones included, each with its age.
+    /// </summary>
+    internal static Task<IReadOnlyList<VocabularyValueResponse>> ListVocabularyAsync
+    (
+        VocabularyAges vocabulary,
+        VocabularyKind? kind,
+        CancellationToken cancellationToken
+    )
+    {
+        return vocabulary.ListAsync(kind, cancellationToken);
     }
 
 

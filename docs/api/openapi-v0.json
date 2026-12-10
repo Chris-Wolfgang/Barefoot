@@ -183,6 +183,39 @@
           }
         }
       }
+    },
+    "/api/v0/vocabulary": {
+      "get": {
+        "tags": [
+          "Reference data"
+        ],
+        "summary": "The room vocabulary values of one kind, or of all four, stale ones included, each with its age.",
+        "operationId": "listVocabulary",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/VocabularyKind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/VocabularyValueResponse"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -545,6 +578,65 @@
           }
         },
         "description": "What `GET /version` returns (ADR 0010 §8). The call is anonymous and never touches the database."
+      },
+      "VocabularyKind": {
+        "enum": [
+          "RoomLevel",
+          "RoomView",
+          "RoomType",
+          "RoomFeature"
+        ],
+        "description": "The four room vocabularies (DESIGN §7). Each is discovered from results and is one of a search's\ndigest filters."
+      },
+      "VocabularyValueResponse": {
+        "required": [
+          "id",
+          "kind",
+          "value",
+          "lastSeenUtc",
+          "runsSinceSeenCount",
+          "isStale",
+          "searchCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The value's id. A search's digest filters name values by it.",
+            "format": "uuid"
+          },
+          "kind": {
+            "description": "Which vocabulary the value belongs to.",
+            "$ref": "#/components/schemas/VocabularyKind"
+          },
+          "value": {
+            "type": "string",
+            "description": "The value as the booking site words it."
+          },
+          "lastSeenUtc": {
+            "type": "string",
+            "description": "When a result last carried the value.",
+            "format": "date-time"
+          },
+          "runsSinceSeenCount": {
+            "type": "integer",
+            "description": "The number of runs since then: \"not seen in N runs\".",
+            "format": "int32"
+          },
+          "isStale": {
+            "type": "boolean",
+            "description": "Whether the value has gone unseen for the configured number of runs. A stale value is greyed in\nthe editor and stays valid in a filter."
+          },
+          "searchCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The number of searches that filter on the value. Only an Admin is told; it is\n`null` for anyone else.",
+            "format": "int32"
+          }
+        },
+        "description": "One value of a room vocabulary (DESIGN §7). Values are discovered from results, never typed in,\nand never deleted."
       }
     }
   },

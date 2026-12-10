@@ -26,6 +26,7 @@ namespace Wolfgang.Barefoot.Contracts;
 [JsonSerializable(typeof(CatalogStatusResponse))]
 [JsonSerializable(typeof(Page<AirportResponse>))]
 [JsonSerializable(typeof(Page<ResortResponse>))]
+[JsonSerializable(typeof(IReadOnlyList<VocabularyValueResponse>))]
 [JsonSerializable(typeof(ProblemResponse))]
 [JsonSerializable(typeof(ReadinessResponse))]
 [JsonSerializable(typeof(VersionResponse))]
