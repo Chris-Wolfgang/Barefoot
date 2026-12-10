@@ -3,6 +3,7 @@ using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.Extensions.Options;
 using Wolfgang.Barefoot.Core.Access;
+using Wolfgang.Barefoot.Core.Entities;
 
 namespace Wolfgang.Barefoot.Api.Access;
 
@@ -36,6 +37,7 @@ internal sealed class SignInHandler : AuthenticationHandler<SignInOptions>
         Claim[] claims =
         [
             new(CallerClaims.ObjectId, caller.PersonId!.Value.ToString()),
+            new(CallerClaims.Name, AppUser.UnassignedDisplayName),
             .. caller.Roles.Select(role => new Claim(CallerClaims.Role, role)),
         ];
         var identity = new ClaimsIdentity(claims, SchemeName, CallerClaims.ObjectId, CallerClaims.Role);

@@ -81,6 +81,39 @@ public sealed class RequestCallerTests
 
 
 
+    [Fact]
+    public void Identity_when_the_user_has_a_name_and_an_email_gives_them()
+    {
+        var caller = CallerOf(new Claim("name", "Pat Example"), new Claim("email", "pat@example.com"), new Claim("preferred_username", "pat@guest.example"));
+
+        Assert.Equal("Pat Example", caller.DisplayName);
+        Assert.Equal("pat@example.com", caller.Email);
+    }
+
+
+
+    [Fact]
+    public void Email_when_the_user_has_no_email_claim_is_the_preferred_username()
+    {
+        Assert.Equal("pat@guest.example", CallerOf(new Claim("preferred_username", "pat@guest.example")).Email);
+    }
+
+
+
+    [Fact]
+    public void Identity_when_nobody_is_signed_in_or_there_is_no_request_gives_nothing()
+    {
+        var signedOut = CallerOf();
+        var outside = new RequestCaller(new HttpContextAccessor());
+
+        Assert.Null(signedOut.DisplayName);
+        Assert.Null(signedOut.Email);
+        Assert.Null(outside.DisplayName);
+        Assert.Null(outside.Email);
+    }
+
+
+
     private static RequestCaller CallerOf(params Claim[] claims)
     {
         var httpContext = new DefaultHttpContext { User = new ClaimsPrincipal(new ClaimsIdentity(claims)) };

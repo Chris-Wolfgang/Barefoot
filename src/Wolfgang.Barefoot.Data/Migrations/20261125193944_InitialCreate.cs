@@ -788,6 +788,11 @@ namespace Wolfgang.Barefoot.Data.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "ix_app_user_display_name_oid",
+                table: "app_user",
+                columns: new[] { "display_name", "oid" });
+
+            migrationBuilder.CreateIndex(
                 name: "ix_audit_detail_column_name",
                 table: "audit_detail",
                 column: "column_name");
@@ -949,6 +954,11 @@ namespace Wolfgang.Barefoot.Data.Migrations
                 table: "room_result_feature",
                 columns: new[] { "room_result_id", "vocabulary_value_id" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_run_started_utc_id",
+                table: "run",
+                columns: new[] { "started_utc", "id" });
 
             migrationBuilder.CreateIndex(
                 name: "ux_run_status",

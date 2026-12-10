@@ -51,5 +51,9 @@ internal sealed class RunConfiguration : IEntityTypeConfiguration<Run>
             .HasIndex(run => run.Status)
             .IsUnique()
             .HasFilter(InProgressFilter);
+
+        // Serves: the history of runs in the order they were created, the latest first (ADR 0012
+        // §5). Two runs may be created in the same millisecond, so the id breaks the tie.
+        builder.HasIndex(run => new { run.StartedUtc, run.Id });
     }
 }

@@ -68,6 +68,95 @@ internal static class Keyset
         Expression<Func<T, Guid>> id
     )
     {
+        return ThenById
+        (
+            rows,
+            query,
+            field,
+            id,
+            (cursor, ascending) =>
+            {
+                // The value is taken from a captured variable, not written into the tree as a
+                // constant, so that the database gets it as a parameter.
+                Expression<Func<string>> boundary = () => cursor.SortValue;
+                var compared = Expression.Call(typeof(string), nameof(string.Compare), typeArguments: null, field.Body, boundary.Body);
+                var zero = Expression.Constant(0);
+                var beyond = ascending
+                    ? Expression.GreaterThan(compared, zero)
+                    : Expression.LessThan(compared, zero);
+
+                return (beyond, Expression.Equal(compared, zero));
+            }
+        );
+    }
+
+
+
+    /// <summary>
+    /// The rows from the cursor onwards in the direction to fetch, for a list ordered by an instant
+    /// that two rows may share: the row id breaks the tie, in the same direction.
+    /// </summary>
+    /// <typeparam name="T">The row.</typeparam>
+    /// <param name="rows">The rows of the whole list.</param>
+    /// <param name="query">Which page.</param>
+    /// <param name="field">The instant the list is ordered by.</param>
+    /// <param name="id">The row's id.</param>
+    /// <param name="instantOf">Reads the instant a cursor's sort value holds.</param>
+    public static IQueryable<T> FromCursor<T>
+    (
+        IQueryable<T> rows,
+        PageQuery query,
+        Expression<Func<T, DateTimeOffset>> field,
+        Expression<Func<T, Guid>> id,
+        Func<string, DateTimeOffset> instantOf
+    )
+    {
+        return ThenById
+        (
+            rows,
+            query,
+            field,
+            id,
+            (cursor, ascending) =>
+            {
+                // The value is taken from a captured variable, not written into the tree as a
+                // constant, so that the database gets it as a parameter.
+                var instant = instantOf(cursor.SortValue);
+                Expression<Func<DateTimeOffset>> boundary = () => instant;
+                var beyond = ascending
+                    ? Expression.GreaterThan(field.Body, boundary.Body)
+                    : Expression.LessThan(field.Body, boundary.Body);
+
+                return (beyond, Expression.Equal(field.Body, boundary.Body));
+            }
+        );
+    }
+
+
+
+    /// <summary>
+    /// The rows from the cursor onwards, ordered by a field and then by the row id, both in the
+    /// direction to fetch.
+    /// </summary>
+    /// <typeparam name="T">The row.</typeparam>
+    /// <typeparam name="TField">The type of the field.</typeparam>
+    /// <param name="rows">The rows of the whole list.</param>
+    /// <param name="query">Which page.</param>
+    /// <param name="field">The field the list is ordered by.</param>
+    /// <param name="id">The row's id.</param>
+    /// <param name="compare">
+    /// For a cursor and the direction to fetch: whether a row's field lies beyond the cursor's, and
+    /// whether it equals it. Both are written over the parameter of <paramref name="field"/>.
+    /// </param>
+    private static IQueryable<T> ThenById<T, TField>
+    (
+        IQueryable<T> rows,
+        PageQuery query,
+        Expression<Func<T, TField>> field,
+        Expression<Func<T, Guid>> id,
+        Func<PageCursor, bool, (Expression Beyond, Expression Same)> compare
+    )
+    {
         var cursor = query.Cursor;
         var ascending = query.Sort.IsDescending == (cursor?.IsBefore == true);
         var row = field.Parameters[0];
@@ -75,25 +164,15 @@ internal static class Keyset
 
         if (cursor is not null)
         {
-            // The values are taken from captured variables, not written into the tree as
-            // constants, so that the database gets them as parameters.
-            Expression<Func<string>> boundary = () => cursor.SortValue;
+            // The id is taken from a captured variable for the same reason as the field's value.
             Expression<Func<Guid>> boundaryId = () => cursor.RowId;
-            var compared = Expression.Call(typeof(string), nameof(string.Compare), typeArguments: null, field.Body, boundary.Body);
-            var zero = Expression.Constant(0);
-            var beyond = ascending
-                ? Expression.OrElse
-                (
-                    Expression.GreaterThan(compared, zero),
-                    Expression.AndAlso(Expression.Equal(compared, zero), Expression.GreaterThan(rowId, boundaryId.Body))
-                )
-                : Expression.OrElse
-                (
-                    Expression.LessThan(compared, zero),
-                    Expression.AndAlso(Expression.Equal(compared, zero), Expression.LessThan(rowId, boundaryId.Body))
-                );
+            var (beyond, same) = compare(cursor, ascending);
+            var idBeyond = ascending
+                ? Expression.GreaterThan(rowId, boundaryId.Body)
+                : Expression.LessThan(rowId, boundaryId.Body);
+            var after = Expression.OrElse(beyond, Expression.AndAlso(same, idBeyond));
 
-            rows = rows.Where(Expression.Lambda<Func<T, bool>>(beyond, row));
+            rows = rows.Where(Expression.Lambda<Func<T, bool>>(after, row));
         }
 
         var byId = Expression.Lambda<Func<T, Guid>>(rowId, row);

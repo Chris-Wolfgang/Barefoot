@@ -6,9 +6,10 @@ namespace Wolfgang.Barefoot.Api.Access;
 
 /// <summary>
 /// The caller of the request being served, read from the signed-in user's claims each time it is
-/// asked (ADR 0005: the key is the <c>oid</c>, parsed once here into a <see cref="Guid"/>).
+/// asked (ADR 0005: the key is the <c>oid</c>, parsed once here into a <see cref="Guid"/>), and
+/// the name and address the sign-in carries.
 /// </summary>
-internal sealed class RequestCaller : ICaller
+internal sealed class RequestCaller : ICaller, ICallerIdentity
 {
     private readonly IHttpContextAccessor _accessor;
 
@@ -37,6 +38,26 @@ internal sealed class RequestCaller : ICaller
     /// The role claims of the signed-in user, read as they are enumerated; empty when nobody is signed in.
     /// </summary>
     public IReadOnlyCollection<string> Roles => new RoleClaims(_accessor.HttpContext?.User);
+
+
+
+    /// <summary>The <c>name</c> claim of the signed-in user, or <see langword="null"/> when there is none.</summary>
+    public string? DisplayName => Claim(CallerClaims.Name);
+
+
+
+    /// <summary>
+    /// The <c>email</c> claim of the signed-in user, or failing that their <c>preferred_username</c>;
+    /// <see langword="null"/> when there is neither.
+    /// </summary>
+    public string? Email => Claim(CallerClaims.Email) ?? Claim(CallerClaims.PreferredUsername);
+
+
+
+    private string? Claim(string type)
+    {
+        return _accessor.HttpContext?.User.FindFirst(type)?.Value;
+    }
 
 
 

@@ -92,6 +92,19 @@ public sealed class DigestSourceFaresTests
 
 
     [Fact]
+    public async Task ReadFaresAsync_when_the_search_found_round_trips_gives_each_its_flight_set()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+
+        var fares = await new DigestSource(context).ReadFaresAsync(RunId, Mine, CancellationToken.None);
+
+        Assert.Equal([FromA, FromA, FromB], fares.Select(fare => fare.FlightSetId));
+    }
+
+
+
+    [Fact]
     public async Task ReadFaresAsync_when_a_direction_has_a_stop_gives_its_flights_in_the_order_flown()
     {
         await using var database = await SeededAsync();
