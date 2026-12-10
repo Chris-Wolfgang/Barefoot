@@ -222,6 +222,7 @@ public sealed class UserAccounts
     /// Refuses a change to a person nobody knows. A versioned write that then finds no row has met
     /// a row at another version: the store changes nothing, and the caller is told to reload.
     /// </summary>
+    /// <exception cref="ErrorCodeException"><see cref="UserErrors.NotFound"/>: nobody with that id has signed in.</exception>
     private async Task RequireKnownAsync(Guid oid, CancellationToken cancellationToken)
     {
         _ = await _store.FindAsync(oid, cancellationToken).ConfigureAwait(false)
