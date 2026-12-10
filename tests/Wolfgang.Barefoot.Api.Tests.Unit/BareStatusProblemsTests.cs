@@ -9,6 +9,14 @@ namespace Wolfgang.Barefoot.Api.Tests.Unit;
 public sealed class BareStatusProblemsTests
 {
     [Fact]
+    public void CodeOf_when_the_status_is_400_returns_malformed()
+    {
+        Assert.Equal(GeneralErrors.Malformed, BareStatusProblems.CodeOf(StatusCodes.Status400BadRequest));
+    }
+
+
+
+    [Fact]
     public void CodeOf_when_the_status_is_401_returns_not_signed_in()
     {
         Assert.Equal(GeneralErrors.NotSignedIn, BareStatusProblems.CodeOf(StatusCodes.Status401Unauthorized));

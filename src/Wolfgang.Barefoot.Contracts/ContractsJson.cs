@@ -1,4 +1,8 @@
 using System.Text.Json.Serialization;
+using Wolfgang.Barefoot.Contracts.Catalog;
+using Wolfgang.Barefoot.Contracts.Digests;
+using Wolfgang.Barefoot.Contracts.Searches;
+using Wolfgang.Barefoot.Contracts.Settings;
 using Wolfgang.Barefoot.Contracts.SystemStatus;
 
 namespace Wolfgang.Barefoot.Contracts;
@@ -22,7 +26,23 @@ namespace Wolfgang.Barefoot.Contracts;
     RespectNullableAnnotations = true,
     RespectRequiredConstructorParameters = true
 )]
+[JsonSerializable(typeof(Page<AirportResponse>))]
+[JsonSerializable(typeof(CatalogStatusResponse))]
+[JsonSerializable(typeof(DigestContentResponse))]
+[JsonSerializable(typeof(Page<ResortResponse>))]
+[JsonSerializable(typeof(IReadOnlyList<VocabularyValueResponse>))]
 [JsonSerializable(typeof(ProblemResponse))]
 [JsonSerializable(typeof(ReadinessResponse))]
+[JsonSerializable(typeof(RecipientRequest))]
+[JsonSerializable(typeof(IReadOnlyList<RecipientResponse>))]
+[JsonSerializable(typeof(RecipientResponse))]
+[JsonSerializable(typeof(SchemaResponse))]
+[JsonSerializable(typeof(SearchDefinition))]
+[JsonSerializable(typeof(Page<SearchResponse>))]
+[JsonSerializable(typeof(SearchResponse))]
+[JsonSerializable(typeof(SetSettingRequest))]
+[JsonSerializable(typeof(SettingResponse))]
+[JsonSerializable(typeof(IReadOnlyList<SettingResponse>))]
+[JsonSerializable(typeof(SettingResponse))]
 [JsonSerializable(typeof(VersionResponse))]
 public sealed partial class ContractsJson : JsonSerializerContext;
