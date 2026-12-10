@@ -82,6 +82,7 @@ internal static class ResultEndpoints
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         var page = await results
             .ListRunsAsync(searchId, new PageRequest(after, before, sort, size), cancellationToken)
             .ConfigureAwait(false);
@@ -98,6 +99,7 @@ internal static class ResultEndpoints
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         var summary = await results
             .GetSummaryAsync(searchRunId, cancellationToken)
             .ConfigureAwait(false);
@@ -124,6 +126,7 @@ internal static class ResultEndpoints
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         var page = await results
             .ListAsync
             (
