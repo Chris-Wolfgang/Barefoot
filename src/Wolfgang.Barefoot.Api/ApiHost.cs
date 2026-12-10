@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using Wolfgang.Barefoot.Api.Access;
 using Wolfgang.Barefoot.Api.Endpoints;
+using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Contracts;
 
 namespace Wolfgang.Barefoot.Api;
@@ -68,16 +69,33 @@ internal static class ApiHost
         app.UseAuthentication();
         app.UseAuthorization();
 
-        var api = app.MapGroup(RoutePrefix);
-        api.MapVersion();
-        api.MapReadiness();
-        api.MapSystemSchema();
+        MapRoutes(app);
+
+        return app;
+    }
+
+
+
+    /// <summary>
+    /// Maps every route: under the version prefix, the ones answerable whatever the state of the
+    /// database, and the data endpoints behind <see cref="ReadinessGate"/>; and the OpenAPI document.
+    /// </summary>
+    /// <param name="app">The application.</param>
+    private static void MapRoutes(WebApplication app)
+    {
+        // Answerable whatever the state of the database (ADR 0001 §2, ADR 0017 §10).
+        var open = app.MapGroup(RoutePrefix);
+        open.MapVersion();
+        open.MapReadiness();
+        open.MapSystemSchema();
+
+        // Every data endpoint maps on this group: until the database is ready it answers the readiness
+        // 503. The first data endpoint keeps the group in a local named api and maps on it.
+        ReadinessGate.MapGated(open);
 
         // Anonymous: the contract is public, and it is committed in this repository.
         app
             .MapOpenApi()
             .AllowAnonymous();
-
-        return app;
     }
 }
