@@ -98,6 +98,7 @@ public sealed class InMemorySettingStore : ISettingStore
 
         if (WhileProbing is { } hold)
         {
+            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             await hold().ConfigureAwait(false);
         }
 
@@ -121,6 +122,7 @@ public sealed class InMemorySettingStore : ISettingStore
 
         if (WhileReading is { } hold)
         {
+            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             await hold().ConfigureAwait(false);
         }
 
@@ -155,7 +157,9 @@ public sealed class InMemorySettingStore : ISettingStore
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Statement : without it the store throws the same ArgumentNullException, naming key, from the dictionary.
         ArgumentNullException.ThrowIfNull(key);
+        // Stryker disable once Statement : without it the store throws the same ArgumentNullException, naming value, from Set.
         ArgumentNullException.ThrowIfNull(value);
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -179,6 +183,7 @@ public sealed class InMemorySettingStore : ISettingStore
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Statement : without it the store throws the same ArgumentNullException, naming key, from the dictionary.
         ArgumentNullException.ThrowIfNull(key);
         cancellationToken.ThrowIfCancellationRequested();
 
