@@ -25,6 +25,7 @@ namespace Wolfgang.Barefoot.Contracts;
 )]
 [JsonSerializable(typeof(ProblemResponse))]
 [JsonSerializable(typeof(ReadinessResponse))]
+[JsonSerializable(typeof(SetSettingRequest))]
 [JsonSerializable(typeof(SettingResponse))]
 [JsonSerializable(typeof(IReadOnlyList<SettingResponse>))]
 [JsonSerializable(typeof(VersionResponse))]

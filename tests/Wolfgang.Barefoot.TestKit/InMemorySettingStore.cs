@@ -140,4 +140,64 @@ public sealed class InMemorySettingStore : ISettingStore
 
         return Task.FromResult(rows);
     }
+
+
+
+    /// <inheritdoc />
+    /// <remarks>The person who makes the change is shown by their id, as text.</remarks>
+    public Task<bool> SaveAsync
+    (
+        string key,
+        long version,
+        string value,
+        Guid updatedBy,
+        DateTimeOffset updatedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(value);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (VersionOf(key) != version)
+        {
+            return Task.FromResult(false);
+        }
+
+        Set(key, value, updatedUtc, updatedBy.ToString());
+
+        return Task.FromResult(true);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<bool> RemoveAsync
+    (
+        string key,
+        long version,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(key);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (VersionOf(key) != version)
+        {
+            return Task.FromResult(false);
+        }
+
+        _rows.Remove(key);
+
+        return Task.FromResult(true);
+    }
+
+
+
+    private long VersionOf(string key)
+    {
+        return _rows.TryGetValue(key, out var row)
+            ? row.Version
+            : 0;
+    }
 }

@@ -4,12 +4,13 @@ using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Settings;
 using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Concurrency;
+using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Settings;
 
 namespace Wolfgang.Barefoot.Api.Endpoints;
 
 /// <summary>
-/// <c>/settings</c>: the settings registry as an Admin reads it (ADR 0011 §2), through
+/// <c>/settings</c>: the settings registry as an Admin reads and changes it (ADR 0011 §2 and §5), through
 /// <see cref="ISettingService"/>.
 /// </summary>
 internal static class SettingsEndpoints
@@ -17,6 +18,8 @@ internal static class SettingsEndpoints
     internal const string ListOperationId = "listSettings";
 
     internal const string GetOperationId = "getSetting";
+
+    internal const string SetOperationId = "setSetting";
 
     /// <summary>What a data response says about keeping it: the caller may, and checks with the API first (ADR 0012 §3).</summary>
     internal const string PrivateNoCache = "private, no-cache";
@@ -43,6 +46,19 @@ internal static class SettingsEndpoints
             .Produces<ProblemResponse>(StatusCodes.Status401Unauthorized, ProblemWriter.ContentType)
             .Produces<ProblemResponse>(StatusCodes.Status403Forbidden, ProblemWriter.ContentType)
             .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemWriter.ContentType)
+            .RequirePermission(Permissions.ManageSettings);
+
+        routes
+            .MapPut("/settings/{key}", SetAsync)
+            .WithName(SetOperationId)
+            .WithTags(Tag)
+            .Produces<ProblemResponse>(StatusCodes.Status400BadRequest, ProblemWriter.ContentType)
+            .Produces<ProblemResponse>(StatusCodes.Status401Unauthorized, ProblemWriter.ContentType)
+            .Produces<ProblemResponse>(StatusCodes.Status403Forbidden, ProblemWriter.ContentType)
+            .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemWriter.ContentType)
+            .Produces<ProblemResponse>(StatusCodes.Status412PreconditionFailed, ProblemWriter.ContentType)
+            .Produces<ProblemResponse>(StatusCodes.Status422UnprocessableEntity, ProblemWriter.ContentType)
+            .Produces<ProblemResponse>(StatusCodes.Status428PreconditionRequired, ProblemWriter.ContentType)
             .RequirePermission(Permissions.ManageSettings);
 
         return routes;
@@ -97,5 +113,61 @@ internal static class SettingsEndpoints
         }
 
         return TypedResults.Ok(setting);
+    }
+
+
+
+    /// <summary>
+    /// Stores a value for one setting, if it is still at the version <c>If-Match</c> names
+    /// (ADR 0011 §5; ADR 0012 §3). A setting with no stored value is at version 0. The answer is the
+    /// setting as stored, with its new version as the ETag.
+    /// </summary>
+    /// <remarks>
+    /// No <c>If-Match</c>, or <c>*</c>, is <c>428</c>. A tag that is not one of this application's is
+    /// <c>412</c>, as is one that names a version the setting is no longer at.
+    /// </remarks>
+    internal static async Task<Ok<SettingResponse>> SetAsync
+    (
+        string key,
+        SetSettingRequest body,
+        ISettingService settings,
+        HttpRequest request,
+        HttpResponse response,
+        CancellationToken cancellationToken
+    )
+    {
+        var version = VersionOf(request.Headers.IfMatch.ToString());
+
+        // Stryker disable once Boolean : which context the rest of the handler resumes on (ConfigureAwait) changes nothing a test can see.
+        var setting = await settings
+            .SetAsync(key, version, body, cancellationToken)
+            .ConfigureAwait(false);
+
+        response.Headers.ETag = EntityTag.Of(setting.Version);
+        response.Headers.CacheControl = PrivateNoCache;
+
+        return TypedResults.Ok(setting);
+    }
+
+
+
+    /// <summary>
+    /// The version an <c>If-Match</c> names.
+    /// </summary>
+    /// <exception cref="ErrorCodeException">
+    /// <see cref="PreconditionErrors.Required"/>: no tag, or <c>*</c>.
+    /// <see cref="PreconditionErrors.Failed"/>: not one of this application's tags.
+    /// </exception>
+    private static long VersionOf(string ifMatch)
+    {
+        // Any version will do for the first check: it only tells a missing tag from one that is there.
+        if (ReferenceEquals(Precondition.Check(ifMatch, 0), PreconditionErrors.Required))
+        {
+            throw new ErrorCodeException(PreconditionErrors.Required);
+        }
+
+        return EntityTag.TryParse(ifMatch, out var version)
+            ? version
+            : throw new ErrorCodeException(PreconditionErrors.Failed);
     }
 }

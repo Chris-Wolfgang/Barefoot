@@ -179,4 +179,84 @@ public sealed class InMemorySettingStoreTests
 
         await Assert.ThrowsAsync<OperationCanceledException>(() => new InMemorySettingStore().ReadStoredAsync(cancellation.Token));
     }
+
+
+
+    [Fact]
+    public async Task SaveAsync_when_the_version_is_the_stored_one_stores_the_value_at_the_next_version()
+    {
+        var store = new InMemorySettingStore();
+        var person = Guid.NewGuid();
+
+        Assert.True(await store.SaveAsync("a.one", 0, "1", person, Noon, CancellationToken.None));
+        Assert.True(await store.SaveAsync("a.one", 1, "2", person, Noon.AddMinutes(1), CancellationToken.None));
+
+        Assert.Equal
+        (
+            [new StoredSetting("a.one", "2", 2, Noon.AddMinutes(1), person.ToString())],
+            await store.ReadStoredAsync(CancellationToken.None)
+        );
+    }
+
+
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(2)]
+    public async Task SaveAsync_when_the_version_is_not_the_stored_one_stores_nothing(long version)
+    {
+        var store = new InMemorySettingStore();
+        store.Set("a.one", "1", Noon);
+
+        Assert.False(await store.SaveAsync("a.one", version, "2", Guid.NewGuid(), Noon, CancellationToken.None));
+        Assert.Equal("1", (await store.ReadAllAsync(CancellationToken.None))["a.one"]);
+    }
+
+
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(1, false)]
+    public async Task RemoveAsync_when_nothing_is_stored_succeeds_only_at_version_0(long version, bool expected)
+    {
+        Assert.Equal(expected, await new InMemorySettingStore().RemoveAsync("a.one", version, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task RemoveAsync_when_the_version_is_the_stored_one_removes_the_value()
+    {
+        var store = new InMemorySettingStore();
+        store.Set("a.one", "1", Noon);
+
+        Assert.False(await store.RemoveAsync("a.one", 2, CancellationToken.None));
+        Assert.True(await store.RemoveAsync("a.one", 1, CancellationToken.None));
+        Assert.Empty(await store.ReadAllAsync(CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task SaveAsync_when_cancelled_throws_and_so_does_RemoveAsync()
+    {
+        var store = new InMemorySettingStore();
+        using var cancellation = new CancellationTokenSource();
+        await cancellation.CancelAsync();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => store.SaveAsync("a.one", 0, "1", Guid.Empty, Noon, cancellation.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => store.RemoveAsync("a.one", 0, cancellation.Token));
+    }
+
+
+
+    [Fact]
+    public async Task SaveAsync_when_given_no_key_or_value_throws_and_RemoveAsync_with_no_key()
+    {
+        var store = new InMemorySettingStore();
+
+        Assert.Equal("key", (await Assert.ThrowsAsync<ArgumentNullException>(() => store.SaveAsync(null!, 0, "1", Guid.Empty, Noon, CancellationToken.None))).ParamName);
+        Assert.Equal("value", (await Assert.ThrowsAsync<ArgumentNullException>(() => store.SaveAsync("a.one", 0, null!, Guid.Empty, Noon, CancellationToken.None))).ParamName);
+        Assert.Equal("key", (await Assert.ThrowsAsync<ArgumentNullException>(() => store.RemoveAsync(null!, 0, CancellationToken.None))).ParamName);
+    }
 }

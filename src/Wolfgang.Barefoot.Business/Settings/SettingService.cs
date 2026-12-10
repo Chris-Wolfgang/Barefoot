@@ -1,18 +1,31 @@
 using Wolfgang.Barefoot.Contracts.Settings;
+using Wolfgang.Barefoot.Core.Access;
+using Wolfgang.Barefoot.Core.Concurrency;
 using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Settings;
 
 namespace Wolfgang.Barefoot.Business.Settings;
 
 /// <summary>
-/// The settings registry as an Admin reads it (ADR 0011 §2): each setting of the
+/// The settings registry as an Admin reads and changes it (ADR 0011 §2 and §5): each setting of the
 /// <see cref="SettingRegistry"/> with its stored value, or its default when none is stored.
 /// </summary>
+/// <remarks>
+/// A change empties this instance's <see cref="SettingCache"/>, so every reader of the instance sees
+/// it at once. The other instances see it at their next probe, within
+/// <see cref="SettingCache.ProbeInterval"/> (§4).
+/// </remarks>
 public sealed class SettingService : ISettingService
 {
     private readonly SettingRegistry _registry;
 
     private readonly ISettingStore _store;
+
+    private readonly SettingCache _cache;
+
+    private readonly ICaller _caller;
+
+    private readonly TimeProvider _clock;
 
 
 
@@ -20,18 +33,30 @@ public sealed class SettingService : ISettingService
     /// Makes the service.
     /// </summary>
     /// <param name="registry">Every setting of the application.</param>
-    /// <param name="store">Reads the stored values.</param>
+    /// <param name="store">Reads and changes the stored values.</param>
+    /// <param name="cache">The instance's cache of the stored values, emptied by a change.</param>
+    /// <param name="caller">Who makes a change.</param>
+    /// <param name="clock">Tells when a change is made.</param>
     public SettingService
     (
         SettingRegistry registry,
-        ISettingStore store
+        ISettingStore store,
+        SettingCache cache,
+        ICaller caller,
+        TimeProvider clock
     )
     {
         ArgumentNullException.ThrowIfNull(registry);
         ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(cache);
+        ArgumentNullException.ThrowIfNull(caller);
+        ArgumentNullException.ThrowIfNull(clock);
 
         _registry = registry;
         _store = store;
+        _cache = cache;
+        _caller = caller;
+        _clock = clock;
     }
 
 
@@ -57,8 +82,7 @@ public sealed class SettingService : ISettingService
     {
         ArgumentNullException.ThrowIfNull(key);
 
-        var entry = _registry.Find(key)
-            ?? throw new ErrorCodeException(SettingErrors.NotFound, key);
+        var entry = Find(key);
 
         var stored = await StoredAsync(cancellationToken).ConfigureAwait(false);
 
@@ -68,8 +92,14 @@ public sealed class SettingService : ISettingService
 
 
     /// <inheritdoc />
-    /// <exception cref="NotSupportedException">Always: changing a setting arrives with <c>PUT /settings/{key}</c>.</exception>
-    public Task<SettingResponse> SetAsync
+    /// <exception cref="ErrorCodeException">
+    /// <see cref="SettingErrors.NotFound"/>: no setting has the name.
+    /// <see cref="SettingErrors.ValueInvalid"/>: the value is not one of the setting's type, or its
+    /// validator refuses it.
+    /// <see cref="GeneralErrors.NotSignedIn"/>: nobody is signed in to make the change.
+    /// <see cref="PreconditionErrors.Failed"/>: the setting is no longer at <paramref name="version"/>.
+    /// </exception>
+    public async Task<SettingResponse> SetAsync
     (
         string key,
         long version,
@@ -77,21 +107,70 @@ public sealed class SettingService : ISettingService
         CancellationToken cancellationToken
     )
     {
-        throw new NotSupportedException("Changing a setting arrives with PUT /settings/{key} (Barefoot#123).");
+        ArgumentNullException.ThrowIfNull(key);
+        ArgumentNullException.ThrowIfNull(request);
+
+        var entry = Find(key);
+
+        if (entry.Problem(request.Value) is { } problem)
+        {
+            throw new ErrorCodeException(SettingErrors.ValueInvalid, key, problem);
+        }
+
+        var person = _caller.PersonId
+            ?? throw new ErrorCodeException(GeneralErrors.NotSignedIn);
+
+        var saved = await _store
+            .SaveAsync(key, version, request.Value, person, _clock.GetUtcNow(), cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!saved)
+        {
+            throw new ErrorCodeException(PreconditionErrors.Failed);
+        }
+
+        // This instance's readers see the change at once; the others at their next probe.
+        _cache.Invalidate();
+
+        return await GetAsync(key, cancellationToken).ConfigureAwait(false);
     }
 
 
 
     /// <inheritdoc />
-    /// <exception cref="NotSupportedException">Always: resetting a setting is not offered yet.</exception>
-    public Task ResetAsync
+    /// <exception cref="ErrorCodeException">
+    /// <see cref="SettingErrors.NotFound"/>: no setting has the name.
+    /// <see cref="PreconditionErrors.Failed"/>: the setting is no longer at <paramref name="version"/>.
+    /// </exception>
+    public async Task ResetAsync
     (
         string key,
         long version,
         CancellationToken cancellationToken
     )
     {
-        throw new NotSupportedException("Resetting a setting is not offered yet (Barefoot#123).");
+        ArgumentNullException.ThrowIfNull(key);
+
+        Find(key);
+
+        var removed = await _store
+            .RemoveAsync(key, version, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!removed)
+        {
+            throw new ErrorCodeException(PreconditionErrors.Failed);
+        }
+
+        _cache.Invalidate();
+    }
+
+
+
+    private SettingEntry Find(string key)
+    {
+        return _registry.Find(key)
+            ?? throw new ErrorCodeException(SettingErrors.NotFound, key);
     }
 
 

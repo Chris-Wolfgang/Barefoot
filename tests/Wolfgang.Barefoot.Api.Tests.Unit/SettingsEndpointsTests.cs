@@ -6,20 +6,26 @@ using Microsoft.AspNetCore.Routing;
 using Wolfgang.Barefoot.Api.Access;
 using Wolfgang.Barefoot.Api.Endpoints;
 using Wolfgang.Barefoot.Business.Settings;
+using Wolfgang.Barefoot.Contracts.Settings;
 using Wolfgang.Barefoot.Core.Access;
+using Wolfgang.Barefoot.Core.Concurrency;
+using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Api.Tests.Unit;
 
 /// <summary>
-/// <c>/settings</c> as an Admin reads it (ADR 0011 §2), over the real registry and a store in memory.
+/// <c>/settings</c> as an Admin reads and changes it (ADR 0011 §2 and §5), over the real registry and
+/// a store in memory.
 /// </summary>
-public sealed class SettingsEndpointsTests
+public sealed class SettingsEndpointsTests : IDisposable
 {
     private const string Lease = "run.lease_seconds";
 
     private readonly InMemorySettingStore _store = new();
+
+    private readonly SettingCache _cache = new();
 
     private readonly SettingService _service;
 
@@ -29,15 +35,23 @@ public sealed class SettingsEndpointsTests
 
     public SettingsEndpointsTests()
     {
-        _service = new SettingService(BarefootSettings.Registry, _store);
+        _service = new SettingService(BarefootSettings.Registry, _store, _cache, new TestCaller { PersonId = Guid.NewGuid() }, TestClock.Create());
+    }
+
+
+
+    public void Dispose()
+    {
+        _cache.Dispose();
     }
 
 
 
     [Theory]
-    [InlineData("/settings", SettingsEndpoints.ListOperationId)]
-    [InlineData("/settings/{key}", SettingsEndpoints.GetOperationId)]
-    public async Task MapSettings_when_the_api_is_built_maps_the_route_for_ManageSettings_only(string route, string operationId)
+    [InlineData("GET", "/settings", SettingsEndpoints.ListOperationId)]
+    [InlineData("GET", "/settings/{key}", SettingsEndpoints.GetOperationId)]
+    [InlineData("PUT", "/settings/{key}", SettingsEndpoints.SetOperationId)]
+    public async Task MapSettings_when_the_api_is_built_maps_the_route_for_ManageSettings_only(string method, string route, string operationId)
     {
         await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example"]);
 
@@ -48,7 +62,7 @@ public sealed class SettingsEndpointsTests
             .Single
             (
                 candidate => string.Equals(candidate.RoutePattern.RawText, ApiHost.RoutePrefix + route, StringComparison.Ordinal)
-                    && candidate.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.SequenceEqual(["GET"])
+                    && candidate.Metadata.GetMetadata<IHttpMethodMetadata>()!.HttpMethods.SequenceEqual([method])
             );
 
         Assert.Equal(operationId, endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()!.EndpointName);
@@ -84,7 +98,7 @@ public sealed class SettingsEndpointsTests
 
         var result = await GetAsync(ifNoneMatch: null);
 
-        var ok = Assert.IsType<Ok<Contracts.Settings.SettingResponse>>(result.Result);
+        var ok = Assert.IsType<Ok<SettingResponse>>(result.Result);
         Assert.Equal("90", ok.Value!.Value);
         Assert.Equal("\"2\"", _httpContext.Response.Headers.ETag.ToString());
         Assert.Equal(SettingsEndpoints.PrivateNoCache, _httpContext.Response.Headers.CacheControl.ToString());
@@ -97,7 +111,7 @@ public sealed class SettingsEndpointsTests
     {
         var result = await GetAsync(ifNoneMatch: null);
 
-        var ok = Assert.IsType<Ok<Contracts.Settings.SettingResponse>>(result.Result);
+        var ok = Assert.IsType<Ok<SettingResponse>>(result.Result);
         Assert.Equal("300", ok.Value!.Value);
         Assert.Equal("\"0\"", _httpContext.Response.Headers.ETag.ToString());
     }
@@ -128,7 +142,7 @@ public sealed class SettingsEndpointsTests
 
         var result = await GetAsync(ifNoneMatch);
 
-        Assert.IsType<Ok<Contracts.Settings.SettingResponse>>(result.Result);
+        Assert.IsType<Ok<SettingResponse>>(result.Result);
     }
 
 
@@ -136,7 +150,7 @@ public sealed class SettingsEndpointsTests
     [Fact]
     public async Task GetAsync_when_no_setting_has_the_name_throws_not_found()
     {
-        var thrown = await Assert.ThrowsAsync<Core.Keys.ErrorCodeException>
+        var thrown = await Assert.ThrowsAsync<ErrorCodeException>
         (
             () => SettingsEndpoints.GetAsync("run.unknown", _service, _httpContext.Request, _httpContext.Response, CancellationToken.None)
         );
@@ -146,7 +160,91 @@ public sealed class SettingsEndpointsTests
 
 
 
-    private Task<Results<Ok<Contracts.Settings.SettingResponse>, StatusCodeHttpResult>> GetAsync(string? ifNoneMatch)
+    [Fact]
+    public async Task SetAsync_when_If_Match_names_the_current_version_stores_the_value_and_answers_the_new_etag()
+    {
+        _store.Set(Lease, "120", TestClock.DefaultStart);
+        _httpContext.Request.Headers.IfMatch = "\"1\"";
+
+        var result = await SetAsync("90");
+
+        Assert.Equal("90", result.Value!.Value);
+        Assert.Equal("\"2\"", _httpContext.Response.Headers.ETag.ToString());
+        Assert.Equal(SettingsEndpoints.PrivateNoCache, _httpContext.Response.Headers.CacheControl.ToString());
+        Assert.Equal("90", (await _store.ReadAllAsync(CancellationToken.None))[Lease]);
+    }
+
+
+
+    [Fact]
+    public async Task SetAsync_when_nothing_is_stored_and_If_Match_is_0_stores_the_first_value()
+    {
+        _httpContext.Request.Headers.IfMatch = "\"0\"";
+
+        var result = await SetAsync("120");
+
+        Assert.Equal(1, result.Value!.Version);
+        Assert.Equal("\"1\"", _httpContext.Response.Headers.ETag.ToString());
+    }
+
+
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("*")]
+    public async Task SetAsync_when_If_Match_is_missing_or_any_throws_precondition_required(string? ifMatch)
+    {
+        if (ifMatch is not null)
+        {
+            _httpContext.Request.Headers.IfMatch = ifMatch;
+        }
+
+        var thrown = await Assert.ThrowsAsync<ErrorCodeException>(() => SetAsync("120"));
+
+        Assert.Same(PreconditionErrors.Required, thrown.Code);
+        Assert.Empty(await _store.ReadStoredAsync(CancellationToken.None));
+    }
+
+
+
+    [Theory]
+    [InlineData("W/\"0\"")]
+    [InlineData("0")]
+    [InlineData("\"1\"")]
+    public async Task SetAsync_when_If_Match_is_not_the_current_version_throws_precondition_failed(string ifMatch)
+    {
+        _httpContext.Request.Headers.IfMatch = ifMatch;
+
+        var thrown = await Assert.ThrowsAsync<ErrorCodeException>(() => SetAsync("120"));
+
+        Assert.Same(PreconditionErrors.Failed, thrown.Code);
+        Assert.Empty(await _store.ReadStoredAsync(CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task SetAsync_when_the_value_is_below_the_floor_throws_value_invalid()
+    {
+        _httpContext.Request.Headers.IfMatch = "\"0\"";
+
+        var thrown = await Assert.ThrowsAsync<ErrorCodeException>(() => SetAsync("59"));
+
+        Assert.Same(SettingErrors.ValueInvalid, thrown.Code);
+        Assert.Equal(StatusCodes.Status422UnprocessableEntity, thrown.Code.Status);
+    }
+
+
+
+    private Task<Ok<SettingResponse>> SetAsync(string value)
+    {
+        return SettingsEndpoints.SetAsync(Lease, new SetSettingRequest(value), _service, _httpContext.Request, _httpContext.Response, CancellationToken.None);
+    }
+
+
+
+    private Task<Results<Ok<SettingResponse>, StatusCodeHttpResult>> GetAsync(string? ifNoneMatch)
     {
         if (ifNoneMatch is not null)
         {
