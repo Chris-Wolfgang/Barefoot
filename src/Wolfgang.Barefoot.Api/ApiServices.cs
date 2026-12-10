@@ -66,6 +66,8 @@ internal static class ApiServices
             .AddScoped<VocabularyAges>()
             .AddScoped<IRunMonitorStore, RunMonitorStore>()
             .AddScoped<IRunMonitorService, RunMonitorService>()
+            .AddScoped<IRunStore, RunStore>()
+            .AddScoped<RunClaims>()
             .AddScoped<IDigestSource, DigestSource>()
             .AddScoped<IResultStore, ResultStore>()
             .AddScoped<IResultService, ResultService>()

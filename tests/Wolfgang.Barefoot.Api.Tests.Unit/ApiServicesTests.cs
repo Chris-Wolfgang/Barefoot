@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Wolfgang.Barefoot.Business.Catalog;
 using Wolfgang.Barefoot.Business.Digests;
+using Wolfgang.Barefoot.Business.Runs;
 using Wolfgang.Barefoot.Business.Searches;
 using Wolfgang.Barefoot.Business.Settings;
 using Wolfgang.Barefoot.Business.Users;
@@ -43,6 +44,8 @@ public sealed class ApiServicesTests
     [InlineData(typeof(ISettingService))]
     [InlineData(typeof(IRunMonitorService))]
     [InlineData(typeof(IRunMonitorStore))]
+    [InlineData(typeof(IRunStore))]
+    [InlineData(typeof(RunClaims))]
     [InlineData(typeof(DigestList))]
     public async Task AddBarefoot_when_a_request_asks_for_a_service_gives_one_per_request(Type service)
     {
