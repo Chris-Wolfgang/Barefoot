@@ -24,5 +24,6 @@ namespace Wolfgang.Barefoot.Contracts;
 )]
 [JsonSerializable(typeof(ProblemResponse))]
 [JsonSerializable(typeof(ReadinessResponse))]
+[JsonSerializable(typeof(SchemaResponse))]
 [JsonSerializable(typeof(VersionResponse))]
 public sealed partial class ContractsJson : JsonSerializerContext;

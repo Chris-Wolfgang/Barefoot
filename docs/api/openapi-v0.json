@@ -44,10 +44,81 @@
           }
         }
       }
+    },
+    "/api/v0/system/schema": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "The schema the database is at against the one this build expects, as the last probe that reached\r\nthe database read it; while none has, the `503` of the readiness state.",
+        "description": "A call is a request in ADR 0001's sense: it starts a probe when the state calls for one, and it\r\nnever opens a connection of its own.",
+        "operationId": "getSystemSchema",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchemaResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ProblemResponse": {
+        "required": [
+          "type",
+          "status",
+          "detail",
+          "code",
+          "severity",
+          "traceId"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Where the error is described: the catalogue of errors, at this code's anchor."
+          },
+          "status": {
+            "type": "integer",
+            "description": "The HTTP status, the same as the response's.",
+            "format": "int32"
+          },
+          "detail": {
+            "type": "string",
+            "description": "The message for a person. For an error nobody foresaw it holds the trace id and nothing else about the failure."
+          },
+          "code": {
+            "type": "string",
+            "description": "The stable name a client branches on, for example `search.name_taken`."
+          },
+          "severity": {
+            "type": "string",
+            "description": "How serious it is for whoever receives it: `information`, `warning` or `error`."
+          },
+          "traceId": {
+            "type": "string",
+            "description": "The id every log entry of the call carries."
+          }
+        },
+        "description": "The body of every error the API answers with: a problem detail (`application/problem+json`)\r\nwith the three members every one of them carries (ADR 0012 §1)."
+      },
       "ReadinessResponse": {
         "required": [
           "state",
@@ -118,6 +189,35 @@
         ],
         "description": "Where the API stands with its database (ADR 0001 §2)."
       },
+      "SchemaResponse": {
+        "required": [
+          "current",
+          "expected",
+          "upToDate"
+        ],
+        "type": "object",
+        "properties": {
+          "current": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last migration the database has, or `null` when it has none."
+          },
+          "expected": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last migration this build knows, or `null` when it knows none."
+          },
+          "upToDate": {
+            "type": "boolean",
+            "description": "Whether the database is exactly at the schema this build expects."
+          }
+        },
+        "description": "What `GET /system/schema` returns: the schema the database is at against the one this\r\nbuild expects (docs/API-CONVENTIONS.md, Readiness). It is answerable whatever the state."
+      },
       "VersionResponse": {
         "required": [
           "buildVersion",
@@ -150,6 +250,9 @@
     },
     {
       "name": "Readiness"
+    },
+    {
+      "name": "System"
     }
   ],
   "x-contract-revision": 1
