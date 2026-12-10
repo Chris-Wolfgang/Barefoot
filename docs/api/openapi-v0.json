@@ -44,10 +44,403 @@
           }
         }
       }
+    },
+    "/api/v0/digests/mine": {
+      "get": {
+        "tags": [
+          "Digests"
+        ],
+        "summary": "One page of the caller's own digests.",
+        "operationId": "listMyDigests",
+        "parameters": [
+          {
+            "name": "searchId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "undeliveredOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfDigestDeliveryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/digests": {
+      "get": {
+        "tags": [
+          "Digests"
+        ],
+        "summary": "One page of every digest the caller sees: every owner's, for an Admin.",
+        "operationId": "listDigests",
+        "parameters": [
+          {
+            "name": "searchId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "text",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "undeliveredOnly",
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfDigestDeliveryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "DeliveryStatus": {
+        "enum": [
+          "Pending",
+          "Sent",
+          "Failed"
+        ],
+        "description": "Where one digest delivery stands (ADR 0006 §1)."
+      },
+      "DigestDeliveryResponse": {
+        "required": [
+          "id",
+          "searchId",
+          "runId",
+          "recipientAddress",
+          "subject",
+          "status",
+          "attemptCount",
+          "createdUtc",
+          "sentUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The delivery's id.",
+            "format": "uuid"
+          },
+          "searchId": {
+            "type": "string",
+            "description": "The search the digest is for.",
+            "format": "uuid"
+          },
+          "runId": {
+            "type": "string",
+            "description": "The run the digest reports.",
+            "format": "uuid"
+          },
+          "recipientAddress": {
+            "type": "string",
+            "description": "The address, as it was when the digest was stored."
+          },
+          "subject": {
+            "type": "string",
+            "description": "The subject line."
+          },
+          "status": {
+            "description": "Where the delivery stands.",
+            "$ref": "#/components/schemas/DeliveryStatus"
+          },
+          "attemptCount": {
+            "type": "integer",
+            "description": "How many times sending was tried, resends included.",
+            "format": "int32"
+          },
+          "createdUtc": {
+            "type": "string",
+            "description": "When the digest was stored.",
+            "format": "date-time"
+          },
+          "sentUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was last sent, or `null` when it never was.",
+            "format": "date-time"
+          }
+        },
+        "description": "One digest sent, or to be sent, to one address: a row of the digest lists (ADR 0006 §5). The\r\nbody is not included; it is read separately."
+      },
+      "PageOfDigestDeliveryResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "previousCursor",
+          "firstItemIndex",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DigestDeliveryResponse"
+            },
+            "description": "The rows of this page, in the order of the requested sort."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `after` for the next page, or `null` on the last page."
+          },
+          "previousCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `before` for the previous page, or `null` on the first page."
+          },
+          "firstItemIndex": {
+            "type": "integer",
+            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\r\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\r\nthe cursor, so it can be slightly stale on a later page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\r\ncursors, and there are no page numbers."
+      },
+      "ProblemResponse": {
+        "required": [
+          "type",
+          "status",
+          "detail",
+          "code",
+          "severity",
+          "traceId"
+        ],
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "Where the error is described: the catalogue of errors, at this code's anchor."
+          },
+          "status": {
+            "type": "integer",
+            "description": "The HTTP status, the same as the response's.",
+            "format": "int32"
+          },
+          "detail": {
+            "type": "string",
+            "description": "The message for a person. For an error nobody foresaw it holds the trace id and nothing else about the failure."
+          },
+          "code": {
+            "type": "string",
+            "description": "The stable name a client branches on, for example `search.name_taken`."
+          },
+          "severity": {
+            "type": "string",
+            "description": "How serious it is for whoever receives it: `information`, `warning` or `error`."
+          },
+          "traceId": {
+            "type": "string",
+            "description": "The id every log entry of the call carries."
+          }
+        },
+        "description": "The body of every error the API answers with: a problem detail (`application/problem+json`)\r\nwith the three members every one of them carries (ADR 0012 §1)."
+      },
       "ReadinessResponse": {
         "required": [
           "state",
@@ -150,6 +543,9 @@
     },
     {
       "name": "Readiness"
+    },
+    {
+      "name": "Digests"
     }
   ],
   "x-contract-revision": 1
