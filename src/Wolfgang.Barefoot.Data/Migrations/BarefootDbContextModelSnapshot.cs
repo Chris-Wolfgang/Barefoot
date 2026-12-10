@@ -1059,6 +1059,9 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_run");
 
+                    b.HasIndex("StartedUtc", "Id")
+                        .HasDatabaseName("ix_run_started_utc_id");
+
                     b.HasIndex("Status")
                         .IsUnique()
                         .HasDatabaseName("ux_run_status")

@@ -946,6 +946,11 @@ namespace Wolfgang.Barefoot.Data.Migrations
                 unique: true);
 
             migrationBuilder.CreateIndex(
+                name: "ix_run_started_utc_id",
+                table: "run",
+                columns: new[] { "started_utc", "id" });
+
+            migrationBuilder.CreateIndex(
                 name: "ux_run_status",
                 table: "run",
                 column: "status",

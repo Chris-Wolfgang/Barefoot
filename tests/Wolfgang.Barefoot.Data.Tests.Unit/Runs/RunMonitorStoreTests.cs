@@ -1,13 +1,16 @@
+using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Entities;
+using Wolfgang.Barefoot.Core.Paging;
+using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Data.Runs;
 
 namespace Wolfgang.Barefoot.Data.Tests.Unit.Runs;
 
 /// <summary>
-/// The run monitor store reads the run in flight with its work counted (Barefoot#117; DESIGN §12).
-/// On SQLite.
+/// The run monitor store reads the run in flight with its work counted, and the runs that are over
+/// a page at a time (Barefoot#117, Barefoot#118; DESIGN §12). On SQLite.
 /// </summary>
 public sealed class RunMonitorStoreTests
 {
@@ -28,6 +31,10 @@ public sealed class RunMonitorStoreTests
     private static readonly DateTimeOffset Now = new(2026, 11, 4, 6, 40, 0, 123, TimeSpan.Zero);
 
     private static readonly DateOnly CheckIn = new(2027, 1, 9);
+
+    private static readonly PageSort Latest = RunLists.Latest;
+
+
 
     [Fact]
     public void Constructor_when_the_context_is_null_throws()
@@ -132,6 +139,162 @@ public sealed class RunMonitorStoreTests
 
 
 
+    [Fact]
+    public async Task ListHistoryAsync_when_the_query_is_null_throws()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+        var store = new RunMonitorStore(context);
+
+        await Assert.ThrowsAsync<ArgumentNullException>("query", () => store.ListHistoryAsync(null!, CancellationToken.None));
+    }
+
+
+
+    [Fact]
+    public async Task ListHistoryAsync_when_runs_are_over_gives_them_latest_first_with_their_work_and_digests_counted()
+    {
+        await using var database = await SeededAsync();
+        var older = Id(90);
+        var newer = Id(91);
+        await using (var seed = database.NewContext())
+        {
+            var finished = NewRun(older, Now, RunStatus.Incomplete);
+            finished.ResumedUtc = Now.AddHours(1);
+            finished.FinishedUtc = Now.AddHours(2);
+            finished.WorkedSecondsBeforeResume = 600;
+            finished.AbortReason = "The breaker tripped.";
+            seed.Runs.Add(finished);
+            seed.Runs.Add(NewRun(newer, Now.AddDays(1), RunStatus.Complete));
+            seed.Runs.Add(NewRun(Id(92), Now.AddDays(2), RunStatus.InProgress));
+            seed.MatrixRuns.Add(Part(Id(50), older, First, SearchRunStage.Emailed));
+            seed.MatrixRuns.Add(Part(Id(51), newer, First, SearchRunStage.Emailed));
+            seed.SearchRequests.Add(Request(Id(60), older, 0, WorkStatus.Succeeded));
+            seed.SearchRequests.Add(Request(Id(61), older, 1, WorkStatus.Failed));
+            seed.SearchRequests.Add(Request(Id(62), older, 2, WorkStatus.Pending));
+            seed.SearchRequests.Add(Request(Id(63), newer, 0, WorkStatus.Succeeded));
+            seed.FlightSets.Add(Flights(Id(80), older, 0, WorkStatus.Failed));
+            seed.DigestDeliveries.Add(Delivery(Id(100), Id(50), DeliveryStatus.Sent));
+            seed.DigestDeliveries.Add(Delivery(Id(101), Id(50), DeliveryStatus.Sent));
+            seed.DigestDeliveries.Add(Delivery(Id(102), Id(50), DeliveryStatus.Failed));
+            seed.DigestDeliveries.Add(Delivery(Id(103), Id(50), DeliveryStatus.Pending));
+            seed.DigestDeliveries.Add(Delivery(Id(104), Id(51), DeliveryStatus.Failed));
+            seed.DigestDeliveries.Add(Delivery(Id(105), Id(51), DeliveryStatus.Failed));
+            await seed.SaveChangesAsync();
+        }
+
+        await using var context = database.NewContext();
+
+        var page = await new RunMonitorStore(context).ListHistoryAsync(Query(), CancellationToken.None);
+
+        Assert.Equal(2, page.TotalCount);
+        Assert.Null(page.NextCursor);
+        Assert.Equal
+        (
+            [
+                new PastRun
+                (
+                    newer, "schedule", RunStatus.Complete, Now.AddDays(1), null, null, 0, null,
+                    new WorkProgress(1, 1, 0), new WorkProgress(0, 0, 0), 0, 2
+                ),
+                new PastRun
+                (
+                    older, "schedule", RunStatus.Incomplete, Now, Now.AddHours(1), Now.AddHours(2), 600, "The breaker tripped.",
+                    new WorkProgress(2, 3, 1), new WorkProgress(1, 1, 1), 2, 1
+                ),
+            ],
+            page.Items
+        );
+    }
+
+
+
+    [Fact]
+    public async Task ListHistoryAsync_when_runs_share_a_start_pages_through_them_by_id_both_ways()
+    {
+        await using var database = await SeededAsync();
+        await using (var seed = database.NewContext())
+        {
+            seed.Runs.Add(NewRun(Id(90), Now, RunStatus.Complete));
+            seed.Runs.Add(NewRun(Id(91), Now, RunStatus.Complete));
+            seed.Runs.Add(NewRun(Id(92), Now.AddDays(1), RunStatus.Failed));
+            await seed.SaveChangesAsync();
+        }
+
+        await using var context = database.NewContext();
+        var store = new RunMonitorStore(context);
+
+        var first = await store.ListHistoryAsync(Query(size: 2), CancellationToken.None);
+        Assert.True(PageCursor.TryDecode(first.NextCursor, out var next));
+        var second = await store.ListHistoryAsync(new PageQuery(Latest, 2, next), CancellationToken.None);
+        Assert.True(PageCursor.TryDecode(second.PreviousCursor, out var previous));
+        var back = await store.ListHistoryAsync(new PageQuery(Latest, 2, previous), CancellationToken.None);
+
+        Assert.Equal([Id(92), Id(91)], first.Items.Select(run => run.Id));
+        Assert.Equal([Id(90)], second.Items.Select(run => run.Id));
+        Assert.Equal(2, second.FirstItemIndex);
+        Assert.Equal(3, second.TotalCount);
+        Assert.Equal([Id(92), Id(91)], back.Items.Select(run => run.Id));
+    }
+
+
+
+    [Fact]
+    public async Task ListHistoryAsync_when_the_order_is_oldest_first_gives_the_earliest_run_first()
+    {
+        await using var database = await SeededAsync();
+        await using (var seed = database.NewContext())
+        {
+            seed.Runs.Add(NewRun(Id(90), Now.AddDays(1), RunStatus.Complete));
+            seed.Runs.Add(NewRun(Id(91), Now, RunStatus.Complete));
+            await seed.SaveChangesAsync();
+        }
+
+        await using var context = database.NewContext();
+        var store = new RunMonitorStore(context);
+        var oldest = new PageSort(RunLists.Started, IsDescending: false);
+
+        var first = await store.ListHistoryAsync(new PageQuery(oldest, 1, Cursor: null), CancellationToken.None);
+        Assert.True(PageCursor.TryDecode(first.NextCursor, out var next));
+        var second = await store.ListHistoryAsync(new PageQuery(oldest, 1, next), CancellationToken.None);
+
+        Assert.Equal([Id(91)], first.Items.Select(run => run.Id));
+        Assert.Equal([Id(90)], second.Items.Select(run => run.Id));
+    }
+
+
+
+    [Fact]
+    public async Task ListHistoryAsync_when_the_cursor_holds_no_instant_throws()
+    {
+        await using var database = await SeededAsync();
+        await using var context = database.NewContext();
+        var store = new RunMonitorStore(context);
+        var cursor = new PageCursor
+        {
+            Sort = Latest.Text,
+            IsBefore = false,
+            SortValue = "not an instant",
+            RowId = Id(90),
+            FirstItemIndex = 25,
+            TotalCount = 30,
+        };
+
+        await Assert.ThrowsAsync<FormatException>
+        (
+            () => store.ListHistoryAsync(new PageQuery(Latest, 25, cursor), CancellationToken.None)
+        );
+    }
+
+
+
+    private static PageQuery Query(int size = 25)
+    {
+        return new PageQuery(Latest, size, Cursor: null);
+    }
+
+
+
     private static Run NewRun(Guid id, DateTimeOffset startedUtc, RunStatus status)
     {
         return new Run
@@ -203,6 +366,23 @@ public sealed class RunMonitorStoreTests
             Cabin = Cabin.Economy,
             AdultCount = 2,
             Status = status,
+        };
+    }
+
+
+
+    private static DigestDelivery Delivery(Guid id, Guid partId, DeliveryStatus status)
+    {
+        return new DigestDelivery
+        {
+            Id = id,
+            MatrixRunId = partId,
+            RecipientAddress = "pat@example.com",
+            Subject = "Your trips",
+            HtmlBody = "<p>Trips</p>",
+            TextBody = "Trips",
+            Status = status,
+            CreatedUtc = Now,
         };
     }
 

@@ -1,12 +1,16 @@
 using Microsoft.EntityFrameworkCore;
+using Wolfgang.Barefoot.Contracts;
+using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Core.Entities;
+using Wolfgang.Barefoot.Core.Paging;
 using Wolfgang.Barefoot.Core.Runs;
+using Wolfgang.Barefoot.Data.Paging;
 
 namespace Wolfgang.Barefoot.Data.Runs;
 
 /// <summary>
-/// Reads the run in flight from the database
+/// Reads the run in flight and the runs that are over from the database
 /// (<see cref="IRunMonitorStore"/>). Nothing here writes.
 /// </summary>
 public sealed class RunMonitorStore : IRunMonitorStore
@@ -136,6 +140,79 @@ public sealed class RunMonitorStore : IRunMonitorStore
 
 
 
+    /// <inheritdoc />
+    /// <exception cref="FormatException">The cursor's sort value is not an instant.</exception>
+    public async Task<Page<PastRun>> ListHistoryAsync(PageQuery query, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var over = _context
+            .Runs
+            .AsNoTracking()
+            .Where(run => run.Status != RunStatus.InProgress);
+
+        // The total is counted once, for the first page; later pages carry it in their cursor.
+        var total = query.Cursor is null
+            ? await over.CountAsync(cancellationToken).ConfigureAwait(false)
+            : 0;
+
+        // Serves: one page of the history in the order runs were created. It uses the index on
+        // run (started_utc, id), where the id breaks the ties.
+        var runs = await Keyset
+            .FromCursor(over, query, run => run.StartedUtc, run => run.Id, InstantOf)
+            .Take(query.Size + 1)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var runIds = runs
+            .Select(run => run.Id)
+            .ToList();
+
+        var lookups = await LookupCountsAsync(runIds, cancellationToken).ConfigureAwait(false);
+        var flightSets = await FlightSetCountsAsync(runIds, cancellationToken).ConfigureAwait(false);
+        var deliveries = await DeliveryCountsAsync(runIds, cancellationToken).ConfigureAwait(false);
+
+        var past = runs
+            .Select
+            (
+                run => new PastRun
+                (
+                    run.Id,
+                    run.Trigger,
+                    run.Status,
+                    run.StartedUtc,
+                    run.ResumedUtc,
+                    run.FinishedUtc,
+                    run.WorkedSecondsBeforeResume,
+                    run.AbortReason,
+                    ProgressOf(lookups.Where(count => count.RunId == run.Id)),
+                    ProgressOf(flightSets.Where(count => count.RunId == run.Id)),
+                    deliveries
+                        .Where(row => row.RunId == run.Id && row.Status == DeliveryStatus.Sent)
+                        .Sum(row => row.Count),
+                    deliveries
+                        .Where(row => row.RunId == run.Id && row.Status == DeliveryStatus.Failed)
+                        .Sum(row => row.Count)
+                )
+            )
+            .ToList();
+
+        return PageSlice.Of(query, past, total, run => (RunLists.SortValueOf(run.StartedUtc), run.Id));
+    }
+
+
+
+    private Task<List<StatusCount>> LookupCountsAsync(List<Guid> runIds, CancellationToken cancellationToken)
+    {
+        return _context
+            .SearchRequests
+            .Where(request => runIds.Contains(request.RunId))
+            .GroupBy(request => new { request.RunId, request.Status })
+            .Select(same => new StatusCount(same.Key.RunId, same.Key.Status, same.Count()))
+            .ToListAsync(cancellationToken);
+    }
+
+
+
     private Task<List<StatusCount>> FlightSetCountsAsync(List<Guid> runIds, CancellationToken cancellationToken)
     {
         return _context
@@ -144,6 +221,29 @@ public sealed class RunMonitorStore : IRunMonitorStore
             .GroupBy(flights => new { flights.RunId, flights.Status })
             .Select(same => new StatusCount(same.Key.RunId, same.Key.Status, same.Count()))
             .ToListAsync(cancellationToken);
+    }
+
+
+
+    private Task<List<DeliveryCount>> DeliveryCountsAsync(List<Guid> runIds, CancellationToken cancellationToken)
+    {
+        var counts =
+            from delivery in _context.DigestDeliveries
+            join part in _context.MatrixRuns on delivery.MatrixRunId equals part.Id
+            where runIds.Contains(part.RunId)
+            group delivery by new { part.RunId, delivery.Status } into same
+            select new DeliveryCount(same.Key.RunId, same.Key.Status, same.Count());
+
+        return counts.ToListAsync(cancellationToken);
+    }
+
+
+
+    private static DateTimeOffset InstantOf(string sortValue)
+    {
+        return RunLists.TryReadSortValue(sortValue, out var instant)
+            ? instant
+            : throw new FormatException("The cursor's sort value is not an instant.");
     }
 
 
@@ -178,4 +278,8 @@ public sealed class RunMonitorStore : IRunMonitorStore
 
 
     private sealed record StatusCount(Guid RunId, WorkStatus Status, int Count);
+
+
+
+    private sealed record DeliveryCount(Guid RunId, DeliveryStatus Status, int Count);
 }
