@@ -9,12 +9,14 @@
     Some documents are written by the code they describe, so they cannot drift from it:
 
         docs/EXIT-CODES.md   from ExitCodes.ToMarkdown() in Wolfgang.Barefoot.Core
+        docs/api/errors.md   from ErrorCodes.ToMarkdown() in Wolfgang.Barefoot.Core
 
     Each is committed, and a test in Wolfgang.Barefoot.Tests.Architecture (GeneratedDocumentTests)
     fails when the committed file differs from what the code generates. When that test fails, run
     this script and commit the result.
 
-    The script builds Wolfgang.Barefoot.Core in Release, loads the assembly and writes each document
+    The script builds Wolfgang.Barefoot.Core in Release, loads the assembly (and, when asked for, the
+    assemblies it depends on, from beside it or the NuGet package folder) and writes each document
     with LF line endings and no byte-order mark.
 
 .PARAMETER NoBuild
@@ -46,12 +48,47 @@ if (-not (Test-Path -LiteralPath $assembly)) {
     throw "$assembly does not exist. Run without -NoBuild."
 }
 
+# The assemblies Core depends on, by simple name: the projects it references sit beside it, and the
+# packages are read from the NuGet package folder at the paths Core's deps.json gives.
+$binDirectory = Split-Path -Parent $assembly
+$packageRoot = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuget/packages' }
+$deps = Get-Content -LiteralPath (Join-Path $binDirectory 'Wolfgang.Barefoot.Core.deps.json') -Raw | ConvertFrom-Json -AsHashtable
+$dependencies = @{}
+foreach ($target in $deps['targets'].Values) {
+    foreach ($library in $target.GetEnumerator()) {
+        if (-not $library.Value.ContainsKey('runtime')) {
+            continue
+        }
+
+        $info = $deps['libraries'][$library.Key]
+        foreach ($file in $library.Value['runtime'].Keys) {
+            $path = if ($info['type'] -eq 'project') { Join-Path $binDirectory (Split-Path -Leaf $file) } else { Join-Path $packageRoot $info['path'] $file }
+            $dependencies[[System.IO.Path]::GetFileNameWithoutExtension($file)] = $path
+        }
+    }
+}
+
+# Each is loaded once, so every type that refers to it sees the same copy.
+$resolved = @{}
+$resolve = {
+    param($resolveSender, $resolveArgs)
+    $name = [System.Reflection.AssemblyName]::new($resolveArgs.Name).Name
+    if (-not $resolved.ContainsKey($name) -and $dependencies.ContainsKey($name) -and (Test-Path -LiteralPath $dependencies[$name])) {
+        $resolved[$name] = [System.Reflection.Assembly]::Load([System.IO.File]::ReadAllBytes($dependencies[$name]))
+    }
+
+    return $resolved[$name]
+}.GetNewClosure()
+[System.AppDomain]::CurrentDomain.add_AssemblyResolve([System.ResolveEventHandler]$resolve)
+
 # Loaded from bytes so the file is not held open and a later build can replace it.
-$loaded = [System.Reflection.Assembly]::Load([System.IO.File]::ReadAllBytes($assembly))
+$loaded =[System.Reflection.Assembly]::Load([System.IO.File]::ReadAllBytes($assembly))
 $exitCodes = $loaded.GetType('Wolfgang.Barefoot.Core.Hosting.ExitCodes', $true)
+$errorCodes = $loaded.GetType('Wolfgang.Barefoot.Core.Keys.ErrorCodes', $true)
 
 $documents = [ordered]@{
     'docs/EXIT-CODES.md' = $exitCodes.GetMethod('ToMarkdown').Invoke($null, @())
+    'docs/api/errors.md' = $errorCodes.GetMethod('ToMarkdown', [type[]]@()).Invoke($null, @())
 }
 
 $utf8 = [System.Text.UTF8Encoding]::new($false)
