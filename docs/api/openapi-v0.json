@@ -390,7 +390,7 @@
             "description": "The migrations the database lacks; empty unless one is missing."
           }
         },
-        "description": "The answer of `GET /readiness`: the state, and while it is not\r\nReadinessStatus.Ready the error code and message a data endpoint answers with."
+        "description": "The answer of `GET /readiness`: the state, and while it is not\nReadinessStatus.Ready the error code and message a data endpoint answers with."
       },
       "ReadinessStatus": {
         "enum": [
