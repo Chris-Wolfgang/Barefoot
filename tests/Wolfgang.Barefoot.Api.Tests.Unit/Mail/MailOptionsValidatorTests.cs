@@ -23,6 +23,7 @@ public sealed class MailOptionsValidatorTests
     [InlineData("", "Mail:PickupFolder is blank.")]
     [InlineData("   ", "Mail:PickupFolder is blank.")]
     [InlineData("mail\0box", "Mail:PickupFolder holds a character no path may hold.")]
+    [InlineData("\0mail", "Mail:PickupFolder holds a character no path may hold.")]
     public void Validate_when_the_pickup_folder_cannot_be_a_folder_names_its_key(string folder, string failure)
     {
         var result = new MailOptionsValidator().Validate(null, new MailOptions { PickupFolder = folder });
