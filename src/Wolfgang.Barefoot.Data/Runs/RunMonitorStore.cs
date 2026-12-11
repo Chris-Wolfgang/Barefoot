@@ -282,4 +282,23 @@ public sealed class RunMonitorStore : IRunMonitorStore
 
 
     private sealed record DeliveryCount(Guid RunId, DeliveryStatus Status, int Count);
+
+
+
+    /// <inheritdoc />
+    public async Task<LastWorker?> ReadLastWorkerAsync(CancellationToken cancellationToken)
+    {
+        var last = await _context
+            .Runs
+            .AsNoTracking()
+            .Where(run => run.WorkerName != null && run.LastClaimUtc != null)
+            .OrderByDescending(run => run.LastClaimUtc)
+            .Select(run => new { run.WorkerName, run.WorkerBuildVersion, run.LastClaimUtc })
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return last is null
+            ? null
+            : new LastWorker(last.WorkerName!, last.WorkerBuildVersion, last.LastClaimUtc!.Value);
+    }
 }

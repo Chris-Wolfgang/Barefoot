@@ -95,6 +95,136 @@ public sealed class RecipientStore : IRecipientStore
 
 
 
+    /// <inheritdoc />
+    public async Task<RecipientWrite> ChangeAsync
+    (
+        Guid recipientId,
+        long version,
+        NewRecipient recipient,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(recipient);
+
+        var stored = await FindAsync(recipient.OwnerId, recipientId, cancellationToken).ConfigureAwait(false);
+
+        if (stored is null)
+        {
+            return new RecipientWrite(RecipientWriteOutcome.NotFound);
+        }
+
+        if (stored.Version != version)
+        {
+            return new RecipientWrite(RecipientWriteOutcome.Stale);
+        }
+
+        if (await IsTakenByAnotherAsync(recipient, recipientId, cancellationToken).ConfigureAwait(false))
+        {
+            return new RecipientWrite(RecipientWriteOutcome.AddressTaken);
+        }
+
+        stored.Address = recipient.Address;
+        stored.DisplayName = recipient.DisplayName;
+
+        try
+        {
+            await _context
+                .SaveAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Someone else changed or removed the recipient between this read and this save.
+            _context.ChangeTracker.Clear();
+
+            return new RecipientWrite(RecipientWriteOutcome.Stale);
+        }
+        catch (DbUpdateException)
+        {
+            // Another recipient can take the address between the check above and the save; the
+            // unique index then refuses this one. Any other failure is not this and goes on.
+            _context.ChangeTracker.Clear();
+
+            if (!await IsTakenByAnotherAsync(recipient, recipientId, cancellationToken).ConfigureAwait(false))
+            {
+                throw;
+            }
+
+            return new RecipientWrite(RecipientWriteOutcome.AddressTaken);
+        }
+
+        return new RecipientWrite(RecipientWriteOutcome.Done, ResponseOf(stored));
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<RecipientWriteOutcome> RemoveAsync
+    (
+        Guid ownerId,
+        Guid recipientId,
+        long version,
+        CancellationToken cancellationToken
+    )
+    {
+        var stored = await FindAsync(ownerId, recipientId, cancellationToken).ConfigureAwait(false);
+
+        if (stored is null)
+        {
+            return RecipientWriteOutcome.NotFound;
+        }
+
+        if (stored.Version != version)
+        {
+            return RecipientWriteOutcome.Stale;
+        }
+
+        var links = await _context
+            .SearchRecipients
+            .Where(link => link.RecipientId == recipientId)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        _context.SearchRecipients.RemoveRange(links);
+        _context.Recipients.Remove(stored);
+
+        try
+        {
+            await _context
+                .SaveAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Someone else changed or removed the recipient between this read and this delete.
+            _context.ChangeTracker.Clear();
+
+            return RecipientWriteOutcome.Stale;
+        }
+
+        return RecipientWriteOutcome.Done;
+    }
+
+
+
+    private Task<Recipient?> FindAsync(Guid ownerId, Guid recipientId, CancellationToken cancellationToken)
+    {
+        return _context
+            .Recipients
+            .SingleOrDefaultAsync(stored => stored.Id == recipientId && stored.OwnerId == ownerId, cancellationToken);
+    }
+
+
+
+    private Task<bool> IsTakenByAnotherAsync(NewRecipient recipient, Guid recipientId, CancellationToken cancellationToken)
+    {
+        return _context
+            .Recipients
+            .AnyAsync(stored => stored.OwnerId == recipient.OwnerId && stored.Address == recipient.Address && stored.Id != recipientId, cancellationToken);
+    }
+
+
+
     private Task<bool> IsTakenAsync(NewRecipient recipient, CancellationToken cancellationToken)
     {
         return _context

@@ -65,6 +65,7 @@ is the message with the placeholders filled in. The codes are grouped by the cla
 | <a id="recipient-limit_reached"></a>`recipient.limit_reached` | 422 | warning | An address book holds at most {0} recipients. |
 | <a id="recipient-name_required"></a>`recipient.name_required` | 422 | warning | Give the recipient a name. |
 | <a id="recipient-name_too_long"></a>`recipient.name_too_long` | 422 | warning | A name is at most {0} characters. |
+| <a id="recipient-not_found"></a>`recipient.not_found` | 404 | error | There is no recipient {0} in this address book. |
 | <a id="recipient-own_address"></a>`recipient.own_address` | 422 | warning | That is the address you sign in with. Your digests already go to it. |
 
 ## ReferenceErrors
