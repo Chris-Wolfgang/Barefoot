@@ -3206,6 +3206,111 @@
         }
       }
     },
+    "/api/v0/dashboard": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Reads the caller's status strip, biggest price movers and latest digest.",
+        "operationId": "getDashboard",
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/dashboard/recent-results": {
+      "get": {
+        "tags": [
+          "Dashboard"
+        ],
+        "summary": "Lists the caller's searches on their last ten runs, the latest run first.",
+        "operationId": "listRecentResults",
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RecentResultResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/digests/mine": {
       "get": {
         "tags": [
@@ -3776,6 +3881,76 @@
         },
         "description": "The body of the two `claim` calls (DESIGN §5). It takes no lease length: the API sets every lease."
       },
+      "DashboardResponse": {
+        "required": [
+          "activeSearchCount",
+          "lastSearchedUtc",
+          "nextRunUtc",
+          "lastDigestUtc",
+          "moversSinceUtc",
+          "movers",
+          "latestDigest"
+        ],
+        "type": "object",
+        "properties": {
+          "activeSearchCount": {
+            "type": "integer",
+            "description": "How many of the caller's searches are active. Zero is the first-sign-in Dashboard.",
+            "format": "int32"
+          },
+          "lastSearchedUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When a run last searched for the caller, or `null` when none has.",
+            "format": "date-time"
+          },
+          "nextRunUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the next run is expected, or `null` when the API does not know. Runs are\nstarted by a scheduler outside the API.",
+            "format": "date-time"
+          },
+          "lastDigestUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When a digest was last sent to the caller, or `null` when none has been.",
+            "format": "date-time"
+          },
+          "moversSinceUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the run the movers are compared with started, or `null` when the caller has\nfewer than two runs to compare.",
+            "format": "date-time"
+          },
+          "movers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceMoverResponse"
+            },
+            "description": "The rooms whose price moved most since then, the biggest move first. It is short."
+          },
+          "latestDigest": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The digest most recently sent to the caller, or `null`.",
+                "$ref": "#/components/schemas/LatestDigestResponse"
+              }
+            ]
+          }
+        },
+        "description": "What a person's Dashboard shows besides its two lists: the status strip, the biggest movers and\nthe latest digest (DESIGN §12). Recent results and Open issues are read on their own, because\nthey refresh on their own."
+      },
       "DeliveryStatus": {
         "enum": [
           "Pending",
@@ -3914,6 +4089,58 @@
           }
         },
         "description": "The body of `POST /runs/{id}/flight-sets/{f}/result`: the round trips the scraper found for\none flight set, that the site does not offer flights for it, or why the lookup failed (DESIGN §5,\nADR 0017 §9). Exactly one of Options, Error and\nNotAvailable is set."
+      },
+      "LatestDigestResponse": {
+        "required": [
+          "digestId",
+          "searchRunId",
+          "searchName",
+          "sentUtc",
+          "matchCount",
+          "cheapestTotalAmount",
+          "resortCount"
+        ],
+        "type": "object",
+        "properties": {
+          "digestId": {
+            "type": "string",
+            "description": "The digest's id, which My digests opens.",
+            "format": "uuid"
+          },
+          "searchRunId": {
+            "type": "string",
+            "description": "The id of the search's part of the run, which the Results screen takes.",
+            "format": "uuid"
+          },
+          "searchName": {
+            "type": "string",
+            "description": "The name of the search the digest reports on."
+          },
+          "sentUtc": {
+            "type": "string",
+            "description": "When the digest was sent.",
+            "format": "date-time"
+          },
+          "matchCount": {
+            "type": "integer",
+            "description": "How many rooms matched the search's filters.",
+            "format": "int32"
+          },
+          "cheapestTotalAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The cheapest total among them, or `null` when none matched.",
+            "format": "double"
+          },
+          "resortCount": {
+            "type": "integer",
+            "description": "How many resorts they are at.",
+            "format": "int32"
+          }
+        },
+        "description": "The digest most recently sent to the caller: the Dashboard's Latest digest card (DESIGN §12)."
       },
       "PageOfAirportResponse": {
         "required": [
@@ -4267,6 +4494,48 @@
         },
         "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\ncursors, and there are no page numbers."
       },
+      "PriceMoverResponse": {
+        "required": [
+          "searchRunId",
+          "resortName",
+          "roomName",
+          "checkIn",
+          "nightCount",
+          "changeAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "searchRunId": {
+            "type": "string",
+            "description": "The id of the search's part of the latest run, which the Results screen takes.",
+            "format": "uuid"
+          },
+          "resortName": {
+            "type": "string",
+            "description": "The resort's short name."
+          },
+          "roomName": {
+            "type": "string",
+            "description": "The room's name."
+          },
+          "checkIn": {
+            "type": "string",
+            "description": "The check-in date.",
+            "format": "date"
+          },
+          "nightCount": {
+            "type": "integer",
+            "description": "How many nights the stay is.",
+            "format": "int32"
+          },
+          "changeAmount": {
+            "type": "number",
+            "description": "The latest price less the previous one: negative for a drop.",
+            "format": "double"
+          }
+        },
+        "description": "One room whose price moved between the caller's last two runs: a row of the Dashboard's Biggest\nmovers list (DESIGN §12)."
+      },
       "ProblemResponse": {
         "required": [
           "type",
@@ -4375,6 +4644,148 @@
           "Unavailable"
         ],
         "description": "Where the API stands with its database (ADR 0001 §2)."
+      },
+      "RecentResultResponse": {
+        "required": [
+          "searchId",
+          "searchName",
+          "nightCount",
+          "adultCount",
+          "childCount",
+          "infantCount",
+          "includeFlights",
+          "searchRunId",
+          "runStartedUtc",
+          "durationMinutes",
+          "status",
+          "doneLookupCount",
+          "lookupCount",
+          "failedLookupCount",
+          "note",
+          "cheapestTotalAmount",
+          "changeAmount",
+          "digestSentUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "searchId": {
+            "type": "string",
+            "description": "The search's id.",
+            "format": "uuid"
+          },
+          "searchName": {
+            "type": "string",
+            "description": "The search's name."
+          },
+          "nightCount": {
+            "type": "integer",
+            "description": "How many nights the search's stay is.",
+            "format": "int32"
+          },
+          "adultCount": {
+            "type": "integer",
+            "description": "How many adults travel.",
+            "format": "int32"
+          },
+          "childCount": {
+            "type": "integer",
+            "description": "How many children travel.",
+            "format": "int32"
+          },
+          "infantCount": {
+            "type": "integer",
+            "description": "How many infants travel.",
+            "format": "int32"
+          },
+          "includeFlights": {
+            "type": "boolean",
+            "description": "Whether the search looks up flights."
+          },
+          "searchRunId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the search's part of the run, which the Results screen takes, or `null`\nwhen the run left the search out.",
+            "format": "uuid"
+          },
+          "runStartedUtc": {
+            "type": "string",
+            "description": "When the run started.",
+            "format": "date-time"
+          },
+          "durationMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How long the search's part of the run took, or `null` while it is not over or when\nthe search was left out.",
+            "format": "int32"
+          },
+          "status": {
+            "description": "How the search fared.",
+            "$ref": "#/components/schemas/RecentResultStatus"
+          },
+          "doneLookupCount": {
+            "type": "integer",
+            "description": "How many of the search's lookups have a result or an error.",
+            "format": "int32"
+          },
+          "lookupCount": {
+            "type": "integer",
+            "description": "How many lookups the search wanted.",
+            "format": "int32"
+          },
+          "failedLookupCount": {
+            "type": "integer",
+            "description": "How many of them failed.",
+            "format": "int32"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why the search failed or was left out, in a few words (\"site unavailable\", \"window passed\"), or\n`null` when there is nothing to add."
+          },
+          "cheapestTotalAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The cheapest total found, or `null` when nothing was found. While the run is in\nprogress it is the cheapest so far.",
+            "format": "double"
+          },
+          "changeAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The cheapest total less the previous run's: negative for a drop. It is `null`\nwhen either run has no total, and while the run is in progress.",
+            "format": "double"
+          },
+          "digestSentUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the search's digest was sent to the caller, or `null` when it was not.",
+            "format": "date-time"
+          }
+        },
+        "description": "One search on one run: a row of the Dashboard's Recent results list (DESIGN §12). Clicking the\nrow opens that run's results."
+      },
+      "RecentResultStatus": {
+        "enum": [
+          "NotSet",
+          "Queued",
+          "InProgress",
+          "Complete",
+          "Incomplete",
+          "Failed",
+          "Skipped"
+        ],
+        "description": "How one search fared on one run, as the Dashboard's Recent results list shows it (DESIGN §12).\nIt adds two states to a run's outcome that only a list of searches has: a search waiting its\nturn, and a search the run left out."
       },
       "RecipientRequest": {
         "required": [
@@ -5940,6 +6351,9 @@
     },
     {
       "name": "Results"
+    },
+    {
+      "name": "Dashboard"
     }
   ],
   "x-contract-revision": 1

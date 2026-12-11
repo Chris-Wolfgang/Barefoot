@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Wolfgang.Barefoot.Contracts.Catalog;
+using Wolfgang.Barefoot.Contracts.Dashboard;
 using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Results;
 using Wolfgang.Barefoot.Contracts.Runs;
@@ -38,6 +39,7 @@ namespace Wolfgang.Barefoot.Contracts;
 [JsonSerializable(typeof(ClaimedLookup))]
 [JsonSerializable(typeof(ClaimRequest))]
 [JsonSerializable(typeof(FlightsResult))]
+[JsonSerializable(typeof(DashboardResponse))]
 [JsonSerializable(typeof(DigestContentResponse))]
 [JsonSerializable(typeof(Page<DigestDeliveryResponse>))]
 [JsonSerializable(typeof(Page<ResultRowResponse>))]
@@ -51,6 +53,7 @@ namespace Wolfgang.Barefoot.Contracts;
 [JsonSerializable(typeof(ReadinessResponse))]
 [JsonSerializable(typeof(RecipientRequest))]
 [JsonSerializable(typeof(RoomsResult))]
+[JsonSerializable(typeof(IReadOnlyList<RecentResultResponse>))]
 [JsonSerializable(typeof(IReadOnlyList<RecipientResponse>))]
 [JsonSerializable(typeof(RecipientResponse))]
 [JsonSerializable(typeof(Page<ResortResponse>))]
