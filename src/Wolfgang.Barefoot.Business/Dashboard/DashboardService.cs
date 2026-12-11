@@ -52,10 +52,10 @@ public sealed class DashboardService : IDashboardService
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(results);
-        ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(caller);
 
         _store = store;
+        // SearchRunResults refuses a missing source under the same parameter name.
         _results = new SearchRunResults(results, source);
         _caller = caller;
     }
@@ -177,9 +177,13 @@ public sealed class DashboardService : IDashboardService
         var changes = new List<PriceMoverResponse>();
         DateTimeOffset? since = null;
 
-        foreach (var facts in looked.Where(facts => facts.RunId == latest))
+        var parts = looked
+            .Where(facts => facts.RunId == latest)
+            .Select(facts => facts.SearchRunId);
+
+        foreach (var part in parts)
         {
-            var found = await _results.ReadAsync(facts.SearchRunId, Visibility.OnlyOf(person), cancellationToken).ConfigureAwait(false);
+            var found = await _results.ReadAsync(part, Visibility.OnlyOf(person), cancellationToken).ConfigureAwait(false);
 
             if (found?.Previous is not { } previous)
             {
@@ -187,7 +191,7 @@ public sealed class DashboardService : IDashboardService
             }
 
             since = since is { } known && known > previous.CapturedUtc ? known : previous.CapturedUtc;
-            changes.AddRange(MoversOf(facts.SearchRunId, found.Rows));
+            changes.AddRange(MoversOf(part, found.Rows));
         }
 
         return new Moved(since, PriceMovers.Biggest(changes, MoverCount));

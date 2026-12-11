@@ -100,6 +100,16 @@ public sealed class RecentResultsTests
 
 
     [Fact]
+    public void RowOf_when_a_failed_run_left_the_search_out_gives_the_skip_reason_as_the_note()
+    {
+        var row = RecentResults.RowOf(Facts(RunStatus.Failed) with { SkipReason = "window passed", AbortReason = "site unavailable" }, summary: null);
+
+        Assert.Equal("window passed", row.Note);
+    }
+
+
+
+    [Fact]
     public void RowOf_when_the_run_failed_gives_its_reason_as_the_note()
     {
         var row = RecentResults.RowOf(Facts(RunStatus.Failed) with { AbortReason = "site unavailable" }, summary: null);

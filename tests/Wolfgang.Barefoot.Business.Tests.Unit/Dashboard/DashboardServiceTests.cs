@@ -1,5 +1,4 @@
 using Wolfgang.Barefoot.Business.Dashboard;
-using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Dashboard;
 using Wolfgang.Barefoot.Contracts.Results;
 using Wolfgang.Barefoot.Contracts.Runs;
@@ -87,6 +86,7 @@ public sealed class DashboardServiceTests
             [
                 Room(11, North, "Garden room", 4900m) with { Level = Club },
                 Room(12, North, "Beachfront suite", 6300m) with { Level = Club },
+                Room(13, South, "Ocean villa", 4700m),
             ]
         );
         _source.HoldPreviousRun(Latest, Mine, Earlier);
@@ -106,7 +106,7 @@ public sealed class DashboardServiceTests
 
         var dashboard = await _service.GetAsync(CancellationToken.None);
 
-        Assert.Equal((2, Started, (DateTimeOffset?)null, Started.AddHours(1)), (dashboard.ActiveSearchCount, dashboard.LastSearchedUtc, dashboard.NextRunUtc, dashboard.LastDigestUtc));
+        Assert.Equal((2, Started, null, Started.AddHours(1)), (dashboard.ActiveSearchCount, dashboard.LastSearchedUtc, dashboard.NextRunUtc, dashboard.LastDigestUtc));
         Assert.Equal(Started.AddDays(-7), dashboard.MoversSinceUtc);
         Assert.Equal
         (
@@ -256,6 +256,18 @@ public sealed class DashboardServiceTests
 
         Assert.Equal([null, EarlierPart], recent.Select(row => row.SearchRunId));
         Assert.All(recent, row => Assert.Null(row.CheapestTotalAmount));
+    }
+
+
+
+    [Fact]
+    public async Task ListRecentResultsAsync_when_the_callers_own_part_was_skipped_reads_no_totals_for_it()
+    {
+        _store.Recent.Add(Facts(Latest, LatestPart, RunStatus.Complete, Started) with { SkipReason = "window passed" });
+
+        var recent = await _service.ListRecentResultsAsync(CancellationToken.None);
+
+        Assert.Null(Assert.Single(recent).CheapestTotalAmount);
     }
 
 
