@@ -24,7 +24,7 @@ public sealed class IssueStoreAdminTests
 
 
     [Fact]
-    public async Task RaiseForAdminsAsync_raises_the_issue_for_each_Admin_only()
+    public async Task RaiseForAdminsAsync_when_called_raises_the_issue_for_each_Admin_only()
     {
         await using var database = await SeededAsync();
         int raised;

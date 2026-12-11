@@ -25,7 +25,7 @@ public sealed class InMemoryIssueStoreAdminTests
 
 
     [Fact]
-    public async Task RaiseForAdminsAsync_raises_once_per_held_Admin_apart_from_the_other_lists_and_resolves_with_them()
+    public async Task RaiseForAdminsAsync_when_Admins_are_held_raises_once_per_Admin_apart_from_the_other_lists_and_resolves_with_them()
     {
         _store.HoldAdmins(Alex, Robin);
 
