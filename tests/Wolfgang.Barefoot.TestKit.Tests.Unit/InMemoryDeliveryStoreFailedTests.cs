@@ -1,4 +1,3 @@
-using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Core.Digests;
 
 namespace Wolfgang.Barefoot.TestKit.Tests.Unit;
