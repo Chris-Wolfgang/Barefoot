@@ -41,6 +41,12 @@ is the message with the placeholders filled in. The codes are grouped by the cla
 | <a id="request-method_not_allowed"></a>`request.method_not_allowed` | 405 | warning | This address does not take that method. |
 | <a id="request-no_such_route"></a>`request.no_such_route` | 404 | warning | There is nothing at this address. |
 
+## IssueErrors
+
+| Code | Status | Severity | Message |
+|---|---|---|---|
+| <a id="issue-not_found"></a>`issue.not_found` | 404 | error | There is no open issue {0}. |
+
 ## PageErrors
 
 | Code | Status | Severity | Message |
