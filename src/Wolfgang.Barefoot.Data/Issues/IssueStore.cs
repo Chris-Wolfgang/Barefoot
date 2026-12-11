@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Wolfgang.Barefoot.Contracts.Issues;
+using Wolfgang.Barefoot.Contracts.Users;
 using Wolfgang.Barefoot.Core.Entities;
 using Wolfgang.Barefoot.Core.Issues;
 
@@ -90,6 +91,43 @@ public sealed class IssueStore : IIssueStore
             .ConfigureAwait(false);
 
         return open.Count;
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<int> RaiseForAdminsAsync(NewIssue issue, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(issue);
+
+        var admins = await _context
+            .AppUsers
+            .AsNoTracking()
+            .Where(user => user.Role == UserRole.Admin && user.Oid != AppUser.UnassignedOid)
+            .Where
+            (
+                user => !_context.OpenIssues.Any
+                (
+                    stored => stored.UserId == user.Oid
+                        && stored.Kind == issue.Kind
+                        && stored.TargetId == issue.TargetId
+                        && stored.ResolvedUtc == null
+                )
+            )
+            .Select(user => user.Oid)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var admin in admins)
+        {
+            Add(issue with { UserId = admin });
+        }
+
+        await _context
+            .SaveAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return admins.Count;
     }
 
 

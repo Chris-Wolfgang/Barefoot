@@ -1,3 +1,4 @@
+using System.Globalization;
 using Wolfgang.Barefoot.Contracts.Issues;
 using Wolfgang.Barefoot.Core.Issues;
 
@@ -100,6 +101,27 @@ public static class RunIssues
             Subject = Clip($"A digest of \"{searchName.Trim()}\" could not be delivered."),
             ResolvesWhen = "A digest of the search is delivered.",
             TargetId = searchId,
+            RaisedUtc = raisedUtc,
+        };
+    }
+
+
+
+    /// <summary>
+    /// The Admin-only issue: every digest of a send failed, so mail is likely failing for every user
+    /// (DESIGN §12; Barefoot#116). It is about no single thing, so any later delivery puts it right.
+    /// </summary>
+    /// <param name="failedCount">How many digests failed.</param>
+    /// <param name="raisedUtc">When they failed.</param>
+    public static NewIssue AllDeliveriesFailed(int failedCount, DateTimeOffset raisedUtc)
+    {
+        return new NewIssue
+        {
+            // Not used: the store raises the issue for each Admin.
+            UserId = Guid.Empty,
+            Kind = IssueKind.AllDeliveriesFailed,
+            Subject = string.Create(CultureInfo.InvariantCulture, $"Every digest of the last send failed: {failedCount} could not be delivered."),
+            ResolvesWhen = "A digest is delivered.",
             RaisedUtc = raisedUtc,
         };
     }
