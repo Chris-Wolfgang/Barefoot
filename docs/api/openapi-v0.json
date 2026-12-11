@@ -2857,6 +2857,57 @@
         }
       }
     },
+    "/api/v0/system/dashboard": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Answers the System dashboard: the last run, the budget, this month's digests and what needs attention.",
+        "operationId": "getSystemDashboard",
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemDashboardResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/runs/resume": {
       "post": {
         "tags": [
@@ -4691,6 +4742,39 @@
         },
         "description": "One airport as the booking site lists it (`docs/API-NOTES.md`, \"Catalogs\"). The site gives no\ntime zone; the API adds it (DESIGN §7)."
       },
+      "AttentionItemResponse": {
+        "required": [
+          "title",
+          "detail",
+          "target"
+        ],
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "What is wrong, in a few words."
+          },
+          "detail": {
+            "type": "string",
+            "description": "What is known about it, in a few words."
+          },
+          "target": {
+            "description": "The page the row links to.",
+            "$ref": "#/components/schemas/AttentionTarget"
+          }
+        },
+        "description": "One thing the Admin should look at: a row of the System page's \"Needs attention\" list, which\nlinks to the page that puts it right (DESIGN §12)."
+      },
+      "AttentionTarget": {
+        "enum": [
+          "NotSet",
+          "Deliveries",
+          "ReferenceData",
+          "Users",
+          "Runs"
+        ],
+        "description": "The Admin page that puts right one item of the System page's \"Needs attention\" list."
+      },
       "Brand": {
         "enum": [
           "NotSet",
@@ -4698,6 +4782,73 @@
           "Beaches"
         ],
         "description": "The resort brand a search is for. A search is for one brand, because the brands differ in who may\ntravel (DESIGN §4)."
+      },
+      "BudgetResponse": {
+        "required": [
+          "databaseStatus",
+          "databaseAllowanceUsedPercent",
+          "databaseAllowanceResetsOn",
+          "storageUsedBytes",
+          "storageLimitBytes",
+          "computeUsedPercent",
+          "computeAsOfUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "databaseStatus": {
+            "description": "Whether the database is awake, or DatabaseStatus.NotSet when it is not known.",
+            "$ref": "#/components/schemas/DatabaseStatus"
+          },
+          "databaseAllowanceUsedPercent": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How much of this month's free database allowance is used, 0 to 100.",
+            "format": "int32"
+          },
+          "databaseAllowanceResetsOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day that allowance starts again.",
+            "format": "date"
+          },
+          "storageUsedBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How much the database stores.",
+            "format": "int64"
+          },
+          "storageLimitBytes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How much it may store.",
+            "format": "int64"
+          },
+          "computeUsedPercent": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "How much of the free compute grant the API and the web site have used, 0 to 100.",
+            "format": "int32"
+          },
+          "computeAsOfUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the compute figure was true. The platform reports it hours late, so the card says \"as of\".",
+            "format": "date-time"
+          }
+        },
+        "description": "How much of the free allowances the installation has used: the budget cards of the Admin's\nSystem page (DESIGN §12, Budget and health). Every figure comes from the hosting platform and is\n`null` until the API is allowed to read it there."
       },
       "Cabin": {
         "enum": [
@@ -4941,6 +5092,14 @@
           }
         },
         "description": "The body of the two `claim` calls (DESIGN §5). It takes no lease length: the API sets every lease."
+      },
+      "DatabaseStatus": {
+        "enum": [
+          "NotSet",
+          "Online",
+          "Paused"
+        ],
+        "description": "Whether the serverless database is awake, as the Admin's System page shows it (DESIGN §12, Budget\nand health). A database that is online at an odd hour has a session holding it awake."
       },
       "DeliveryStatus": {
         "enum": [
@@ -6977,6 +7136,86 @@
           }
         },
         "description": "The body of `POST /runs` (DESIGN §5)."
+      },
+      "SystemDashboardResponse": {
+        "required": [
+          "lastRun",
+          "budget",
+          "monthSentDigestCount",
+          "monthFailedDigestCount",
+          "workerName",
+          "workerLastSeenUtc",
+          "userCount",
+          "activeUserCount",
+          "activeSearchCount",
+          "needsAttention"
+        ],
+        "type": "object",
+        "properties": {
+          "lastRun": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The most recent run that is over, or `null` when there has been none.",
+                "$ref": "#/components/schemas/RunHistoryResponse"
+              }
+            ]
+          },
+          "budget": {
+            "description": "How much of the free allowances is used.",
+            "$ref": "#/components/schemas/BudgetResponse"
+          },
+          "monthSentDigestCount": {
+            "type": "integer",
+            "description": "How many digests were sent this calendar month.",
+            "format": "int32"
+          },
+          "monthFailedDigestCount": {
+            "type": "integer",
+            "description": "How many could not be delivered this calendar month.",
+            "format": "int32"
+          },
+          "workerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The worker that last claimed work, or `null` when none ever has."
+          },
+          "workerLastSeenUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it last claimed work, or `null`.",
+            "format": "date-time"
+          },
+          "userCount": {
+            "type": "integer",
+            "description": "How many people have signed in at least once.",
+            "format": "int32"
+          },
+          "activeUserCount": {
+            "type": "integer",
+            "description": "How many of them have an active search.",
+            "format": "int32"
+          },
+          "activeSearchCount": {
+            "type": "integer",
+            "description": "How many searches are active, over everyone.",
+            "format": "int32"
+          },
+          "needsAttention": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AttentionItemResponse"
+            },
+            "description": "What the Admin should look at, the most pressing first. It is short."
+          }
+        },
+        "description": "The Admin's landing page: the last run, the budget and the health of the installation\n(DESIGN §12, System dashboard)."
       },
       "UpdateProfileRequest": {
         "required": [
