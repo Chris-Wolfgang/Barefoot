@@ -53,15 +53,17 @@ public sealed class DigestResendFailedTests
         var older = Hold(1, LeeSearch, Lee, "lee@example.com", Built);
         var newer = Hold(2, KimSearch, Kim, "kim@example.com", Built.AddHours(1));
         var sent = Hold(3, LeeSearch, Lee, "lee2@example.com", Built);
+        var oldest = Hold(4, KimSearch, Kim, "jo@example.com", Built.AddHours(-1));
         await _store.RecordFailedAsync(newer, "The mailbox is full.", CancellationToken.None);
         await _store.RecordFailedAsync(older, "The mailbox is full.", CancellationToken.None);
+        await _store.RecordFailedAsync(oldest, "The mailbox is full.", CancellationToken.None);
         await _store.RecordSentAsync(sent, Built, CancellationToken.None);
         _client.Refuse("kim@example.com", "Still full.");
 
         var counts = await _resend.ResendFailedAsync(CancellationToken.None);
 
-        Assert.Equal(new DigestSendResponse(1, 1), counts);
-        Assert.Equal(["lee@example.com"], _client.Sent.Select(mail => mail.ToAddress));
+        Assert.Equal(new DigestSendResponse(2, 1), counts);
+        Assert.Equal(["jo@example.com", "lee@example.com"], _client.Sent.Select(mail => mail.ToAddress));
         Assert.Equal((DeliveryStatus.Sent, DeliveryStatus.Failed), (_store.StatusOf(older), _store.StatusOf(newer)));
         Assert.Equal("Still full.", _store.ErrorOf(newer));
     }
