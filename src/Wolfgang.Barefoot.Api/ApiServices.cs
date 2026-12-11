@@ -1,3 +1,4 @@
+using Wolfgang.Barefoot.Api.CrossOrigin;
 using Wolfgang.Barefoot.Api.Data;
 using Wolfgang.Barefoot.Api.Digests;
 using Wolfgang.Barefoot.Api.Mail;
@@ -51,6 +52,7 @@ internal static class ApiServices
             .AddReadiness()
             .AddDigests()
             .AddMail()
+            .AddCrossOrigin()
             .AddSingleton<SettingCache>()
             .AddScoped<ISettingStore, SettingStore>()
             .AddScoped<ISettings, CachedSettings>()

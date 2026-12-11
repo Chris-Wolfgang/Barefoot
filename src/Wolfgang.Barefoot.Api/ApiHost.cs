@@ -69,6 +69,9 @@ internal static class ApiHost
         // An answer that would leave with a status and no body gets the problem detail of that status.
         app.UseStatusCodePages(BareStatusProblems.WriteAsync);
 
+        // Before sign-in, so a browser's preflight is answered without a token (Barefoot#140).
+        app.UseCors();
+
         // After the status-code pages, so a challenge (401) or a refusal (403) is answered as a problem.
         app.UseAuthentication();
         app.UseAuthorization();
