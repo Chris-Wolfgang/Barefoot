@@ -44,9 +44,9 @@ public sealed class RecipientChangeEndpointsTests
 
 
     [Theory]
-    [InlineData("PUT", RecipientEndpoints.UpdateOperationId, new[] { 400, 401, 403, 404, 409, 412, 422, 428, 503 })]
-    [InlineData("DELETE", RecipientEndpoints.DeleteOperationId, new[] { 401, 403, 404, 412, 428, 503 })]
-    public async Task MapRecipients_when_the_api_is_built_maps_the_change_for_ManageAnyUser_with_its_problems(string method, string operationId, int[] statuses)
+    [InlineData("PUT", RecipientEndpoints.UpdateOperationId, "Changes the address and name of a recipient, at the version If-Match names; every search naming it follows.", new[] { 400, 401, 403, 404, 409, 412, 422, 428, 503 })]
+    [InlineData("DELETE", RecipientEndpoints.DeleteOperationId, "Removes a recipient, at the version If-Match names, and takes it off every search naming it.", new[] { 401, 403, 404, 412, 428, 503 })]
+    public async Task MapRecipients_when_the_api_is_built_maps_the_change_for_ManageAnyUser_with_its_summary_and_problems(string method, string operationId, string summary, int[] statuses)
     {
         await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example"]);
 
@@ -62,6 +62,7 @@ public sealed class RecipientChangeEndpointsTests
 
         Assert.Equal(operationId, endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()!.EndpointName);
         Assert.Equal([RecipientEndpoints.Tag], endpoint.Metadata.GetMetadata<ITagsMetadata>()!.Tags);
+        Assert.Equal(summary, endpoint.Metadata.GetMetadata<IEndpointSummaryMetadata>()!.Summary);
         Assert.Equal
         (
             [PermissionPolicies.NameOf(Permissions.ManageAnyUser)],
