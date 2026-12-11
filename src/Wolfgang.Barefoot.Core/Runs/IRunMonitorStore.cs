@@ -31,4 +31,12 @@ public interface IRunMonitorStore
     /// </param>
     /// <param name="cancellationToken">Stops the call.</param>
     Task<Page<PastRun>> ListHistoryAsync(PageQuery query, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// The worker that last claimed work in any run, or <see langword="null"/> when none ever has.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<LastWorker?> ReadLastWorkerAsync(CancellationToken cancellationToken);
 }
