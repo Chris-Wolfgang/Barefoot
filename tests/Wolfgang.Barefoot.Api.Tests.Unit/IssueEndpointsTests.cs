@@ -1,8 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Routing;
-using Microsoft.Extensions.Time.Testing;
 using Wolfgang.Barefoot.Api.Access;
 using Wolfgang.Barefoot.Api.Endpoints;
 using Wolfgang.Barefoot.Business.Issues;
@@ -33,7 +31,7 @@ public sealed class IssueEndpointsTests
 
     public IssueEndpointsTests()
     {
-        _issues = new IssueService(_store, new TestCaller { PersonId = Pat, Roles = [AppRoles.Viewer] }, new FakeTimeProvider(Now));
+        _issues = new IssueService(_store, new TestCaller { PersonId = Pat, Roles = [AppRoles.Viewer] }, TestClock.At(Now));
     }
 
 
