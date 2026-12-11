@@ -178,6 +178,7 @@ by definition.**
 | logging | every host | applied at start-up |
 | the CORS allow-list (empty by default) | API | applied at start-up, whether or not the database is awake. The browser never calls the API; the web host does |
 | session lifetimes, absolute and idle | web host | applied before any user is signed in; the registry is readable only by a signed-in Admin |
+| the mail pickup folder (`Mail:PickupFolder`) | API | for local runs: each message is written there as an `.eml` file instead of being mailed (DESIGN §9). At start-up the API refuses a blank one, or one holding a character no path may hold, naming the key. One that is not set is checked only when a message is handed over, which fails with the key named. A mail server replaces it with Barefoot#111 |
 | secrets (the e-mail sender's credential) | API | a Key Vault reference; no secret is a setting |
 | the API address and the sign-in | `bf-scraper`, `bf` | the scraper has no other configuration. Service-principal secrets live in user-secrets on the home machine, never in the repository |
 
@@ -205,8 +206,11 @@ Key names other than `Hosting:BehindProxy` and the `Database` options are not fi
 An unknown key under the application's configuration section produces a start-up warning. A value typed
 into `appsettings` by mistake cannot hide there: it is either a known bootstrap key or it is reported.
 
-**Enforced by:** the start-up check that logs the warning, with a test that an unknown key is reported
-(arrives with phase 4, with the API host) *(open: gap S-5)*.
+The API checks the sections it binds: `Barefoot`, `Database` and `Mail`. A key under one of them that
+no option reads is logged as a warning, by its full path, when the API starts; it does not stop the API.
+
+**Enforced by:** the start-up check that logs the warning (`UnknownConfigurationKeys`), with tests that an
+unknown key is reported and a known one, in any case, is not.
 
 ## Adding a setting
 

@@ -56,6 +56,11 @@ public sealed class ApiServicesTests
     [InlineData(typeof(DigestList))]
     [InlineData(typeof(IDigestStore))]
     [InlineData(typeof(SearchCompletion))]
+    [InlineData(typeof(DeliveryIssues))]
+    [InlineData(typeof(DigestSending))]
+    [InlineData(typeof(DigestResend))]
+    [InlineData(typeof(ICatalogStore))]
+    [InlineData(typeof(ICatalogService))]
     public async Task AddBarefoot_when_a_request_asks_for_a_service_gives_one_per_request(Type service)
     {
         await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example"]);
