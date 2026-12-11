@@ -20,6 +20,11 @@ public sealed class InMemoryRunMonitorStore : IRunMonitorStore
 
 
 
+    /// <summary>The worker that last claimed work, or <see langword="null"/> when none has.</summary>
+    public LastWorker? LastWorker { get; set; }
+
+
+
     /// <summary>The query the history was last read with, or <see langword="null"/> when it never was.</summary>
     public PageQuery? LastQuery { get; private set; }
 
@@ -57,5 +62,15 @@ public sealed class InMemoryRunMonitorStore : IRunMonitorStore
         LastQuery = query;
 
         return Task.FromResult(new Page<PastRun>([.. _history], NextCursor: null, PreviousCursor: null, 0, _history.Count));
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<LastWorker?> ReadLastWorkerAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        return Task.FromResult(LastWorker);
     }
 }
