@@ -16,6 +16,15 @@ public static class RunErrors
 
 
 
+    /// <summary>
+    /// A resume was asked for when there is nothing to resume: the last run succeeded, or there is
+    /// no run (DESIGN §5). Nothing was changed.
+    /// </summary>
+    public static readonly ErrorCode NothingToResume =
+        new("run.nothing_to_resume", 404, "There is no unfinished run to resume.");
+
+
+
     /// <summary>There is no run with the id that was given.</summary>
     public static readonly ErrorCode NotFound =
         new("run.not_found", 404, "There is no run {0}.");

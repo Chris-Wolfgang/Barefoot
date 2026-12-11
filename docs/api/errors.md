@@ -85,6 +85,7 @@ is the message with the placeholders filled in. The codes are grouped by the cla
 | <a id="run-in_progress"></a>`run.in_progress` | 409 | error | A worker is working on a run at this moment. Start a new run when it has finished. |
 | <a id="run-not_found"></a>`run.not_found` | 404 | error | There is no run {0}. |
 | <a id="run-not_in_progress"></a>`run.not_in_progress` | 409 | error | The run {0} is not in progress. |
+| <a id="run-nothing_to_resume"></a>`run.nothing_to_resume` | 404 | error | There is no unfinished run to resume. |
 | <a id="run-result_conflict"></a>`run.result_conflict` | 422 | error | A different result is already stored for this attempt. |
 | <a id="run-result_invalid"></a>`run.result_invalid` | 422 | error | A result says exactly one of: what was found, an error, or that the site does not offer it. |
 | <a id="run-search_not_found"></a>`run.search_not_found` | 404 | error | There is no search {0} in the run {1}. |

@@ -8,6 +8,7 @@ using Wolfgang.Barefoot.Business.Users;
 using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Catalog;
 using Wolfgang.Barefoot.Core.Digests;
+using Wolfgang.Barefoot.Core.Issues;
 using Wolfgang.Barefoot.Core.Results;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
@@ -46,6 +47,12 @@ public sealed class ApiServicesTests
     [InlineData(typeof(IRunMonitorStore))]
     [InlineData(typeof(IRunStore))]
     [InlineData(typeof(RunClaims))]
+    [InlineData(typeof(RunResults))]
+    [InlineData(typeof(IRunNoticeStore))]
+    [InlineData(typeof(IIssueStore))]
+    [InlineData(typeof(RunNotices))]
+    [InlineData(typeof(RunStarter))]
+    [InlineData(typeof(RunEnding))]
     [InlineData(typeof(DigestList))]
     public async Task AddBarefoot_when_a_request_asks_for_a_service_gives_one_per_request(Type service)
     {

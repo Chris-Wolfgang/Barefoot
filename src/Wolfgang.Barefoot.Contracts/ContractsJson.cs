@@ -3,6 +3,7 @@ using Wolfgang.Barefoot.Contracts.Catalog;
 using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Results;
 using Wolfgang.Barefoot.Contracts.Runs;
+using Wolfgang.Barefoot.Contracts.Scraping;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Contracts.Settings;
 using Wolfgang.Barefoot.Contracts.SystemStatus;
@@ -29,12 +30,14 @@ namespace Wolfgang.Barefoot.Contracts;
     RespectNullableAnnotations = true,
     RespectRequiredConstructorParameters = true
 )]
+[JsonSerializable(typeof(AbortRunRequest))]
 [JsonSerializable(typeof(AcceptDisclaimerRequest))]
 [JsonSerializable(typeof(Page<AirportResponse>))]
 [JsonSerializable(typeof(CatalogStatusResponse))]
 [JsonSerializable(typeof(ClaimedFlightSet))]
 [JsonSerializable(typeof(ClaimedLookup))]
 [JsonSerializable(typeof(ClaimRequest))]
+[JsonSerializable(typeof(FlightsResult))]
 [JsonSerializable(typeof(DigestContentResponse))]
 [JsonSerializable(typeof(Page<DigestDeliveryResponse>))]
 [JsonSerializable(typeof(Page<ResultRowResponse>))]
@@ -42,8 +45,11 @@ namespace Wolfgang.Barefoot.Contracts;
 [JsonSerializable(typeof(Page<RunHistoryResponse>))]
 [JsonSerializable(typeof(ProblemResponse))]
 [JsonSerializable(typeof(RunProgressResponse))]
+[JsonSerializable(typeof(RunResponse))]
+[JsonSerializable(typeof(StartRunRequest))]
 [JsonSerializable(typeof(ReadinessResponse))]
 [JsonSerializable(typeof(RecipientRequest))]
+[JsonSerializable(typeof(RoomsResult))]
 [JsonSerializable(typeof(IReadOnlyList<RecipientResponse>))]
 [JsonSerializable(typeof(RecipientResponse))]
 [JsonSerializable(typeof(Page<ResortResponse>))]

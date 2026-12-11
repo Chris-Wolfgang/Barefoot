@@ -2069,6 +2069,85 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Starts a run over every active search, with its whole work list; 409 while a worker holds a lease.",
+        "operationId": "startRun",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v0/runs/current": {
@@ -2101,6 +2180,77 @@
           },
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v0/runs/resume": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Puts the last unfinished run back in progress; 404 when there is none.",
+        "operationId": "resumeRun",
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -2255,6 +2405,411 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ClaimedFlightSet"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/runs/{id}/requests/{requestId}/result": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Reports what a claimed room lookup found; the same body again for the attempt changes nothing.",
+        "operationId": "reportRooms",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RoomsResult"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/runs/{id}/flight-sets/{flightSetId}/result": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Reports what a claimed flight set found; the same body again for the attempt changes nothing.",
+        "operationId": "reportFlights",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "flightSetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FlightsResult"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/runs/{id}/finish": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Ends the run and says how it ended: Complete, Incomplete or Failed.",
+        "operationId": "finishRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/runs/{id}/abort": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Ends the run early, with the worker's reason; what is left waits for a resume.",
+        "operationId": "abortRun",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AbortRunRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
                 }
               }
             }
@@ -2823,6 +3378,19 @@
   },
   "components": {
     "schemas": {
+      "AbortRunRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "Why the worker stopped. Shown to an Admin only (ADR 0006)."
+          }
+        },
+        "description": "The body of `POST /runs/{id}/abort`: the worker stopped the run, and the rest waits for a\nresume (DESIGN §5)."
+      },
       "AcceptDisclaimerRequest": {
         "required": [
           "version"
@@ -3215,6 +3783,46 @@
           }
         },
         "description": "One digest sent, or to be sent, to one address: a row of the digest lists (ADR 0006 §5). The\nbody is not included; it is read separately."
+      },
+      "FlightsResult": {
+        "required": [
+          "attempt",
+          "options",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "attempt": {
+            "type": "string",
+            "description": "The attempt token `claim` minted; a repeat with the same token is answered once (ADR 0012 §4).",
+            "format": "uuid"
+          },
+          "options": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ScrapedItinerary"
+            },
+            "description": "The round trips, or `null` when the site showed none. An empty list means the site offered flights and listed no round trip."
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What went wrong, or `null` when the lookup did not fail."
+          },
+          "notAvailable": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the site said when it does not offer flights for the dates (beyond the booking horizon, for example), or `null`. The lookup is done and has not failed."
+          }
+        },
+        "description": "The body of `POST /runs/{id}/flight-sets/{f}/result`: the round trips the scraper found for\none flight set, that the site does not offer flights for it, or why the lookup failed (DESIGN §5,\nADR 0017 §9). Exactly one of Options, Error and\nNotAvailable is set."
       },
       "PageOfAirportResponse": {
         "required": [
@@ -4071,6 +4679,46 @@
         },
         "description": "The strip above the results grid: what one run found for one search, in a few numbers\n(DESIGN §12, Results)."
       },
+      "RoomsResult": {
+        "required": [
+          "attempt",
+          "rooms",
+          "error"
+        ],
+        "type": "object",
+        "properties": {
+          "attempt": {
+            "type": "string",
+            "description": "The attempt token `claim` minted; a repeat with the same token is answered once (ADR 0012 §4).",
+            "format": "uuid"
+          },
+          "rooms": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/ScrapedRoom"
+            },
+            "description": "The room cards, or `null` when the site showed none. An empty list means the site offered the stay and listed no room."
+          },
+          "error": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What went wrong, or `null` when the lookup did not fail."
+          },
+          "notAvailable": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "What the site said when it does not offer the stay (a resort that is offline, for example), or `null`. The lookup is done and has not failed."
+          }
+        },
+        "description": "The body of `POST /runs/{id}/requests/{r}/result`: what the scraper found for one room\nlookup, that the site does not offer the stay, or why the lookup failed (DESIGN §5, ADR 0017 §9).\nExactly one of Rooms, Error and\nNotAvailable is set."
+      },
       "RunHistoryResponse": {
         "required": [
           "id",
@@ -4218,6 +4866,39 @@
         },
         "description": "The run in flight, as the Admin's Runs page shows it while it happens (DESIGN §12)."
       },
+      "RunResponse": {
+        "required": [
+          "id",
+          "status",
+          "searchIds",
+          "worker"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The run's id.",
+            "format": "uuid"
+          },
+          "status": {
+            "description": "The run's state.",
+            "$ref": "#/components/schemas/RunStatus"
+          },
+          "searchIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The searches the run covers; the worker completes each one when its work is done."
+          },
+          "worker": {
+            "description": "The values the worker must use for this run.",
+            "$ref": "#/components/schemas/WorkerSettings"
+          }
+        },
+        "description": "A run, as `POST /runs`, `POST /runs/resume` and `POST /runs/{id}/finish` return it\n(DESIGN §5)."
+      },
       "RunStatus": {
         "enum": [
           "InProgress",
@@ -4255,6 +4936,192 @@
           }
         },
         "description": "What `GET /system/schema` returns: the schema the database is at against the one this\nbuild expects (docs/API-CONVENTIONS.md, Readiness). It is answerable whatever the state."
+      },
+      "ScrapedDirection": {
+        "required": [
+          "legs",
+          "isOvernight"
+        ],
+        "type": "object",
+        "properties": {
+          "legs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScrapedLeg"
+            },
+            "description": "The flights in the order they are flown. The number of stops is one less than their number."
+          },
+          "isOvernight": {
+            "type": "boolean",
+            "description": "Whether the site marks the direction \"Overnight\"."
+          }
+        },
+        "description": "One direction of a round trip: the way out or the way back (DESIGN §6)."
+      },
+      "ScrapedItinerary": {
+        "required": [
+          "totalAmount",
+          "roomCategoryCode",
+          "outbound",
+          "return"
+        ],
+        "type": "object",
+        "properties": {
+          "totalAmount": {
+            "type": "number",
+            "description": "The \"room + flights\" total on the card, in US dollars. The site shows no air-only figure: the\nAPI derives the airfare by subtracting the room price (DESIGN §6).",
+            "format": "double"
+          },
+          "roomCategoryCode": {
+            "type": "string",
+            "description": "The category code of the room the total includes, so the API knows which room price to subtract."
+          },
+          "outbound": {
+            "description": "The way out.",
+            "$ref": "#/components/schemas/ScrapedDirection"
+          },
+          "return": {
+            "description": "The way back.",
+            "$ref": "#/components/schemas/ScrapedDirection"
+          }
+        },
+        "description": "One round trip the booking site offered for a flight set (`docs/API-NOTES.md`, \"Itinerary cards\")."
+      },
+      "ScrapedLeg": {
+        "required": [
+          "carrier",
+          "flightNumber",
+          "operatingCarrier",
+          "cabinName",
+          "fareCode",
+          "departureDate",
+          "departureTime",
+          "departureAirportCode",
+          "arrivalTime",
+          "arrivalAirportCode",
+          "isOvernight"
+        ],
+        "type": "object",
+        "properties": {
+          "carrier": {
+            "type": "string",
+            "description": "The carrier the flight is sold under."
+          },
+          "flightNumber": {
+            "type": "string",
+            "description": "The flight number, digits only as shown after \"Flight #\"."
+          },
+          "operatingCarrier": {
+            "type": "string",
+            "description": "The carrier named after \"Flight operated by\"."
+          },
+          "cabinName": {
+            "type": "string",
+            "description": "The cabin as the site names it, for example `Standard Economy`."
+          },
+          "fareCode": {
+            "type": "string",
+            "description": "The fare code shown in parentheses after the cabin name."
+          },
+          "departureDate": {
+            "type": "string",
+            "description": "The date shown on the leg: the local date of departure.",
+            "format": "date"
+          },
+          "departureTime": {
+            "type": "string",
+            "description": "The local departure time.",
+            "format": "time"
+          },
+          "departureAirportCode": {
+            "type": "string",
+            "description": "The three-letter code of the departure airport."
+          },
+          "arrivalTime": {
+            "type": "string",
+            "description": "The local arrival time. The site shows no arrival date.",
+            "format": "time"
+          },
+          "arrivalAirportCode": {
+            "type": "string",
+            "description": "The three-letter code of the arrival airport."
+          },
+          "isOvernight": {
+            "type": "boolean",
+            "description": "Whether the leg is marked \"Overnight Flight\"."
+          }
+        },
+        "description": "One flight of an itinerary, as the booking site showed it (`docs/API-NOTES.md`, \"Itinerary\ncards\"). Times are local to their airport, exactly as shown; nothing is converted."
+      },
+      "ScrapedRoom": {
+        "required": [
+          "categoryCode",
+          "name",
+          "level",
+          "totalAmount",
+          "isSoldOut",
+          "remainingRoomCount",
+          "view",
+          "type",
+          "features"
+        ],
+        "type": "object",
+        "properties": {
+          "categoryCode": {
+            "type": "string",
+            "description": "The room category code, short and stable within a resort, for example `OWB`."
+          },
+          "name": {
+            "type": "string",
+            "description": "The room name on the card."
+          },
+          "level": {
+            "type": "string",
+            "description": "The category level without the word \"Level\", for example `Butler`; an empty text when the\ncard shows none or it was not read. The API then stores the room without a level."
+          },
+          "totalAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The price of the whole stay for all guests, taxes included, in US dollars; `null`\nwhen the card shows no price, as a sold-out card does.",
+            "format": "double"
+          },
+          "isSoldOut": {
+            "type": "boolean",
+            "description": "Whether the card says the room is sold out for the dates."
+          },
+          "remainingRoomCount": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The number in \"N ROOMS LEFT\", or `null` when the card does not say.",
+            "format": "int32"
+          },
+          "view": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The room view, or `null` when it was not read. It is not on the card."
+          },
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The room type, or `null` when it was not read. It is not on the card."
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The room features that were read; empty when none was. They are not on the card."
+          }
+        },
+        "description": "One room card as the booking site showed it for one resort, stay and occupancy\n(`docs/API-NOTES.md`, \"Room cards\"). Text is passed on as read; the API decides what it means."
       },
       "SearchDefinition": {
         "required": [
@@ -4625,6 +5492,19 @@
         },
         "description": "One entry of the settings registry, as `GET /settings` and `GET /settings/{key}` return\nit (ADR 0011 §2). Values travel as the invariant text they are stored as."
       },
+      "StartRunRequest": {
+        "required": [
+          "trigger"
+        ],
+        "type": "object",
+        "properties": {
+          "trigger": {
+            "type": "string",
+            "description": "What started the run, for example the scheduled job or a person."
+          }
+        },
+        "description": "The body of `POST /runs` (DESIGN §5)."
+      },
       "UpdateProfileRequest": {
         "required": [
           "timeZoneId",
@@ -4868,6 +5748,26 @@
           "OneTime"
         ],
         "description": "Which of the two kinds of check-in window a search definition describes."
+      },
+      "WorkerSettings": {
+        "required": [
+          "politenessDelayMs",
+          "politenessJitterMs"
+        ],
+        "type": "object",
+        "properties": {
+          "politenessDelayMs": {
+            "type": "integer",
+            "description": "The pause between two lookups, in milliseconds.",
+            "format": "int32"
+          },
+          "politenessJitterMs": {
+            "type": "integer",
+            "description": "The most that is added to the pause at random, in milliseconds.",
+            "format": "int32"
+          }
+        },
+        "description": "The values the API hands a worker with its run, so that the scraper reads no settings of its own\n(ADR 0011 §9). They are read when the call is answered, so a resumed run picks up a change."
       },
       "WorkProgress": {
         "required": [
