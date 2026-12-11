@@ -19,7 +19,7 @@ public sealed class IssueServiceTests
 
     private readonly InMemoryIssueStore _store = new();
 
-    private readonly FakeTimeProvider _clock = new(Raised.AddDays(1));
+    private readonly FakeTimeProvider _clock = TestClock.At(Raised.AddDays(1));
 
     private readonly TestCaller _caller = new() { PersonId = Pat, Roles = [AppRoles.Editor] };
 
