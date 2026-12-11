@@ -37,7 +37,7 @@ public sealed class DeliveryStoreFilterTests
         await using var context = database.NewContext();
 
         Assert.True(DigestLists.TryResolve(new PageRequest(), out var query));
-        var page = await new DeliveryStore(context).ListAsync(Visibility.EveryOwner, filter, query!, CancellationToken.None);
+        var page = await new DeliveryStore(context).ListAsync(Visibility.EveryOwner, filter, query, CancellationToken.None);
 
         Assert.Equal
         (

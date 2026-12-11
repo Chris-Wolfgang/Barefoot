@@ -28,7 +28,7 @@ public sealed class InMemoryDeliveryStoreFilterTests
         await SeedAsync();
         Assert.True(DigestLists.TryResolve(new PageRequest(), out var query));
 
-        var page = await _store.ListAsync(Visibility.EveryOwner, filter, query!, CancellationToken.None);
+        var page = await _store.ListAsync(Visibility.EveryOwner, filter, query, CancellationToken.None);
 
         Assert.Equal
         (
