@@ -28,8 +28,7 @@ internal static class ApiDigests
     /// <param name="services">The services of the host.</param>
     public static IServiceCollection AddDigests(this IServiceCollection services)
     {
-        ArgumentNullException.ThrowIfNull(services);
-
+        // AddOptions refuses a missing collection, naming it.
         services
             .AddOptions<DigestOptions>()
             .BindConfiguration(DigestOptions.SectionName)
