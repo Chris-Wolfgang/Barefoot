@@ -1,5 +1,6 @@
 using Wolfgang.Barefoot.Api.Data;
 using Wolfgang.Barefoot.Api.Digests;
+using Wolfgang.Barefoot.Api.Mail;
 using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Business.Catalog;
 using Wolfgang.Barefoot.Business.Digests;
@@ -48,6 +49,7 @@ internal static class ApiServices
         return services
             .AddReadiness()
             .AddDigests()
+            .AddMail()
             .AddSingleton<SettingCache>()
             .AddScoped<ISettingStore, SettingStore>()
             .AddScoped<ISettings, CachedSettings>()
