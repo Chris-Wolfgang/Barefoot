@@ -96,6 +96,95 @@ public sealed class IssueStore : IIssueStore
 
 
     /// <inheritdoc />
+    public async Task<IReadOnlyList<OpenIssueResponse>> ListOpenAsync
+    (
+        Guid userId,
+        IReadOnlyCollection<IssueKind> kinds,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(kinds);
+
+        var open = await Visible(userId, kinds)
+            .AsNoTracking()
+            .OrderByDescending(stored => stored.RaisedUtc)
+            .ThenByDescending(stored => stored.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return open
+            .Select(ResponseOf)
+            .ToList();
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<OpenIssueResponse?> AcknowledgeAsync
+    (
+        Guid userId,
+        Guid issueId,
+        IReadOnlyCollection<IssueKind> kinds,
+        DateTimeOffset acknowledgedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(kinds);
+
+        var issue = await Visible(userId, kinds)
+            .SingleOrDefaultAsync(stored => stored.Id == issueId, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (issue is null)
+        {
+            return null;
+        }
+
+        if (issue.AcknowledgedUtc is null)
+        {
+            issue.AcknowledgedUtc = acknowledgedUtc;
+
+            await _context
+                .SaveAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return ResponseOf(issue);
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<int> AcknowledgeAllAsync
+    (
+        Guid userId,
+        IReadOnlyCollection<IssueKind> kinds,
+        DateTimeOffset acknowledgedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(kinds);
+
+        var unacknowledged = await Visible(userId, kinds)
+            .Where(stored => stored.AcknowledgedUtc == null)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var issue in unacknowledged)
+        {
+            issue.AcknowledgedUtc = acknowledgedUtc;
+        }
+
+        await _context
+            .SaveAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return unacknowledged.Count;
+    }
+
+
+
+    /// <inheritdoc />
     public async Task<int> RaiseForAdminsAsync(NewIssue issue, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(issue);
@@ -128,6 +217,31 @@ public sealed class IssueStore : IIssueStore
             .ConfigureAwait(false);
 
         return admins.Count;
+    }
+
+
+
+    private IQueryable<OpenIssue> Visible(Guid userId, IReadOnlyCollection<IssueKind> kinds)
+    {
+        return _context
+            .OpenIssues
+            .Where(stored => stored.UserId == userId && stored.ResolvedUtc == null && kinds.Contains(stored.Kind));
+    }
+
+
+
+    private static OpenIssueResponse ResponseOf(OpenIssue issue)
+    {
+        return new OpenIssueResponse
+        (
+            issue.Id,
+            issue.Kind,
+            issue.Subject,
+            issue.ResolvesWhen,
+            issue.TargetId,
+            issue.RaisedUtc,
+            issue.AcknowledgedUtc
+        );
     }
 
 

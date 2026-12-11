@@ -56,6 +56,7 @@ Codes the ADRs name:
 | `run.attempt_superseded` | 409 | a `result` for an expired or superseded attempt |
 | `page.malformed` | 400 | a list was asked for a page with an invalid cursor, an unknown sort or a size below one |
 | `digest.not_found` | 404 | there is no digest with that id, or it is not the caller's to see |
+| `issue.not_found` | 404 | the caller has no unresolved issue with that id that they may see (ADR 0008 §7) |
 | `precondition.required` | 428 | a change or delete without `If-Match`, or with `*` |
 | `precondition.failed` | 412 | `If-Match` is not the row's `Version`, or the row changed between the check and the save |
 | `database.waking` | 503 | readiness, below |

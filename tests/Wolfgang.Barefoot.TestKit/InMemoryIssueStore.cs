@@ -9,7 +9,7 @@ namespace Wolfgang.Barefoot.TestKit;
 /// </summary>
 public sealed class InMemoryIssueStore : IIssueStore
 {
-    private readonly List<NewIssue> _open = [];
+    private readonly List<Held> _open = [];
 
     private readonly List<NewIssue> _raised = [];
 
@@ -25,7 +25,7 @@ public sealed class InMemoryIssueStore : IIssueStore
 
 
     /// <summary>The issues that are open now.</summary>
-    public IReadOnlyList<NewIssue> Open => _open;
+    public IReadOnlyList<NewIssue> Open => [.. _open.Select(held => held.Issue)];
 
 
 
@@ -55,12 +55,12 @@ public sealed class InMemoryIssueStore : IIssueStore
         ArgumentNullException.ThrowIfNull(issue);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (_open.Exists(open => open.UserId == issue.UserId && open.Kind == issue.Kind && open.TargetId == issue.TargetId))
+        if (_open.Exists(held => held.Issue.UserId == issue.UserId && held.Issue.Kind == issue.Kind && held.Issue.TargetId == issue.TargetId))
         {
             return Task.FromResult(false);
         }
 
-        _open.Add(issue);
+        _open.Add(new Held(issue, Guid.NewGuid()));
         _raised.Add(issue);
 
         return Task.FromResult(true);
@@ -81,9 +81,86 @@ public sealed class InMemoryIssueStore : IIssueStore
 
         return Task.FromResult
         (
-            _open.RemoveAll(open => open.Kind == kind && open.TargetId == targetId)
+            _open.RemoveAll(held => held.Issue.Kind == kind && held.Issue.TargetId == targetId)
                 + _adminIssues.RemoveAll(open => open.Kind == kind && open.TargetId == targetId)
         );
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<OpenIssueResponse>> ListOpenAsync
+    (
+        Guid userId,
+        IReadOnlyCollection<IssueKind> kinds,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(kinds);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        IReadOnlyList<OpenIssueResponse> open =
+        [
+            .. Visible(userId, kinds)
+                .OrderByDescending(held => held.Issue.RaisedUtc)
+                .ThenByDescending(held => held.Id)
+                .Select(held => held.Response),
+        ];
+
+        return Task.FromResult(open);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<OpenIssueResponse?> AcknowledgeAsync
+    (
+        Guid userId,
+        Guid issueId,
+        IReadOnlyCollection<IssueKind> kinds,
+        DateTimeOffset acknowledgedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(kinds);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var held = Visible(userId, kinds).SingleOrDefault(candidate => candidate.Id == issueId);
+
+        if (held is null)
+        {
+            return Task.FromResult<OpenIssueResponse?>(null);
+        }
+
+        held.AcknowledgedUtc ??= acknowledgedUtc;
+
+        return Task.FromResult<OpenIssueResponse?>(held.Response);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<int> AcknowledgeAllAsync
+    (
+        Guid userId,
+        IReadOnlyCollection<IssueKind> kinds,
+        DateTimeOffset acknowledgedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(kinds);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var unacknowledged = Visible(userId, kinds)
+            .Where(held => held.AcknowledgedUtc is null)
+            .ToList();
+
+        foreach (var held in unacknowledged)
+        {
+            held.AcknowledgedUtc = acknowledgedUtc;
+        }
+
+        return Task.FromResult(unacknowledged.Count);
     }
 
 
@@ -102,5 +179,27 @@ public sealed class InMemoryIssueStore : IIssueStore
         _adminIssues.AddRange(raised);
 
         return Task.FromResult(raised.Count);
+    }
+
+
+
+    private IEnumerable<Held> Visible(Guid userId, IReadOnlyCollection<IssueKind> kinds)
+    {
+        return _open.Where(held => held.Issue.UserId == userId && kinds.Contains(held.Issue.Kind));
+    }
+
+
+
+    /// <summary>An open issue with the id and acknowledgement the store gives it.</summary>
+    private sealed class Held(NewIssue issue, Guid id)
+    {
+        public NewIssue Issue { get; } = issue;
+
+        public Guid Id { get; } = id;
+
+        public DateTimeOffset? AcknowledgedUtc { get; set; }
+
+        public OpenIssueResponse Response =>
+            new(Id, Issue.Kind, Issue.Subject, Issue.ResolvesWhen, Issue.TargetId, Issue.RaisedUtc, AcknowledgedUtc);
     }
 }
