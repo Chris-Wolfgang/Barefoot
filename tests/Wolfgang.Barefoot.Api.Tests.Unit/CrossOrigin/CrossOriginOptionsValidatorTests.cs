@@ -46,7 +46,7 @@ public sealed class CrossOriginOptionsValidatorTests
         Assert.Equal
         (
             $"Cors:AllowedOrigins holds '{origin}', which is not an origin: an http or https scheme, a host and an optional port, with nothing after them.",
-            Assert.Single(result.Failures!)
+            Assert.Single(result.Failures)
         );
     }
 
