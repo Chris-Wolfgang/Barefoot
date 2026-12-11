@@ -2693,6 +2693,97 @@
         }
       }
     },
+    "/api/v0/runs/{id}/searches/{searchId}/complete": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Stores the search's digest for the run, to be sent later, and says how the run went for the search.",
+        "operationId": "completeSearch",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "searchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchRunResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/runs/{id}/finish": {
       "post": {
         "tags": [
@@ -5399,6 +5490,25 @@
           }
         },
         "description": "A stored search, as the API returns it."
+      },
+      "SearchRunResponse": {
+        "required": [
+          "searchId",
+          "outcome"
+        ],
+        "type": "object",
+        "properties": {
+          "searchId": {
+            "type": "string",
+            "description": "The search.",
+            "format": "uuid"
+          },
+          "outcome": {
+            "description": "The run's outcome for that search.",
+            "$ref": "#/components/schemas/RunStatus"
+          }
+        },
+        "description": "What `POST /runs/{id}/searches/{s}/complete` returns: how the run went for one search. A\nrepeat of the call returns the same answer and stores no second digest (ADR 0012 §4)."
       },
       "SearchRunStage": {
         "enum": [
