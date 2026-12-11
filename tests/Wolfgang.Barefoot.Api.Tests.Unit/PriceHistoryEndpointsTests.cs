@@ -130,7 +130,7 @@ public sealed class PriceHistoryEndpointsTests
 
         var query = new PriceHistoryParameters(Bay, Ocean, CheckIn, Phl, from).QueryFor(SearchId);
 
-        Assert.Equal(new PriceHistoryQuery(SearchId, Bay, Ocean, CheckIn, Phl, from, PriceHistoryScope.Mine), query);
+        Assert.Equal(new PriceHistoryQuery(SearchId, Bay, Ocean, CheckIn, Phl, from), query);
     }
 
 
