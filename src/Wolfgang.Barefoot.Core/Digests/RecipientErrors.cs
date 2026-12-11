@@ -42,4 +42,8 @@ public static class RecipientErrors
     /// <summary>The address book is full (ADR 0006 §2). Its argument is the most recipients it holds.</summary>
     public static readonly ErrorCode LimitReached =
         new("recipient.limit_reached", Refused, "An address book holds at most {0} recipients.", ErrorSeverity.Warning);
+
+    /// <summary>The owner has no such recipient (ADR 0006 §2). Its argument is the recipient's id.</summary>
+    public static readonly ErrorCode NotFound =
+        new("recipient.not_found", 404, "There is no recipient {0} in this address book.");
 }
