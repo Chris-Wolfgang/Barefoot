@@ -35,7 +35,7 @@ public sealed class IssueStoreAcknowledgeTests
 
 
     [Fact]
-    public async Task ListOpenAsync_lists_only_the_persons_unresolved_issues_of_the_kinds_given_newest_first()
+    public async Task ListOpenAsync_when_called_lists_only_the_persons_unresolved_issues_of_the_kinds_given_newest_first()
     {
         await using var database = await SeededAsync();
         await using var context = database.NewContext();
@@ -118,7 +118,7 @@ public sealed class IssueStoreAcknowledgeTests
 
 
     [Fact]
-    public async Task AcknowledgeAllAsync_acknowledges_only_the_persons_new_visible_issues()
+    public async Task AcknowledgeAllAsync_when_called_acknowledges_only_the_persons_new_visible_issues()
     {
         await using var database = await SeededAsync();
         int count;
@@ -142,7 +142,7 @@ public sealed class IssueStoreAcknowledgeTests
 
 
     [Fact]
-    public async Task ListOpenAsync_and_the_acknowledgements_when_given_no_kinds_throw()
+    public async Task ListOpenAsync_when_given_no_kinds_throws_and_so_do_the_acknowledgements()
     {
         await using var database = await SeededAsync();
         await using var context = database.NewContext();
