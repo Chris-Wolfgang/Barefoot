@@ -62,4 +62,77 @@ public sealed class InMemoryRecipientStore : IRecipientStore
 
         return Task.FromResult<RecipientResponse?>(added);
     }
+
+
+
+    /// <inheritdoc />
+    public Task<RecipientWrite> ChangeAsync
+    (
+        Guid recipientId,
+        long version,
+        NewRecipient recipient,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(recipient);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var index = _recipients.FindIndex(held => held.Id == recipientId && held.OwnerId == recipient.OwnerId);
+
+        if (index < 0)
+        {
+            return Task.FromResult(new RecipientWrite(RecipientWriteOutcome.NotFound));
+        }
+
+        if (_recipients[index].Version != version)
+        {
+            return Task.FromResult(new RecipientWrite(RecipientWriteOutcome.Stale));
+        }
+
+        if (_recipients.Exists(held => held.OwnerId == recipient.OwnerId && held.Id != recipientId && string.Equals(held.Address, recipient.Address, StringComparison.Ordinal)))
+        {
+            return Task.FromResult(new RecipientWrite(RecipientWriteOutcome.AddressTaken));
+        }
+
+        var changed = _recipients[index] with
+        {
+            Address = recipient.Address,
+            DisplayName = recipient.DisplayName,
+            Version = version + 1,
+        };
+
+        _recipients[index] = changed;
+
+        return Task.FromResult(new RecipientWrite(RecipientWriteOutcome.Done, changed));
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<RecipientWriteOutcome> RemoveAsync
+    (
+        Guid ownerId,
+        Guid recipientId,
+        long version,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var index = _recipients.FindIndex(held => held.Id == recipientId && held.OwnerId == ownerId);
+
+        if (index < 0)
+        {
+            return Task.FromResult(RecipientWriteOutcome.NotFound);
+        }
+
+        if (_recipients[index].Version != version)
+        {
+            return Task.FromResult(RecipientWriteOutcome.Stale);
+        }
+
+        _recipients.RemoveAt(index);
+
+        return Task.FromResult(RecipientWriteOutcome.Done);
+    }
 }
