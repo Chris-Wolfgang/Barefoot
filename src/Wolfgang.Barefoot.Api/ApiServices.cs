@@ -5,6 +5,7 @@ using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Business.Catalog;
 using Wolfgang.Barefoot.Business.Digests;
 using Wolfgang.Barefoot.Business.Issues;
+using Wolfgang.Barefoot.Business.PriceHistory;
 using Wolfgang.Barefoot.Business.Results;
 using Wolfgang.Barefoot.Business.Runs;
 using Wolfgang.Barefoot.Business.Searches;
@@ -13,6 +14,7 @@ using Wolfgang.Barefoot.Business.Users;
 using Wolfgang.Barefoot.Core.Catalog;
 using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Issues;
+using Wolfgang.Barefoot.Core.PriceHistory;
 using Wolfgang.Barefoot.Core.Results;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
@@ -21,6 +23,7 @@ using Wolfgang.Barefoot.Core.Users;
 using Wolfgang.Barefoot.Data.Catalog;
 using Wolfgang.Barefoot.Data.Digests;
 using Wolfgang.Barefoot.Data.Issues;
+using Wolfgang.Barefoot.Data.PriceHistory;
 using Wolfgang.Barefoot.Data.Results;
 using Wolfgang.Barefoot.Data.Runs;
 using Wolfgang.Barefoot.Data.Searches;
@@ -90,6 +93,8 @@ internal static class ApiServices
             .AddScoped<IDigestSource, DigestSource>()
             .AddScoped<IResultStore, ResultStore>()
             .AddScoped<IResultService, ResultService>()
+            .AddScoped<IPriceHistoryStore, PriceHistoryStore>()
+            .AddScoped<IPriceHistoryService, PriceHistoryService>()
             .AddScoped<DigestList>();
     }
 }
