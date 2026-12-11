@@ -74,7 +74,7 @@ public sealed class UnknownConfigurationKeysTests
 
 
     [Fact]
-    public void Warn_and_Find_when_given_nothing_throw()
+    public void Find_when_given_no_configuration_throws_and_so_does_Warn_given_no_log()
     {
         Assert.Throws<ArgumentNullException>("configuration", () => UnknownConfigurationKeys.Find(null!));
         Assert.Throws<ArgumentNullException>("log", () => UnknownConfigurationKeys.Warn(Configuration(), null!));
