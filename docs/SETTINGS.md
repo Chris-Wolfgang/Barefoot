@@ -174,6 +174,7 @@ by definition.**
 | Entra tenant and client ids | API, web host, `bf`, `bf-scraper` | needed to validate or acquire a token |
 | the sign-in mode (`Auth:Mode`: `None`, the default, or `Local`) | API | read at start-up, before anyone is signed in. `Local` signs every request in as the seeded Unassigned user, an Admin, until Entra is connected; only a Development environment may use it, and any other value stops the API with the key named |
 | hosting flags (`Hosting:BehindProxy`) | API, web host | applied at start-up |
+| the web UI address (`Barefoot:WebUiBaseUrl`) and the product name (`Barefoot:ProductName`, "Barefoot Vacation" by default) | API | every digest link starts with the address, and the name heads every digest (ADR 0009). The API refuses to start, with the key named, when the address is set but is not an absolute http or https address, or when the name is blank. An address that is not set is refused only when a digest is made, with the key named |
 | logging | every host | applied at start-up |
 | the CORS allow-list (empty by default) | API | applied at start-up, whether or not the database is awake. The browser never calls the API; the web host does |
 | session lifetimes, absolute and idle | web host | applied before any user is signed in; the registry is readable only by a signed-in Admin |
