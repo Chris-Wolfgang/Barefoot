@@ -86,7 +86,7 @@ public sealed class IssueEndpointsTests
 
 
     [Fact]
-    public async Task ListAsync_answers_the_callers_open_issues()
+    public async Task ListAsync_when_called_answers_the_callers_open_issues()
     {
         await RaiseAsync(IssueKind.DeliveryFailed);
 
@@ -98,7 +98,7 @@ public sealed class IssueEndpointsTests
 
 
     [Fact]
-    public async Task AcknowledgeAsync_answers_the_issue_acknowledged_now()
+    public async Task AcknowledgeAsync_when_the_issue_is_the_callers_answers_it_acknowledged_now()
     {
         await RaiseAsync(IssueKind.DeliveryFailed);
         var issue = (await _issues.ListAsync(CancellationToken.None))[0];
@@ -121,7 +121,7 @@ public sealed class IssueEndpointsTests
 
 
     [Fact]
-    public async Task AcknowledgeAllAsync_answers_every_issue_acknowledged_now()
+    public async Task AcknowledgeAllAsync_when_called_answers_every_issue_acknowledged_now()
     {
         await RaiseAsync(IssueKind.DeliveryFailed);
         await RaiseAsync(IssueKind.WindowPassed);
@@ -134,7 +134,7 @@ public sealed class IssueEndpointsTests
 
 
     [Fact]
-    public async Task Every_handler_when_given_no_service_throws()
+    public async Task ListAsync_when_given_no_service_throws_and_so_do_the_acknowledgements()
     {
         await Assert.ThrowsAsync<ArgumentNullException>("issues", () => IssueEndpoints.ListAsync(null!, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentNullException>("issues", () => IssueEndpoints.AcknowledgeAsync(Guid.Empty, null!, CancellationToken.None));
