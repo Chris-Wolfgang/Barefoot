@@ -47,6 +47,7 @@ namespace Wolfgang.Barefoot.Contracts;
 [JsonSerializable(typeof(RunProgressResponse))]
 [JsonSerializable(typeof(RunResponse))]
 [JsonSerializable(typeof(RunningResponse))]
+[JsonSerializable(typeof(SystemDashboardResponse))]
 [JsonSerializable(typeof(SearchRunResponse))]
 [JsonSerializable(typeof(StartRunRequest))]
 [JsonSerializable(typeof(ReadinessResponse))]

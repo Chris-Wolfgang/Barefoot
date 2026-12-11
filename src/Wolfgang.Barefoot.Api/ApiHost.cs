@@ -101,6 +101,7 @@ internal static class ApiHost
         api.MapUsers();
         api.MapRuns();
         api.MapSystemRunning();
+        api.MapSystemDashboard();
         api.MapRunStarts();
         api.MapRunClaims();
         api.MapRunResults();
