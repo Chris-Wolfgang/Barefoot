@@ -1421,6 +1421,118 @@
         }
       }
     },
+    "/api/v0/users/{userId}/searches": {
+      "post": {
+        "tags": [
+          "Searches"
+        ],
+        "summary": "Creates a search owned by the user, as a Draft. The user must have signed in and accepted the terms.",
+        "operationId": "createUserSearch",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/settings": {
       "get": {
         "tags": [
@@ -2510,6 +2622,57 @@
           },
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v0/system/running": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Says which builds are running: this API's, the database schema's and the last worker's.",
+        "operationId": "getRunning",
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunningResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
           }
         }
       }
@@ -5791,6 +5954,68 @@
           }
         },
         "description": "One past run: a row of the history on the Admin's Runs page (DESIGN §12)."
+      },
+      "RunningResponse": {
+        "required": [
+          "apiBuildVersion",
+          "contractVersion",
+          "revision",
+          "schemaMigration",
+          "schemaUpToDate",
+          "workerName",
+          "workerBuildVersion",
+          "workerLastSeenUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "apiBuildVersion": {
+            "type": "string",
+            "description": "The version of the API build that answered."
+          },
+          "contractVersion": {
+            "type": "string",
+            "description": "The contract version the API serves, for example `v0`."
+          },
+          "revision": {
+            "type": "integer",
+            "description": "The contract revision the API was built for.",
+            "format": "int32"
+          },
+          "schemaMigration": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The name of the last migration applied to the database, or `null` when it could\nnot be read."
+          },
+          "schemaUpToDate": {
+            "type": "boolean",
+            "description": "Whether that is the last migration this build knows."
+          },
+          "workerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The worker that last claimed work, or `null` when none ever has."
+          },
+          "workerBuildVersion": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The version of that worker's build, or `null` when it is not known."
+          },
+          "workerLastSeenUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it last claimed work, or `null`.",
+            "format": "date-time"
+          }
+        },
+        "description": "Which builds are running: the \"What is running\" panel of the Admin's Settings page (DESIGN §12).\nThe web site's own build is not here, because the web site knows it without asking."
       },
       "RunProgressResponse": {
         "required": [
