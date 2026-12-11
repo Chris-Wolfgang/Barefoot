@@ -150,9 +150,6 @@ public sealed class DigestSending
 
 
     /// <summary>
-    /// Finishes the run when it is still in progress.
-    /// </summary>
-    /// <summary>
     /// Tells the Admins when every digest of a send failed, which points at the mail rather than at
     /// one address, and takes it back when one is delivered. A send of one digest proves nothing
     /// about the others, so it takes at least <see cref="AllFailedThreshold"/> failures and no
@@ -175,6 +172,9 @@ public sealed class DigestSending
 
 
 
+    /// <summary>
+    /// Finishes the run when it is still in progress.
+    /// </summary>
     private async Task FinishIfLeftInProgressAsync(Guid runId, CancellationToken cancellationToken)
     {
         var status = await _runs.ReadStatusAsync(runId, cancellationToken).ConfigureAwait(false);

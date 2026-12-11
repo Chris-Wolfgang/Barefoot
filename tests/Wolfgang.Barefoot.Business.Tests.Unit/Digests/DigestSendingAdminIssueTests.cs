@@ -103,6 +103,19 @@ public sealed class DigestSendingAdminIssueTests
 
 
     [Fact]
+    public async Task SendPendingAsync_when_one_digest_goes_out_and_two_fail_tells_no_Admin()
+    {
+        HoldFailing(RunId, "lee@example.com", "sam@example.com");
+        _store.Hold(RunId, Delivery("pat@example.com"));
+
+        await _sending.SendPendingAsync(RunId, CancellationToken.None);
+
+        Assert.Empty(_issues.OpenForAdmins);
+    }
+
+
+
+    [Fact]
     public async Task SendPendingAsync_when_every_digest_fails_again_raises_no_second_issue()
     {
         HoldFailing(RunId, "lee@example.com", "sam@example.com");
