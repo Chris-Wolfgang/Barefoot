@@ -1,0 +1,244 @@
+using Microsoft.EntityFrameworkCore;
+using Wolfgang.Barefoot.Contracts.Digests;
+using Wolfgang.Barefoot.Contracts.Runs;
+using Wolfgang.Barefoot.Contracts.Searches;
+using Wolfgang.Barefoot.Core.Dashboard;
+using Wolfgang.Barefoot.Core.Entities;
+
+namespace Wolfgang.Barefoot.Data.Dashboard;
+
+/// <summary>
+/// Reads what a person's Dashboard is built from out of the database (<see cref="IDashboardStore"/>).
+/// Nothing here writes.
+/// </summary>
+public sealed class DashboardStore : IDashboardStore
+{
+    private readonly BarefootDbContext _context;
+
+
+
+    /// <summary>
+    /// Makes the store.
+    /// </summary>
+    /// <param name="context">The database.</param>
+    public DashboardStore(BarefootDbContext context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        _context = context;
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<DashboardStrip> ReadStripAsync(Guid personId, CancellationToken cancellationToken)
+    {
+        var active = await _context
+            .SearchMatrices
+            .AsNoTracking()
+            .CountAsync(search => search.OwnerId == personId && search.Status == SearchStatus.Active, cancellationToken)
+            .ConfigureAwait(false);
+        var lastSearched = await
+            (
+                from part in _context.MatrixRuns
+                where part.SkipReason == null
+                join search in _context.SearchMatrices on part.SearchMatrixId equals search.Id
+                where search.OwnerId == personId
+                join run in _context.Runs on part.RunId equals run.Id
+                orderby run.StartedUtc descending
+                select (DateTimeOffset?)run.StartedUtc
+            )
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var lastDigest = await SentTo(personId)
+            .OrderByDescending(delivery => delivery.SentUtc)
+            .Select(delivery => delivery.SentUtc)
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return new DashboardStrip(active, lastSearched, lastDigest);
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<SentDigest?> ReadLatestDigestAsync(Guid personId, CancellationToken cancellationToken)
+    {
+        var latest = await SentTo(personId)
+            .OrderByDescending(delivery => delivery.SentUtc)
+            .ThenByDescending(delivery => delivery.Id)
+            .Select(delivery => new { delivery.Id, delivery.MatrixRunId, delivery.SentUtc })
+            .FirstOrDefaultAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return latest is null
+            ? null
+            : new SentDigest(latest.Id, latest.MatrixRunId, latest.SentUtc.GetValueOrDefault());
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<SearchRunFacts>> ReadRecentAsync
+    (
+        Guid personId,
+        int runCount,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(runCount);
+
+        var runIds = await
+            (
+                from part in _context.MatrixRuns
+                join search in _context.SearchMatrices on part.SearchMatrixId equals search.Id
+                where search.OwnerId == personId
+                join run in _context.Runs on part.RunId equals run.Id
+                select new { run.Id, run.StartedUtc }
+            )
+            .Distinct()
+            .OrderByDescending(run => run.StartedUtc)
+            .ThenByDescending(run => run.Id)
+            .Take(runCount)
+            .Select(run => run.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var parts = await ReadPartsAsync(personId, runIds, cancellationToken).ConfigureAwait(false);
+        var partIds = parts
+            .Select(part => part.SearchRunId)
+            .ToList();
+        var lookups = await ReadLookupsAsync(partIds, cancellationToken).ConfigureAwait(false);
+        var digests = await SentTo(personId)
+            .Where(delivery => partIds.Contains(delivery.MatrixRunId))
+            .Select(delivery => new { delivery.MatrixRunId, delivery.SentUtc })
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return parts
+            .Select
+            (
+                part =>
+                {
+                    var wanted = lookups
+                        .Where(lookup => lookup.PartId == part.SearchRunId)
+                        .ToList();
+
+                    return part with
+                    {
+                        LookupCount = wanted.Count,
+                        DoneLookupCount = wanted.Count(lookup => lookup.Status != WorkStatus.Pending),
+                        FailedLookupCount = wanted.Count(lookup => lookup.Status == WorkStatus.Failed),
+                        LastCapturedUtc = wanted.Max(lookup => lookup.CapturedUtc),
+                        DigestSentUtc = digests
+                            .Where(digest => digest.MatrixRunId == part.SearchRunId)
+                            .Max(digest => digest.SentUtc),
+                    };
+                }
+            )
+            .ToList();
+    }
+
+
+
+    /// <summary>
+    /// The person's searches on the runs, the latest run first and, within a run, by search name;
+    /// with no lookups counted yet.
+    /// </summary>
+    private async Task<List<SearchRunFacts>> ReadPartsAsync
+    (
+        Guid personId,
+        List<Guid> runIds,
+        CancellationToken cancellationToken
+    )
+    {
+        var parts = await
+            (
+                from part in _context.MatrixRuns
+                where runIds.Contains(part.RunId)
+                join search in _context.SearchMatrices on part.SearchMatrixId equals search.Id
+                where search.OwnerId == personId
+                join run in _context.Runs on part.RunId equals run.Id
+                select new SearchRunFacts
+                {
+                    SearchId = search.Id,
+                    SearchName = search.Name,
+                    NightCount = search.NightCount,
+                    AdultCount = search.AdultCount,
+                    ChildCount = search.ChildCount,
+                    InfantCount = search.InfantCount,
+                    IncludeFlights = search.IncludeFlights,
+                    RunId = run.Id,
+                    SearchRunId = part.Id,
+                    RunStartedUtc = run.StartedUtc,
+                    Outcome = part.Outcome,
+                    AbortReason = run.AbortReason,
+                    SkipReason = part.SkipReason,
+                }
+            )
+            .AsNoTracking()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return parts
+            .OrderByDescending(part => part.RunStartedUtc)
+            .ThenByDescending(part => part.RunId)
+            .ThenBy(part => part.SearchName, StringComparer.Ordinal)
+            .ThenBy(part => part.SearchId)
+            .ToList();
+    }
+
+
+
+    /// <summary>
+    /// The lookups each part of a run wants, each counted once for the part.
+    /// </summary>
+    private async Task<List<PartLookup>> ReadLookupsAsync(List<Guid> partIds, CancellationToken cancellationToken)
+    {
+        var wanted = await _context
+            .SearchItems
+            .AsNoTracking()
+            .Where(item => partIds.Contains(item.MatrixRunId))
+            .Select(item => new { item.MatrixRunId, item.SearchRequestId })
+            .Distinct()
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var requestIds = wanted
+            .Select(item => item.SearchRequestId)
+            .Distinct()
+            .ToList();
+        var requests = await _context
+            .SearchRequests
+            .AsNoTracking()
+            .Where(request => requestIds.Contains(request.Id))
+            .Select(request => new { request.Id, request.Status, request.CapturedUtc })
+            .ToDictionaryAsync(request => request.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        return wanted
+            .Select
+            (
+                item => new PartLookup
+                (
+                    item.MatrixRunId,
+                    requests[item.SearchRequestId].Status,
+                    requests[item.SearchRequestId].CapturedUtc
+                )
+            )
+            .ToList();
+    }
+
+
+
+    private IQueryable<DigestDelivery> SentTo(Guid personId)
+    {
+        return _context
+            .DigestDeliveries
+            .AsNoTracking()
+            .Where(delivery => delivery.RecipientUserId == personId && delivery.Status == DeliveryStatus.Sent && delivery.SentUtc != null);
+    }
+
+
+
+    /// <summary>One lookup a part of a run wants, with how far it has come.</summary>
+    private sealed record PartLookup(Guid PartId, WorkStatus Status, DateTimeOffset? CapturedUtc);
+}
