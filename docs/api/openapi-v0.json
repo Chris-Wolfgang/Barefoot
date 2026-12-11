@@ -2784,6 +2784,68 @@
         }
       }
     },
+    "/api/v0/runs/{id}/digests/send": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "summary": "Mails every digest of the run that waits to be sent and says how many were sent and how many failed.",
+        "operationId": "sendDigests",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DigestSendResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/runs/{id}/finish": {
       "post": {
         "tags": [
@@ -3874,6 +3936,26 @@
           }
         },
         "description": "One digest sent, or to be sent, to one address: a row of the digest lists (ADR 0006 §5). The\nbody is not included; it is read separately."
+      },
+      "DigestSendResponse": {
+        "required": [
+          "sentCount",
+          "failedCount"
+        ],
+        "type": "object",
+        "properties": {
+          "sentCount": {
+            "type": "integer",
+            "description": "How many deliveries were sent.",
+            "format": "int32"
+          },
+          "failedCount": {
+            "type": "integer",
+            "description": "How many deliveries failed.",
+            "format": "int32"
+          }
+        },
+        "description": "What `POST /runs/{id}/digests/send` returns once every pending delivery has been tried\n(ADR 0006 §1). A repeat finds nothing pending and reports zero for both."
       },
       "FlightsResult": {
         "required": [

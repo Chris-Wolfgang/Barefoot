@@ -65,6 +65,8 @@ internal static class ApiServices
             .AddScoped<IRecipientStore, RecipientStore>()
             .AddScoped<RecipientBook>()
             .AddScoped<IDeliveryStore, DeliveryStore>()
+            .AddScoped<DeliveryIssues>()
+            .AddScoped<DigestSending>()
             .AddScoped<DigestContent>()
             .AddScoped<IReferenceDataStore, ReferenceDataStore>()
             .AddScoped<ReferenceData>()
