@@ -7,7 +7,7 @@ public sealed class DigestOptionsValidatorTests
     [Theory]
     [InlineData(null)]
     [InlineData("https://app.example.com")]
-    [InlineData("http://localhost:5100/")]
+    [InlineData("http://app.example.com:5100/")]
     public void Validate_when_the_options_can_make_a_digest_succeeds(string? address)
     {
         var options = new DigestOptions { WebUiBaseUrl = address is null ? null : new Uri(address) };
