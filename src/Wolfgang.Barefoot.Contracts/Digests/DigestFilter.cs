@@ -8,11 +8,19 @@ namespace Wolfgang.Barefoot.Contracts.Digests;
 /// <param name="To">Only digests stored on or before this date.</param>
 /// <param name="Text">Only digests that contain this text.</param>
 /// <param name="UndeliveredOnly">Only digests that were not sent.</param>
+/// <param name="Status">Only digests that stand at this status.</param>
+/// <param name="RunId">Only digests of this run.</param>
+/// <param name="OwnerId">Only digests of this person's searches.</param>
+/// <param name="Address">Only digests to this address, whatever its case.</param>
 public sealed record DigestFilter
 (
     Guid? SearchId = null,
     DateOnly? From = null,
     DateOnly? To = null,
     string? Text = null,
-    bool UndeliveredOnly = false
+    bool UndeliveredOnly = false,
+    DeliveryStatus? Status = null,
+    Guid? RunId = null,
+    Guid? OwnerId = null,
+    string? Address = null
 );

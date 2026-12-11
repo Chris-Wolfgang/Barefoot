@@ -284,6 +284,11 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
             && (filter.From is not { } from || day >= from)
             && (filter.To is not { } to || day <= to)
             && (!filter.UndeliveredOnly || held.Status != DeliveryStatus.Sent)
+            && (filter.Status is not { } status || held.Status == status)
+            && (filter.RunId is not { } runId || held.RunId == runId)
+            && (filter.OwnerId is not { } ownerId || held.OwnerId == ownerId)
+            && (string.IsNullOrWhiteSpace(filter.Address)
+                || string.Equals(held.Delivery.Address, filter.Address.Trim(), StringComparison.OrdinalIgnoreCase))
             && (string.IsNullOrEmpty(text)
                 || held.Delivery.Subject.Contains(text, StringComparison.OrdinalIgnoreCase)
                 || held.Delivery.TextBody.Contains(text, StringComparison.OrdinalIgnoreCase));

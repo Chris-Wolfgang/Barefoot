@@ -310,7 +310,7 @@ public sealed class DeliveryStore : IDeliveryStore
                 _context.SearchMatrices.Where(visibility.Searches()),
                 row => row.SearchMatrixId,
                 search => search.Id,
-                (row, _) => new Listed { Delivery = row.Delivery, RunId = row.RunId, SearchId = row.SearchMatrixId }
+                (row, search) => new Listed { Delivery = row.Delivery, RunId = row.RunId, SearchId = row.SearchMatrixId, OwnerId = search.OwnerId }
             );
 
         if (filter.SearchId is { } searchId)
@@ -331,10 +331,7 @@ public sealed class DeliveryStore : IDeliveryStore
             matching = matching.Where(row => row.Delivery.CreatedUtc < end);
         }
 
-        if (filter.UndeliveredOnly)
-        {
-            matching = matching.Where(row => row.Delivery.Status != DeliveryStatus.Sent);
-        }
+        matching = ByWhoAndWhere(matching, filter);
 
         if (string.IsNullOrWhiteSpace(filter.Text))
         {
@@ -353,6 +350,46 @@ public sealed class DeliveryStore : IDeliveryStore
             row => row.Delivery.Subject.ToUpper().Contains(text)
                 || row.Delivery.TextBody.ToUpper().Contains(text)
         );
+    }
+
+
+
+    /// <summary>
+    /// The rows narrowed by status (undelivered, or one status), run, owner and address (DESIGN §12, Deliveries; Barefoot#119).
+    /// </summary>
+    private static IQueryable<Listed> ByWhoAndWhere(IQueryable<Listed> matching, DigestFilter filter)
+    {
+        if (filter.UndeliveredOnly)
+        {
+            matching = matching.Where(row => row.Delivery.Status != DeliveryStatus.Sent);
+        }
+
+        if (filter.Status is { } status)
+        {
+            matching = matching.Where(row => row.Delivery.Status == status);
+        }
+
+        if (filter.RunId is { } runId)
+        {
+            matching = matching.Where(row => row.RunId == runId);
+        }
+
+        if (filter.OwnerId is { } ownerId)
+        {
+            matching = matching.Where(row => row.OwnerId == ownerId);
+        }
+
+        // Case is ignored, as for the text: both sides are made upper case.
+        if (!string.IsNullOrWhiteSpace(filter.Address))
+        {
+            var address = filter
+                .Address
+                .Trim()
+                .ToUpperInvariant();
+            matching = matching.Where(row => row.Delivery.RecipientAddress.ToUpper() == address);
+        }
+
+        return matching;
     }
 
 
@@ -383,6 +420,8 @@ public sealed class DeliveryStore : IDeliveryStore
         public required Guid RunId { get; init; }
 
         public required Guid SearchId { get; init; }
+
+        public required Guid OwnerId { get; init; }
     }
 
 
