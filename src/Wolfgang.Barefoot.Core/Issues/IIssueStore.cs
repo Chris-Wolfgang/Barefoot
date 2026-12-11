@@ -91,4 +91,17 @@ public interface IIssueStore
         DateTimeOffset acknowledgedUtc,
         CancellationToken cancellationToken
     );
+
+
+
+    /// <summary>
+    /// Raises an issue for every Admin, the seeded "Unassigned" user aside, who does not already have
+    /// one of the same kind about the same thing open (DESIGN §12, the Admin-only issues).
+    /// </summary>
+    /// <param name="issue">
+    /// The issue. Its <see cref="NewIssue.UserId"/> is not used: each Admin is the person it is raised for.
+    /// </param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>How many Admins it was raised for.</returns>
+    Task<int> RaiseForAdminsAsync(NewIssue issue, CancellationToken cancellationToken);
 }
