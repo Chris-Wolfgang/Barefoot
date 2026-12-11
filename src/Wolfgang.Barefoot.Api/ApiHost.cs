@@ -106,6 +106,7 @@ internal static class ApiHost
         api.MapSearchCompletion();
         api.MapDigestSends();
         api.MapDigestResends();
+        api.MapCatalogSnapshots();
         api.MapRunEnds();
         api.MapResults();
         api.MapDigestLists();
