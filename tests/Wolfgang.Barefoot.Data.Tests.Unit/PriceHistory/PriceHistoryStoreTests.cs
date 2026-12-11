@@ -97,6 +97,30 @@ public sealed class PriceHistoryStoreTests
 
 
     [Fact]
+    public async Task ReadPricesAsync_when_another_owners_search_shares_the_lookup_still_reads_it_for_the_owner()
+    {
+        await using var database = await SeededAsync();
+        await using (var share = database.NewContext())
+        {
+            share.MatrixRuns.Add(Part(Id(65), Third, KimSearch));
+            share.SearchItems.Add(Item(Id(77), Id(65), Id(52)));
+            await share.SaveChangesAsync();
+        }
+
+        await using var context = database.NewContext();
+
+        var prices = await new PriceHistoryStore(context).ReadPricesAsync
+        (
+            Lookup(Garden) with { OwnerId = Pat },
+            CancellationToken.None
+        );
+
+        Assert.Equal([3000m, null, 2900m], prices.Select(price => price.RoomAmount));
+    }
+
+
+
+    [Fact]
     public async Task ReadPricesAsync_when_another_room_is_asked_for_reads_that_rooms_prices()
     {
         await using var database = await SeededAsync();
