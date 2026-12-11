@@ -18,7 +18,7 @@ public sealed class InMemoryIssueStoreAcknowledgeTests
 
 
     [Fact]
-    public async Task ListOpenAsync_lists_the_persons_open_issues_of_the_kinds_given_newest_first()
+    public async Task ListOpenAsync_when_called_lists_the_persons_open_issues_of_the_kinds_given_newest_first()
     {
         await SeedAsync();
 
@@ -45,7 +45,7 @@ public sealed class InMemoryIssueStoreAcknowledgeTests
 
 
     [Fact]
-    public async Task AcknowledgeAsync_stores_the_first_time_only_and_answers_null_for_what_the_person_may_not_see()
+    public async Task AcknowledgeAsync_when_called_stores_the_first_time_only_and_answers_null_for_what_the_person_may_not_see()
     {
         await SeedAsync();
         var issue = (await _store.ListOpenAsync(Pat, IssueKinds.Everyone, CancellationToken.None))[0];
@@ -63,7 +63,7 @@ public sealed class InMemoryIssueStoreAcknowledgeTests
 
 
     [Fact]
-    public async Task AcknowledgeAllAsync_acknowledges_the_persons_new_issues_of_the_kinds_given()
+    public async Task AcknowledgeAllAsync_when_called_acknowledges_the_persons_new_issues_of_the_kinds_given()
     {
         await SeedAsync();
         var first = (await _store.ListOpenAsync(Pat, IssueKinds.Everyone, CancellationToken.None))[0];
@@ -79,7 +79,7 @@ public sealed class InMemoryIssueStoreAcknowledgeTests
 
 
     [Fact]
-    public async Task The_listing_and_acknowledgements_when_given_no_kinds_or_cancelled_throw()
+    public async Task ListOpenAsync_when_given_no_kinds_or_cancelled_throws_and_so_do_the_acknowledgements()
     {
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();

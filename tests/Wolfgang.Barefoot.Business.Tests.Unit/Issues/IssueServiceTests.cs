@@ -80,7 +80,7 @@ public sealed class IssueServiceTests
 
 
     [Fact]
-    public async Task AcknowledgeAllAsync_acknowledges_every_visible_issue_and_lists_them_as_they_stand()
+    public async Task AcknowledgeAllAsync_when_called_acknowledges_every_visible_issue_and_lists_them_as_they_stand()
     {
         await SeedAsync();
 
@@ -95,7 +95,7 @@ public sealed class IssueServiceTests
 
 
     [Fact]
-    public async Task Every_call_when_the_caller_is_not_a_person_is_refused_as_not_signed_in()
+    public async Task ListAsync_when_the_caller_is_not_a_person_is_refused_as_not_signed_in_and_so_are_the_acknowledgements()
     {
         _caller.PersonId = null;
         var service = Service();
