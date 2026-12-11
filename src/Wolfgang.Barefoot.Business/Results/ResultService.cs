@@ -24,7 +24,7 @@ public sealed class ResultService : IResultService
 {
     private readonly IResultStore _store;
 
-    private readonly IDigestSource _source;
+    private readonly SearchRunResults _results;
 
     private readonly ICaller _caller;
 
@@ -48,7 +48,7 @@ public sealed class ResultService : IResultService
         ArgumentNullException.ThrowIfNull(caller);
 
         _store = store;
-        _source = source;
+        _results = new SearchRunResults(store, source);
         _caller = caller;
     }
 
@@ -187,61 +187,9 @@ public sealed class ResultService : IResultService
     /// <see cref="RunErrors.NotFound"/>: there is no such part of a run, or the caller does not see
     /// its search.
     /// </exception>
-    private async Task<RunFound> ReadAsync(Guid searchRunId, CancellationToken cancellationToken)
+    private async Task<SearchRunFound> ReadAsync(Guid searchRunId, CancellationToken cancellationToken)
     {
-        var run = await _store.FindSearchRunAsync(searchRunId, Seen, cancellationToken).ConfigureAwait(false)
+        return await _results.ReadAsync(searchRunId, Seen, cancellationToken).ConfigureAwait(false)
             ?? throw new ErrorCodeException(RunErrors.NotFound, searchRunId);
-        var search = await _source.ReadSearchAsync(run.RunId, run.SearchId, cancellationToken).ConfigureAwait(false)
-            ?? throw new ErrorCodeException(RunErrors.NotFound, searchRunId);
-
-        var previousRunId = await _source.ReadPreviousRunAsync(run.RunId, run.SearchId, cancellationToken).ConfigureAwait(false);
-        var previousSearch = previousRunId is { } earlier
-            ? await _source.ReadSearchAsync(earlier, run.SearchId, cancellationToken).ConfigureAwait(false)
-            : null;
-
-        if (previousRunId is not { } previousRun || previousSearch is null)
-        {
-            var alone = await RowsOfAsync(run.RunId, search, PreviousTotals.NoPreviousRun, cancellationToken).ConfigureAwait(false);
-
-            return new RunFound(search, alone, Previous: null);
-        }
-
-        // The run before is looked at under the search's filters as they are now, as a digest does.
-        var before = await RowsOfAsync(previousRun, search, PreviousTotals.NoPreviousRun, cancellationToken).ConfigureAwait(false);
-        var cheapestBefore = before
-            .Where(row => row.MatchesFilters)
-            .Select(row => (decimal?)row.TotalAmount)
-            .Min();
-        var rows = await RowsOfAsync(run.RunId, search, ResultRows.TotalsOf(before), cancellationToken).ConfigureAwait(false);
-
-        return new RunFound(search, rows, new PreviousRun(previousSearch.RunStartedUtc, cheapestBefore));
     }
-
-
-
-    private async Task<IReadOnlyList<ResultRowResponse>> RowsOfAsync
-    (
-        Guid runId,
-        DigestSearch search,
-        PreviousTotals previous,
-        CancellationToken cancellationToken
-    )
-    {
-        var rooms = await _source.ReadRoomsAsync(runId, search.SearchId, cancellationToken).ConfigureAwait(false);
-        var fares = await _source.ReadFaresAsync(runId, search.SearchId, cancellationToken).ConfigureAwait(false);
-
-        return ResultRows.Of(search, rooms, fares, previous);
-    }
-
-
-
-    /// <summary>
-    /// What a run found for a search: the search as the run took it, the rows, and the run before.
-    /// </summary>
-    private sealed record RunFound
-    (
-        DigestSearch Search,
-        IReadOnlyList<ResultRowResponse> Rows,
-        PreviousRun? Previous
-    );
 }
