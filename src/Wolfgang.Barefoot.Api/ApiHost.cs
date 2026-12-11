@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Wolfgang.Barefoot.Api.Access;
+using Wolfgang.Barefoot.Api.Configuration;
 using Wolfgang.Barefoot.Api.Endpoints;
 using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Contracts;
@@ -56,6 +57,9 @@ internal static class ApiHost
         builder.AddBarefoot();
 
         var app = builder.Build();
+
+        // A key no option reads is reported, so a setting typed in the wrong place cannot hide.
+        UnknownConfigurationKeys.Warn(app.Configuration, app.Logger);
 
         // First in the pipeline, so that a failure anywhere after it is answered as a problem detail.
         // ProblemExceptionHandler answers every exception, so the pipeline the middleware asks for as
