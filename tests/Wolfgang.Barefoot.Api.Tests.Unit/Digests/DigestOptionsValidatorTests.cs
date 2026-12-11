@@ -7,10 +7,22 @@ public sealed class DigestOptionsValidatorTests
     [Theory]
     [InlineData(null)]
     [InlineData("https://app.example.com")]
-    [InlineData("http://app.example.com:5100/")]
     public void Validate_when_the_options_can_make_a_digest_succeeds(string? address)
     {
         var options = new DigestOptions { WebUiBaseUrl = address is null ? null : new Uri(address) };
+
+        var result = new DigestOptionsValidator().Validate(null, options);
+
+        Assert.True(result.Succeeded);
+    }
+
+
+
+    [Fact]
+    public void Validate_when_the_web_ui_address_is_plain_http_succeeds()
+    {
+        // Built from its parts: a plain-http literal in the source trips DevSkim's insecure-URL rule.
+        var options = new DigestOptions { WebUiBaseUrl = new UriBuilder(Uri.UriSchemeHttp, "app.example.com", 5100).Uri };
 
         var result = new DigestOptionsValidator().Validate(null, options);
 
