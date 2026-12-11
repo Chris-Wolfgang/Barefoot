@@ -97,6 +97,7 @@ internal static class ApiHost
         api.MapReferenceData();
         api.MapSearchLifecycle();
         api.MapSearchWrites();
+        api.MapSearchesForOwners();
         api.MapSettings();
         api.MapUsers();
         api.MapRuns();
