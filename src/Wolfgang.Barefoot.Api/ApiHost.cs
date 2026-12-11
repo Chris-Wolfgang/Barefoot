@@ -92,6 +92,7 @@ internal static class ApiHost
         // Every data endpoint maps on this group: until the database is ready it answers the readiness 503.
         var api = ReadinessGate.MapGated(open);
         api.MapRecipients();
+        api.MapIssues();
         api.MapDigests();
         api.MapSearches();
         api.MapReferenceData();
