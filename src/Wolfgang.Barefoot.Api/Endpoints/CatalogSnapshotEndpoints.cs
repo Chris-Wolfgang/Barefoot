@@ -131,9 +131,9 @@ internal static class CatalogSnapshotEndpoints
 
 
 
-    private static RouteHandlerBuilder ProducesSnapshotProblems(this RouteHandlerBuilder route)
+    private static void ProducesSnapshotProblems(this RouteHandlerBuilder route)
     {
-        return route
+        route
             .ProducesProblems
             (
                 StatusCodes.Status400BadRequest,
