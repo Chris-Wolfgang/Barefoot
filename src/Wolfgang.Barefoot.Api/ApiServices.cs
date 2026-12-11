@@ -69,6 +69,8 @@ internal static class ApiServices
             .AddScoped<DigestSending>()
             .AddScoped<DigestResend>()
             .AddScoped<DigestContent>()
+            .AddScoped<ICatalogStore, CatalogStore>()
+            .AddScoped<ICatalogService, CatalogService>()
             .AddScoped<IReferenceDataStore, ReferenceDataStore>()
             .AddScoped<ReferenceData>()
             .AddScoped<IVocabularyStore, VocabularyStore>()
