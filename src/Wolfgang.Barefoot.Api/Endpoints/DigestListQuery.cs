@@ -18,6 +18,10 @@ namespace Wolfgang.Barefoot.Api.Endpoints;
 /// <param name="Before">The <c>previousCursor</c> of the page after the one wanted.</param>
 /// <param name="Sort"><c>created</c>, or <c>-created</c> (the default: newest first).</param>
 /// <param name="Size">The number of rows wanted: 25 unless asked, at most 200.</param>
+/// <param name="Status">Only digests that stand at this status: <c>Pending</c>, <c>Sent</c> or <c>Failed</c>.</param>
+/// <param name="RunId">Only digests of this run.</param>
+/// <param name="OwnerId">Only digests of this person's searches.</param>
+/// <param name="Address">Only digests to this address, whatever its case.</param>
 internal sealed record DigestListQuery
 (
     [FromQuery(Name = "searchId")] Guid? SearchId = null,
@@ -28,11 +32,15 @@ internal sealed record DigestListQuery
     [FromQuery(Name = "after")] string? After = null,
     [FromQuery(Name = "before")] string? Before = null,
     [FromQuery(Name = "sort")] string? Sort = null,
-    [FromQuery(Name = "size")] int? Size = null
+    [FromQuery(Name = "size")] int? Size = null,
+    [FromQuery(Name = "status")] DeliveryStatus? Status = null,
+    [FromQuery(Name = "runId")] Guid? RunId = null,
+    [FromQuery(Name = "ownerId")] Guid? OwnerId = null,
+    [FromQuery(Name = "address")] string? Address = null
 )
 {
     /// <summary>What the list is narrowed to.</summary>
-    public DigestFilter Filter => new(SearchId, From, To, Text, UndeliveredOnly ?? false);
+    public DigestFilter Filter => new(SearchId, From, To, Text, UndeliveredOnly ?? false, Status, RunId, OwnerId, Address);
 
 
 
