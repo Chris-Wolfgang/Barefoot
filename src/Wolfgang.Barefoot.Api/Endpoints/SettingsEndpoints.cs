@@ -21,6 +21,8 @@ internal static class SettingsEndpoints
 
     internal const string SetOperationId = "setSetting";
 
+    internal const string ResetOperationId = "resetSetting";
+
     /// <summary>What a data response says about keeping it: the caller may, and checks with the API first (ADR 0012 §3).</summary>
     internal const string PrivateNoCache = "private, no-cache";
 
@@ -58,6 +60,17 @@ internal static class SettingsEndpoints
             .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemWriter.ContentType)
             .Produces<ProblemResponse>(StatusCodes.Status412PreconditionFailed, ProblemWriter.ContentType)
             .Produces<ProblemResponse>(StatusCodes.Status422UnprocessableEntity, ProblemWriter.ContentType)
+            .Produces<ProblemResponse>(StatusCodes.Status428PreconditionRequired, ProblemWriter.ContentType)
+            .RequirePermission(Permissions.ManageSettings);
+
+        routes
+            .MapDelete("/settings/{key}", ResetAsync)
+            .WithName(ResetOperationId)
+            .WithTags(Tag)
+            .Produces<ProblemResponse>(StatusCodes.Status401Unauthorized, ProblemWriter.ContentType)
+            .Produces<ProblemResponse>(StatusCodes.Status403Forbidden, ProblemWriter.ContentType)
+            .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemWriter.ContentType)
+            .Produces<ProblemResponse>(StatusCodes.Status412PreconditionFailed, ProblemWriter.ContentType)
             .Produces<ProblemResponse>(StatusCodes.Status428PreconditionRequired, ProblemWriter.ContentType)
             .RequirePermission(Permissions.ManageSettings);
 
@@ -147,6 +160,34 @@ internal static class SettingsEndpoints
         response.Headers.CacheControl = PrivateNoCache;
 
         return TypedResults.Ok(setting);
+    }
+
+
+
+    /// <summary>
+    /// Removes the stored value of one setting, if it is still at the version <c>If-Match</c> names,
+    /// so the setting falls back to its default (ADR 0011 §5; ADR 0012 §3). The answer is <c>204</c>.
+    /// </summary>
+    /// <remarks>
+    /// No <c>If-Match</c>, or <c>*</c>, is <c>428</c>. A tag that is not one of this application's is
+    /// <c>412</c>, as is one that names a version the setting is no longer at.
+    /// </remarks>
+    internal static async Task<NoContent> ResetAsync
+    (
+        string key,
+        ISettingService settings,
+        HttpRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var version = VersionOf(request.Headers.IfMatch.ToString());
+
+        // Stryker disable once Boolean : which context the rest of the handler resumes on (ConfigureAwait) changes nothing a test can see.
+        await settings
+            .ResetAsync(key, version, cancellationToken)
+            .ConfigureAwait(false);
+
+        return TypedResults.NoContent();
     }
 
 
