@@ -10,7 +10,6 @@ using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Digests;
-using Wolfgang.Barefoot.Core.Entities;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.TestKit;
 
