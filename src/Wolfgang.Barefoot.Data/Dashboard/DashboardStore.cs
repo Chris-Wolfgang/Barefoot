@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Wolfgang.Barefoot.Contracts.Digests;
-using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Dashboard;
 using Wolfgang.Barefoot.Core.Entities;
@@ -182,8 +181,8 @@ public sealed class DashboardStore : IDashboardStore
         return parts
             .OrderByDescending(part => part.RunStartedUtc)
             .ThenByDescending(part => part.RunId)
+            // A person's search names are unique (ux on owner and normalized name), so the name settles it.
             .ThenBy(part => part.SearchName, StringComparer.Ordinal)
-            .ThenBy(part => part.SearchId)
             .ToList();
     }
 

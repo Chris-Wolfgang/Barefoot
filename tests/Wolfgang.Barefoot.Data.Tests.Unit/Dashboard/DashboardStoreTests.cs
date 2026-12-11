@@ -171,6 +171,26 @@ public sealed class DashboardStoreTests
 
 
     [Fact]
+    public async Task ReadRecentAsync_when_two_runs_started_at_the_same_instant_lists_the_greater_id_first()
+    {
+        await using var database = await SeededAsync();
+
+        await using (var seed = database.NewContext())
+        {
+            seed.Runs.Add(new Run { Id = Id(33), Trigger = "manual", Status = RunStatus.Complete, StartedUtc = Now.AddDays(-2) });
+            seed.MatrixRuns.Add(With(Part(Id(44), Id(33), Spring), entity => { entity.Outcome = RunStatus.Complete; }));
+            await seed.SaveChangesAsync();
+        }
+
+        await using var context = database.NewContext();
+        var recent = await new DashboardStore(context).ReadRecentAsync(Pat, runCount: 10, CancellationToken.None);
+
+        Assert.Equal([SkippedWinter, Id(44), OlderSpring, OlderWinter], recent.Select(facts => facts.SearchRunId));
+    }
+
+
+
+    [Fact]
     public async Task ReadRecentAsync_when_given_one_run_reads_only_the_latest()
     {
         await using var database = await SeededAsync();
@@ -275,6 +295,7 @@ public sealed class DashboardStoreTests
         seed.DigestDeliveries.AddRange
         (
             Delivery(Id(80), OlderWinter, Pat, DeliveryStatus.Sent, Now.AddDays(-2).AddHours(1)),
+            Delivery(Id(85), OlderWinter, Pat, DeliveryStatus.Sent, Now.AddDays(-2).AddMinutes(30)),
             Delivery(Id(81), OlderSpring, Pat, DeliveryStatus.Failed, sentUtc: null),
             Delivery(Id(82), OlderSpring, Pat, DeliveryStatus.Sent, Now.AddDays(-2).AddHours(2)),
             Delivery(Id(83), KimPart, Kim, DeliveryStatus.Sent, Now.AddHours(1)),
