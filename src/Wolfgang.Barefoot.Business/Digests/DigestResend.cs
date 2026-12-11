@@ -102,6 +102,34 @@ public sealed class DigestResend
 
 
 
+    /// <summary>
+    /// Mails every failed digest again, over every owner, oldest first, and counts how each went
+    /// (DESIGN §12, Deliveries: retry all failed; Barefoot#119). It is for an Admin: it does not
+    /// narrow what it reads to the caller.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the call between digests.</param>
+    /// <returns>How many went out and how many failed again.</returns>
+    public async Task<DigestSendResponse> ResendFailedAsync(CancellationToken cancellationToken)
+    {
+        var failed = await _store.ReadFailedAsync(cancellationToken).ConfigureAwait(false);
+
+        var sent = 0;
+
+        foreach (var deliveryId in failed)
+        {
+            var delivery = await ResendAsync(deliveryId, Visibility.EveryOwner, cancellationToken).ConfigureAwait(false);
+
+            if (delivery.Status == DeliveryStatus.Sent)
+            {
+                sent++;
+            }
+        }
+
+        return new DigestSendResponse(sent, failed.Count - sent);
+    }
+
+
+
     private async Task<StoredDelivery> ReadAsync
     (
         Guid deliveryId,

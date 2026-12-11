@@ -384,4 +384,20 @@ public sealed class DeliveryStore : IDeliveryStore
 
         public required Guid SearchId { get; init; }
     }
+
+
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<Guid>> ReadFailedAsync(CancellationToken cancellationToken)
+    {
+        return await _context
+            .DigestDeliveries
+            .AsNoTracking()
+            .Where(delivery => delivery.Status == DeliveryStatus.Failed)
+            .OrderBy(delivery => delivery.CreatedUtc)
+            .ThenBy(delivery => delivery.Id)
+            .Select(delivery => delivery.Id)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
 }

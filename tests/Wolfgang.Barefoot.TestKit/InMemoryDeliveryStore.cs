@@ -299,6 +299,25 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
 
 
 
+    /// <inheritdoc />
+    public Task<IReadOnlyList<Guid>> ReadFailedAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        IReadOnlyList<Guid> failed =
+        [
+            .. _held
+                .Where(held => held.Status == DeliveryStatus.Failed)
+                .OrderBy(held => held.CreatedUtc)
+                .ThenBy(held => held.Delivery.Id)
+                .Select(held => held.Delivery.Id),
+        ];
+
+        return Task.FromResult(failed);
+    }
+
+
+
     /// <summary>
     /// One held digest and where it stands.
     /// </summary>

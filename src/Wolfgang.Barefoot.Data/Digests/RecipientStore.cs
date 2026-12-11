@@ -62,6 +62,7 @@ public sealed class RecipientStore : IRecipientStore
     {
         ArgumentNullException.ThrowIfNull(recipient);
 
+        // Stryker disable once Block : without this check the unique index refuses the same add and the catch below answers it the same way; the check only spares a failed save.
         if (await IsTakenAsync(recipient, cancellationToken).ConfigureAwait(false))
         {
             return null;
@@ -118,6 +119,7 @@ public sealed class RecipientStore : IRecipientStore
             return new RecipientWrite(RecipientWriteOutcome.Stale);
         }
 
+        // Stryker disable once Block : without this check the unique index refuses the same change and the catch below answers it the same way; the check only spares a failed save.
         if (await IsTakenByAnotherAsync(recipient, recipientId, cancellationToken).ConfigureAwait(false))
         {
             return new RecipientWrite(RecipientWriteOutcome.AddressTaken);
