@@ -39,6 +39,7 @@ namespace Wolfgang.Barefoot.Contracts;
 [JsonSerializable(typeof(ClaimRequest))]
 [JsonSerializable(typeof(FlightsResult))]
 [JsonSerializable(typeof(DigestContentResponse))]
+[JsonSerializable(typeof(DigestDeliveryResponse))]
 [JsonSerializable(typeof(DigestSendResponse))]
 [JsonSerializable(typeof(Page<DigestDeliveryResponse>))]
 [JsonSerializable(typeof(Page<ResultRowResponse>))]
