@@ -453,6 +453,186 @@
         }
       }
     },
+    "/api/v0/issues": {
+      "get": {
+        "tags": [
+          "Issues"
+        ],
+        "summary": "Lists the caller's issues that are not resolved, the newest first.",
+        "operationId": "listIssues",
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpenIssueResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/issues/{id}/acknowledge": {
+      "post": {
+        "tags": [
+          "Issues"
+        ],
+        "summary": "Stops one of the caller's issues showing in the pop-up; it stays listed until it is resolved.",
+        "operationId": "acknowledgeIssue",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenIssueResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/issues/acknowledge": {
+      "post": {
+        "tags": [
+          "Issues"
+        ],
+        "summary": "Stops every one of the caller's issues showing in the pop-up and lists them as they then stand.",
+        "operationId": "acknowledgeAllIssues",
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OpenIssueResponse"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/digests/{id}": {
       "get": {
         "tags": [
@@ -4810,6 +4990,69 @@
         },
         "description": "The body of `POST /runs/{id}/flight-sets/{f}/result`: the round trips the scraper found for\none flight set, that the site does not offer flights for it, or why the lookup failed (DESIGN §5,\nADR 0017 §9). Exactly one of Options, Error and\nNotAvailable is set."
       },
+      "IssueKind": {
+        "enum": [
+          "DeliveryFailed",
+          "WindowPassed",
+          "ResortOffline",
+          "AllDeliveriesFailed",
+          "AirportWithoutTimeZone"
+        ],
+        "description": "What an Open issue is about (DESIGN §12, \"First sign-in and attention\"). The kind decides what\nresolves the issue and which action the screen offers."
+      },
+      "OpenIssueResponse": {
+        "required": [
+          "id",
+          "kind",
+          "subject",
+          "resolvesWhen",
+          "targetId",
+          "raisedUtc",
+          "acknowledgedUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The issue's id.",
+            "format": "uuid"
+          },
+          "kind": {
+            "description": "What the issue is about.",
+            "$ref": "#/components/schemas/IssueKind"
+          },
+          "subject": {
+            "type": "string",
+            "description": "The issue in one sentence, naming the search, resort or airport."
+          },
+          "resolvesWhen": {
+            "type": "string",
+            "description": "What will make the issue go away, in one sentence."
+          },
+          "targetId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of what the screen's action opens: the search for a passed window or an offline resort,\nthe digest for a failed delivery, the airport for a missing time zone. It is\n`null` when the issue is about no single thing.",
+            "format": "uuid"
+          },
+          "raisedUtc": {
+            "type": "string",
+            "description": "When the issue was raised.",
+            "format": "date-time"
+          },
+          "acknowledgedUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the person acknowledged it, or `null` while it is still new to them and so\nin the pop-up.",
+            "format": "date-time"
+          }
+        },
+        "description": "Something that needs a person's attention, as the Dashboard card and the pop-up after sign-in show\nit (ADR 0008 §7). An issue is listed until what it is about is put right; acknowledging it only\nstops the pop-up."
+      },
       "PageOfAirportResponse": {
         "required": [
           "items",
@@ -6928,6 +7171,9 @@
     },
     {
       "name": "Recipients"
+    },
+    {
+      "name": "Issues"
     },
     {
       "name": "Digests"

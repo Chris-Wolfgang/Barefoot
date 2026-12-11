@@ -50,6 +50,7 @@ public sealed class ApiServicesTests
     [InlineData(typeof(RunResults))]
     [InlineData(typeof(IRunNoticeStore))]
     [InlineData(typeof(IIssueStore))]
+    [InlineData(typeof(IIssueService))]
     [InlineData(typeof(RunNotices))]
     [InlineData(typeof(RunStarter))]
     [InlineData(typeof(RunEnding))]

@@ -4,6 +4,7 @@ using Wolfgang.Barefoot.Api.Mail;
 using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Business.Catalog;
 using Wolfgang.Barefoot.Business.Digests;
+using Wolfgang.Barefoot.Business.Issues;
 using Wolfgang.Barefoot.Business.Results;
 using Wolfgang.Barefoot.Business.Runs;
 using Wolfgang.Barefoot.Business.Searches;
@@ -82,6 +83,7 @@ internal static class ApiServices
             .AddScoped<RunResults>()
             .AddScoped<IRunNoticeStore, RunNoticeStore>()
             .AddScoped<IIssueStore, IssueStore>()
+            .AddScoped<IIssueService, IssueService>()
             .AddScoped<RunNotices>()
             .AddScoped<RunStarter>()
             .AddScoped<RunEnding>()
