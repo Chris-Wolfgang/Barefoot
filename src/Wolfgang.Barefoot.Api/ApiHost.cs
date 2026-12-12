@@ -46,6 +46,8 @@ internal static class ApiHost
             .Services
             .AddExceptionHandler<ProblemExceptionHandler>();
 
+        LogTraceIds(builder.Logging);
+
         builder
             .Services
             .AddOpenApi(ContractVersion.Name, ContractDocument.Configure);
@@ -124,5 +126,19 @@ internal static class ApiHost
         app
             .MapOpenApi()
             .AllowAnonymous();
+    }
+
+
+
+    /// <summary>
+    /// Makes every log entry of a call carry the trace id its problem detail reports (Barefoot#142):
+    /// the trace id is kept in each entry's scopes, and the console writes the scopes.
+    /// </summary>
+    /// <param name="logging">The host's logging.</param>
+    internal static void LogTraceIds(ILoggingBuilder logging)
+    {
+        logging
+            .Configure(options => options.ActivityTrackingOptions |= ActivityTrackingOptions.TraceId)
+            .AddSimpleConsole(options => options.IncludeScopes = true);
     }
 }
