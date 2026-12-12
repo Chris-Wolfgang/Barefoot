@@ -201,6 +201,56 @@ public sealed class ReferenceDataStore : IReferenceDataStore
 
 
     /// <inheritdoc />
+    public async Task<ReferenceWrite<AirportResponse>> ChangeAirportZoneAsync
+    (
+        Guid id,
+        long version,
+        string timeZoneId,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(timeZoneId);
+
+        // Serves: one airport by its key.
+        var stored = await _context
+            .Airports
+            .SingleOrDefaultAsync(airport => airport.Id == id, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (stored is null)
+        {
+            return new ReferenceWrite<AirportResponse>(ReferenceWriteOutcome.NotFound);
+        }
+
+        if (stored.Version != version)
+        {
+            return new ReferenceWrite<AirportResponse>(ReferenceWriteOutcome.Stale);
+        }
+
+        stored.TimeZoneId = timeZoneId;
+
+        try
+        {
+            await _context
+                .SaveAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Someone else changed the airport between this read and this save.
+            _context.ChangeTracker.Clear();
+
+            return new ReferenceWrite<AirportResponse>(ReferenceWriteOutcome.Stale);
+        }
+
+        var counts = await ReadSearchCountsAsync([stored], cancellationToken).ConfigureAwait(false);
+
+        return new ReferenceWrite<AirportResponse>(ReferenceWriteOutcome.Done, AirportOf(stored, counts));
+    }
+
+
+
+    /// <inheritdoc />
     public async Task<ReferenceWrite<ResortResponse>> ChangeResortAsync
     (
         Guid id,

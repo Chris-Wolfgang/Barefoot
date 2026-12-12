@@ -29,6 +29,9 @@ internal static class ReferenceDataEndpoints
     /// <summary>The name of the operation that sets a resort's short name and drive time.</summary>
     internal const string UpdateResortOperationId = "updateResort";
 
+    /// <summary>The name of the operation that sets an airport's time zone.</summary>
+    internal const string SetAirportTimeZoneOperationId = "setAirportTimeZone";
+
     /// <summary>The name of the operation that lists the room vocabulary values.</summary>
     internal const string VocabularyOperationId = "listVocabulary";
 
@@ -39,7 +42,7 @@ internal static class ReferenceDataEndpoints
 
     /// <summary>
     /// Maps <c>GET /catalog/status</c>, <c>GET /airports</c>, <c>GET /resorts</c>, <c>GET /vocabulary</c>
-    /// and <c>PUT /resorts/{id}</c>.
+    /// and the Admin's changes (<see cref="MapReferenceDataChanges"/>).
     /// </summary>
     /// <param name="routes">The routes under the version prefix.</param>
     public static IEndpointRouteBuilder MapReferenceData(this IEndpointRouteBuilder routes)
@@ -70,6 +73,17 @@ internal static class ReferenceDataEndpoints
             .WithTags(Tag)
             .RequirePermission(Permissions.ReadOwn);
 
+        return routes.MapReferenceDataChanges();
+    }
+
+
+
+    /// <summary>
+    /// Maps the Admin's changes to the reference data: <c>PUT /resorts/{id}</c>, then
+    /// <see cref="MapAirportZoneChange"/>; each at the version <c>If-Match</c> names.
+    /// </summary>
+    private static IEndpointRouteBuilder MapReferenceDataChanges(this IEndpointRouteBuilder routes)
+    {
         routes
             .MapPut
             (
@@ -88,6 +102,48 @@ internal static class ReferenceDataEndpoints
             .WithName(UpdateResortOperationId)
             .WithTags(Tag)
             .WithSummary("Sets a resort's short name and drive time, at the version If-Match names; the site's own facts are read-only.")
+            .ProducesProblems
+            (
+                StatusCodes.Status400BadRequest,
+                StatusCodes.Status401Unauthorized,
+                StatusCodes.Status403Forbidden,
+                StatusCodes.Status404NotFound,
+                StatusCodes.Status412PreconditionFailed,
+                StatusCodes.Status422UnprocessableEntity,
+                StatusCodes.Status428PreconditionRequired
+            )
+            .RequirePermission(Permissions.ManageReferenceData);
+
+        return routes.MapAirportZoneChange();
+    }
+
+
+
+    /// <summary>
+    /// Maps <c>PUT /airports/{id}/time-zone</c>, which sets an airport's time zone at the version
+    /// <c>If-Match</c> names.
+    /// </summary>
+    private static IEndpointRouteBuilder MapAirportZoneChange(this IEndpointRouteBuilder routes)
+    {
+        routes
+            .MapPut
+            (
+                "/airports/{id:guid}/time-zone",
+                // A lambda, not the method group: the OpenAPI document would take its words from the
+                // method's XML comment, which is written for this code's readers.
+                (
+                    Guid id,
+                    [FromHeader(Name = "If-Match")] string? ifMatch,
+                    SetAirportTimeZoneRequest request,
+                    // Named as a service, so a host that never registers it can still map the route.
+                    [FromServices] AirportZones zones,
+                    HttpContext httpContext,
+                    CancellationToken cancellationToken
+                ) => SetAirportTimeZoneAsync(id, ifMatch, request, zones, httpContext, cancellationToken)
+            )
+            .WithName(SetAirportTimeZoneOperationId)
+            .WithTags(Tag)
+            .WithSummary("Sets an airport's IANA time zone, at the version If-Match names; resolves the Open issue that said it had none.")
             .ProducesProblems
             (
                 StatusCodes.Status400BadRequest,
@@ -205,6 +261,47 @@ internal static class ReferenceDataEndpoints
         // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         var updated = await referenceData
             .UpdateResortAsync(id, version, request, cancellationToken)
+            .ConfigureAwait(false);
+
+        httpContext.Response.Headers.ETag = EntityTag.Of(updated.Version);
+
+        return TypedResults.Ok(updated);
+    }
+
+
+
+    /// <summary>
+    /// Sets an airport's time zone, at the version <c>If-Match</c> names, and answers the airport
+    /// with its new tag.
+    /// </summary>
+    /// <exception cref="ErrorCodeException">
+    /// <see cref="PreconditionErrors.Required"/> or <see cref="PreconditionErrors.Failed"/>
+    /// (<see cref="IfMatch.VersionOf"/>); <see cref="GeneralErrors.Malformed"/>: no body; otherwise
+    /// what <see cref="AirportZones.SetAsync"/> refuses.
+    /// </exception>
+    internal static async Task<Ok<AirportResponse>> SetAirportTimeZoneAsync
+    (
+        Guid id,
+        string? ifMatch,
+        SetAirportTimeZoneRequest? request,
+        AirportZones zones,
+        HttpContext httpContext,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(zones);
+        ArgumentNullException.ThrowIfNull(httpContext);
+
+        var version = IfMatch.VersionOf(ifMatch);
+
+        if (request is null)
+        {
+            throw new ErrorCodeException(GeneralErrors.Malformed);
+        }
+
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
+        var updated = await zones
+            .SetAsync(id, version, request, cancellationToken)
             .ConfigureAwait(false);
 
         httpContext.Response.Headers.ETag = EntityTag.Of(updated.Version);
