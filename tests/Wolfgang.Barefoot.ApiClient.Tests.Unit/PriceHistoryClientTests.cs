@@ -53,8 +53,8 @@ public sealed class PriceHistoryClientTests
         Assert.Equal(7, history.NightCount);
         Assert.Equal
         (
-            new Uri(Root, $"api/v0/searches/{Search}/price-history?resortId={Resort}&roomCategoryId={Room}&checkIn=2027-03-06&departureAirportId={Airport}&from=2026-12-01&scope=1"),
-            Assert.Single(handler.Requests).Uri
+            new RecordedRequest(HttpMethod.Get, new Uri(Root, $"api/v0/searches/{Search}/price-history?resortId={Resort}&roomCategoryId={Room}&checkIn=2027-03-06&departureAirportId={Airport}&from=2026-12-01&scope=1"), "Bearer token"),
+            Assert.Single(handler.Requests)
         );
     }
 
