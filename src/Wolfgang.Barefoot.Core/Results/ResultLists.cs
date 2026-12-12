@@ -32,6 +32,11 @@ public static class ResultLists
 
 
 
+    /// <summary>The airfare of a flight set's round trip.</summary>
+    public const string FareAmount = "fareAmount";
+
+
+
     /// <summary>The fields the run picker can be ordered by.</summary>
     public static IReadOnlyList<string> RunFields { get; } = [CapturedUtc];
 
@@ -42,6 +47,11 @@ public static class ResultLists
 
 
 
+    /// <summary>The fields the round trips of a flight set can be ordered by.</summary>
+    public static IReadOnlyList<string> FlightOptionFields { get; } = [FareAmount];
+
+
+
     /// <summary>The order of the run picker when the caller names none: the latest run first.</summary>
     public static PageSort LatestFirst { get; } = new(CapturedUtc, IsDescending: true);
 
@@ -49,4 +59,9 @@ public static class ResultLists
 
     /// <summary>The order of the rows when the caller names none: the cheapest total first.</summary>
     public static PageSort CheapestFirst { get; } = new(TotalAmount, IsDescending: false);
+
+
+
+    /// <summary>The order of a flight set's round trips when the caller names none: the cheapest first.</summary>
+    public static PageSort CheapestFareFirst { get; } = new(FareAmount, IsDescending: false);
 }

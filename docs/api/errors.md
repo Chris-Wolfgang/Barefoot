@@ -90,6 +90,12 @@ is the message with the placeholders filled in. The codes are grouped by the cla
 | <a id="resort-short_name_required"></a>`resort.short_name_required` | 422 | warning | Give the resort a short name. |
 | <a id="resort-short_name_too_long"></a>`resort.short_name_too_long` | 422 | warning | A short name is at most {0} characters. |
 
+## ResultErrors
+
+| Code | Status | Severity | Message |
+|---|---|---|---|
+| <a id="result-flight_set_not_found"></a>`result.flight_set_not_found` | 404 | error | There is no flight set {0}. |
+
 ## RunErrors
 
 | Code | Status | Severity | Message |
