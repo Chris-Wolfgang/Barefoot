@@ -1,4 +1,5 @@
 using System.Reflection;
+using Wolfgang.Barefoot.Api.CrossOrigin;
 using Wolfgang.Barefoot.Api.Data;
 using Wolfgang.Barefoot.Api.Digests;
 using Wolfgang.Barefoot.Api.Mail;
@@ -18,6 +19,7 @@ internal static class UnknownConfigurationKeys
         (DigestOptions.SectionName, typeof(DigestOptions)),
         (DatabaseOptions.SectionName, typeof(DatabaseOptions)),
         (MailOptions.SectionName, typeof(MailOptions)),
+        (CrossOriginOptions.SectionName, typeof(CrossOriginOptions)),
     ];
 
 

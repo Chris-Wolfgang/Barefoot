@@ -60,6 +60,12 @@ is the message with the placeholders filled in. The codes are grouped by the cla
 | <a id="precondition-failed"></a>`precondition.failed` | 412 | warning | It was changed since you read it. Reload it and try again. |
 | <a id="precondition-required"></a>`precondition.required` | 428 | warning | Say which version you are changing: send If-Match with the ETag you read. |
 
+## PriceHistoryErrors
+
+| Code | Status | Severity | Message |
+|---|---|---|---|
+| <a id="price_history-resort_not_searched"></a>`price_history.resort_not_searched` | 404 | error | Search {0} does not look at resort {1}. |
+
 ## RecipientErrors
 
 | Code | Status | Severity | Message |

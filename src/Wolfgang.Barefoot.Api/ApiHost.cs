@@ -46,6 +46,8 @@ internal static class ApiHost
             .Services
             .AddExceptionHandler<ProblemExceptionHandler>();
 
+        LogTraceIds(builder.Logging);
+
         builder
             .Services
             .AddOpenApi(ContractVersion.Name, ContractDocument.Configure);
@@ -68,6 +70,9 @@ internal static class ApiHost
 
         // An answer that would leave with a status and no body gets the problem detail of that status.
         app.UseStatusCodePages(BareStatusProblems.WriteAsync);
+
+        // Before sign-in, so a browser's preflight is answered without a token (Barefoot#140).
+        app.UseCors();
 
         // After the status-code pages, so a challenge (401) or a refusal (403) is answered as a problem.
         app.UseAuthentication();
@@ -118,11 +123,26 @@ internal static class ApiHost
         api.MapRunEnds();
         api.MapResults();
         api.MapDashboard();
+        api.MapPriceHistory();
         api.MapDigestLists();
 
         // Anonymous: the contract is public, and it is committed in this repository.
         app
             .MapOpenApi()
             .AllowAnonymous();
+    }
+
+
+
+    /// <summary>
+    /// Makes every log entry of a call carry the trace id its problem detail reports (Barefoot#142):
+    /// the trace id is kept in each entry's scopes, and the console writes the scopes.
+    /// </summary>
+    /// <param name="logging">The host's logging.</param>
+    internal static void LogTraceIds(ILoggingBuilder logging)
+    {
+        logging
+            .Configure(options => options.ActivityTrackingOptions |= ActivityTrackingOptions.TraceId)
+            .AddSimpleConsole(options => options.IncludeScopes = true);
     }
 }

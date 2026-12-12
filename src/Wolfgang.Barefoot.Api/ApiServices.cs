@@ -1,3 +1,4 @@
+using Wolfgang.Barefoot.Api.CrossOrigin;
 using Wolfgang.Barefoot.Api.Data;
 using Wolfgang.Barefoot.Api.Digests;
 using Wolfgang.Barefoot.Api.Mail;
@@ -6,6 +7,7 @@ using Wolfgang.Barefoot.Business.Catalog;
 using Wolfgang.Barefoot.Business.Dashboard;
 using Wolfgang.Barefoot.Business.Digests;
 using Wolfgang.Barefoot.Business.Issues;
+using Wolfgang.Barefoot.Business.PriceHistory;
 using Wolfgang.Barefoot.Business.Results;
 using Wolfgang.Barefoot.Business.Runs;
 using Wolfgang.Barefoot.Business.Searches;
@@ -16,6 +18,7 @@ using Wolfgang.Barefoot.Core.Catalog;
 using Wolfgang.Barefoot.Core.Dashboard;
 using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Issues;
+using Wolfgang.Barefoot.Core.PriceHistory;
 using Wolfgang.Barefoot.Core.Results;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
@@ -26,6 +29,7 @@ using Wolfgang.Barefoot.Data.Catalog;
 using Wolfgang.Barefoot.Data.Dashboard;
 using Wolfgang.Barefoot.Data.Digests;
 using Wolfgang.Barefoot.Data.Issues;
+using Wolfgang.Barefoot.Data.PriceHistory;
 using Wolfgang.Barefoot.Data.Results;
 using Wolfgang.Barefoot.Data.Runs;
 using Wolfgang.Barefoot.Data.Searches;
@@ -57,6 +61,7 @@ internal static class ApiServices
             .AddReadiness()
             .AddDigests()
             .AddMail()
+            .AddCrossOrigin()
             .AddSingleton<SettingCache>()
             .AddScoped<ISettingStore, SettingStore>()
             .AddScoped<ISettings, CachedSettings>()
@@ -100,6 +105,8 @@ internal static class ApiServices
             .AddScoped<IResultService, ResultService>()
             .AddScoped<IDashboardStore, DashboardStore>()
             .AddScoped<IDashboardService, DashboardService>()
+            .AddScoped<IPriceHistoryStore, PriceHistoryStore>()
+            .AddScoped<IPriceHistoryService, PriceHistoryService>()
             .AddScoped<DigestList>();
     }
 }
