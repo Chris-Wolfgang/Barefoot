@@ -19,8 +19,9 @@ public sealed class ApiClientTests
     {
         using var http = new HttpClient();
 
-        Assert.Throws<ArgumentNullException>("http", () => ApiClient.Create(null!, new FixedTokenProvider("token")));
-        Assert.Throws<ArgumentNullException>("tokens", () => ApiClient.Create(http, null!));
+        Assert.Throws<ArgumentNullException>("http", () => ApiClient.Create(null!, new FixedTokenProvider("token"), TestClock.Create()));
+        Assert.Throws<ArgumentNullException>("tokens", () => ApiClient.Create(http, null!, TestClock.Create()));
+        Assert.Throws<ArgumentNullException>("clock", () => ApiClient.Create(http, new FixedTokenProvider("token"), null!));
     }
 
 
@@ -30,7 +31,7 @@ public sealed class ApiClientTests
     {
         using var http = new HttpClient();
 
-        Assert.Equal(ContractVersion.Revision, ApiClient.Create(http, new FixedTokenProvider("token")).Revision);
+        Assert.Equal(ContractVersion.Revision, ApiClient.Create(http, new FixedTokenProvider("token"), TestClock.Create()).Revision);
     }
 
 
@@ -41,7 +42,7 @@ public sealed class ApiClientTests
         using var handler = Serving(revision: 4);
         using var http = handler.Client(Root);
 
-        await ApiClient.Create(http, new FixedTokenProvider("token"), revision: 4).EnsureCompatibleAsync(CancellationToken.None);
+        await ApiClient.Create(http, new FixedTokenProvider("token"), TestClock.Create(), revision: 4).EnsureCompatibleAsync(CancellationToken.None);
 
         Assert.Equal(new Uri(Root, "api/v0/version"), Assert.Single(handler.Requests).Uri);
     }
@@ -54,7 +55,7 @@ public sealed class ApiClientTests
         using var handler = Serving(revision: 3);
         using var http = handler.Client(Root);
 
-        var mismatch = await Assert.ThrowsAsync<ContractMismatchException>(() => ApiClient.Create(http, new FixedTokenProvider("token"), revision: 4).EnsureCompatibleAsync(CancellationToken.None));
+        var mismatch = await Assert.ThrowsAsync<ContractMismatchException>(() => ApiClient.Create(http, new FixedTokenProvider("token"), TestClock.Create(), revision: 4).EnsureCompatibleAsync(CancellationToken.None));
 
         Assert.Equal("The API is older than this tool. Deploy the API.", mismatch.Message);
         Assert.Equal((3, 4, true), (mismatch.ApiRevision, mismatch.ClientRevision, mismatch.ApiIsOlder));
@@ -68,7 +69,7 @@ public sealed class ApiClientTests
         using var handler = Serving(revision: 5);
         using var http = handler.Client(Root);
 
-        var mismatch = await Assert.ThrowsAsync<ContractMismatchException>(() => ApiClient.Create(http, new FixedTokenProvider("token"), revision: 4).EnsureCompatibleAsync(CancellationToken.None));
+        var mismatch = await Assert.ThrowsAsync<ContractMismatchException>(() => ApiClient.Create(http, new FixedTokenProvider("token"), TestClock.Create(), revision: 4).EnsureCompatibleAsync(CancellationToken.None));
 
         Assert.Equal("This tool is older than the API. Update it.", mismatch.Message);
         Assert.Equal((5, 4, false), (mismatch.ApiRevision, mismatch.ClientRevision, mismatch.ApiIsOlder));
