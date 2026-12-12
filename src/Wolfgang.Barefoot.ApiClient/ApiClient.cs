@@ -1,6 +1,7 @@
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Core.Dashboard;
 using Wolfgang.Barefoot.Core.Issues;
+using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.Core.SystemStatus;
@@ -34,6 +35,7 @@ public sealed class ApiClient
         SystemStatus = new SystemStatusClient(transport);
         Users = new UserClient(transport);
         Dashboard = new DashboardClient(transport);
+        Runs = new RunMonitorClient(transport);
         Revision = revision;
     }
 
@@ -71,6 +73,11 @@ public sealed class ApiClient
 
     /// <summary>The caller's dashboard, and the latest result of each of the caller's searches.</summary>
     public IDashboardService Dashboard { get; }
+
+
+
+    /// <summary>The run in progress, and the history of past runs.</summary>
+    public IRunMonitorService Runs { get; }
 
 
 
