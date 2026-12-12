@@ -13,6 +13,9 @@ namespace Wolfgang.Barefoot.Business.Digests;
 /// </summary>
 public sealed class DigestSending
 {
+    /// <summary>How many digests of one send must fail, with none delivered, to tell the Admins.</summary>
+    internal const int AllFailedThreshold = 2;
+
     private readonly IDeliveryStore _store;
 
     private readonly ISmtpClient _client;
@@ -111,6 +114,7 @@ public sealed class DigestSending
         }
 
         await TellOwnersAsync(failedSearches, sentSearches, cancellationToken).ConfigureAwait(false);
+        await TellAdminsAsync(sentCount, failedCount, cancellationToken).ConfigureAwait(false);
 
         await FinishIfLeftInProgressAsync(runId, cancellationToken).ConfigureAwait(false);
 
@@ -140,6 +144,29 @@ public sealed class DigestSending
         foreach (var searchId in sentSearches.Except(failedSearches))
         {
             await _issues.DeliveredAsync(searchId, now, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+
+
+    /// <summary>
+    /// Tells the Admins when every digest of a send failed, which points at the mail rather than at
+    /// one address, and takes it back when one is delivered. A send of one digest proves nothing
+    /// about the others, so it takes at least <see cref="AllFailedThreshold"/> failures and no
+    /// delivery to raise it.
+    /// </summary>
+    private async Task TellAdminsAsync(int sentCount, int failedCount, CancellationToken cancellationToken)
+    {
+        if (sentCount > 0)
+        {
+            await _issues.AnyDeliveredAsync(_clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
+
+            return;
+        }
+
+        if (failedCount >= AllFailedThreshold)
+        {
+            await _issues.AllFailedAsync(failedCount, _clock.GetUtcNow(), cancellationToken).ConfigureAwait(false);
         }
     }
 

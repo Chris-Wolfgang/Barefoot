@@ -88,4 +88,13 @@ public interface IDeliveryStore
         PageQuery query,
         CancellationToken cancellationToken
     );
+
+
+
+    /// <summary>
+    /// The deliveries that failed, over every owner, oldest first: what "retry all failed" mails
+    /// again (DESIGN §12, Deliveries; Barefoot#119).
+    /// </summary>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<IReadOnlyList<Guid>> ReadFailedAsync(CancellationToken cancellationToken);
 }

@@ -11,12 +11,18 @@ namespace Wolfgang.Barefoot.Api.Endpoints;
 /// <summary>
 /// <c>POST /digests/{id}/resend</c>: mails a stored digest again, unchanged, to the address it
 /// already went to (DESIGN §9; Barefoot#108). A user may resend a digest of their own search; an
-/// Admin anyone's.
+/// Admin anyone's. <c>POST /digests/resend-failed</c> does so for every failed digest, for an
+/// Admin (DESIGN §12, Deliveries; Barefoot#119).
 /// </summary>
 internal static class DigestResendEndpoints
 {
     /// <summary>The name of the operation in the OpenAPI document.</summary>
     internal const string OperationId = "resendDigest";
+
+
+
+    /// <summary>The name of the "retry all failed" operation in the OpenAPI document.</summary>
+    internal const string FailedOperationId = "resendFailedDigests";
 
     private const string Tag = "Digests";
 
@@ -49,6 +55,20 @@ internal static class DigestResendEndpoints
             // Own: a digest belongs to the owner of its search, and the store answers 404 for one the
             // caller may not see, so the permission to read one's own is all the endpoint needs.
             .RequirePermission(Permissions.ReadOwn);
+
+        routes
+            .MapPost
+            (
+                "/digests/resend-failed",
+                (DigestResend resend, CancellationToken cancellationToken) =>
+                    ResendFailedAsync(resend, cancellationToken)
+            )
+            .WithName(FailedOperationId)
+            .WithTags(Tag)
+            .WithSummary("Mails every failed digest again, oldest first, and counts how many went out.")
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
+            // Anyone's: it mails the failed digests of every owner (DESIGN §12, Deliveries).
+            .RequirePermission(Permissions.ManageAnyUser);
 
         return routes;
     }
@@ -84,5 +104,28 @@ internal static class DigestResendEndpoints
             .ConfigureAwait(false);
 
         return TypedResults.Ok(delivery);
+    }
+
+
+
+    /// <summary>
+    /// Mails every failed digest again and answers how many went out and how many failed again.
+    /// </summary>
+    /// <param name="resend">Mails stored digests again.</param>
+    /// <param name="cancellationToken">Stops the call between digests.</param>
+    internal static async Task<Ok<DigestSendResponse>> ResendFailedAsync
+    (
+        DigestResend resend,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(resend);
+
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
+        var counts = await resend
+            .ResendFailedAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return TypedResults.Ok(counts);
     }
 }

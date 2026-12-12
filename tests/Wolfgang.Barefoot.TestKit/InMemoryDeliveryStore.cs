@@ -284,6 +284,11 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
             && (filter.From is not { } from || day >= from)
             && (filter.To is not { } to || day <= to)
             && (!filter.UndeliveredOnly || held.Status != DeliveryStatus.Sent)
+            && (filter.Status is not { } status || held.Status == status)
+            && (filter.RunId is not { } runId || held.RunId == runId)
+            && (filter.OwnerId is not { } ownerId || held.OwnerId == ownerId)
+            && (string.IsNullOrWhiteSpace(filter.Address)
+                || string.Equals(held.Delivery.Address, filter.Address.Trim(), StringComparison.OrdinalIgnoreCase))
             && (string.IsNullOrEmpty(text)
                 || held.Delivery.Subject.Contains(text, StringComparison.OrdinalIgnoreCase)
                 || held.Delivery.TextBody.Contains(text, StringComparison.OrdinalIgnoreCase));
@@ -295,6 +300,25 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
     {
         return _held.Find(held => held.Delivery.Id == deliveryId)
             ?? throw new InvalidOperationException($"There is no delivery {deliveryId}.");
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<Guid>> ReadFailedAsync(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        IReadOnlyList<Guid> failed =
+        [
+            .. _held
+                .Where(held => held.Status == DeliveryStatus.Failed)
+                .OrderBy(held => held.CreatedUtc)
+                .ThenBy(held => held.Delivery.Id)
+                .Select(held => held.Delivery.Id),
+        ];
+
+        return Task.FromResult(failed);
     }
 
 

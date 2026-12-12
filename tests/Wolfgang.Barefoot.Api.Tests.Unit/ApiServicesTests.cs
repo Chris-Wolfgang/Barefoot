@@ -4,6 +4,7 @@ using Wolfgang.Barefoot.Business.Digests;
 using Wolfgang.Barefoot.Business.Runs;
 using Wolfgang.Barefoot.Business.Searches;
 using Wolfgang.Barefoot.Business.Settings;
+using Wolfgang.Barefoot.Business.SystemStatus;
 using Wolfgang.Barefoot.Business.Users;
 using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Catalog;
@@ -13,6 +14,7 @@ using Wolfgang.Barefoot.Core.Results;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
+using Wolfgang.Barefoot.Core.SystemStatus;
 using Wolfgang.Barefoot.Core.Users;
 
 namespace Wolfgang.Barefoot.Api.Tests.Unit;
@@ -45,11 +47,14 @@ public sealed class ApiServicesTests
     [InlineData(typeof(ISettingService))]
     [InlineData(typeof(IRunMonitorService))]
     [InlineData(typeof(IRunMonitorStore))]
+    [InlineData(typeof(ISystemStatusStore))]
+    [InlineData(typeof(SystemDashboard))]
     [InlineData(typeof(IRunStore))]
     [InlineData(typeof(RunClaims))]
     [InlineData(typeof(RunResults))]
     [InlineData(typeof(IRunNoticeStore))]
     [InlineData(typeof(IIssueStore))]
+    [InlineData(typeof(IIssueService))]
     [InlineData(typeof(RunNotices))]
     [InlineData(typeof(RunStarter))]
     [InlineData(typeof(RunEnding))]

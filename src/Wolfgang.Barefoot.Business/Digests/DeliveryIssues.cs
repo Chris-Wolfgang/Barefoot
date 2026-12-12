@@ -7,7 +7,8 @@ namespace Wolfgang.Barefoot.Business.Digests;
 
 /// <summary>
 /// Tells the owner of a search that a digest of it could not be delivered, and takes that back when
-/// one is delivered (DESIGN §9; ADR 0006 §3; Barefoot#110).
+/// one is delivered (DESIGN §9; ADR 0006 §3; Barefoot#110). When every digest of a send fails it tells
+/// the Admins too, and takes that back when any digest is delivered (Barefoot#116).
 /// </summary>
 public sealed class DeliveryIssues
 {
@@ -80,6 +81,43 @@ public sealed class DeliveryIssues
         (
             IssueKind.DeliveryFailed,
             searchId,
+            now,
+            cancellationToken
+        );
+    }
+
+
+
+    /// <summary>
+    /// Raises the Admin-only issue that every digest of a send failed, for each Admin who does not
+    /// have it open.
+    /// </summary>
+    /// <param name="failedCount">How many digests failed.</param>
+    /// <param name="now">When they failed.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    public Task AllFailedAsync
+    (
+        int failedCount,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        return _issues.RaiseForAdminsAsync(RunIssues.AllDeliveriesFailed(failedCount, now), cancellationToken);
+    }
+
+
+
+    /// <summary>
+    /// Puts the Admin-only issue right: a digest was delivered, so mail works again.
+    /// </summary>
+    /// <param name="now">When the digest was delivered.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    public Task AnyDeliveredAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        return _issues.ResolveAsync
+        (
+            IssueKind.AllDeliveriesFailed,
+            targetId: null,
             now,
             cancellationToken
         );

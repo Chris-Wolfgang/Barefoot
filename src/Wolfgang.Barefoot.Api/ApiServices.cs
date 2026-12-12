@@ -5,10 +5,12 @@ using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Business.Catalog;
 using Wolfgang.Barefoot.Business.Dashboard;
 using Wolfgang.Barefoot.Business.Digests;
+using Wolfgang.Barefoot.Business.Issues;
 using Wolfgang.Barefoot.Business.Results;
 using Wolfgang.Barefoot.Business.Runs;
 using Wolfgang.Barefoot.Business.Searches;
 using Wolfgang.Barefoot.Business.Settings;
+using Wolfgang.Barefoot.Business.SystemStatus;
 using Wolfgang.Barefoot.Business.Users;
 using Wolfgang.Barefoot.Core.Catalog;
 using Wolfgang.Barefoot.Core.Dashboard;
@@ -18,6 +20,7 @@ using Wolfgang.Barefoot.Core.Results;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
+using Wolfgang.Barefoot.Core.SystemStatus;
 using Wolfgang.Barefoot.Core.Users;
 using Wolfgang.Barefoot.Data.Catalog;
 using Wolfgang.Barefoot.Data.Dashboard;
@@ -27,6 +30,7 @@ using Wolfgang.Barefoot.Data.Results;
 using Wolfgang.Barefoot.Data.Runs;
 using Wolfgang.Barefoot.Data.Searches;
 using Wolfgang.Barefoot.Data.Settings;
+using Wolfgang.Barefoot.Data.SystemStatus;
 using Wolfgang.Barefoot.Data.Users;
 
 namespace Wolfgang.Barefoot.Api;
@@ -80,11 +84,14 @@ internal static class ApiServices
             .AddScoped<VocabularyAges>()
             .AddScoped<IRunMonitorStore, RunMonitorStore>()
             .AddScoped<IRunMonitorService, RunMonitorService>()
+            .AddScoped<ISystemStatusStore, SystemStatusStore>()
+            .AddScoped<SystemDashboard>()
             .AddScoped<IRunStore, RunStore>()
             .AddScoped<RunClaims>()
             .AddScoped<RunResults>()
             .AddScoped<IRunNoticeStore, RunNoticeStore>()
             .AddScoped<IIssueStore, IssueStore>()
+            .AddScoped<IIssueService, IssueService>()
             .AddScoped<RunNotices>()
             .AddScoped<RunStarter>()
             .AddScoped<RunEnding>()

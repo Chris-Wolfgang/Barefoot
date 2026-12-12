@@ -4,7 +4,7 @@ namespace Wolfgang.Barefoot.Core.Issues;
 
 /// <summary>
 /// Where open issues are raised and put right by the parts of the system that notice them
-/// (ADR 0008 §7). Listing and acknowledging them is <see cref="IIssueService"/>.
+/// (ADR 0008 §7), and listed and acknowledged for <see cref="IIssueService"/>.
 /// </summary>
 public interface IIssueStore
 {
@@ -34,4 +34,74 @@ public interface IIssueStore
         DateTimeOffset resolvedUtc,
         CancellationToken cancellationToken
     );
+
+
+
+    /// <summary>
+    /// A person's issues of the given kinds that are not resolved, the newest first.
+    /// </summary>
+    /// <param name="userId">The person.</param>
+    /// <param name="kinds">The kinds the person may see.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<IReadOnlyList<OpenIssueResponse>> ListOpenAsync
+    (
+        Guid userId,
+        IReadOnlyCollection<IssueKind> kinds,
+        CancellationToken cancellationToken
+    );
+
+
+
+    /// <summary>
+    /// Marks one of a person's unresolved issues as acknowledged, unless it already is.
+    /// </summary>
+    /// <param name="userId">The person.</param>
+    /// <param name="issueId">The issue.</param>
+    /// <param name="kinds">The kinds the person may see.</param>
+    /// <param name="acknowledgedUtc">When it was acknowledged.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>
+    /// The issue as it then stands, or <see langword="null"/> when the person has no such unresolved
+    /// issue of those kinds.
+    /// </returns>
+    Task<OpenIssueResponse?> AcknowledgeAsync
+    (
+        Guid userId,
+        Guid issueId,
+        IReadOnlyCollection<IssueKind> kinds,
+        DateTimeOffset acknowledgedUtc,
+        CancellationToken cancellationToken
+    );
+
+
+
+    /// <summary>
+    /// Marks every unresolved issue of a person, of the given kinds, that is not acknowledged yet as
+    /// acknowledged.
+    /// </summary>
+    /// <param name="userId">The person.</param>
+    /// <param name="kinds">The kinds the person may see.</param>
+    /// <param name="acknowledgedUtc">When they were acknowledged.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>How many issues were acknowledged.</returns>
+    Task<int> AcknowledgeAllAsync
+    (
+        Guid userId,
+        IReadOnlyCollection<IssueKind> kinds,
+        DateTimeOffset acknowledgedUtc,
+        CancellationToken cancellationToken
+    );
+
+
+
+    /// <summary>
+    /// Raises an issue for every Admin, the seeded "Unassigned" user aside, who does not already have
+    /// one of the same kind about the same thing open (DESIGN §12, the Admin-only issues).
+    /// </summary>
+    /// <param name="issue">
+    /// The issue. Its <see cref="NewIssue.UserId"/> is not used: each Admin is the person it is raised for.
+    /// </param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>How many Admins it was raised for.</returns>
+    Task<int> RaiseForAdminsAsync(NewIssue issue, CancellationToken cancellationToken);
 }
