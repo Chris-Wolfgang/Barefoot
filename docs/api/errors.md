@@ -87,6 +87,7 @@ is the message with the placeholders filled in. The codes are grouped by the cla
 | <a id="airport-time_zone_required"></a>`airport.time_zone_required` | 422 | warning | Give the airport a time zone. |
 | <a id="airport-time_zone_unknown"></a>`airport.time_zone_unknown` | 422 | warning | '{0}' is not a time zone. Use an IANA name such as 'America/St_Vincent'. |
 | <a id="resort-drive_minutes_negative"></a>`resort.drive_minutes_negative` | 422 | warning | The drive time cannot be less than zero minutes. |
+| <a id="resort-not_found"></a>`resort.not_found` | 404 | error | There is no resort {0}. |
 | <a id="resort-short_name_required"></a>`resort.short_name_required` | 422 | warning | Give the resort a short name. |
 | <a id="resort-short_name_too_long"></a>`resort.short_name_too_long` | 422 | warning | A short name is at most {0} characters. |
 

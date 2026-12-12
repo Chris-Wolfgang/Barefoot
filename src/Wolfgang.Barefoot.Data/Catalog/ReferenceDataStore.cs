@@ -200,6 +200,56 @@ public sealed class ReferenceDataStore : IReferenceDataStore
 
 
 
+    /// <inheritdoc />
+    public async Task<ReferenceWrite<ResortResponse>> ChangeResortAsync
+    (
+        Guid id,
+        long version,
+        ResortEdit edit,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+
+        // Serves: one resort by its key.
+        var stored = await _context
+            .Resorts
+            .SingleOrDefaultAsync(resort => resort.Id == id, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (stored is null)
+        {
+            return new ReferenceWrite<ResortResponse>(ReferenceWriteOutcome.NotFound);
+        }
+
+        if (stored.Version != version)
+        {
+            return new ReferenceWrite<ResortResponse>(ReferenceWriteOutcome.Stale);
+        }
+
+        stored.ShortName = edit.ShortName;
+        stored.DriveMinutes = edit.DriveMinutes;
+
+        try
+        {
+            await _context
+                .SaveAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            // Someone else changed the resort between this read and this save. Nothing reads this
+            // context after the answer, so what it still tracks does not matter.
+            return new ReferenceWrite<ResortResponse>(ReferenceWriteOutcome.Stale);
+        }
+
+        var facts = await ReadResortFactsAsync([stored], withSearchCounts: true, cancellationToken).ConfigureAwait(false);
+
+        return new ReferenceWrite<ResortResponse>(ReferenceWriteOutcome.Done, ResortOf(stored, facts));
+    }
+
+
+
     /// <summary>
     /// What a page of resorts shows that is not on the resort's own row: the code of each gateway
     /// airport, since when a resort is offline, and how many searches include it.

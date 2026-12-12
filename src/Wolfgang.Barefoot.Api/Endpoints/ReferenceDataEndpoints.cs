@@ -1,8 +1,12 @@
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.AspNetCore.Mvc;
 using Wolfgang.Barefoot.Api.Access;
 using Wolfgang.Barefoot.Business.Catalog;
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Catalog;
 using Wolfgang.Barefoot.Core.Access;
+using Wolfgang.Barefoot.Core.Concurrency;
+using Wolfgang.Barefoot.Core.Keys;
 
 namespace Wolfgang.Barefoot.Api.Endpoints;
 
@@ -22,6 +26,9 @@ internal static class ReferenceDataEndpoints
     /// <summary>The name of the operation that lists the resorts.</summary>
     internal const string ResortsOperationId = "listResorts";
 
+    /// <summary>The name of the operation that sets a resort's short name and drive time.</summary>
+    internal const string UpdateResortOperationId = "updateResort";
+
     /// <summary>The name of the operation that lists the room vocabulary values.</summary>
     internal const string VocabularyOperationId = "listVocabulary";
 
@@ -31,7 +38,8 @@ internal static class ReferenceDataEndpoints
 
 
     /// <summary>
-    /// Maps <c>GET /catalog/status</c>, <c>GET /airports</c>, <c>GET /resorts</c> and <c>GET /vocabulary</c>.
+    /// Maps <c>GET /catalog/status</c>, <c>GET /airports</c>, <c>GET /resorts</c>, <c>GET /vocabulary</c>
+    /// and <c>PUT /resorts/{id}</c>.
     /// </summary>
     /// <param name="routes">The routes under the version prefix.</param>
     public static IEndpointRouteBuilder MapReferenceData(this IEndpointRouteBuilder routes)
@@ -61,6 +69,36 @@ internal static class ReferenceDataEndpoints
             .WithName(VocabularyOperationId)
             .WithTags(Tag)
             .RequirePermission(Permissions.ReadOwn);
+
+        routes
+            .MapPut
+            (
+                "/resorts/{id:guid}",
+                // A lambda, not the method group: the OpenAPI document would take its words from the
+                // method's XML comment, which is written for this code's readers.
+                (
+                    Guid id,
+                    [FromHeader(Name = "If-Match")] string? ifMatch,
+                    UpdateResortRequest request,
+                    ReferenceData referenceData,
+                    HttpContext httpContext,
+                    CancellationToken cancellationToken
+                ) => UpdateResortAsync(id, ifMatch, request, referenceData, httpContext, cancellationToken)
+            )
+            .WithName(UpdateResortOperationId)
+            .WithTags(Tag)
+            .WithSummary("Sets a resort's short name and drive time, at the version If-Match names; the site's own facts are read-only.")
+            .ProducesProblems
+            (
+                StatusCodes.Status400BadRequest,
+                StatusCodes.Status401Unauthorized,
+                StatusCodes.Status403Forbidden,
+                StatusCodes.Status404NotFound,
+                StatusCodes.Status412PreconditionFailed,
+                StatusCodes.Status422UnprocessableEntity,
+                StatusCodes.Status428PreconditionRequired
+            )
+            .RequirePermission(Permissions.ManageReferenceData);
 
         return routes;
     }
@@ -131,6 +169,47 @@ internal static class ReferenceDataEndpoints
                 SeesSearchCounts(caller),
                 cancellationToken
             );
+    }
+
+
+
+    /// <summary>
+    /// Sets a resort's short name and drive time, at the version <c>If-Match</c> names, and answers
+    /// the resort with its new tag.
+    /// </summary>
+    /// <exception cref="ErrorCodeException">
+    /// <see cref="PreconditionErrors.Required"/> or <see cref="PreconditionErrors.Failed"/>
+    /// (<see cref="IfMatch.VersionOf"/>); <see cref="GeneralErrors.Malformed"/>: no body; otherwise
+    /// what <see cref="ReferenceData.UpdateResortAsync"/> refuses.
+    /// </exception>
+    internal static async Task<Ok<ResortResponse>> UpdateResortAsync
+    (
+        Guid id,
+        string? ifMatch,
+        UpdateResortRequest? request,
+        ReferenceData referenceData,
+        HttpContext httpContext,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(referenceData);
+        ArgumentNullException.ThrowIfNull(httpContext);
+
+        var version = IfMatch.VersionOf(ifMatch);
+
+        if (request is null)
+        {
+            throw new ErrorCodeException(GeneralErrors.Malformed);
+        }
+
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
+        var updated = await referenceData
+            .UpdateResortAsync(id, version, request, cancellationToken)
+            .ConfigureAwait(false);
+
+        httpContext.Response.Headers.ETag = EntityTag.Of(updated.Version);
+
+        return TypedResults.Ok(updated);
     }
 
 
