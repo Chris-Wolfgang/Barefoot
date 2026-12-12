@@ -10,6 +10,7 @@
     <Project Path="src/Wolfgang.Barefoot.Maintenance/Wolfgang.Barefoot.Maintenance.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Wolfgang.Barefoot.Api.Tests.Contract/Wolfgang.Barefoot.Api.Tests.Contract.csproj" />
     <Project Path="tests/Wolfgang.Barefoot.Api.Tests.Integration/Wolfgang.Barefoot.Api.Tests.Integration.csproj" />
     <Project Path="tests/Wolfgang.Barefoot.Api.Tests.Unit/Wolfgang.Barefoot.Api.Tests.Unit.csproj" />
     <Project Path="tests/Wolfgang.Barefoot.ApiClient.Tests.Unit/Wolfgang.Barefoot.ApiClient.Tests.Unit.csproj" />
