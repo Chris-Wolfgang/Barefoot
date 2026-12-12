@@ -110,7 +110,7 @@ public sealed class ApiTransportRetryTests
         using var handler = Answers(Throws(new HttpRequestException(HttpRequestError.ResponseEnded)), () => new HttpResponseMessage(HttpStatusCode.NoContent));
         using var http = handler.Client(Root);
 
-        await DriveAsync(Transport(http).SendAsync(HttpMethod.Delete, "searches/7", version: 3, CancellationToken.None));
+        await DriveAsync(Transport(http).SendAsync(HttpMethod.Delete, "searches/7", body: null, version: 3, CancellationToken.None));
 
         Assert.Equal(2, handler.Requests.Count);
     }

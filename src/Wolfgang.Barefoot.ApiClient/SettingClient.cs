@@ -63,7 +63,7 @@ public sealed class SettingClient : ISettingService
     [Operation("resetSetting")]
     public Task ResetAsync(string key, long version, CancellationToken cancellationToken)
     {
-        return _transport.SendAsync(HttpMethod.Delete, PathOf(key), version, cancellationToken);
+        return _transport.SendAsync(HttpMethod.Delete, PathOf(key), body: null, version, cancellationToken);
     }
 
 
