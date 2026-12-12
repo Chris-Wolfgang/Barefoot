@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Contracts;
+using Wolfgang.Barefoot.Core.Catalog;
 using Wolfgang.Barefoot.Core.Dashboard;
 using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Issues;
@@ -42,6 +43,7 @@ public sealed class ApiClient
         PriceHistory = new PriceHistoryClient(transport);
         Digests = new DigestClient(transport);
         Runs = new RunClient(transport);
+        Catalog = new CatalogClient(transport);
         Revision = revision;
     }
 
@@ -108,6 +110,11 @@ public sealed class ApiClient
 
     /// <summary>The worker's side of a run: start or resume it, claim and report its work, end it.</summary>
     public IRunService Runs { get; }
+
+
+
+    /// <summary>The scraper's refresh of the airports and resorts the site lists.</summary>
+    public ICatalogService Catalog { get; }
 
 
 
