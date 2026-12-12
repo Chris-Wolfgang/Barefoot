@@ -39,11 +39,7 @@ internal static class RetryPolicy
     /// <param name="retry">Which repeat this is, from 1.</param>
     internal static TimeSpan DelayBefore(int retry)
     {
-        var seconds = Math.Pow(2, retry - 1);
-
-        return seconds >= MaxDelay.TotalSeconds
-            ? MaxDelay
-            : TimeSpan.FromSeconds(seconds);
+        return TimeSpan.FromSeconds(Math.Min(Math.Pow(2, retry - 1), MaxDelay.TotalSeconds));
     }
 
 
