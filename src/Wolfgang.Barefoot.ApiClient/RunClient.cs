@@ -50,6 +50,7 @@ public sealed class RunClient : IRunService
                 .SendAsync(HttpMethod.Post, "runs/resume", body: null, version: null, ContractsJson.Default.RunResponse, cancellationToken)
                 .ConfigureAwait(false);
         }
+        // Stryker disable once Block : without the block Stryker returns default, which is the null it returns.
         catch (ApiCallException failure) when (string.Equals(failure.Problem?.Code, RunErrors.NothingToResume.Name, StringComparison.Ordinal))
         {
             return null;

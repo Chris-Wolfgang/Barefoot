@@ -112,7 +112,7 @@ public sealed class UserClientTests
         var page = await Client(http).ListAsync(new UserFilter("pat", CanOwnSearchOnly: true), new PageRequest(Size: 10), CancellationToken.None);
 
         Assert.Empty(page.Items);
-        Assert.Equal(new Uri(Root, "api/v0/users?find=pat&canOwnSearchOnly=true&size=10"), Assert.Single(handler.Requests).Uri);
+        Assert.Equal(new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/users?find=pat&canOwnSearchOnly=true&size=10"), "Bearer token"), Assert.Single(handler.Requests));
     }
 
 
