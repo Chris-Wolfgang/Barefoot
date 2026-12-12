@@ -36,7 +36,7 @@ public sealed class ApiClient
         SystemStatus = new SystemStatusClient(transport);
         Users = new UserClient(transport);
         Dashboard = new DashboardClient(transport);
-        Runs = new RunMonitorClient(transport);
+        RunMonitor = new RunMonitorClient(transport);
         Recipients = new RecipientClient(transport);
         PriceHistory = new PriceHistoryClient(transport);
         Revision = revision;
@@ -80,7 +80,7 @@ public sealed class ApiClient
 
 
     /// <summary>The run in progress, and the history of past runs.</summary>
-    public IRunMonitorService Runs { get; }
+    public IRunMonitorService RunMonitor { get; }
 
 
 
