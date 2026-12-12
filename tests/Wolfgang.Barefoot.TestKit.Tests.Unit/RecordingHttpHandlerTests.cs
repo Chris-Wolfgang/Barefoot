@@ -42,8 +42,8 @@ public sealed class RecordingHttpHandlerTests
 
         Assert.Equal(2, handler.Requests.Count);
         Assert.Equal(new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/version"), Authorization: null), handler.Requests[0]);
-        var second = handler.Requests[1];
-        Assert.Equal((HttpMethod.Get, new Uri(Root, "api/v0/version"), (string?)null, (string?)null, (string?)null), (second.Method, second.Uri, second.Authorization, second.IfMatch, second.Body));
+        var recorded = handler.Requests[1];
+        Assert.Equal((HttpMethod.Get, new Uri(Root, "api/v0/version"), (string?)null, (string?)null, (string?)null), (recorded.Method, recorded.Uri, recorded.Authorization, recorded.IfMatch, recorded.Body));
     }
 
 

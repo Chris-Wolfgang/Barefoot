@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Net.Http.Json;
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Searches;
@@ -118,14 +117,14 @@ public sealed class SearchClient : ISearchService
     [Operation("createUserSearch")]
     private Task<SearchResponse> CreateForAsync(Guid ownerId, SearchDefinition definition, CancellationToken cancellationToken)
     {
-        return _transport.SendAsync(HttpMethod.Post, "users/" + ownerId.ToString("D", CultureInfo.InvariantCulture) + "/searches", Body(definition), version: null, ContractsJson.Default.SearchResponse, cancellationToken);
+        return _transport.SendAsync(HttpMethod.Post, "users/" + ownerId.ToString() + "/searches", Body(definition), version: null, ContractsJson.Default.SearchResponse, cancellationToken);
     }
 
 
 
     private static string PathOf(Guid id)
     {
-        return "searches/" + id.ToString("D", CultureInfo.InvariantCulture);
+        return "searches/" + id.ToString();
     }
 
 
