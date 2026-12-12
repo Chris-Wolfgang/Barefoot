@@ -4277,6 +4277,96 @@
         }
       }
     },
+    "/api/v0/flight-sets/{flightSetId}/options": {
+      "get": {
+        "tags": [
+          "Results"
+        ],
+        "operationId": "listFlightOptions",
+        "parameters": [
+          {
+            "name": "flightSetId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageOfFlightOptionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/dashboard": {
       "get": {
         "tags": [
@@ -5618,6 +5708,142 @@
         },
         "description": "What `POST /runs/{id}/digests/send` returns once every pending delivery has been tried\n(ADR 0006 §1). A repeat finds nothing pending and reports zero for both."
       },
+      "FlightDirectionResponse": {
+        "required": [
+          "legs",
+          "stopCount",
+          "durationMinutes",
+          "isOvernight"
+        ],
+        "type": "object",
+        "properties": {
+          "legs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlightLegResponse"
+            },
+            "description": "The flights in the order they are flown."
+          },
+          "stopCount": {
+            "type": "integer",
+            "description": "The number of stops: one less than the number of flights.",
+            "format": "int32"
+          },
+          "durationMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The time from the first departure to the last arrival, layovers included. It is\n`null` when an airport on the way has no time zone, because the times then cannot\nbe compared (DESIGN §7).",
+            "format": "int32"
+          },
+          "isOvernight": {
+            "type": "boolean",
+            "description": "Whether the site marks the direction as overnight."
+          }
+        },
+        "description": "One direction of a round trip: the way out or the way back."
+      },
+      "FlightLegResponse": {
+        "required": [
+          "carrier",
+          "flightNumber",
+          "operatingCarrier",
+          "cabinName",
+          "departureDate",
+          "departureTime",
+          "departureAirportCode",
+          "arrivalTime",
+          "arrivalAirportCode",
+          "isOvernight",
+          "layoverMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "carrier": {
+            "type": "string",
+            "description": "The carrier the flight is sold under."
+          },
+          "flightNumber": {
+            "type": "string",
+            "description": "The flight number."
+          },
+          "operatingCarrier": {
+            "type": "string",
+            "description": "The carrier that operates the flight."
+          },
+          "cabinName": {
+            "type": "string",
+            "description": "The cabin as the site names it."
+          },
+          "departureDate": {
+            "type": "string",
+            "description": "The local date of departure.",
+            "format": "date"
+          },
+          "departureTime": {
+            "type": "string",
+            "description": "The local departure time.",
+            "format": "time"
+          },
+          "departureAirportCode": {
+            "type": "string",
+            "description": "The three-letter code of the departure airport."
+          },
+          "arrivalTime": {
+            "type": "string",
+            "description": "The local arrival time.",
+            "format": "time"
+          },
+          "arrivalAirportCode": {
+            "type": "string",
+            "description": "The three-letter code of the arrival airport."
+          },
+          "isOvernight": {
+            "type": "boolean",
+            "description": "Whether the site marks the flight as overnight."
+          },
+          "layoverMinutes": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "The wait at the arrival airport before the next flight of the direction. It is\n`null` after the last flight, and when it cannot be worked out.",
+            "format": "int32"
+          }
+        },
+        "description": "One flight of a round trip. Times are local to their airport, as the booking site showed them."
+      },
+      "FlightOptionResponse": {
+        "required": [
+          "id",
+          "fareAmount",
+          "outbound",
+          "return"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id of the stored option.",
+            "format": "uuid"
+          },
+          "fareAmount": {
+            "type": "number",
+            "description": "The airfare: the site's room-and-flights total less the room price.",
+            "format": "double"
+          },
+          "outbound": {
+            "description": "The way out.",
+            "$ref": "#/components/schemas/FlightDirectionResponse"
+          },
+          "return": {
+            "description": "The way back.",
+            "$ref": "#/components/schemas/FlightDirectionResponse"
+          }
+        },
+        "description": "One round trip of a flight set, with its legs (DESIGN §6)."
+      },
       "FlightsResult": {
         "required": [
           "attempt",
@@ -5831,6 +6057,50 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DigestDeliveryResponse"
+            },
+            "description": "The rows of this page, in the order of the requested sort."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `after` for the next page, or `null` on the last page."
+          },
+          "previousCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `before` for the previous page, or `null` on the first page."
+          },
+          "firstItemIndex": {
+            "type": "integer",
+            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\nthe cursor, so it can be slightly stale on a later page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\ncursors, and there are no page numbers."
+      },
+      "PageOfFlightOptionResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "previousCursor",
+          "firstItemIndex",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FlightOptionResponse"
             },
             "description": "The rows of this page, in the order of the requested sort."
           },

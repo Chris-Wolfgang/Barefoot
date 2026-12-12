@@ -13,6 +13,7 @@ public static class BarefootSettings
     (
         [
             SettingEntry.For(DigestSettings.MaxRecipientsPerOwner),
+            SettingEntry.For(ResultSettings.FlightOptionsPageSize),
             SettingEntry.For(RunSettings.LeaseSeconds),
             SettingEntry.For(RunSettings.MaxActiveSearchesPerUser),
             SettingEntry.For(RunSettings.MinLeadDays),
