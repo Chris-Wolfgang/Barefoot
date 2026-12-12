@@ -1,6 +1,7 @@
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Catalog;
 using Wolfgang.Barefoot.Core.Catalog;
+using Wolfgang.Barefoot.Core.Concurrency;
 using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Paging;
 
@@ -85,6 +86,44 @@ public sealed class ReferenceData
     )
     {
         return _store.ListResortsAsync(find, QueryOf(page, ReferenceLists.ResortFields), forAdmin, cancellationToken);
+    }
+
+
+
+    /// <summary>
+    /// Sets a resort's short name and drive time, at the version it was read at (DESIGN §7). The
+    /// site's own facts are read-only. Only an Admin may call it; the endpoint checks that.
+    /// </summary>
+    /// <param name="id">The resort's id.</param>
+    /// <param name="version">The version the resort was read at.</param>
+    /// <param name="request">The two values as entered.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>The resort as stored, with its new version.</returns>
+    /// <exception cref="ErrorCodeException">
+    /// What <see cref="ResortEntry.Of"/> refuses; <see cref="ReferenceErrors.ResortNotFound"/>: there
+    /// is no such resort; <see cref="PreconditionErrors.Failed"/>: the resort has changed since
+    /// <paramref name="version"/>.
+    /// </exception>
+    public async Task<ResortResponse> UpdateResortAsync
+    (
+        Guid id,
+        long version,
+        UpdateResortRequest request,
+        CancellationToken cancellationToken
+    )
+    {
+        var edit = ResortEntry.Of(request);
+
+        var write = await _store
+            .ChangeResortAsync(id, version, edit, cancellationToken)
+            .ConfigureAwait(false);
+
+        return write.Outcome switch
+        {
+            ReferenceWriteOutcome.Done => write.Value!,
+            ReferenceWriteOutcome.NotFound => throw new ErrorCodeException(ReferenceErrors.ResortNotFound, id),
+            _ => throw new ErrorCodeException(PreconditionErrors.Failed),
+        };
     }
 
 

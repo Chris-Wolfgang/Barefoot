@@ -1423,6 +1423,135 @@
         }
       }
     },
+    "/api/v0/resorts/{id}": {
+      "put": {
+        "tags": [
+          "Reference data"
+        ],
+        "summary": "Sets a resort's short name and drive time, at the version If-Match names; the site's own facts are read-only.",
+        "operationId": "updateResort",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateResortRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResortResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "412": {
+            "description": "Precondition Failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "428": {
+            "description": "Precondition Required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/searches/{id}/activate": {
       "post": {
         "tags": [
@@ -8021,6 +8150,25 @@
           }
         },
         "description": "The preferences a person sets for themselves on Profile (ADR 0004 §8). Their name and address\ncome from their sign-in and are not among them."
+      },
+      "UpdateResortRequest": {
+        "required": [
+          "shortName",
+          "driveMinutes"
+        ],
+        "type": "object",
+        "properties": {
+          "shortName": {
+            "type": "string",
+            "description": "The name used in lists and digests."
+          },
+          "driveMinutes": {
+            "type": "integer",
+            "description": "The drive from the gateway airport to the resort, in minutes.",
+            "format": "int32"
+          }
+        },
+        "description": "The two values of a resort an Admin enters, because the booking site gives neither (DESIGN §7)."
       },
       "UserResponse": {
         "required": [

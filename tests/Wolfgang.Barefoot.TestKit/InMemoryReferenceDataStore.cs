@@ -91,6 +91,44 @@ public sealed class InMemoryReferenceDataStore : IReferenceDataStore
 
 
     /// <inheritdoc />
+    /// <remarks>A stored change raises the resort's version by one, as the database does.</remarks>
+    public Task<ReferenceWrite<ResortResponse>> ChangeResortAsync
+    (
+        Guid id,
+        long version,
+        ResortEdit edit,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(edit);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var index = _resorts.FindIndex(resort => resort.Id == id);
+
+        if (index < 0)
+        {
+            return Task.FromResult(new ReferenceWrite<ResortResponse>(ReferenceWriteOutcome.NotFound));
+        }
+
+        if (_resorts[index].Version != version)
+        {
+            return Task.FromResult(new ReferenceWrite<ResortResponse>(ReferenceWriteOutcome.Stale));
+        }
+
+        var changed = _resorts[index] with
+        {
+            ShortName = edit.ShortName,
+            DriveMinutes = edit.DriveMinutes,
+            Version = version + 1,
+        };
+        _resorts[index] = changed;
+
+        return Task.FromResult(new ReferenceWrite<ResortResponse>(ReferenceWriteOutcome.Done, changed));
+    }
+
+
+
+    /// <inheritdoc />
     public Task<DateTimeOffset?> ReadLastRefreshAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

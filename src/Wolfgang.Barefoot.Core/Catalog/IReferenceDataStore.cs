@@ -60,4 +60,26 @@ public interface IReferenceDataStore
     /// </summary>
     /// <param name="cancellationToken">Stops the call.</param>
     Task<DateTimeOffset?> ReadLastRefreshAsync(CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// Stores a resort's short name and drive time, at the version the change was made at. The
+    /// site's own facts are not touched.
+    /// </summary>
+    /// <param name="id">The resort's id.</param>
+    /// <param name="version">The version the resort was read at.</param>
+    /// <param name="edit">The two values, as they are stored.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>
+    /// What became of the change and, when it was stored, the resort as an Admin reads it: with the
+    /// number of searches that include it.
+    /// </returns>
+    Task<ReferenceWrite<ResortResponse>> ChangeResortAsync
+    (
+        Guid id,
+        long version,
+        ResortEdit edit,
+        CancellationToken cancellationToken
+    );
 }
