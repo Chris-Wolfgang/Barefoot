@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Contracts;
+using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Versioning;
 
 namespace Wolfgang.Barefoot.ApiClient;
@@ -18,6 +19,7 @@ public sealed class ApiClient
     private ApiClient(ApiTransport transport, int revision)
     {
         Version = new VersionClient(transport);
+        Searches = new SearchClient(transport);
         Revision = revision;
     }
 
@@ -25,6 +27,11 @@ public sealed class ApiClient
 
     /// <summary>Which build and contract the API serves.</summary>
     public IVersionService Version { get; }
+
+
+
+    /// <summary>The searches the caller sees, and the changes the caller may make to them.</summary>
+    public ISearchService Searches { get; }
 
 
 

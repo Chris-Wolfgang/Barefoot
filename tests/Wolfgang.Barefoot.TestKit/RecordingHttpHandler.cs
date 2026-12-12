@@ -46,9 +46,16 @@ public sealed class RecordingHttpHandler(Func<HttpRequestMessage, HttpResponseMe
 
 
     /// <inheritdoc />
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+
+        var ifMatch = request.Headers.IfMatch.Count == 0
+            ? null
+            : request.Headers.IfMatch.ToString();
+        var body = request.Content is null
+            ? null
+            : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
 
         _requests.Add
         (
@@ -56,10 +63,12 @@ public sealed class RecordingHttpHandler(Func<HttpRequestMessage, HttpResponseMe
             (
                 request.Method,
                 request.RequestUri!,
-                request.Headers.Authorization?.ToString()
+                request.Headers.Authorization?.ToString(),
+                ifMatch,
+                body
             )
         );
 
-        return Task.FromResult(answer(request));
+        return answer(request);
     }
 }

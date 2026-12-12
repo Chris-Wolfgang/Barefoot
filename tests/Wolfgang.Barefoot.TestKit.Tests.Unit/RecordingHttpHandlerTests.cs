@@ -13,15 +13,16 @@ public sealed class RecordingHttpHandlerTests
     {
         using var handler = new RecordingHttpHandler(_ => RecordingHttpHandler.Json(HttpStatusCode.Created, """{"id":7}"""));
         using var http = handler.Client(Root);
-        using var request = new HttpRequestMessage(HttpMethod.Post, "api/v0/searches");
+        using var request = new HttpRequestMessage(HttpMethod.Put, "api/v0/searches/7") { Content = new StringContent("""{"name":"Spring"}""") };
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "the-token");
+        request.Headers.IfMatch.Add(new System.Net.Http.Headers.EntityTagHeaderValue("\"3\""));
 
         using var response = await http.SendAsync(request);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         Assert.Equal("application/json", response.Content.Headers.ContentType!.MediaType);
         Assert.Equal("""{"id":7}""", await response.Content.ReadAsStringAsync());
-        Assert.Equal(new RecordedRequest(HttpMethod.Post, new Uri(Root, "api/v0/searches"), "Bearer the-token"), Assert.Single(handler.Requests));
+        Assert.Equal(new RecordedRequest(HttpMethod.Put, new Uri(Root, "api/v0/searches/7"), "Bearer the-token", "\"3\"", """{"name":"Spring"}"""), Assert.Single(handler.Requests));
     }
 
 
@@ -40,7 +41,7 @@ public sealed class RecordingHttpHandlerTests
         using var again = await second.GetAsync("api/v0/version");
 
         Assert.Equal(2, handler.Requests.Count);
-        Assert.Null(handler.Requests[0].Authorization);
+        Assert.Equal(new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/version"), Authorization: null), handler.Requests[0]);
     }
 
 
