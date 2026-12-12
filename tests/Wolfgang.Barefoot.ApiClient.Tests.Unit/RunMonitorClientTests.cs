@@ -100,6 +100,6 @@ public sealed class RunMonitorClientTests
 
     private static Core.Runs.IRunMonitorService Client(HttpClient http)
     {
-        return ApiClient.Create(http, new FixedTokenProvider("token"), TestClock.Create()).Runs;
+        return ApiClient.Create(http, new FixedTokenProvider("token"), TestClock.Create()).RunMonitor;
     }
 }
