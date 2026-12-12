@@ -104,8 +104,11 @@ public sealed class ApiClient
 
 
 
-    /// <summary>The digests that were mailed, their content, and sending them.</summary>
-    public IDigestService Digests { get; }
+    /// <summary>
+    /// The digests that were mailed, their content, and sending them. Typed as the client, not as
+    /// <see cref="IDigestService"/>, so <see cref="DigestClient.ResendFailedAsync"/> can be called.
+    /// </summary>
+    public DigestClient Digests { get; }
 
 
 

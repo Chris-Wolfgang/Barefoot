@@ -70,6 +70,21 @@ public sealed class DigestClient : IDigestService
 
 
 
+    /// <summary>
+    /// Sends every failed delivery again, for an Admin. No Core interface declares it: the API's
+    /// endpoint calls the resend service directly.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>How many were sent and how many failed again.</returns>
+    /// <exception cref="ApiCallException">The API answered with a status that is not a success.</exception>
+    [Operation("resendFailedDigests")]
+    public Task<DigestSendResponse> ResendFailedAsync(CancellationToken cancellationToken)
+    {
+        return _transport.SendAsync(HttpMethod.Post, "digests/resend-failed", body: null, version: null, ContractsJson.Default.DigestSendResponse, cancellationToken);
+    }
+
+
+
     private Task<Page<DigestDeliveryResponse>> ListAtAsync(string route, DigestFilter filter, PageRequest page, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(filter);
