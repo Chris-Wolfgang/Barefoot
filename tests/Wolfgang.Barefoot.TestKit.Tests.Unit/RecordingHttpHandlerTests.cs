@@ -13,7 +13,8 @@ public sealed class RecordingHttpHandlerTests
     {
         using var handler = new RecordingHttpHandler(_ => RecordingHttpHandler.Json(HttpStatusCode.Created, """{"id":7}"""));
         using var http = handler.Client(Root);
-        using var request = new HttpRequestMessage(HttpMethod.Put, "api/v0/searches/7") { Content = new StringContent("""{"name":"Spring"}""") };
+        using var request = new HttpRequestMessage(HttpMethod.Put, "api/v0/searches/7");
+        request.Content = new StringContent("""{"name":"Spring"}""");
         request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "the-token");
         request.Headers.IfMatch.Add(new System.Net.Http.Headers.EntityTagHeaderValue("\"3\""));
 
