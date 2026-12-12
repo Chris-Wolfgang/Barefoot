@@ -122,6 +122,7 @@ internal static class ApiHost
         api.MapCatalogSnapshots();
         api.MapRunEnds();
         api.MapResults();
+        api.MapDashboard();
         api.MapPriceHistory();
         api.MapDigestLists();
 
