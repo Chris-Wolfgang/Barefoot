@@ -38,9 +38,13 @@ public sealed class RecordingHttpHandler(Func<HttpRequestMessage, HttpResponseMe
     /// A client over this handler whose base address is <paramref name="root"/>.
     /// </summary>
     /// <param name="root">The API's root, ending in <c>/</c>.</param>
+    /// <remarks>
+    /// Disposing the client disposes this handler too, which holds nothing to release: it still
+    /// records, and another client can be made over it.
+    /// </remarks>
     public HttpClient Client(Uri root)
     {
-        return new HttpClient(this, disposeHandler: false) { BaseAddress = root };
+        return new HttpClient(this) { BaseAddress = root };
     }
 
 
