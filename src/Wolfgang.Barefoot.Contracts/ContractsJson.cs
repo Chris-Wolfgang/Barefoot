@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Wolfgang.Barefoot.Contracts.Catalog;
 using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Issues;
+using Wolfgang.Barefoot.Contracts.PriceHistory;
 using Wolfgang.Barefoot.Contracts.Results;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Scraping;
@@ -49,6 +50,8 @@ namespace Wolfgang.Barefoot.Contracts;
 [JsonSerializable(typeof(Page<ResultRowResponse>))]
 [JsonSerializable(typeof(Page<ResultRunResponse>))]
 [JsonSerializable(typeof(Page<RunHistoryResponse>))]
+[JsonSerializable(typeof(PriceHistoryOptionsResponse))]
+[JsonSerializable(typeof(PriceHistoryResponse))]
 [JsonSerializable(typeof(ProblemResponse))]
 [JsonSerializable(typeof(RunProgressResponse))]
 [JsonSerializable(typeof(RunResponse))]

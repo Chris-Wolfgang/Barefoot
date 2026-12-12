@@ -117,6 +117,7 @@ internal static class ApiHost
         api.MapCatalogSnapshots();
         api.MapRunEnds();
         api.MapResults();
+        api.MapPriceHistory();
         api.MapDigestLists();
 
         // Anonymous: the contract is public, and it is committed in this repository.

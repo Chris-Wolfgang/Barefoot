@@ -4277,6 +4277,229 @@
         }
       }
     },
+    "/api/v0/searches/{searchId}/price-history/options": {
+      "get": {
+        "tags": [
+          "Price history"
+        ],
+        "summary": "Lists the rooms and check-in dates one search captured at one of its resorts.",
+        "operationId": "getPriceHistoryOptions",
+        "parameters": [
+          {
+            "name": "searchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "resortId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceHistoryOptionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v0/searches/{searchId}/price-history": {
+      "get": {
+        "tags": [
+          "Price history"
+        ],
+        "summary": "Reads every capture of one room on one check-in date, oldest first, with the change since the one before.",
+        "operationId": "getPriceHistory",
+        "parameters": [
+          {
+            "name": "searchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "resortId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "roomCategoryId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "checkIn",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "departureAirportId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "scope",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/PriceHistoryScope"
+            }
+          }
+        ],
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceHistoryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/digests/mine": {
       "get": {
         "tags": [
@@ -5674,6 +5897,143 @@
           }
         },
         "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\ncursors, and there are no page numbers."
+      },
+      "PriceCaptureResponse": {
+        "required": [
+          "capturedUtc",
+          "roomAmount",
+          "cheapestFareAmount",
+          "totalAmount",
+          "changeAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "capturedUtc": {
+            "type": "string",
+            "description": "When the price was read.",
+            "format": "date-time"
+          },
+          "roomAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The price of the room for the whole stay, or `null` when the lookup failed or the\nroom was not offered.",
+            "format": "double"
+          },
+          "cheapestFareAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The cheapest airfare from the departure airport asked for, or `null` when none\nwas asked for or none was found.",
+            "format": "double"
+          },
+          "totalAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The room price plus the cheapest airfare, or `null` when either is missing.",
+            "format": "double"
+          },
+          "changeAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The change against the capture before this one that has a price: of the total when an airport was\nasked for, of the room price otherwise. Negative is cheaper. It is `null` for the\nfirst capture and for one without a price.",
+            "format": "double"
+          }
+        },
+        "description": "One run's price for a room and a check-in date: one point of the chart and one row of its table."
+      },
+      "PriceHistoryOptionsResponse": {
+        "required": [
+          "rooms",
+          "checkIns"
+        ],
+        "type": "object",
+        "properties": {
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceHistoryRoomOption"
+            },
+            "description": "The rooms that have at least one capture, by name."
+          },
+          "checkIns": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "The check-in dates that have at least one capture, earliest first."
+          }
+        },
+        "description": "What the Price history screen's room and check-in pickers offer for one resort of one search:\nonly what was actually captured."
+      },
+      "PriceHistoryResponse": {
+        "required": [
+          "nightCount",
+          "adultCount",
+          "childCount",
+          "infantCount",
+          "captures"
+        ],
+        "type": "object",
+        "properties": {
+          "nightCount": {
+            "type": "integer",
+            "description": "The length of the stay the prices are for.",
+            "format": "int32"
+          },
+          "adultCount": {
+            "type": "integer",
+            "description": "The number of adults the prices are for.",
+            "format": "int32"
+          },
+          "childCount": {
+            "type": "integer",
+            "description": "The number of children the prices are for.",
+            "format": "int32"
+          },
+          "infantCount": {
+            "type": "integer",
+            "description": "The number of infants the prices are for.",
+            "format": "int32"
+          },
+          "captures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceCaptureResponse"
+            },
+            "description": "Every capture in the range asked for, oldest first. The list is not paged."
+          }
+        },
+        "description": "How one room on one check-in date has been priced, run after run (DESIGN §12, Price history).\nThe chart and its table are drawn from the same captures."
+      },
+      "PriceHistoryRoomOption": {
+        "required": [
+          "roomCategoryId",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "roomCategoryId": {
+            "type": "string",
+            "description": "The room category's id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The room name."
+          }
+        },
+        "description": "One entry of the Price history screen's room picker."
+      },
+      "PriceHistoryScope": {
+        "type": "integer"
       },
       "ProblemResponse": {
         "required": [
@@ -7548,6 +7908,9 @@
     },
     {
       "name": "Results"
+    },
+    {
+      "name": "Price history"
     }
   ],
   "x-contract-revision": 1
