@@ -238,9 +238,8 @@ public sealed class ReferenceDataStore : IReferenceDataStore
         }
         catch (DbUpdateConcurrencyException)
         {
-            // Someone else changed the resort between this read and this save.
-            _context.ChangeTracker.Clear();
-
+            // Someone else changed the resort between this read and this save. Nothing reads this
+            // context after the answer, so what it still tracks does not matter.
             return new ReferenceWrite<ResortResponse>(ReferenceWriteOutcome.Stale);
         }
 
