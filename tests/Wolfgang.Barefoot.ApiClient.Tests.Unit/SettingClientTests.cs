@@ -43,7 +43,8 @@ public sealed class SettingClientTests
         var setting = await Client(http).GetAsync("a b/c", CancellationToken.None);
 
         Assert.Equal(Setting, setting);
-        Assert.Equal("/api/v0/settings/a%20b%2Fc", Assert.Single(handler.Requests).Uri.AbsolutePath);
+        var sent = Assert.Single(handler.Requests);
+        Assert.Equal(("/api/v0/settings/a%20b%2Fc", "Bearer token"), (sent.Uri.AbsolutePath, sent.Authorization));
     }
 
 

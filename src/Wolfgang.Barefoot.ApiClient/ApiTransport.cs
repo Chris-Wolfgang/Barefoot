@@ -171,8 +171,11 @@ internal sealed class ApiTransport
     /// <exception cref="ApiCallException">The API answered with a status that is not a success.</exception>
     private async Task<HttpResponseMessage> ExchangeAsync(Func<HttpRequestMessage> request, bool signedIn, bool repeatSafe, CancellationToken cancellationToken)
     {
-        for (var retry = 1; ; retry++)
+        var retry = 0;
+
+        while (true)
         {
+            retry++;
             var more = retry <= RetryPolicy.MaxRetryCount;
             using var sent = request();
 

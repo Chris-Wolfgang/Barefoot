@@ -28,7 +28,7 @@ public sealed class ApiTransportRetryTests
         using var handler = Answers(Readiness("database.waking"), Readiness("database.unavailable"), Ok());
         using var http = handler.Client(Root);
 
-        var version = await DriveAsync(Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: true, CancellationToken.None));
+        var version = await DriveAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: true, CancellationToken.None));
 
         Assert.Equal(1, version.Revision);
         Assert.Equal(3, handler.Requests.Count);
@@ -57,7 +57,7 @@ public sealed class ApiTransportRetryTests
         using var handler = Answers(Throws(new HttpRequestException(HttpRequestError.ResponseEnded)), Throws(new TaskCanceledException()), Ok());
         using var http = handler.Client(Root);
 
-        await DriveAsync(Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
+        await DriveAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
 
         Assert.Equal(3, handler.Requests.Count);
     }
@@ -96,7 +96,7 @@ public sealed class ApiTransportRetryTests
         using var handler = Answers(Throws(new HttpRequestException(HttpRequestError.ConnectionError)), Readiness("database.waking"), Ok());
         using var http = handler.Client(Root);
 
-        await DriveAsync(Create(http));
+        await DriveAsync(() => Create(http));
 
         Assert.Equal(3, handler.Requests.Count);
         Assert.All(handler.Requests, request => Assert.Equal("""{"name":"Spring"}""", request.Body));
@@ -110,7 +110,7 @@ public sealed class ApiTransportRetryTests
         using var handler = Answers(Throws(new HttpRequestException(HttpRequestError.ResponseEnded)), () => new HttpResponseMessage(HttpStatusCode.NoContent));
         using var http = handler.Client(Root);
 
-        await DriveAsync(Transport(http).SendAsync(HttpMethod.Delete, "searches/7", version: 3, CancellationToken.None));
+        await DriveAsync(() => Transport(http).SendAsync(HttpMethod.Delete, "searches/7", version: 3, CancellationToken.None));
 
         Assert.Equal(2, handler.Requests.Count);
     }
@@ -124,7 +124,7 @@ public sealed class ApiTransportRetryTests
         using var http = handler.Client(Root);
         var started = _clock.GetUtcNow();
 
-        var failed = await Assert.ThrowsAsync<ApiCallException>(() => DriveAsync(Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None)));
+        var failed = await Assert.ThrowsAsync<ApiCallException>(() => DriveAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None)));
 
         Assert.Equal("database.waking", failed.Problem!.Code);
         Assert.Equal(1 + RetryPolicy.MaxRetryCount, handler.Requests.Count);
@@ -136,14 +136,20 @@ public sealed class ApiTransportRetryTests
     [Fact]
     public async Task GetAsync_when_the_caller_stops_during_a_wait_stops_and_sends_nothing_more()
     {
-        using var handler = new RecordingHttpHandler(_ => Readiness("database.waking")());
-        using var http = handler.Client(Root);
         using var stop = new CancellationTokenSource();
+        using var handler = new RecordingHttpHandler
+        (
+            _ =>
+            {
+                // The caller stops while the first answer is on its way, so the wait that follows sees it.
+                stop.Cancel();
 
-        var call = Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, stop.Token);
-        await stop.CancelAsync();
+                return Readiness("database.waking")();
+            }
+        );
+        using var http = handler.Client(Root);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, stop.Token));
         Assert.Single(handler.Requests);
     }
 
@@ -163,9 +169,13 @@ public sealed class ApiTransportRetryTests
 
 
 
-    /// <summary>Moves the clock on until the call is done, so each wait between sends passes.</summary>
-    private async Task<T> DriveAsync<T>(Task<T> call)
+    /// <summary>
+    /// Starts the call and moves the clock on until it is done, so each wait between sends passes.
+    /// </summary>
+    private async Task<T> DriveAsync<T>(Func<Task<T>> start)
     {
+        var call = start();
+
         while (!call.IsCompleted)
         {
             _clock.Advance(RetryPolicy.MaxDelay);
@@ -177,8 +187,10 @@ public sealed class ApiTransportRetryTests
 
 
 
-    private async Task DriveAsync(Task call)
+    private async Task DriveAsync(Func<Task> start)
     {
+        var call = start();
+
         while (!call.IsCompleted)
         {
             _clock.Advance(RetryPolicy.MaxDelay);
