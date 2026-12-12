@@ -1,0 +1,80 @@
+using Wolfgang.Barefoot.Contracts;
+using Wolfgang.Barefoot.Core.Versioning;
+
+namespace Wolfgang.Barefoot.ApiClient;
+
+/// <summary>
+/// The way into the API for every process but the API itself and the maintenance tool (ADR 0010):
+/// one client per Core interface, over one <see cref="HttpClient"/>.
+/// </summary>
+/// <example>
+/// <code>
+/// var api = ApiClient.Create(http, tokens);
+/// await api.EnsureCompatibleAsync(cancellationToken);
+/// </code>
+/// </example>
+public sealed class ApiClient
+{
+    private ApiClient(ApiTransport transport, int revision)
+    {
+        Version = new VersionClient(transport);
+        Revision = revision;
+    }
+
+
+
+    /// <summary>Which build and contract the API serves.</summary>
+    public IVersionService Version { get; }
+
+
+
+    /// <summary>The contract revision this client compares the API's with.</summary>
+    internal int Revision { get; }
+
+
+
+    /// <summary>
+    /// Makes the client.
+    /// </summary>
+    /// <param name="http">The client to send with; its base address is the API's root, such as <c>https://api.example.com/</c>.</param>
+    /// <param name="tokens">Hands out the bearer token of a call that needs a caller.</param>
+    public static ApiClient Create(HttpClient http, ITokenProvider tokens)
+    {
+        return Create(http, tokens, ContractVersion.Revision);
+    }
+
+
+
+    /// <summary>
+    /// Makes a client that was built for <paramref name="revision"/>: how a test stands for a client
+    /// older or newer than the API.
+    /// </summary>
+    internal static ApiClient Create(HttpClient http, ITokenProvider tokens, int revision)
+    {
+        ArgumentNullException.ThrowIfNull(http);
+        ArgumentNullException.ThrowIfNull(tokens);
+
+        return new ApiClient(new ApiTransport(http, tokens), revision);
+    }
+
+
+
+    /// <summary>
+    /// Asks the API which contract revision it serves and stops when it is not this client's
+    /// (ADR 0010 §8). During <c>v0</c> the two must be equal. Call it before the first real call.
+    /// </summary>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <exception cref="ContractMismatchException">The API serves another revision.</exception>
+    /// <exception cref="ApiCallException">The API did not answer <c>GET /version</c> with a success.</exception>
+    public async Task EnsureCompatibleAsync(CancellationToken cancellationToken)
+    {
+        var served = await Version
+            .GetVersionAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        if (served.Revision != Revision)
+        {
+            throw new ContractMismatchException(served.Revision, Revision);
+        }
+    }
+}
