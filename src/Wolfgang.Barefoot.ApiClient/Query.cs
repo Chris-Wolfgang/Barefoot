@@ -41,4 +41,13 @@ internal static class Query
             ("size", page.Size?.ToString(CultureInfo.InvariantCulture)),
         ];
     }
+
+
+
+    /// <summary>A date as the contract writes one: <c>yyyy-MM-dd</c>, whatever the culture.</summary>
+    /// <param name="date">The date, or <see langword="null"/> to leave the value out.</param>
+    internal static string? DateOf(DateOnly? date)
+    {
+        return date?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+    }
 }
