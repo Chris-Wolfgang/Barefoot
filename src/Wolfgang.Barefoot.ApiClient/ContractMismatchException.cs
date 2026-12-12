@@ -25,7 +25,7 @@ public sealed class ContractMismatchException : Exception
     /// <param name="apiRevision">The revision the API serves.</param>
     /// <param name="clientRevision">The revision this client was built for.</param>
     public ContractMismatchException(int apiRevision, int clientRevision)
-        : base(apiRevision < clientRevision ? ApiTooOld : ApiTooNew)
+        : base(IsOlder(apiRevision, clientRevision) ? ApiTooOld : ApiTooNew)
     {
         ApiRevision = apiRevision;
         ClientRevision = clientRevision;
@@ -44,5 +44,13 @@ public sealed class ContractMismatchException : Exception
 
 
     /// <summary>Whether the API is the side to update.</summary>
-    public bool ApiIsOlder => ApiRevision < ClientRevision;
+    public bool ApiIsOlder => IsOlder(ApiRevision, ClientRevision);
+
+
+
+    private static bool IsOlder(int apiRevision, int clientRevision)
+    {
+        // Stryker disable once Equality : the two differ only for equal revisions, which never make this exception.
+        return apiRevision < clientRevision;
+    }
 }

@@ -13,7 +13,11 @@ namespace Wolfgang.Barefoot.ApiClient;
 /// await api.EnsureCompatibleAsync(cancellationToken);
 /// </code>
 /// </example>
+// MA0049 asks that a type not share its namespace's name. ADR 0010 §6 names the entry point
+// ApiClient.Create, and ADR 0009 names the project, and so the namespace, ApiClient.
+#pragma warning disable MA0049
 public sealed class ApiClient
+#pragma warning restore MA0049
 {
     private ApiClient(ApiTransport transport, int revision)
     {
