@@ -14,6 +14,8 @@ public sealed class InMemoryResultStore : IResultStore
 
     private readonly List<HeldRun> _runs = [];
 
+    private readonly List<HeldFlightSet> _flightSets = [];
+
 
 
     /// <summary>
@@ -84,6 +86,39 @@ public sealed class InMemoryResultStore : IResultStore
 
 
 
+    /// <summary>
+    /// Makes a flight set known, with the search that wanted it and its round trips. A set wanted by
+    /// several searches is held once for each.
+    /// </summary>
+    /// <param name="flightSetId">The flight set.</param>
+    /// <param name="searchId">A search that wanted it. The search must be held first.</param>
+    /// <param name="options">Its round trips.</param>
+    public void HoldFlightSet(Guid flightSetId, Guid searchId, IReadOnlyList<StoredFlightOption> options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+
+        _flightSets.Add(new HeldFlightSet(flightSetId, searchId, options));
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<StoredFlightOption>?> ReadFlightOptionsAsync
+    (
+        Guid flightSetId,
+        Visibility visibility,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var found = _flightSets.Find(held => held.FlightSetId == flightSetId && IsSeen(held.SearchId, visibility));
+
+        return Task.FromResult(found?.Options);
+    }
+
+
+
     private bool IsSeen(Guid searchId, Visibility visibility)
     {
         return _owners.TryGetValue(searchId, out var ownerId) && visibility.Sees(ownerId);
@@ -92,4 +127,8 @@ public sealed class InMemoryResultStore : IResultStore
 
 
     private sealed record HeldRun(Guid SearchId, Guid RunId, ResultRunResponse Run);
+
+
+
+    private sealed record HeldFlightSet(Guid FlightSetId, Guid SearchId, IReadOnlyList<StoredFlightOption> Options);
 }

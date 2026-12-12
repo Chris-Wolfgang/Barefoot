@@ -44,4 +44,24 @@ public interface IResultStore
         Visibility visibility,
         CancellationToken cancellationToken
     );
+
+
+
+    /// <summary>
+    /// Every round trip of a flight set, in no particular order, each with its flights each way.
+    /// A flight set is seen when a search that wanted it is seen.
+    /// </summary>
+    /// <param name="flightSetId">The flight set.</param>
+    /// <param name="visibility">Whose searches may be seen.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>
+    /// The round trips; empty for a set that found none; <see langword="null"/> when there is no
+    /// such set, or no search that wanted it is seen.
+    /// </returns>
+    Task<IReadOnlyList<StoredFlightOption>?> ReadFlightOptionsAsync
+    (
+        Guid flightSetId,
+        Visibility visibility,
+        CancellationToken cancellationToken
+    );
 }
