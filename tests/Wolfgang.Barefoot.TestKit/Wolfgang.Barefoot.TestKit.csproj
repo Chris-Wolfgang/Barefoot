@@ -12,6 +12,7 @@
 
   <!-- The kit holds doubles of Core interfaces, so it references Core and nothing above it. -->
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Wolfgang.Barefoot.ApiClient\Wolfgang.Barefoot.ApiClient.csproj" />
     <ProjectReference Include="..\..\src\Wolfgang.Barefoot.Core\Wolfgang.Barefoot.Core.csproj" />
   </ItemGroup>
 

@@ -1,0 +1,65 @@
+using System.Net;
+using System.Text;
+
+namespace Wolfgang.Barefoot.TestKit;
+
+/// <summary>
+/// Stands in for the network under an <see cref="HttpClient"/>: it keeps every request it is sent
+/// and answers each with what the test gave it.
+/// </summary>
+/// <param name="answer">Makes the answer to a request.</param>
+public sealed class RecordingHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler
+{
+    private readonly List<RecordedRequest> _requests = [];
+
+
+
+    /// <summary>The requests sent, in order.</summary>
+    public IReadOnlyList<RecordedRequest> Requests => _requests;
+
+
+
+    /// <summary>
+    /// An answer with a JSON body.
+    /// </summary>
+    /// <param name="status">The status.</param>
+    /// <param name="json">The body.</param>
+    public static HttpResponseMessage Json(HttpStatusCode status, string json)
+    {
+        return new HttpResponseMessage(status)
+        {
+            Content = new StringContent(json, Encoding.UTF8, "application/json"),
+        };
+    }
+
+
+
+    /// <summary>
+    /// A client over this handler whose base address is <paramref name="root"/>.
+    /// </summary>
+    /// <param name="root">The API's root, ending in <c>/</c>.</param>
+    public HttpClient Client(Uri root)
+    {
+        return new HttpClient(this, disposeHandler: false) { BaseAddress = root };
+    }
+
+
+
+    /// <inheritdoc />
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        _requests.Add
+        (
+            new RecordedRequest
+            (
+                request.Method,
+                request.RequestUri!,
+                request.Headers.Authorization?.ToString()
+            )
+        );
+
+        return Task.FromResult(answer(request));
+    }
+}

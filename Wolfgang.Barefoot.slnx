@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Wolfgang.Barefoot.Api/Wolfgang.Barefoot.Api.csproj" />
+    <Project Path="src/Wolfgang.Barefoot.ApiClient/Wolfgang.Barefoot.ApiClient.csproj" />
     <Project Path="src/Wolfgang.Barefoot.Business/Wolfgang.Barefoot.Business.csproj" />
     <Project Path="src/Wolfgang.Barefoot.Contracts/Wolfgang.Barefoot.Contracts.csproj" />
     <Project Path="src/Wolfgang.Barefoot.Core/Wolfgang.Barefoot.Core.csproj" />
@@ -11,6 +12,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Wolfgang.Barefoot.Api.Tests.Integration/Wolfgang.Barefoot.Api.Tests.Integration.csproj" />
     <Project Path="tests/Wolfgang.Barefoot.Api.Tests.Unit/Wolfgang.Barefoot.Api.Tests.Unit.csproj" />
+    <Project Path="tests/Wolfgang.Barefoot.ApiClient.Tests.Unit/Wolfgang.Barefoot.ApiClient.Tests.Unit.csproj" />
     <Project Path="tests/Wolfgang.Barefoot.Business.Tests.Unit/Wolfgang.Barefoot.Business.Tests.Unit.csproj" />
     <Project Path="tests/Wolfgang.Barefoot.Contracts.Tests.Unit/Wolfgang.Barefoot.Contracts.Tests.Unit.csproj" />
     <Project Path="tests/Wolfgang.Barefoot.Core.Tests.Unit/Wolfgang.Barefoot.Core.Tests.Unit.csproj" />
