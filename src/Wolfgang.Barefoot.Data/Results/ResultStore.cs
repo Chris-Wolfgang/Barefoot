@@ -204,7 +204,7 @@ public sealed class ResultStore : IResultStore
 
 
     /// <summary>
-    /// The time zones of the airports the flights leave from and land at, for those that have one.
+    /// The time zones of the airports the flights leave from and land at: null for one that has none.
     /// </summary>
     private Task<Dictionary<string, string?>> ZonesOfAsync(List<FlightLeg> legs, CancellationToken cancellationToken)
     {
@@ -217,7 +217,7 @@ public sealed class ResultStore : IResultStore
         return _context
             .Airports
             .AsNoTracking()
-            .Where(airport => codes.Contains(airport.Code) && airport.TimeZoneId != null)
+            .Where(airport => codes.Contains(airport.Code))
             .ToDictionaryAsync(airport => airport.Code, airport => airport.TimeZoneId, StringComparer.Ordinal, cancellationToken);
     }
 
