@@ -17,7 +17,8 @@ public sealed class SearchContractTests
     /// <summary>At least the longest wait of the client between two sends (ADR 0010 §7).</summary>
     private static readonly TimeSpan LongestWait = TimeSpan.FromSeconds(20);
 
-    private static readonly SearchDefinition Winter = new()
+    /// <summary>A search of the one resort the host has; other contract tests make it too.</summary>
+    internal static readonly SearchDefinition Winter = new()
     {
         Name = "Winter",
         Brand = Brand.Sandals,
