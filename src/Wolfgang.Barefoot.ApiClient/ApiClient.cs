@@ -2,6 +2,7 @@ using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Core.Issues;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
+using Wolfgang.Barefoot.Core.SystemStatus;
 using Wolfgang.Barefoot.Core.Versioning;
 
 namespace Wolfgang.Barefoot.ApiClient;
@@ -28,6 +29,7 @@ public sealed class ApiClient
         Searches = new SearchClient(transport);
         Settings = new SettingClient(transport);
         Issues = new IssueClient(transport);
+        SystemStatus = new SystemStatusClient(transport);
         Revision = revision;
     }
 
@@ -50,6 +52,11 @@ public sealed class ApiClient
 
     /// <summary>The open issues the caller sees, and their acknowledgement.</summary>
     public IIssueService Issues { get; }
+
+
+
+    /// <summary>The Admin's view of the system: its dashboard, and what is running.</summary>
+    public ISystemStatusService SystemStatus { get; }
 
 
 
