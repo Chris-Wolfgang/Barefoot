@@ -121,23 +121,27 @@ public sealed class SearchClientTests
 
 
     [Fact]
-    public async Task ActivateAsync_and_DeactivateAsync_when_called_post_to_their_route_at_the_version()
+    public async Task ActivateAsync_when_called_posts_to_its_route_at_the_version()
     {
         using var handler = Answering(HttpStatusCode.OK, Answer);
         using var http = handler.Client(Root);
-        var client = Client(http);
 
-        await client.ActivateAsync(Id, 3, CancellationToken.None);
-        await client.DeactivateAsync(Id, 4, CancellationToken.None);
+        await Client(http).ActivateAsync(Id, 3, CancellationToken.None);
 
-        Assert.Equal
-        (
-            [
-                new RecordedRequest(HttpMethod.Post, new Uri(Root, $"api/v0/searches/{Id}/activate"), "Bearer token", "\"3\""),
-                new RecordedRequest(HttpMethod.Post, new Uri(Root, $"api/v0/searches/{Id}/deactivate"), "Bearer token", "\"4\""),
-            ],
-            handler.Requests
-        );
+        Assert.Equal(new RecordedRequest(HttpMethod.Post, new Uri(Root, $"api/v0/searches/{Id}/activate"), "Bearer token", "\"3\""), Assert.Single(handler.Requests));
+    }
+
+
+
+    [Fact]
+    public async Task DeactivateAsync_when_called_posts_to_its_route_at_the_version()
+    {
+        using var handler = Answering(HttpStatusCode.OK, Answer);
+        using var http = handler.Client(Root);
+
+        await Client(http).DeactivateAsync(Id, 4, CancellationToken.None);
+
+        Assert.Equal(new RecordedRequest(HttpMethod.Post, new Uri(Root, $"api/v0/searches/{Id}/deactivate"), "Bearer token", "\"4\""), Assert.Single(handler.Requests));
     }
 
 
