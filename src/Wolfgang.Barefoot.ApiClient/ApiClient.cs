@@ -36,6 +36,7 @@ public sealed class ApiClient
         Users = new UserClient(transport);
         Dashboard = new DashboardClient(transport);
         Runs = new RunMonitorClient(transport);
+        Recipients = new RecipientClient(transport);
         Revision = revision;
     }
 
@@ -78,6 +79,15 @@ public sealed class ApiClient
 
     /// <summary>The run in progress, and the history of past runs.</summary>
     public IRunMonitorService Runs { get; }
+
+
+
+    /// <summary>
+    /// The address books digests are sent to. Typed as the client, not as
+    /// <see cref="Core.Digests.IRecipientService"/>, so the caller's own book,
+    /// <see cref="RecipientClient.ListOwnAsync"/>, can be read.
+    /// </summary>
+    public RecipientClient Recipients { get; }
 
 
 
