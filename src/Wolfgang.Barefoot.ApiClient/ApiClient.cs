@@ -3,6 +3,7 @@ using Wolfgang.Barefoot.Core.Issues;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.Core.SystemStatus;
+using Wolfgang.Barefoot.Core.Users;
 using Wolfgang.Barefoot.Core.Versioning;
 
 namespace Wolfgang.Barefoot.ApiClient;
@@ -30,6 +31,7 @@ public sealed class ApiClient
         Settings = new SettingClient(transport);
         Issues = new IssueClient(transport);
         SystemStatus = new SystemStatusClient(transport);
+        Users = new UserClient(transport);
         Revision = revision;
     }
 
@@ -57,6 +59,11 @@ public sealed class ApiClient
 
     /// <summary>The Admin's view of the system: its dashboard, and what is running.</summary>
     public ISystemStatusService SystemStatus { get; }
+
+
+
+    /// <summary>The caller's own account, and an Admin's view of everyone's.</summary>
+    public IUserService Users { get; }
 
 
 
