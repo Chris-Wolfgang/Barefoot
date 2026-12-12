@@ -40,6 +40,7 @@ public sealed class RecordingHttpHandlerTests
         using var again = await second.GetAsync("api/v0/version");
 
         Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal((HttpMethod.Get, new Uri(Root, "api/v0/version"), (string?)null), (handler.Requests[1].Method, handler.Requests[1].Uri, handler.Requests[1].Authorization));
         Assert.Null(handler.Requests[0].Authorization);
     }
 

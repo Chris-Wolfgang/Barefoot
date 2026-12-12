@@ -68,7 +68,9 @@ public sealed class ApiTransportTests
         using var handler = Answering(HttpStatusCode.OK, "null");
         using var http = handler.Client(Root);
 
-        await Assert.ThrowsAsync<JsonException>(() => new ApiTransport(http, new FixedTokenProvider("token")).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
+        var failed = await Assert.ThrowsAsync<JsonException>(() => new ApiTransport(http, new FixedTokenProvider("token")).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
+
+        Assert.Equal("The API answered with an empty body.", failed.Message);
     }
 
 

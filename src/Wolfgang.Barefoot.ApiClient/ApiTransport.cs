@@ -88,6 +88,7 @@ internal sealed class ApiTransport
                 .ReadFromJsonAsync(ContractsJson.Default.ProblemResponse, cancellationToken)
                 .ConfigureAwait(false);
         }
+        // Stryker disable once Block : without the block the method answers null all the same.
         catch (JsonException)
         {
             return null;
