@@ -4,6 +4,7 @@ using Wolfgang.Barefoot.Core.Dashboard;
 using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Issues;
 using Wolfgang.Barefoot.Core.PriceHistory;
+using Wolfgang.Barefoot.Core.Results;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
@@ -45,6 +46,7 @@ public sealed class ApiClient
         Runs = new RunClient(transport);
         Catalog = new CatalogClient(transport);
         Readiness = new ReadinessClient(transport);
+        Results = new ResultClient(transport);
         Revision = revision;
     }
 
@@ -124,6 +126,11 @@ public sealed class ApiClient
 
     /// <summary>Where the database stands, and the schema it is at.</summary>
     public ReadinessClient Readiness { get; }
+
+
+
+    /// <summary>What the runs of a search found: the runs, a run's summary, and its rows.</summary>
+    public IResultService Results { get; }
 
 
 
