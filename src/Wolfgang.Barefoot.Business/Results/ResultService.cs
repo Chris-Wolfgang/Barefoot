@@ -7,6 +7,7 @@ using Wolfgang.Barefoot.Core.Paging;
 using Wolfgang.Barefoot.Core.Results;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
+using Wolfgang.Barefoot.Core.Settings;
 
 namespace Wolfgang.Barefoot.Business.Results;
 
@@ -28,6 +29,8 @@ public sealed class ResultService : IResultService
 
     private readonly ICaller _caller;
 
+    private readonly ISettings _settings;
+
 
 
     /// <summary>
@@ -36,20 +39,24 @@ public sealed class ResultService : IResultService
     /// <param name="store">Reads the runs of a search.</param>
     /// <param name="source">Reads what a run found for a search.</param>
     /// <param name="caller">Who the work is done for.</param>
+    /// <param name="settings">The settings, for the size of a page of flight options.</param>
     public ResultService
     (
         IResultStore store,
         IDigestSource source,
-        ICaller caller
+        ICaller caller,
+        ISettings settings
     )
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(caller);
+        ArgumentNullException.ThrowIfNull(settings);
 
         _store = store;
         _results = new SearchRunResults(store, source);
         _caller = caller;
+        _settings = settings;
     }
 
 
@@ -136,15 +143,36 @@ public sealed class ResultService : IResultService
 
 
     /// <inheritdoc />
-    /// <exception cref="NotSupportedException">Always: the flight options are not served yet (Barefoot#97).</exception>
-    public Task<Page<FlightOptionResponse>> ListFlightOptionsAsync
+    /// <remarks>
+    /// The round trips can be ordered by <see cref="ResultLists.FlightOptionFields"/>. A request that
+    /// names no size gets the setting <see cref="ResultSettings.FlightOptionsPageSize"/>.
+    /// </remarks>
+    /// <exception cref="ErrorCodeException">
+    /// <see cref="PageErrors.Malformed"/>: the page asked for is not valid;
+    /// <see cref="ResultErrors.FlightSetNotFound"/>: there is no such flight set, or the caller sees
+    /// no search that wanted it.
+    /// </exception>
+    public async Task<Page<FlightOptionResponse>> ListFlightOptionsAsync
     (
         Guid flightSetId,
         PageRequest page,
         CancellationToken cancellationToken
     )
     {
-        throw new NotSupportedException("The round trips of a flight set are not served yet (Barefoot#97).");
+        ArgumentNullException.ThrowIfNull(page);
+
+        var size = page.Size ?? await _settings
+            .GetAsync(ResultSettings.FlightOptionsPageSize, cancellationToken)
+            .ConfigureAwait(false);
+        var query = Resolve(page with { Size = size }, ResultLists.FlightOptionFields, ResultLists.CheapestFareFirst);
+        var options = await _store.ReadFlightOptionsAsync(flightSetId, Seen, cancellationToken).ConfigureAwait(false)
+            ?? throw new ErrorCodeException(ResultErrors.FlightSetNotFound, flightSetId);
+
+        var answered = options
+            .Select(FlightOptions.ResponseOf)
+            .ToList();
+
+        return KeysetSlice.Of(answered, query, option => (KeysetSlice.Amount(option.FareAmount), option.Id));
     }
 
 

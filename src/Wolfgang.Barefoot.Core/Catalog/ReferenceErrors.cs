@@ -34,4 +34,8 @@ public static class ReferenceErrors
     /// <summary>There is no resort with the id that was given. Its argument is the id.</summary>
     public static readonly ErrorCode ResortNotFound =
         new("resort.not_found", 404, "There is no resort {0}.");
+
+    /// <summary>There is no airport with the id that was given. Its argument is the id.</summary>
+    public static readonly ErrorCode AirportNotFound =
+        new("airport.not_found", 404, "There is no airport {0}.");
 }
