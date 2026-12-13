@@ -86,7 +86,7 @@ public sealed class ResultServiceTests
         );
         _source.HoldPreviousRun(Latest, Mine, Earlier);
 
-        _service = new ResultService(_store, _source, _caller);
+        _service = new ResultService(_store, _source, _caller, new InMemorySettings());
     }
 
 
@@ -263,21 +263,14 @@ public sealed class ResultServiceTests
 
 
     [Fact]
-    public async Task ListFlightOptionsAsync_when_called_is_not_supported_yet()
-    {
-        var refused = await Assert.ThrowsAsync<NotSupportedException>(() => _service.ListFlightOptionsAsync(Guid.Empty, new PageRequest(), CancellationToken.None));
-
-        Assert.Contains("Barefoot#97", refused.Message, StringComparison.Ordinal);
-    }
-
-
-
-    [Fact]
     public void Constructor_when_a_part_is_missing_throws()
     {
-        Assert.Throws<ArgumentNullException>("store", () => new ResultService(null!, _source, _caller));
-        Assert.Throws<ArgumentNullException>("source", () => new ResultService(_store, null!, _caller));
-        Assert.Throws<ArgumentNullException>("caller", () => new ResultService(_store, _source, null!));
+        var settings = new InMemorySettings();
+
+        Assert.Throws<ArgumentNullException>("store", () => new ResultService(null!, _source, _caller, settings));
+        Assert.Throws<ArgumentNullException>("source", () => new ResultService(_store, null!, _caller, settings));
+        Assert.Throws<ArgumentNullException>("caller", () => new ResultService(_store, _source, null!, settings));
+        Assert.Throws<ArgumentNullException>("settings", () => new ResultService(_store, _source, _caller, null!));
     }
 
 
