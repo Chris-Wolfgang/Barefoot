@@ -1,3 +1,3 @@
 type: feature
 
-`ReferenceDataClient`, exposed as `ApiClient.ReferenceData`, implements `IReferenceDataService` over HTTP: `getCatalogStatus`, `listResorts`, `updateResort` (`If-Match`) and `listAirports`. `SetAirportTimeZoneAsync` fails with `NotSupportedException` until the API has `setAirportTimeZone`, and `ListVocabularyAsync` does too until `listVocabulary` serves a page.
+`ReferenceDataClient`, exposed as `ApiClient.ReferenceData`, implements `IReferenceDataService` over HTTP: `getCatalogStatus`, `listResorts`, `updateResort` and `setAirportTimeZone` (both with `If-Match`), and `listAirports`. `ListVocabularyAsync` fails with `NotSupportedException` until `listVocabulary` serves a page.

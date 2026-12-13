@@ -66,15 +66,14 @@ public sealed class ResultClient : IResultService
 
 
 
-    /// <summary>
-    /// Not served yet: the API has no <c>listFlightOptions</c> operation until Barefoot#655 adds it.
-    /// </summary>
-    /// <param name="flightSetId">The flight set.</param>
-    /// <param name="page">Which page.</param>
-    /// <param name="cancellationToken">Stops the call.</param>
-    /// <returns>A task that fails with <see cref="NotSupportedException"/>, until the API has the operation.</returns>
+    /// <inheritdoc />
+    [Operation("listFlightOptions")]
     public Task<Page<FlightOptionResponse>> ListFlightOptionsAsync(Guid flightSetId, PageRequest page, CancellationToken cancellationToken)
     {
-        return Task.FromException<Page<FlightOptionResponse>>(new NotSupportedException("The API has no listFlightOptions operation yet."));
+        ArgumentNullException.ThrowIfNull(page);
+
+        var path = Query.Of("flight-sets/" + flightSetId.ToString() + "/options", Query.PageOf(page));
+
+        return _transport.GetAsync(path, ContractsJson.Default.PageFlightOptionResponse, signedIn: true, cancellationToken);
     }
 }

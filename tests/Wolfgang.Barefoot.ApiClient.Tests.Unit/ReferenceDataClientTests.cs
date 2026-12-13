@@ -99,15 +99,21 @@ public sealed class ReferenceDataClientTests
 
 
     [Fact]
-    public async Task SetAirportTimeZoneAsync_when_called_fails_until_the_API_has_the_operation()
+    public async Task SetAirportTimeZoneAsync_when_called_puts_the_zone_at_the_version()
     {
-        using var handler = Answering("{}");
+        var airport = new AirportResponse(Id, "KIN", "Norman Manley", "America/Jamaica", IsDeparture: false, IsGateway: true, TestClock.DefaultStart, SearchCount: null, Version: 3);
+        using var handler = Answering(JsonSerializer.Serialize(airport, ContractsJson.Default.AirportResponse));
         using var http = handler.Client(Root);
+        var request = new SetAirportTimeZoneRequest("America/Jamaica");
 
-        var failure = await Assert.ThrowsAsync<NotSupportedException>(() => Client(http).SetAirportTimeZoneAsync(Id, 1, new SetAirportTimeZoneRequest("America/Jamaica"), CancellationToken.None));
+        var updated = await Client(http).SetAirportTimeZoneAsync(Id, 2, request, CancellationToken.None);
 
-        Assert.Contains("setAirportTimeZone", failure.Message, StringComparison.Ordinal);
-        Assert.Empty(handler.Requests);
+        Assert.Equal(airport, updated);
+        Assert.Equal
+        (
+            new RecordedRequest(HttpMethod.Put, new Uri(Root, $"api/v0/airports/{Id}/time-zone"), "Bearer token", "\"2\"", JsonSerializer.Serialize(request, ContractsJson.Default.SetAirportTimeZoneRequest)),
+            Assert.Single(handler.Requests)
+        );
     }
 
 
@@ -136,6 +142,7 @@ public sealed class ReferenceDataClientTests
         await Assert.ThrowsAsync<ArgumentNullException>("page", () => client.ListResortsAsync(null, null!, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentNullException>("page", () => client.ListAirportsAsync(null, null!, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentNullException>("request", () => client.UpdateResortAsync(Id, 1, null!, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentNullException>("request", () => client.SetAirportTimeZoneAsync(Id, 1, null!, CancellationToken.None));
     }
 
 

@@ -76,18 +76,21 @@ public sealed class ReferenceDataClient : IReferenceDataService
 
 
 
-    /// <summary>
-    /// Not served yet: the API has no operation that sets an airport's time zone until Barefoot#657
-    /// adds <c>setAirportTimeZone</c>.
-    /// </summary>
-    /// <param name="id">The airport.</param>
-    /// <param name="version">The version the caller read.</param>
-    /// <param name="request">The time zone.</param>
-    /// <param name="cancellationToken">Stops the call.</param>
-    /// <returns>A task that fails with <see cref="NotSupportedException"/>, until the API has the operation.</returns>
+    /// <inheritdoc />
+    [Operation("setAirportTimeZone")]
     public Task<AirportResponse> SetAirportTimeZoneAsync(Guid id, long version, SetAirportTimeZoneRequest request, CancellationToken cancellationToken)
     {
-        return Task.FromException<AirportResponse>(new NotSupportedException("The API has no setAirportTimeZone operation yet."));
+        ArgumentNullException.ThrowIfNull(request);
+
+        return _transport.SendAsync
+        (
+            HttpMethod.Put,
+            "airports/" + id.ToString() + "/time-zone",
+            () => JsonContent.Create(request, ContractsJson.Default.SetAirportTimeZoneRequest),
+            version,
+            ContractsJson.Default.AirportResponse,
+            cancellationToken
+        );
     }
 
 

@@ -83,15 +83,15 @@ public sealed class ResultClientTests
 
 
     [Fact]
-    public async Task ListFlightOptionsAsync_when_called_fails_until_the_API_has_the_operation()
+    public async Task ListFlightOptionsAsync_when_given_a_page_reads_the_round_trips_of_the_set()
     {
-        using var handler = Answering("{}");
+        using var handler = Answering(JsonSerializer.Serialize(new Page<FlightOptionResponse>([], null, null, 0, 0), ContractsJson.Default.PageFlightOptionResponse));
         using var http = handler.Client(Root);
 
-        var failure = await Assert.ThrowsAsync<NotSupportedException>(() => Client(http).ListFlightOptionsAsync(Id, new PageRequest(), CancellationToken.None));
+        var read = await Client(http).ListFlightOptionsAsync(Id, new PageRequest(Size: 3), CancellationToken.None);
 
-        Assert.Contains("listFlightOptions", failure.Message, StringComparison.Ordinal);
-        Assert.Empty(handler.Requests);
+        Assert.Empty(read.Items);
+        Assert.Equal(new RecordedRequest(HttpMethod.Get, new Uri(Root, $"api/v0/flight-sets/{Id}/options?size=3"), "Bearer token"), Assert.Single(handler.Requests));
     }
 
 
@@ -104,6 +104,7 @@ public sealed class ResultClientTests
 
         await Assert.ThrowsAsync<ArgumentNullException>("page", () => Client(http).ListRunsAsync(Id, null!, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentNullException>("page", () => Client(http).ListAsync(Id, ResultScope.Everything, null, null!, CancellationToken.None));
+        await Assert.ThrowsAsync<ArgumentNullException>("page", () => Client(http).ListFlightOptionsAsync(Id, null!, CancellationToken.None));
     }
 
 
