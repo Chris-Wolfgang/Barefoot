@@ -9,7 +9,7 @@ using Terms = Wolfgang.Barefoot.Core.Users.Terms;
 namespace Wolfgang.Barefoot.Api.Tests.Contract;
 
 /// <summary>
-/// Every users operation, through the real <see cref="ApiClient.ApiClient"/> to the real host and a
+/// Every users operation, through the real <see cref="Wolfgang.Barefoot.ApiClient.ApiClient"/> to the real host and a
 /// database (ADR 0010 §5). The local sign-in is the seeded Unassigned user.
 /// </summary>
 public sealed class UserContractTests
