@@ -7,7 +7,7 @@ using Wolfgang.Barefoot.Core.Entities;
 namespace Wolfgang.Barefoot.Api.Tests.Contract;
 
 /// <summary>
-/// Every recipients operation, through the real <see cref="ApiClient.ApiClient"/> to the real host
+/// Every recipients operation, through the real <see cref="Wolfgang.Barefoot.ApiClient.ApiClient"/> to the real host
 /// and a database (ADR 0010 §5). The book is the Unassigned user's, who is the caller.
 /// </summary>
 public sealed class RecipientContractTests
