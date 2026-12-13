@@ -6,7 +6,7 @@ using Wolfgang.Barefoot.Core.Concurrency;
 namespace Wolfgang.Barefoot.Api.Tests.Contract;
 
 /// <summary>
-/// Every settings operation, through the real <see cref="ApiClient.ApiClient"/> to the real host and
+/// Every settings operation, through the real <see cref="Wolfgang.Barefoot.ApiClient.ApiClient"/> to the real host and
 /// a database (ADR 0010 §5).
 /// </summary>
 public sealed class SettingContractTests
