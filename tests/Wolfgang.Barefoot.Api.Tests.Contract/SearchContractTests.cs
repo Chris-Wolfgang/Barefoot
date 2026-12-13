@@ -194,18 +194,8 @@ public sealed class SearchContractTests
             await Task.Yield();
         }
 
-        ApiCallException? failure = null;
-
-        try
-        {
-            await call;
-        }
-        catch (ApiCallException caught)
-        {
-            failure = caught;
-        }
-
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, failure?.Status);
+        var failure = Assert.IsType<ApiCallException>(Assert.IsType<AggregateException>(call.Exception).InnerException);
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failure.Status);
     }
 
 
