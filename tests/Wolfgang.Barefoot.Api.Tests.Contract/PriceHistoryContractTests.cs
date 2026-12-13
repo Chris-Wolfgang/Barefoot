@@ -5,7 +5,7 @@ using Wolfgang.Barefoot.Contracts.PriceHistory;
 namespace Wolfgang.Barefoot.Api.Tests.Contract;
 
 /// <summary>
-/// The price-history operations, through the real <see cref="ApiClient.ApiClient"/> to the real host
+/// The price-history operations, through the real <see cref="Wolfgang.Barefoot.ApiClient.ApiClient"/> to the real host
 /// and a database (ADR 0010 §5).
 /// </summary>
 public sealed class PriceHistoryContractTests
