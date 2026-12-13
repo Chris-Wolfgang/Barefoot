@@ -124,18 +124,10 @@ public sealed class ApiTransportRetryTests
         using var http = handler.Client(Root);
         var started = _clock.GetUtcNow();
 
-        ApiCallException? failed = null;
+        var settled = await SettledAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
 
-        try
-        {
-            await DriveAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
-        }
-        catch (ApiCallException caught)
-        {
-            failed = caught;
-        }
-
-        Assert.Equal("database.waking", failed?.Problem?.Code);
+        var failed = Assert.IsType<ApiCallException>(Assert.IsType<AggregateException>(settled.Exception).InnerException);
+        Assert.Equal("database.waking", Assert.IsType<ProblemResponse>(failed.Problem).Code);
         Assert.Equal(1 + RetryPolicy.MaxRetryCount, handler.Requests.Count);
         Assert.True(_clock.GetUtcNow() - started >= TimeSpan.FromSeconds(1 + 2 + 4 + 8 + 16 + 20 + 20 + 20));
     }
@@ -149,18 +141,9 @@ public sealed class ApiTransportRetryTests
         using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(500), _clock);
         using var handler = new RecordingHttpHandler(_ => Readiness("database.waking")());
         using var http = handler.Client(Root);
-        OperationCanceledException? stopped = null;
+        var settled = await SettledAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, stop.Token));
 
-        try
-        {
-            await DriveAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, stop.Token));
-        }
-        catch (OperationCanceledException caught)
-        {
-            stopped = caught;
-        }
-
-        Assert.NotNull(stopped);
+        Assert.True(settled.IsCanceled);
         Assert.Single(handler.Requests);
     }
 
@@ -200,6 +183,17 @@ public sealed class ApiTransportRetryTests
 
     private async Task DriveAsync(Func<Task> start)
     {
+        await await SettledAsync(start);
+    }
+
+
+
+    /// <summary>
+    /// Starts the call and moves the clock on until it is done, and gives it back done, without
+    /// awaiting it: the test reads how it ended.
+    /// </summary>
+    private async Task<Task> SettledAsync(Func<Task> start)
+    {
         var call = start();
 
         while (!call.IsCompleted)
@@ -208,7 +202,7 @@ public sealed class ApiTransportRetryTests
             await Task.Yield();
         }
 
-        await call;
+        return call;
     }
 
 
