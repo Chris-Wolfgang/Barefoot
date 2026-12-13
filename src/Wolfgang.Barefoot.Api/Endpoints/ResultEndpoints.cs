@@ -29,6 +29,14 @@ internal static class ResultEndpoints
 
 
 
+    /// <summary>
+    /// The operation of <c>GET /flight-sets/{flightSetId}/options</c>: one page of a departure
+    /// airport's round trips, the cheapest first.
+    /// </summary>
+    internal const string ListFlightOptionsOperationId = "listFlightOptions";
+
+
+
     private const string Tag = "Results";
 
 
@@ -38,7 +46,7 @@ internal static class ResultEndpoints
 
 
     /// <summary>
-    /// Maps the three reads, each for a caller who may read their own data.
+    /// Maps the four reads, each for a caller who may read their own data.
     /// </summary>
     /// <param name="routes">The routes under the version prefix.</param>
     public static IEndpointRouteBuilder MapResults(this IEndpointRouteBuilder routes)
@@ -61,6 +69,14 @@ internal static class ResultEndpoints
         routes
             .MapGet("/results/{searchRunId:guid}", ListAsync)
             .WithName(ListOperationId)
+            .WithTags(Tag)
+            .Produces<ProblemResponse>(StatusCodes.Status400BadRequest, ProblemType)
+            .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemType)
+            .RequirePermission(Permissions.ReadOwn);
+
+        routes
+            .MapGet("/flight-sets/{flightSetId:guid}/options", ListFlightOptionsAsync)
+            .WithName(ListFlightOptionsOperationId)
             .WithTags(Tag)
             .Produces<ProblemResponse>(StatusCodes.Status400BadRequest, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemType)
@@ -136,6 +152,31 @@ internal static class ResultEndpoints
                 new PageRequest(after, before, sort, size),
                 cancellationToken
             )
+            .ConfigureAwait(false);
+
+        return TypedResults.Ok(page);
+    }
+
+
+
+    /// <summary>
+    /// One page of a flight set's round trips. Without a <paramref name="size"/>, the page holds as
+    /// many as the setting <c>results.flight_options_page_size</c> says.
+    /// </summary>
+    private static async Task<Ok<Page<FlightOptionResponse>>> ListFlightOptionsAsync
+    (
+        Guid flightSetId,
+        string? after,
+        string? before,
+        string? sort,
+        int? size,
+        IResultService results,
+        CancellationToken cancellationToken
+    )
+    {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
+        var page = await results
+            .ListFlightOptionsAsync(flightSetId, new PageRequest(after, before, sort, size), cancellationToken)
             .ConfigureAwait(false);
 
         return TypedResults.Ok(page);
