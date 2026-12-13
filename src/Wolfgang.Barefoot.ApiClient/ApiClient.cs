@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Contracts;
+using Wolfgang.Barefoot.Core.Issues;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.Core.Versioning;
@@ -26,6 +27,7 @@ public sealed class ApiClient
         Version = new VersionClient(transport);
         Searches = new SearchClient(transport);
         Settings = new SettingClient(transport);
+        Issues = new IssueClient(transport);
         Revision = revision;
     }
 
@@ -43,6 +45,11 @@ public sealed class ApiClient
 
     /// <summary>The settings registry, and an Admin's changes to its values.</summary>
     public ISettingService Settings { get; }
+
+
+
+    /// <summary>The open issues the caller sees, and their acknowledgement.</summary>
+    public IIssueService Issues { get; }
 
 
 
