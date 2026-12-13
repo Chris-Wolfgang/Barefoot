@@ -84,16 +84,16 @@ public sealed class ReferenceDataClientTests
 
 
     [Fact]
-    public async Task ListAirportsAsync_when_no_text_is_given_sends_only_the_page()
+    public async Task ListAirportsAsync_when_given_text_and_a_page_sends_both()
     {
         var airport = new AirportResponse(Id, "KIN", "Norman Manley", "America/Jamaica", IsDeparture: false, IsGateway: true, TestClock.DefaultStart, SearchCount: null, Version: 1);
         using var handler = Answering(JsonSerializer.Serialize(new Page<AirportResponse>([airport], null, null, 0, 1), ContractsJson.Default.PageAirportResponse));
         using var http = handler.Client(Root);
 
-        var page = await Client(http).ListAirportsAsync(find: null, new PageRequest(Size: 20), CancellationToken.None);
+        var page = await Client(http).ListAirportsAsync("kin", new PageRequest(Size: 20), CancellationToken.None);
 
         Assert.Equal(airport, Assert.Single(page.Items));
-        Assert.Equal(new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/airports?size=20"), "Bearer token"), Assert.Single(handler.Requests));
+        Assert.Equal(new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/airports?find=kin&size=20"), "Bearer token"), Assert.Single(handler.Requests));
     }
 
 

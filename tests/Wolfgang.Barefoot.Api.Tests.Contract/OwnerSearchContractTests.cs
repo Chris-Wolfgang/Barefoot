@@ -10,7 +10,7 @@ namespace Wolfgang.Barefoot.Api.Tests.Contract;
 
 /// <summary>
 /// A search made for another person (<c>createUserSearch</c>) and the list narrowed to one owner,
-/// through the real <see cref="ApiClient.ApiClient"/> to the real host and a database (ADR 0010 §5).
+/// through the real <see cref="Wolfgang.Barefoot.ApiClient.ApiClient"/> to the real host and a database (ADR 0010 §5).
 /// </summary>
 public sealed class OwnerSearchContractTests
 {
