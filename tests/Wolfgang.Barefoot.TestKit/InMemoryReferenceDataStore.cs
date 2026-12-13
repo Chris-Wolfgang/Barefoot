@@ -91,6 +91,43 @@ public sealed class InMemoryReferenceDataStore : IReferenceDataStore
 
 
     /// <inheritdoc />
+    /// <remarks>A stored change raises the airport's version by one, as the database does.</remarks>
+    public Task<ReferenceWrite<AirportResponse>> ChangeAirportZoneAsync
+    (
+        Guid id,
+        long version,
+        string timeZoneId,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(timeZoneId);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var index = _airports.FindIndex(airport => airport.Id == id);
+
+        if (index < 0)
+        {
+            return Task.FromResult(new ReferenceWrite<AirportResponse>(ReferenceWriteOutcome.NotFound));
+        }
+
+        if (_airports[index].Version != version)
+        {
+            return Task.FromResult(new ReferenceWrite<AirportResponse>(ReferenceWriteOutcome.Stale));
+        }
+
+        var changed = _airports[index] with
+        {
+            TimeZoneId = timeZoneId,
+            Version = version + 1,
+        };
+        _airports[index] = changed;
+
+        return Task.FromResult(new ReferenceWrite<AirportResponse>(ReferenceWriteOutcome.Done, changed));
+    }
+
+
+
+    /// <inheritdoc />
     /// <remarks>A stored change raises the resort's version by one, as the database does.</remarks>
     public Task<ReferenceWrite<ResortResponse>> ChangeResortAsync
     (
