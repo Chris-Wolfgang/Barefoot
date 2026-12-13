@@ -42,6 +42,7 @@ public sealed class ResultEndpointsTests
     [InlineData("/searches/{searchId:guid}/runs", ResultEndpoints.ListRunsOperationId)]
     [InlineData("/results/{searchRunId:guid}/summary", ResultEndpoints.SummaryOperationId)]
     [InlineData("/results/{searchRunId:guid}", ResultEndpoints.ListOperationId)]
+    [InlineData("/flight-sets/{flightSetId:guid}/options", ResultEndpoints.ListFlightOptionsOperationId)]
     public async Task MapResults_when_the_api_is_built_maps_a_route_that_needs_ReadOwn(string route, string operationId)
     {
         await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example"]);
@@ -159,7 +160,7 @@ public sealed class ResultEndpointsTests
         );
         source.HoldFound(RunId, Mine, [Room("Garden room", 4800m, 1), Room("Suite", 6100m, 2) with { Level = Club }]);
 
-        return new ResultService(store, source, new TestCaller { PersonId = Pat, Roles = [AppRoles.Editor] });
+        return new ResultService(store, source, new TestCaller { PersonId = Pat, Roles = [AppRoles.Editor] }, new InMemorySettings());
     }
 
 
