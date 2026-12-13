@@ -1,6 +1,7 @@
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Core.Dashboard;
 using Wolfgang.Barefoot.Core.Issues;
+using Wolfgang.Barefoot.Core.PriceHistory;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
@@ -37,6 +38,7 @@ public sealed class ApiClient
         Dashboard = new DashboardClient(transport);
         RunMonitor = new RunMonitorClient(transport);
         Recipients = new RecipientClient(transport);
+        PriceHistory = new PriceHistoryClient(transport);
         Revision = revision;
     }
 
@@ -88,6 +90,11 @@ public sealed class ApiClient
     /// <see cref="RecipientClient.ListOwnAsync"/>, can be read.
     /// </summary>
     public RecipientClient Recipients { get; }
+
+
+
+    /// <summary>How a room's price for one check-in moved across the runs that captured it.</summary>
+    public IPriceHistoryService PriceHistory { get; }
 
 
 
