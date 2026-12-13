@@ -27,18 +27,7 @@ public sealed class ExitCodeContractTests
             await Task.Yield();
         }
 
-        Exception? failure = null;
-
-        try
-        {
-            await call;
-        }
-        catch (ApiCallException caught)
-        {
-            failure = caught;
-        }
-
-        Assert.NotNull(failure);
+        var failure = Assert.IsType<ApiCallException>(Assert.IsType<AggregateException>(call.Exception).InnerException);
         Assert.Equal(ExitCode.DatabaseUnavailable, ApiExitCodes.Of(failure));
     }
 
