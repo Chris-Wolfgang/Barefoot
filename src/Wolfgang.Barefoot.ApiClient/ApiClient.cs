@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Contracts;
+using Wolfgang.Barefoot.Core.Dashboard;
 using Wolfgang.Barefoot.Core.Issues;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
@@ -32,6 +33,7 @@ public sealed class ApiClient
         Issues = new IssueClient(transport);
         SystemStatus = new SystemStatusClient(transport);
         Users = new UserClient(transport);
+        Dashboard = new DashboardClient(transport);
         Revision = revision;
     }
 
@@ -64,6 +66,11 @@ public sealed class ApiClient
 
     /// <summary>The caller's own account, and an Admin's view of everyone's.</summary>
     public IUserService Users { get; }
+
+
+
+    /// <summary>The caller's dashboard, and the latest result of each of the caller's searches.</summary>
+    public IDashboardService Dashboard { get; }
 
 
 
