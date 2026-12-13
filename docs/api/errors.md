@@ -84,6 +84,7 @@ is the message with the placeholders filled in. The codes are grouped by the cla
 
 | Code | Status | Severity | Message |
 |---|---|---|---|
+| <a id="airport-not_found"></a>`airport.not_found` | 404 | error | There is no airport {0}. |
 | <a id="airport-time_zone_required"></a>`airport.time_zone_required` | 422 | warning | Give the airport a time zone. |
 | <a id="airport-time_zone_unknown"></a>`airport.time_zone_unknown` | 422 | warning | '{0}' is not a time zone. Use an IANA name such as 'America/St_Vincent'. |
 | <a id="resort-drive_minutes_negative"></a>`resort.drive_minutes_negative` | 422 | warning | The drive time cannot be less than zero minutes. |
