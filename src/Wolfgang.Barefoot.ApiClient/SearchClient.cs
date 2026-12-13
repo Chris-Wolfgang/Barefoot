@@ -72,7 +72,7 @@ public sealed class SearchClient : ISearchService
     {
         ArgumentNullException.ThrowIfNull(definition);
 
-        return _transport.SendAsync(HttpMethod.Put, PathOf(id), Body(definition), version, ContractsJson.Default.SearchResponse, cancellationToken);
+        return _transport.SendAsync(HttpMethod.Put, PathOf(id), () => Body(definition), version, ContractsJson.Default.SearchResponse, cancellationToken);
     }
 
 
@@ -108,7 +108,7 @@ public sealed class SearchClient : ISearchService
     [Operation("createSearch")]
     private Task<SearchResponse> CreateOwnAsync(SearchDefinition definition, CancellationToken cancellationToken)
     {
-        return _transport.SendAsync(HttpMethod.Post, "searches", Body(definition), version: null, ContractsJson.Default.SearchResponse, cancellationToken);
+        return _transport.SendAsync(HttpMethod.Post, "searches", () => Body(definition), version: null, ContractsJson.Default.SearchResponse, cancellationToken);
     }
 
 
@@ -117,7 +117,7 @@ public sealed class SearchClient : ISearchService
     [Operation("createUserSearch")]
     private Task<SearchResponse> CreateForAsync(Guid ownerId, SearchDefinition definition, CancellationToken cancellationToken)
     {
-        return _transport.SendAsync(HttpMethod.Post, "users/" + ownerId.ToString() + "/searches", Body(definition), version: null, ContractsJson.Default.SearchResponse, cancellationToken);
+        return _transport.SendAsync(HttpMethod.Post, "users/" + ownerId.ToString() + "/searches", () => Body(definition), version: null, ContractsJson.Default.SearchResponse, cancellationToken);
     }
 
 

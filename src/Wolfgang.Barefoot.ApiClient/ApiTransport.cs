@@ -9,8 +9,8 @@ namespace Wolfgang.Barefoot.ApiClient;
 
 /// <summary>
 /// Sends the calls of every client under the version prefix, signs them in when the operation
-/// needs a caller, names the version a change is made at, and turns an answer that is not a success
-/// into <see cref="ApiCallException"/>.
+/// needs a caller, names the version a change is made at, sends again what <see cref="RetryPolicy"/>
+/// allows, and turns an answer that is not a success into <see cref="ApiCallException"/>.
 /// </summary>
 internal sealed class ApiTransport
 {
@@ -21,6 +21,8 @@ internal sealed class ApiTransport
 
     private readonly ITokenProvider _tokens;
 
+    private readonly TimeProvider _clock;
+
 
 
     /// <summary>
@@ -28,10 +30,12 @@ internal sealed class ApiTransport
     /// </summary>
     /// <param name="http">The client, whose base address is the API's root.</param>
     /// <param name="tokens">Hands out the bearer token of a call that needs a caller.</param>
-    internal ApiTransport(HttpClient http, ITokenProvider tokens)
+    /// <param name="clock">Times the waits between two sends of a call.</param>
+    internal ApiTransport(HttpClient http, ITokenProvider tokens, TimeProvider clock)
     {
         _http = http;
         _tokens = tokens;
+        _clock = clock;
     }
 
 
@@ -46,11 +50,9 @@ internal sealed class ApiTransport
     /// <param name="cancellationToken">Stops the call.</param>
     /// <exception cref="ApiCallException">The API answered with a status that is not a success.</exception>
     /// <exception cref="JsonException">A success came with no record.</exception>
-    internal async Task<T> GetAsync<T>(string path, JsonTypeInfo<T> type, bool signedIn, CancellationToken cancellationToken)
+    internal Task<T> GetAsync<T>(string path, JsonTypeInfo<T> type, bool signedIn, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, RoutePrefix + path);
-
-        return await ReadAsync(request, type, signedIn, cancellationToken).ConfigureAwait(false);
+        return ReadAsync(() => new HttpRequestMessage(HttpMethod.Get, RoutePrefix + path), type, signedIn, repeatSafe: true, cancellationToken);
     }
 
 
@@ -61,25 +63,26 @@ internal sealed class ApiTransport
     /// <typeparam name="T">The record the operation answers with.</typeparam>
     /// <param name="method">The method: <c>POST</c> or <c>PUT</c>.</param>
     /// <param name="path">The route below the version prefix.</param>
-    /// <param name="body">The request's body, or <see langword="null"/> for none.</param>
-    /// <param name="version">The version the change is made at, sent as <c>If-Match</c>; <see langword="null"/> for a create.</param>
+    /// <param name="body">Makes the request's body, once for each send; <see langword="null"/> for none.</param>
+    /// <param name="version">
+    /// The version the change is made at, sent as <c>If-Match</c>; <see langword="null"/> for a create,
+    /// which is sent again only when it provably never arrived.
+    /// </param>
     /// <param name="type">How the answer is read; from <see cref="ContractsJson"/>.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     /// <exception cref="ApiCallException">The API answered with a status that is not a success.</exception>
     /// <exception cref="JsonException">A success came with no record.</exception>
-    internal async Task<T> SendAsync<T>
+    internal Task<T> SendAsync<T>
     (
         HttpMethod method,
         string path,
-        HttpContent? body,
+        Func<HttpContent>? body,
         long? version,
         JsonTypeInfo<T> type,
         CancellationToken cancellationToken
     )
     {
-        using var request = Change(method, path, body, version);
-
-        return await ReadAsync(request, type, signedIn: true, cancellationToken).ConfigureAwait(false);
+        return ReadAsync(() => Change(method, path, body?.Invoke(), version), type, signedIn: true, repeatSafe: version is not null, cancellationToken);
     }
 
 
@@ -94,8 +97,7 @@ internal sealed class ApiTransport
     /// <exception cref="ApiCallException">The API answered with a status that is not a success.</exception>
     internal async Task SendAsync(HttpMethod method, string path, long version, CancellationToken cancellationToken)
     {
-        using var request = Change(method, path, body: null, version);
-        using var response = await ExchangeAsync(request, signedIn: true, cancellationToken).ConfigureAwait(false);
+        using var response = await ExchangeAsync(() => Change(method, path, body: null, version), signedIn: true, repeatSafe: true, cancellationToken).ConfigureAwait(false);
     }
 
 
@@ -114,9 +116,9 @@ internal sealed class ApiTransport
 
 
 
-    private async Task<T> ReadAsync<T>(HttpRequestMessage request, JsonTypeInfo<T> type, bool signedIn, CancellationToken cancellationToken)
+    private async Task<T> ReadAsync<T>(Func<HttpRequestMessage> request, JsonTypeInfo<T> type, bool signedIn, bool repeatSafe, CancellationToken cancellationToken)
     {
-        using var response = await ExchangeAsync(request, signedIn, cancellationToken).ConfigureAwait(false);
+        using var response = await ExchangeAsync(request, signedIn, repeatSafe, cancellationToken).ConfigureAwait(false);
 
         // A success always carries the record; one that does not is not this contract.
         return await response
@@ -129,32 +131,78 @@ internal sealed class ApiTransport
 
 
     /// <summary>
-    /// Sends the request, signed in when asked, and answers the response when it is a success.
+    /// Sends the request, signed in when asked, and answers the response when it is a success. A
+    /// failure <see cref="RetryPolicy"/> allows is sent again, with a new request, after a wait.
     /// </summary>
+    /// <param name="request">Makes the request, once for each send: a request is sent only once.</param>
+    /// <param name="signedIn">Whether the operation needs a caller.</param>
+    /// <param name="repeatSafe">Whether the call may be sent again when it may have arrived.</param>
+    /// <param name="cancellationToken">Stops the call, between sends as well.</param>
     /// <exception cref="ApiCallException">The API answered with a status that is not a success.</exception>
-    private async Task<HttpResponseMessage> ExchangeAsync(HttpRequestMessage request, bool signedIn, CancellationToken cancellationToken)
+    private async Task<HttpResponseMessage> ExchangeAsync(Func<HttpRequestMessage> request, bool signedIn, bool repeatSafe, CancellationToken cancellationToken)
     {
-        if (signedIn)
-        {
-            var token = await _tokens
-                .GetTokenAsync(cancellationToken)
-                .ConfigureAwait(false);
-            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        }
+        var retry = 0;
 
-        var response = await _http
-            .SendAsync(request, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (response.IsSuccessStatusCode)
+        while (true)
         {
-            return response;
-        }
+            retry++;
+            var more = retry <= RetryPolicy.MaxRetryCount;
+            using var sent = request();
 
-        using (response)
-        {
-            throw new ApiCallException(response.StatusCode, await ProblemOfAsync(response, cancellationToken).ConfigureAwait(false));
+            if (signedIn)
+            {
+                var token = await _tokens
+                    .GetTokenAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                sent.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            }
+
+            HttpResponseMessage response;
+
+            try
+            {
+                response = await _http
+                    .SendAsync(sent, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (HttpRequestException failure) when (more && (repeatSafe || RetryPolicy.NeverArrived(failure)))
+            {
+                await WaitAsync(retry, cancellationToken).ConfigureAwait(false);
+
+                continue;
+            }
+            catch (OperationCanceledException) when (more && repeatSafe && !cancellationToken.IsCancellationRequested)
+            {
+                // The client's own timeout, not the caller stopping the call.
+                await WaitAsync(retry, cancellationToken).ConfigureAwait(false);
+
+                continue;
+            }
+
+            if (response.IsSuccessStatusCode)
+            {
+                return response;
+            }
+
+            using (response)
+            {
+                var problem = await ProblemOfAsync(response, cancellationToken).ConfigureAwait(false);
+
+                if (!more || !RetryPolicy.IsPassingReadiness(response.StatusCode, problem))
+                {
+                    throw new ApiCallException(response.StatusCode, problem);
+                }
+            }
+
+            await WaitAsync(retry, cancellationToken).ConfigureAwait(false);
         }
+    }
+
+
+
+    private Task WaitAsync(int retry, CancellationToken cancellationToken)
+    {
+        return Task.Delay(RetryPolicy.DelayBefore(retry), _clock, cancellationToken);
     }
 
 

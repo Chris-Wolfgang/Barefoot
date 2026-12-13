@@ -24,7 +24,7 @@ public sealed class ApiTransportTests
         using var handler = Answering(HttpStatusCode.OK, """{"buildVersion":"1.2.3","contractVersion":"v0","revision":1}""");
         using var http = handler.Client(Root);
 
-        await new ApiTransport(http, tokens).GetAsync("searches/7", ContractsJson.Default.VersionResponse, signedIn: true, CancellationToken.None);
+        await new ApiTransport(http, tokens, TestClock.Create()).GetAsync("searches/7", ContractsJson.Default.VersionResponse, signedIn: true, CancellationToken.None);
 
         Assert.Equal(new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/searches/7"), "Bearer the-token"), Assert.Single(handler.Requests));
         Assert.Equal(1, tokens.Requests);
@@ -38,7 +38,7 @@ public sealed class ApiTransportTests
         using var handler = Answering(HttpStatusCode.NotFound, Problem);
         using var http = handler.Client(Root);
 
-        var failed = await Assert.ThrowsAsync<ApiCallException>(() => new ApiTransport(http, new FixedTokenProvider("token")).GetAsync("searches/7", ContractsJson.Default.VersionResponse, signedIn: true, CancellationToken.None));
+        var failed = await Assert.ThrowsAsync<ApiCallException>(() => new ApiTransport(http, new FixedTokenProvider("token"), TestClock.Create()).GetAsync("searches/7", ContractsJson.Default.VersionResponse, signedIn: true, CancellationToken.None));
 
         Assert.Equal(HttpStatusCode.NotFound, failed.Status);
         Assert.Equal(new ProblemResponse("https://barefoot.example/errors/search.not_found", 404, "There is no search 7.", "search.not_found", "Error", "00-abc-01"), failed.Problem);
@@ -53,7 +53,7 @@ public sealed class ApiTransportTests
         using var handler = new RecordingHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.BadGateway) { Content = new StringContent("<html>Bad gateway</html>") });
         using var http = handler.Client(Root);
 
-        var failed = await Assert.ThrowsAsync<ApiCallException>(() => new ApiTransport(http, new FixedTokenProvider("token")).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
+        var failed = await Assert.ThrowsAsync<ApiCallException>(() => new ApiTransport(http, new FixedTokenProvider("token"), TestClock.Create()).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
 
         Assert.Equal(HttpStatusCode.BadGateway, failed.Status);
         Assert.Null(failed.Problem);
@@ -68,7 +68,7 @@ public sealed class ApiTransportTests
         using var handler = Answering(HttpStatusCode.OK, "null");
         using var http = handler.Client(Root);
 
-        var failed = await Assert.ThrowsAsync<JsonException>(() => new ApiTransport(http, new FixedTokenProvider("token")).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
+        var failed = await Assert.ThrowsAsync<JsonException>(() => new ApiTransport(http, new FixedTokenProvider("token"), TestClock.Create()).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
 
         Assert.Equal("The API answered with an empty body.", failed.Message);
     }

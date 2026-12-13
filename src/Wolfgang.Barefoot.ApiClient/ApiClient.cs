@@ -10,7 +10,7 @@ namespace Wolfgang.Barefoot.ApiClient;
 /// </summary>
 /// <example>
 /// <code>
-/// var api = ApiClient.Create(http, tokens);
+/// var api = ApiClient.Create(http, tokens, clock);
 /// await api.EnsureCompatibleAsync(cancellationToken);
 /// </code>
 /// </example>
@@ -49,9 +49,10 @@ public sealed class ApiClient
     /// </summary>
     /// <param name="http">The client to send with; its base address is the API's root, such as <c>https://api.example.com/</c>.</param>
     /// <param name="tokens">Hands out the bearer token of a call that needs a caller.</param>
-    public static ApiClient Create(HttpClient http, ITokenProvider tokens)
+    /// <param name="clock">Times the waits before a failed call is sent again; a host passes the system clock.</param>
+    public static ApiClient Create(HttpClient http, ITokenProvider tokens, TimeProvider clock)
     {
-        return Create(http, tokens, ContractVersion.Revision);
+        return Create(http, tokens, clock, ContractVersion.Revision);
     }
 
 
@@ -60,12 +61,13 @@ public sealed class ApiClient
     /// Makes a client that was built for <paramref name="revision"/>: how a test stands for a client
     /// older or newer than the API.
     /// </summary>
-    internal static ApiClient Create(HttpClient http, ITokenProvider tokens, int revision)
+    internal static ApiClient Create(HttpClient http, ITokenProvider tokens, TimeProvider clock, int revision)
     {
         ArgumentNullException.ThrowIfNull(http);
         ArgumentNullException.ThrowIfNull(tokens);
+        ArgumentNullException.ThrowIfNull(clock);
 
-        return new ApiClient(new ApiTransport(http, tokens), revision);
+        return new ApiClient(new ApiTransport(http, tokens, clock), revision);
     }
 
 

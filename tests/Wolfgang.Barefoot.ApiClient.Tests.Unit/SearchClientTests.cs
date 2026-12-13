@@ -190,7 +190,7 @@ public sealed class SearchClientTests
 
     private static Core.Searches.ISearchService Client(HttpClient http)
     {
-        return ApiClient.Create(http, new FixedTokenProvider("token")).Searches;
+        return ApiClient.Create(http, new FixedTokenProvider("token"), TestClock.Create()).Searches;
     }
 
 

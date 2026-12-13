@@ -20,7 +20,7 @@ public sealed class VersionClientTests
         );
         using var http = handler.Client(Root);
 
-        var version = await ApiClient.Create(http, tokens).Version.GetVersionAsync(CancellationToken.None);
+        var version = await ApiClient.Create(http, tokens, TestClock.Create()).Version.GetVersionAsync(CancellationToken.None);
 
         Assert.Equal(new VersionResponse("1.2.3", "v0", 1), version);
         Assert.Equal(new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/version"), Authorization: null), Assert.Single(handler.Requests));
