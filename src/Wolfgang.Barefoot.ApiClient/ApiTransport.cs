@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -53,6 +54,35 @@ internal sealed class ApiTransport
     internal Task<T> GetAsync<T>(string path, JsonTypeInfo<T> type, bool signedIn, CancellationToken cancellationToken)
     {
         return ReadAsync(() => new HttpRequestMessage(HttpMethod.Get, RoutePrefix + path), type, signedIn, repeatSafe: true, cancellationToken);
+    }
+
+
+
+    /// <summary>
+    /// Reads a signed-in <c>GET</c> whose operation answers <c>204</c> when there is nothing to read.
+    /// </summary>
+    /// <typeparam name="T">The record the operation answers.</typeparam>
+    /// <param name="path">The route after the version prefix.</param>
+    /// <param name="type">How to read the record.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>The record, or <see langword="null"/> when the API answered <c>204</c>.</returns>
+    /// <exception cref="ApiCallException">The API answered with a status that is not a success.</exception>
+    /// <exception cref="JsonException">Any other success carried no record.</exception>
+    internal async Task<T?> GetOrNoneAsync<T>(string path, JsonTypeInfo<T> type, CancellationToken cancellationToken)
+        where T : class
+    {
+        using var response = await ExchangeAsync(() => new HttpRequestMessage(HttpMethod.Get, RoutePrefix + path), signedIn: true, repeatSafe: true, cancellationToken).ConfigureAwait(false);
+
+        if (response.StatusCode == HttpStatusCode.NoContent)
+        {
+            return null;
+        }
+
+        return await response
+            .Content
+            .ReadFromJsonAsync(type, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new JsonException("The API answered with an empty body.");
     }
 
 

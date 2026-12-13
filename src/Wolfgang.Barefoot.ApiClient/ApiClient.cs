@@ -1,5 +1,12 @@
 using Wolfgang.Barefoot.Contracts;
+using Wolfgang.Barefoot.Core.Dashboard;
+using Wolfgang.Barefoot.Core.Issues;
+using Wolfgang.Barefoot.Core.PriceHistory;
+using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
+using Wolfgang.Barefoot.Core.Settings;
+using Wolfgang.Barefoot.Core.SystemStatus;
+using Wolfgang.Barefoot.Core.Users;
 using Wolfgang.Barefoot.Core.Versioning;
 
 namespace Wolfgang.Barefoot.ApiClient;
@@ -24,6 +31,14 @@ public sealed class ApiClient
     {
         Version = new VersionClient(transport);
         Searches = new SearchClient(transport);
+        Settings = new SettingClient(transport);
+        Issues = new IssueClient(transport);
+        SystemStatus = new SystemStatusClient(transport);
+        Users = new UserClient(transport);
+        Dashboard = new DashboardClient(transport);
+        RunMonitor = new RunMonitorClient(transport);
+        Recipients = new RecipientClient(transport);
+        PriceHistory = new PriceHistoryClient(transport);
         Revision = revision;
     }
 
@@ -36,6 +51,50 @@ public sealed class ApiClient
 
     /// <summary>The searches the caller sees, and the changes the caller may make to them.</summary>
     public ISearchService Searches { get; }
+
+
+
+    /// <summary>The settings registry, and an Admin's changes to its values.</summary>
+    public ISettingService Settings { get; }
+
+
+
+    /// <summary>The open issues the caller sees, and their acknowledgement.</summary>
+    public IIssueService Issues { get; }
+
+
+
+    /// <summary>The Admin's view of the system: its dashboard, and what is running.</summary>
+    public ISystemStatusService SystemStatus { get; }
+
+
+
+    /// <summary>The caller's own account, and an Admin's view of everyone's.</summary>
+    public IUserService Users { get; }
+
+
+
+    /// <summary>The caller's dashboard, and the latest result of each of the caller's searches.</summary>
+    public IDashboardService Dashboard { get; }
+
+
+
+    /// <summary>The run in progress, and the history of past runs.</summary>
+    public IRunMonitorService RunMonitor { get; }
+
+
+
+    /// <summary>
+    /// The address books digests are sent to. Typed as the client, not as
+    /// <see cref="Core.Digests.IRecipientService"/>, so the caller's own book,
+    /// <see cref="RecipientClient.ListOwnAsync"/>, can be read.
+    /// </summary>
+    public RecipientClient Recipients { get; }
+
+
+
+    /// <summary>How a room's price for one check-in moved across the runs that captured it.</summary>
+    public IPriceHistoryService PriceHistory { get; }
 
 
 

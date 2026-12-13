@@ -65,6 +65,20 @@ public sealed class ApiTransportRetryTests
 
 
     [Fact]
+    public async Task GetOrNoneAsync_when_the_answer_was_dropped_sends_again()
+    {
+        using var handler = Answers(Throws(new HttpRequestException(HttpRequestError.ResponseEnded)), () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var http = handler.Client(Root);
+
+        var read = await DriveAsync(() => Transport(http).GetOrNoneAsync("runs/current", ContractsJson.Default.VersionResponse, CancellationToken.None));
+
+        Assert.Null(read);
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+
+
+    [Fact]
     public async Task SendAsync_when_a_create_may_have_arrived_does_not_send_it_again()
     {
         using var handler = Answers(Throws(new HttpRequestException(HttpRequestError.ResponseEnded)));
