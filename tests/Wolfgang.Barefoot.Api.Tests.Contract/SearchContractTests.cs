@@ -9,7 +9,7 @@ using Wolfgang.Barefoot.Core.Keys;
 namespace Wolfgang.Barefoot.Api.Tests.Contract;
 
 /// <summary>
-/// Every search operation, through the real <see cref="ApiClient.ApiClient"/> to the real host and a
+/// Every search operation, through the real <see cref="Wolfgang.Barefoot.ApiClient.ApiClient"/> to the real host and a
 /// database (ADR 0010 §5): what one side sends, the other reads.
 /// </summary>
 public sealed class SearchContractTests
@@ -193,8 +193,18 @@ public sealed class SearchContractTests
             await Task.Yield();
         }
 
-        var failure = await Assert.ThrowsAsync<ApiCallException>(() => call);
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, failure.Status);
+        ApiCallException? failure = null;
+
+        try
+        {
+            await call;
+        }
+        catch (ApiCallException caught)
+        {
+            failure = caught;
+        }
+
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, failure?.Status);
     }
 
 
