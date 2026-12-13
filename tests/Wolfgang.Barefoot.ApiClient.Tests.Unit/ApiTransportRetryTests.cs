@@ -124,11 +124,18 @@ public sealed class ApiTransportRetryTests
         using var http = handler.Client(Root);
         var started = _clock.GetUtcNow();
 
-        var call = DriveAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
+        ApiCallException? failed = null;
 
-        var failed = await Assert.ThrowsAsync<ApiCallException>(() => call);
+        try
+        {
+            await DriveAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
+        }
+        catch (ApiCallException caught)
+        {
+            failed = caught;
+        }
 
-        Assert.Equal("database.waking", failed.Problem!.Code);
+        Assert.Equal("database.waking", failed?.Problem?.Code);
         Assert.Equal(1 + RetryPolicy.MaxRetryCount, handler.Requests.Count);
         Assert.True(_clock.GetUtcNow() - started >= TimeSpan.FromSeconds(1 + 2 + 4 + 8 + 16 + 20 + 20 + 20));
     }
@@ -138,31 +145,23 @@ public sealed class ApiTransportRetryTests
     [Fact]
     public async Task GetAsync_when_the_caller_stops_during_a_wait_stops_and_sends_nothing_more()
     {
-        // Not a using: the handler's lambda cancels it, and a using variable in a lambda reads as
-        // touched after it is disposed.
-        var stop = new CancellationTokenSource();
+        // Stops half a second in: during the one-second wait after the first answer.
+        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(500), _clock);
+        using var handler = new RecordingHttpHandler(_ => Readiness("database.waking")());
+        using var http = handler.Client(Root);
+        OperationCanceledException? stopped = null;
 
         try
         {
-            using var handler = new RecordingHttpHandler
-            (
-                _ =>
-                {
-                    // The caller stops while the first answer is on its way, so the wait that follows sees it.
-                    stop.Cancel();
-
-                    return Readiness("database.waking")();
-                }
-            );
-            using var http = handler.Client(Root);
-
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, stop.Token));
-            Assert.Single(handler.Requests);
+            await DriveAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, stop.Token));
         }
-        finally
+        catch (OperationCanceledException caught)
         {
-            stop.Dispose();
+            stopped = caught;
         }
+
+        Assert.NotNull(stopped);
+        Assert.Single(handler.Requests);
     }
 
 
