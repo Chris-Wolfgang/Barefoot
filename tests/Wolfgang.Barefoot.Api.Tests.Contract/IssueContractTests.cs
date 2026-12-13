@@ -6,7 +6,7 @@ using Wolfgang.Barefoot.Core.Entities;
 namespace Wolfgang.Barefoot.Api.Tests.Contract;
 
 /// <summary>
-/// Every issues operation, through the real <see cref="ApiClient.ApiClient"/> to the real host and a
+/// Every issues operation, through the real <see cref="Wolfgang.Barefoot.ApiClient.ApiClient"/> to the real host and a
 /// database (ADR 0010 §5). The scraper raises issues, so a test writes them to the database.
 /// </summary>
 public sealed class IssueContractTests
