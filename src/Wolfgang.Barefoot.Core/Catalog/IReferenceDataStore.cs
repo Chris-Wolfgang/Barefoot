@@ -82,4 +82,26 @@ public interface IReferenceDataStore
         ResortEdit edit,
         CancellationToken cancellationToken
     );
+
+
+
+    /// <summary>
+    /// Stores an airport's time zone, at the version the change was made at. The site's own facts
+    /// are not touched.
+    /// </summary>
+    /// <param name="id">The airport's id.</param>
+    /// <param name="version">The version the airport was read at.</param>
+    /// <param name="timeZoneId">The IANA id of the zone, as it is stored.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>
+    /// What became of the change and, when it was stored, the airport as an Admin reads it: with the
+    /// number of searches that depart from it.
+    /// </returns>
+    Task<ReferenceWrite<AirportResponse>> ChangeAirportZoneAsync
+    (
+        Guid id,
+        long version,
+        string timeZoneId,
+        CancellationToken cancellationToken
+    );
 }
