@@ -85,6 +85,7 @@ internal static class ApiServices
             .AddScoped<ICatalogService, CatalogService>()
             .AddScoped<IReferenceDataStore, ReferenceDataStore>()
             .AddScoped<ReferenceData>()
+            .AddScoped<AirportZones>()
             .AddScoped<IVocabularyStore, VocabularyStore>()
             .AddScoped<VocabularyAges>()
             .AddScoped<IRunMonitorStore, RunMonitorStore>()
