@@ -99,7 +99,7 @@ public sealed class SearchClient : ISearchService
     [Operation("deleteSearch")]
     public Task DeleteAsync(Guid id, long version, CancellationToken cancellationToken)
     {
-        return _transport.SendAsync(HttpMethod.Delete, PathOf(id), version, cancellationToken);
+        return _transport.SendAsync(HttpMethod.Delete, PathOf(id), body: null, version, cancellationToken);
     }
 
 

@@ -41,6 +41,7 @@ public sealed class ApiClient
         Recipients = new RecipientClient(transport);
         PriceHistory = new PriceHistoryClient(transport);
         Digests = new DigestClient(transport);
+        Runs = new RunClient(transport);
         Revision = revision;
     }
 
@@ -102,6 +103,11 @@ public sealed class ApiClient
 
     /// <summary>The digests that were mailed, their content, and sending them.</summary>
     public IDigestService Digests { get; }
+
+
+
+    /// <summary>The worker's side of a run: start or resume it, claim and report its work, end it.</summary>
+    public IRunService Runs { get; }
 
 
 

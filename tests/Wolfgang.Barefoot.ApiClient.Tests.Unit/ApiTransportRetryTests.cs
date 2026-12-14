@@ -92,6 +92,19 @@ public sealed class ApiTransportRetryTests
 
 
     [Fact]
+    public async Task SendOrNoneAsync_when_a_claim_may_have_arrived_does_not_send_it_again()
+    {
+        using var handler = Answers(Throws(new HttpRequestException(HttpRequestError.ResponseEnded)));
+        using var http = handler.Client(Root);
+
+        await Assert.ThrowsAsync<HttpRequestException>(() => Transport(http).SendOrNoneAsync(HttpMethod.Post, "runs/7/requests/claim", body: null, ContractsJson.Default.VersionResponse, CancellationToken.None));
+
+        Assert.Single(handler.Requests);
+    }
+
+
+
+    [Fact]
     public async Task SendAsync_when_a_create_timed_out_does_not_send_it_again()
     {
         using var handler = Answers(Throws(new TaskCanceledException()));
@@ -124,7 +137,7 @@ public sealed class ApiTransportRetryTests
         using var handler = Answers(Throws(new HttpRequestException(HttpRequestError.ResponseEnded)), () => new HttpResponseMessage(HttpStatusCode.NoContent));
         using var http = handler.Client(Root);
 
-        await DriveAsync(() => Transport(http).SendAsync(HttpMethod.Delete, "searches/7", version: 3, CancellationToken.None));
+        await DriveAsync(() => Transport(http).SendAsync(HttpMethod.Delete, "searches/7", body: null, version: 3, CancellationToken.None));
 
         Assert.Equal(2, handler.Requests.Count);
     }

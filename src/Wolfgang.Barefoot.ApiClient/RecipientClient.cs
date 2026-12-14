@@ -75,7 +75,7 @@ public sealed class RecipientClient : IRecipientService
     [Operation("deleteUserRecipient")]
     public Task DeleteAsync(Guid ownerId, Guid recipientId, long version, CancellationToken cancellationToken)
     {
-        return _transport.SendAsync(HttpMethod.Delete, PathOf(ownerId, recipientId), version, cancellationToken);
+        return _transport.SendAsync(HttpMethod.Delete, PathOf(ownerId, recipientId), body: null, version, cancellationToken);
     }
 
 

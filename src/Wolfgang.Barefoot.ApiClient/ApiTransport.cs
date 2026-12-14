@@ -68,21 +68,32 @@ internal sealed class ApiTransport
     /// <returns>The record, or <see langword="null"/> when the API answered <c>204</c>.</returns>
     /// <exception cref="ApiCallException">The API answered with a status that is not a success.</exception>
     /// <exception cref="JsonException">Any other success carried no record.</exception>
-    internal async Task<T?> GetOrNoneAsync<T>(string path, JsonTypeInfo<T> type, CancellationToken cancellationToken)
+    internal Task<T?> GetOrNoneAsync<T>(string path, JsonTypeInfo<T> type, CancellationToken cancellationToken)
         where T : class
     {
-        using var response = await ExchangeAsync(() => new HttpRequestMessage(HttpMethod.Get, RoutePrefix + path), signedIn: true, repeatSafe: true, cancellationToken).ConfigureAwait(false);
+        return ReadOrNoneAsync(() => new HttpRequestMessage(HttpMethod.Get, RoutePrefix + path), type, repeatSafe: true, cancellationToken);
+    }
 
-        if (response.StatusCode == HttpStatusCode.NoContent)
-        {
-            return null;
-        }
 
-        return await response
-            .Content
-            .ReadFromJsonAsync(type, cancellationToken)
-            .ConfigureAwait(false)
-            ?? throw new JsonException("The API answered with an empty body.");
+
+    /// <summary>
+    /// Sends a change as the caller whose operation answers <c>204</c> when there is nothing to hand
+    /// back, such as a claim when no work is left. It names no version, so it is sent again only when
+    /// it provably never arrived.
+    /// </summary>
+    /// <typeparam name="T">The record the operation answers.</typeparam>
+    /// <param name="method">The method.</param>
+    /// <param name="path">The route below the version prefix.</param>
+    /// <param name="body">Makes the request's body, once for each send; <see langword="null"/> for none.</param>
+    /// <param name="type">How to read the record.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>The record, or <see langword="null"/> when the API answered <c>204</c>.</returns>
+    /// <exception cref="ApiCallException">The API answered with a status that is not a success.</exception>
+    /// <exception cref="JsonException">Any other success carried no record.</exception>
+    internal Task<T?> SendOrNoneAsync<T>(HttpMethod method, string path, Func<HttpContent>? body, JsonTypeInfo<T> type, CancellationToken cancellationToken)
+        where T : class
+    {
+        return ReadOrNoneAsync(() => Change(method, path, body?.Invoke(), version: null), type, repeatSafe: false, cancellationToken);
     }
 
 
@@ -122,12 +133,16 @@ internal sealed class ApiTransport
     /// </summary>
     /// <param name="method">The method.</param>
     /// <param name="path">The route below the version prefix.</param>
-    /// <param name="version">The version the change is made at, sent as <c>If-Match</c>.</param>
+    /// <param name="body">Makes the request's body, once for each send; <see langword="null"/> for none.</param>
+    /// <param name="version">
+    /// The version the change is made at, sent as <c>If-Match</c>; <see langword="null"/> for a change
+    /// that names none, which is sent again only when it provably never arrived.
+    /// </param>
     /// <param name="cancellationToken">Stops the call.</param>
     /// <exception cref="ApiCallException">The API answered with a status that is not a success.</exception>
-    internal async Task SendAsync(HttpMethod method, string path, long version, CancellationToken cancellationToken)
+    internal async Task SendAsync(HttpMethod method, string path, Func<HttpContent>? body, long? version, CancellationToken cancellationToken)
     {
-        using var response = await ExchangeAsync(() => Change(method, path, body: null, version), signedIn: true, repeatSafe: true, cancellationToken).ConfigureAwait(false);
+        using var response = await ExchangeAsync(() => Change(method, path, body?.Invoke(), version), signedIn: true, repeatSafe: version is not null, cancellationToken).ConfigureAwait(false);
     }
 
 
@@ -151,6 +166,25 @@ internal sealed class ApiTransport
         using var response = await ExchangeAsync(request, signedIn, repeatSafe, cancellationToken).ConfigureAwait(false);
 
         // A success always carries the record; one that does not is not this contract.
+        return await response
+            .Content
+            .ReadFromJsonAsync(type, cancellationToken)
+            .ConfigureAwait(false)
+            ?? throw new JsonException("The API answered with an empty body.");
+    }
+
+
+
+    private async Task<T?> ReadOrNoneAsync<T>(Func<HttpRequestMessage> request, JsonTypeInfo<T> type, bool repeatSafe, CancellationToken cancellationToken)
+        where T : class
+    {
+        using var response = await ExchangeAsync(request, signedIn: true, repeatSafe, cancellationToken).ConfigureAwait(false);
+
+        if (response.StatusCode == HttpStatusCode.NoContent)
+        {
+            return null;
+        }
+
         return await response
             .Content
             .ReadFromJsonAsync(type, cancellationToken)
