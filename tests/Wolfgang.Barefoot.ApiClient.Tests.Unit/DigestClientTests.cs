@@ -102,6 +102,18 @@ public sealed class DigestClientTests
 
 
     [Fact]
+    public async Task ResendFailedAsync_when_called_posts_once_and_reads_the_counts()
+    {
+        using var handler = Answering("""{"sentCount":4,"failedCount":0}""");
+        using var http = handler.Client(Root);
+
+        Assert.Equal(new DigestSendResponse(4, 0), await ApiClient.Create(http, new FixedTokenProvider("token"), TestClock.Create()).Digests.ResendFailedAsync(CancellationToken.None));
+        Assert.Equal(new RecordedRequest(HttpMethod.Post, new Uri(Root, "api/v0/digests/resend-failed"), "Bearer token"), Assert.Single(handler.Requests));
+    }
+
+
+
+    [Fact]
     public async Task Lists_when_a_required_value_is_missing_throw_before_sending()
     {
         using var handler = Answering(EmptyPage);
