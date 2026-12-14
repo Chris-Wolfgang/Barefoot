@@ -15,7 +15,7 @@ internal static class ProjectLayoutRules
 
     private static readonly Regex TestProjectName = new
     (
-        @"\A(?<subject>.+)\.Tests\.(?:Unit|Integration)\z",
+        @"\A(?<subject>.+)\.Tests\.(?:Unit|Integration|Contract)\z",
         RegexOptions.CultureInvariant | RegexOptions.NonBacktracking
     );
 
@@ -110,7 +110,7 @@ internal static class ProjectLayoutRules
                 => "is not a project the design names (DESIGN §2)",
             "src" => null,
             "tests" when IsTestProjectName(project.Name) => null,
-            "tests" => "is not the test kit, the architecture tests, the fuzz tests, or <project>.Tests.Unit / .Tests.Integration",
+            "tests" => "is not the test kit, the architecture tests, the fuzz tests, or <project>.Tests.Unit / .Tests.Integration / .Tests.Contract",
             _ => "is outside src/ and tests/",
         };
     }
