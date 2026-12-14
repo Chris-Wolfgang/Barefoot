@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Time.Testing;
 using Wolfgang.Barefoot.Api.Access;
 using Wolfgang.Barefoot.Api.Data;
+using Wolfgang.Barefoot.Api.Digests;
 using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Access;
@@ -72,6 +73,9 @@ internal sealed class ContractHost : IAsyncDisposable
             (
                 builder =>
                 {
+                    // A finished search's digest links to the web UI.
+                    builder.UseSetting(DigestOptions.WebUiBaseUrlKey, "https://web.example.test/");
+
                     if (signedIn)
                     {
                         builder.UseSetting(SignIn.ModeKey, nameof(SignInMode.Local));
@@ -172,6 +176,9 @@ internal sealed class ContractHost : IAsyncDisposable
         var unassigned = await context.AppUsers.SingleAsync(user => user.Oid == AppUser.UnassignedOid);
         unassigned.DisclaimerVersionAccepted = Terms.CurrentVersion;
 
+        // The seed has no address, and a finished search mails its owner a digest.
+        unassigned.Email = "owner@example.test";
+
         // A search runs only with a resort to search.
         context.Resorts.Add
         (
@@ -183,6 +190,17 @@ internal sealed class ContractHost : IAsyncDisposable
                 Brand = Brand.Sandals,
                 Island = "Example Island",
                 FirstSeenUtc = Today,
+            }
+        );
+
+        // A run searches only a resort that is online from now on.
+        context.ResortSpans.Add
+        (
+            new ResortSpan
+            {
+                Id = new Guid("2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e"),
+                ResortId = ResortId,
+                Status = ResortSpanStatus.Online,
             }
         );
         await context.SaveChangesAsync();
