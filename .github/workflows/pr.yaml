@@ -242,7 +242,8 @@ jobs:
   # ============================================================================
   # INSPECTCODE: JetBrains ReSharper InspectCode parallel to the test stages.
   # Runs concurrently with Stage 1 / 2 / 3 (no `needs:` on a test job) so it
-  # doesn't extend wall-clock — typically 3–5 min vs the slowest stage.
+  # doesn't extend wall-clock. A full run took 13-15 min of the 20-min limit
+  # by 2026-12, which is why pull requests inspect only what they change.
   # SARIF uploads to GitHub Code Scanning (Security tab + inline PR
   # annotations). `error`-severity findings fail the job; `warning`-severity
   # surfaces in Code Scanning but doesn't fail (gated by --severity=WARNING
@@ -264,6 +265,22 @@ jobs:
   # stages do. .editorconfig / .DotSettings are protected files: a PR that tunes
   # them to hide findings alongside code fails protected-files.yaml, and a
   # configuration-only PR is reviewed on its own.
+  #
+  # What a run inspects (the "Choose what to inspect" step):
+  # - A pull request inspects only the C# files it changes (`--include`), without
+  #   solution-wide analysis (`--no-swea`), which otherwise reads every file
+  #   first. It reports every finding about those files on their own; what it
+  #   cannot see is a cross-file ".Global" finding (a member left unused, say),
+  #   in those files or in files it did not touch. inspectcode-full.yaml
+  #   inspects the whole of develop each week to catch those.
+  # - A pull request that changes anything every file's analysis depends on
+  #   (a project or solution file, Directory.Build.*, .editorconfig,
+  #   .DotSettings, *.globalconfig, global.json, the tool manifest), or more
+  #   files than fit on one command line, inspects everything.
+  # - A pull request with no C# change inspects nothing, and the job passes.
+  # - A push to main inspects everything.
+  # The results of a partial run go to Code Scanning under their own category,
+  # so the files it did not inspect never show as fixed.
   # ============================================================================
   inspectcode:
     name: "ReSharper InspectCode"
@@ -276,14 +293,80 @@ jobs:
     timeout-minutes: 20
     permissions:
       contents: read
+    outputs:
+      scope: ${{ steps.scope.outputs.scope }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+          # The whole history, so the pull request's base commit is here to diff against.
+          fetch-depth: 0
+
+      - name: Choose what to inspect
+        id: scope
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+
+          # Writes the scope (full / changed / none) and, for "changed", the --include list.
+          decide()
+          {
+            echo "scope=$1" >> "$GITHUB_OUTPUT"
+            echo "InspectCode scope: $1 - $2"
+            echo "InspectCode scope: **$1** - $2" >> "$GITHUB_STEP_SUMMARY"
+          }
+
+          if [ "$EVENT_NAME" != "pull_request" ]; then
+            decide full "a $EVENT_NAME run inspects the whole solution"
+            exit 0
+          fi
+
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          fi
+
+          # HEAD is the merge of the pull request into its base, so this is exactly what it changes.
+          # Deleted files are left out: there is nothing left to inspect in them.
+          mapfile -t changed < <(git diff --name-only --diff-filter=d "$BASE_SHA" HEAD)
+
+          config_pattern='(^|/)(\.editorconfig|global\.json|Directory\.(Build|Packages)\.(props|targets)|[^/]+\.(csproj|props|targets|sln|slnx|DotSettings|globalconfig))$|^\.config/dotnet-tools\.json$'
+          for f in "${changed[@]}"; do
+            if [[ "$f" =~ $config_pattern ]]; then
+              decide full "$f changes how every file is analysed"
+              exit 0
+            fi
+          done
+
+          sources=()
+          for f in "${changed[@]}"; do
+            if [[ "$f" =~ \.(cs|razor|cshtml)$ ]]; then
+              sources+=("$f")
+            fi
+          done
+
+          if [ ${#sources[@]} -eq 0 ]; then
+            decide none "the pull request changes no C# file"
+            exit 0
+          fi
+
+          # One --include argument holds every path; past a few hundred files it nears the
+          # Windows command-line limit (32,767 characters), and the full run is as quick anyway.
+          if [ ${#sources[@]} -gt 300 ]; then
+            decide full "${#sources[@]} C# files changed, more than one --include should carry"
+            exit 0
+          fi
+
+          include=$(IFS=';'; echo "${sources[*]}")
+          echo "include=$include" >> "$GITHUB_OUTPUT"
+          decide changed "${#sources[@]} C# file(s) the pull request changes"
+          printf '  %s\n' "${sources[@]}"
 
       - name: Setup .NET
+        if: steps.scope.outputs.scope != 'none'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6.1.0
         with:
           # Install every SDK the test stages install. Solutions that
@@ -302,6 +385,7 @@ jobs:
             10.0.x
 
       - name: Resolve solution
+        if: steps.scope.outputs.scope != 'none'
         id: sln
         run: |
           # Find the solution to build and inspect, preferring .slnx (new format)
@@ -325,6 +409,7 @@ jobs:
           echo "path=${solutions[0]}" >> "$GITHUB_OUTPUT"
 
       - name: Restore .NET workloads
+        if: steps.scope.outputs.scope != 'none'
         # Same conditional as the test stages: a solution with workload-bearing
         # TFMs (net10.0-android, -ios, -maui, ...) cannot restore without them;
         # pure-library repos skip the ~5-15s of network-dependent setup.
@@ -337,6 +422,7 @@ jobs:
           fi
 
       - name: Restore + Build (Release)
+        if: steps.scope.outputs.scope != 'none'
         env:
           SLN: ${{ steps.sln.outputs.path }}
         run: |
@@ -344,6 +430,7 @@ jobs:
           dotnet build "$SLN" -c Release --no-restore
 
       - name: Install JetBrains.ReSharper.GlobalTools (version pinned by the tool manifest)
+        if: steps.scope.outputs.scope != 'none'
         # The version comes from .config/dotnet-tools.json (pinned, Dependabot-bumped,
         # a protected file) - never installed unversioned - but it is installed as a
         # GLOBAL tool rather than run through `dotnet tool restore` / `dotnet jb`:
@@ -363,8 +450,15 @@ jobs:
           dotnet tool install -g JetBrains.ReSharper.GlobalTools --version "$version"
 
       - name: Run InspectCode
+        if: steps.scope.outputs.scope != 'none'
         env:
           SLN: ${{ steps.sln.outputs.path }}
+          # Empty unless the scope is "changed": then the files to inspect, separated by ';'.
+          INCLUDE: ${{ steps.scope.outputs.include }}
+          # --include alone does not save time: solution-wide analysis still reads every file
+          # first (measured on Barefoot 2026-12-14: 2 files took 17.5 min with it, 75 s with
+          # --no-swea). The findings it adds are the cross-file ".Global" ones a partial run
+          # cannot judge anyway; inspectcode-full.yaml reports those.
         run: |
           # Global dotnet tools install under ~/.dotnet/tools; make sure `jb`
           # resolves regardless of whether that dir is already on PATH.
@@ -374,12 +468,13 @@ jobs:
             --output=inspect.sarif \
             --format=sarif \
             --severity=WARNING \
-            --no-build
+            --no-build \
+            ${INCLUDE:+"--include=$INCLUDE" --no-swea}
 
       - name: Hand the SARIF to the upload job
         # Runs even when the gate below fails so warning-level findings still reach
         # Code Scanning; the upload job holds the write scope this job does not.
-        if: always()
+        if: always() && steps.scope.outputs.scope != 'none'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: inspectcode-sarif
@@ -388,6 +483,7 @@ jobs:
           retention-days: 1
 
       - name: Gate on error-severity findings
+        if: steps.scope.outputs.scope != 'none'
         run: |
           # This step had no `set -e`, and that made it PASS when it could not do its job: with
           # jq absent (or the SARIF missing or malformed) `count` came back EMPTY,
@@ -470,6 +566,9 @@ jobs:
           sarif_file: inspect.sarif
           ref: ${{ github.event.pull_request.number && format('refs/pull/{0}/head', github.event.pull_request.number) || github.ref }}
           sha: ${{ github.event.pull_request.head.sha || github.sha }}
+          # A partial run gets its own category: under the full run's category, every alert in a
+          # file it did not inspect would read as fixed. Empty means the default category.
+          category: ${{ needs.inspectcode.outputs.scope == 'changed' && 'inspectcode-changed-files' || '' }}
 
   # ============================================================================
   # STAGE 1: Linux - .NET Core/5+ Tests with Coverage Gate
