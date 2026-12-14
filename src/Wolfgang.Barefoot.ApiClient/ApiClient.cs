@@ -44,6 +44,7 @@ public sealed class ApiClient
         Digests = new DigestClient(transport);
         Runs = new RunClient(transport);
         Catalog = new CatalogClient(transport);
+        Readiness = new ReadinessClient(transport);
         Revision = revision;
     }
 
@@ -115,6 +116,11 @@ public sealed class ApiClient
 
     /// <summary>The scraper's refresh of the airports and resorts the site lists.</summary>
     public ICatalogService Catalog { get; }
+
+
+
+    /// <summary>Where the database stands, and the schema it is at.</summary>
+    public ReadinessClient Readiness { get; }
 
 
 
