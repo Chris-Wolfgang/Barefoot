@@ -19,6 +19,7 @@ on:
     workflows:
       - "CodeQL Security Analysis"
       - "Fuzz"
+      - "InspectCode Full Scan"
       - "License Audit"
       - "OSSF Scorecard"
       - "Security Alert Triage"
