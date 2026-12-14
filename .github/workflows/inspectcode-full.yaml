@@ -117,13 +117,22 @@ jobs:
     timeout-minutes: 60
     permissions:
       contents: read
+    outputs:
+      sha: ${{ steps.scanned.outputs.sha }}
 
     steps:
-      - name: Checkout the commit to scan
+      # The branch, not the commit the changes job saw: a ref taken from another job's output is
+      # what CodeQL's untrusted-checkout rule looks for. If develop moved in between, this scans
+      # the newer commit, and the upload names the commit actually scanned.
+      - name: Checkout the branch to scan
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          ref: ${{ needs.changes.outputs.sha }}
+          ref: ${{ env.SCAN_BRANCH }}
           persist-credentials: false
+
+      - name: Record the commit scanned
+        id: scanned
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Setup .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73  # v6.1.0
@@ -246,5 +255,5 @@ jobs:
         with:
           sarif_file: inspect.sarif
           ref: refs/heads/${{ env.SCAN_BRANCH }}
-          sha: ${{ needs.changes.outputs.sha }}
+          sha: ${{ needs.inspectcode.outputs.sha }}
           category: inspectcode-full
