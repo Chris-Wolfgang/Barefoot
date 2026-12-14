@@ -116,6 +116,22 @@ internal sealed class ContractHost : IAsyncDisposable
 
 
 
+    /// <summary>
+    /// Changes the database directly and saves, for rows no operation of the API writes, such as the
+    /// issues the scraper raises.
+    /// </summary>
+    /// <param name="change">Adds or changes rows on a context of the host.</param>
+    public async Task ChangeDatabaseAsync(Action<BarefootDbContext> change)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<BarefootDbContext>();
+
+        change(context);
+        await context.SaveChangesAsync();
+    }
+
+
+
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
