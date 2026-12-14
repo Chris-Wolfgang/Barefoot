@@ -245,6 +245,7 @@ and by the `release` skill, which runs `-Check` again.
 | `scorecard.yaml` | Mondays 06:31 | OpenSSF Scorecard; results go to code scanning |
 | `license-audit.yaml` | Tuesdays 06:15 | License audit of `main` |
 | `fuzz.yaml` | Wednesdays 06:45 | The fuzz tests with a million inputs per property (a test run uses 1000) |
+| `inspectcode-full.yaml` | Sundays 05:30 | ReSharper InspectCode over the whole of `develop`, only when something it reads changed since the last full scan; pull requests inspect only the files they change |
 | `template-deps.yaml` | Mondays 07:00 | Its job runs only in the template repository and is skipped here |
 
 **Rule.** A scheduled run that fails becomes an issue. A red run nobody opens is not a report.
