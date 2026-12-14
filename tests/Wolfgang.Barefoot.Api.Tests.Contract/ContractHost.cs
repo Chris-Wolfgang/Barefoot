@@ -9,6 +9,7 @@ using Microsoft.Extensions.Time.Testing;
 using Wolfgang.Barefoot.Api.Access;
 using Wolfgang.Barefoot.Api.Data;
 using Wolfgang.Barefoot.Api.Digests;
+using Wolfgang.Barefoot.Api.Mail;
 using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Access;
@@ -75,6 +76,9 @@ internal sealed class ContractHost : IAsyncDisposable
                 {
                     // A finished search's digest links to the web UI.
                     builder.UseSetting(DigestOptions.WebUiBaseUrlKey, "https://web.example.test/");
+
+                    // Sent digests land as files beside the tests, where the build output is.
+                    builder.UseSetting(MailOptions.PickupFolderKey, Path.Combine(AppContext.BaseDirectory, "mail-pickup"));
 
                     if (signedIn)
                     {
