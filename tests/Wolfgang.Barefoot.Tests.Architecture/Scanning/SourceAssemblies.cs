@@ -22,6 +22,7 @@ internal static class SourceAssemblies
         typeof(Data.BarefootDbContext).Assembly,
         typeof(Hosting.HostLog).Assembly,
         typeof(Maintenance.MaintenanceHost).Assembly,
+        typeof(Obe.Text.MoneyText).Assembly,
     ];
 
 
