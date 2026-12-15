@@ -61,7 +61,7 @@ public sealed class ReferenceData
         CancellationToken cancellationToken
     )
     {
-        return _store.ListAirportsAsync(find, QueryOf(page, ReferenceLists.AirportFields), forAdmin, cancellationToken);
+        return _store.ListAirportsAsync(find, QueryOf(page, ReferenceLists.AirportFields, find), forAdmin, cancellationToken);
     }
 
 
@@ -85,7 +85,7 @@ public sealed class ReferenceData
         CancellationToken cancellationToken
     )
     {
-        return _store.ListResortsAsync(find, QueryOf(page, ReferenceLists.ResortFields), forAdmin, cancellationToken);
+        return _store.ListResortsAsync(find, QueryOf(page, ReferenceLists.ResortFields, find), forAdmin, cancellationToken);
     }
 
 
@@ -129,14 +129,17 @@ public sealed class ReferenceData
 
 
     /// <summary>
-    /// The page asked for, read and checked against the fields the list can be ordered by.
+    /// The page asked for, read and checked against the fields the list can be ordered by and
+    /// against the text found: a cursor from the list narrowed by other text is refused, since the
+    /// position and total it carries are not this list's. Whether the caller is an Admin changes
+    /// what each row shows, not which rows there are, so it is not part of the filter.
     /// </summary>
     /// <exception cref="ErrorCodeException"><see cref="PageErrors.Malformed"/>: the page asked for is not valid.</exception>
-    private static PageQuery QueryOf(PageRequest page, IReadOnlyList<string> fields)
+    private static PageQuery QueryOf(PageRequest page, IReadOnlyList<string> fields, string? find)
     {
         ArgumentNullException.ThrowIfNull(page);
 
-        return PageQuery.TryResolve(page, fields, ReferenceLists.ByCode, out var query)
+        return PageQuery.TryResolve(page, fields, ReferenceLists.ByCode, PageFilter.Of(find), out var query)
             ? query
             : throw new ErrorCodeException(PageErrors.Malformed);
     }
