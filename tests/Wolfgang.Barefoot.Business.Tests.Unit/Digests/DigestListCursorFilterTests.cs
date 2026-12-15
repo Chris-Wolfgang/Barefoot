@@ -54,7 +54,7 @@ public sealed class DigestListCursorFilterTests
 
 
     [Fact]
-    public async Task A_cursor_is_accepted_under_the_filter_it_was_issued_under()
+    public async Task ListAsync_when_the_cursor_has_the_same_filter_accepts_it()
     {
         var first = await _list.ListAsync(Narrowed, new PageRequest(Size: 1), CancellationToken.None);
 
@@ -68,7 +68,7 @@ public sealed class DigestListCursorFilterTests
 
     [Theory]
     [MemberData(nameof(OtherFilters))]
-    public async Task A_cursor_is_refused_under_another_filter(DigestFilter other)
+    public async Task ListAsync_when_the_cursor_has_another_filter_refuses_it(DigestFilter other)
     {
         var first = await _list.ListAsync(Narrowed, new PageRequest(Size: 1), CancellationToken.None);
 
@@ -83,7 +83,7 @@ public sealed class DigestListCursorFilterTests
 
 
     [Fact]
-    public async Task A_cursor_of_every_digest_is_refused_by_the_list_of_my_digests()
+    public async Task ListMineAsync_when_the_cursor_is_from_every_digest_refuses_it()
     {
         var first = await _list.ListAsync(Narrowed, new PageRequest(Size: 1), CancellationToken.None);
 
@@ -98,7 +98,7 @@ public sealed class DigestListCursorFilterTests
 
 
     [Fact]
-    public async Task A_cursor_of_my_digests_is_accepted_by_the_list_of_my_digests()
+    public async Task ListMineAsync_when_the_cursor_is_from_my_digests_accepts_it()
     {
         var first = await _list.ListMineAsync(Narrowed, new PageRequest(Size: 1), CancellationToken.None);
 
@@ -110,7 +110,7 @@ public sealed class DigestListCursorFilterTests
 
 
     [Fact]
-    public void TryResolve_without_filters_refuses_a_cursor_issued_under_filters()
+    public void TryResolve_when_no_filters_are_given_refuses_a_cursor_with_filters()
     {
         var cursor = new PageCursor
         {
