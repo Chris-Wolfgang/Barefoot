@@ -77,7 +77,7 @@ public interface IDeliveryStore
     /// only the digests that were not sent (pending or failed).
     /// </param>
     /// <param name="query">
-    /// Which page, read by <see cref="DigestLists.TryResolve"/>: its cursor, when there is one,
+    /// Which page, read by <see cref="DigestLists.TryResolve(PageRequest, string, out PageQuery?)"/>: its cursor, when there is one,
     /// carries an instant.
     /// </param>
     /// <param name="cancellationToken">Stops the call.</param>
