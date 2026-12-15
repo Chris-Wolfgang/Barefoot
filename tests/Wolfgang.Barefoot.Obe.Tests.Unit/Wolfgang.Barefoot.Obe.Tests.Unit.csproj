@@ -25,6 +25,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Wolfgang.Barefoot.Obe\Wolfgang.Barefoot.Obe.csproj" />
+    <ProjectReference Include="..\Wolfgang.Barefoot.TestKit\Wolfgang.Barefoot.TestKit.csproj" />
   </ItemGroup>
 
 </Project>
