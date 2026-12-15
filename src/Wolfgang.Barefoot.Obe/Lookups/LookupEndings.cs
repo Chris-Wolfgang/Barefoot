@@ -28,6 +28,22 @@ public static class LookupEndings
 
 
     /// <summary>
+    /// The sentence a failed lookup reports: the kind of exception and its message, for example
+    /// <c>TimeoutException: The room list did not load in 45 s.</c>
+    /// </summary>
+    /// <param name="exception">What the lookup threw.</param>
+    /// <returns>The sentence.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/>.</exception>
+    public static string Describe(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        return $"{exception.GetType().Name}: {exception.Message}";
+    }
+
+
+
+    /// <summary>
     /// Runs a lookup, then closes what it opened, so that a failure to close never replaces the
     /// lookup's own error. When the lookup threw, that exception is the one that leaves here and an
     /// error from closing is dropped; when the lookup succeeded, an error from closing leaves here.
