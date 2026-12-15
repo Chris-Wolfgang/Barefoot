@@ -52,7 +52,7 @@ public sealed class ReferenceDataCursorFilterTests
 
 
     [Fact]
-    public async Task An_airport_cursor_is_accepted_under_the_text_it_was_issued_under_and_by_an_Admin()
+    public async Task ListAirportsAsync_when_the_cursor_has_the_same_text_accepts_it_for_an_Admin_too()
     {
         var first = await _data.ListAirportsAsync("Field", new PageRequest(Size: 1), forAdmin: false, CancellationToken.None);
 
@@ -67,7 +67,7 @@ public sealed class ReferenceDataCursorFilterTests
     [InlineData(null)]
     [InlineData("")]
     [InlineData("BBB")]
-    public async Task An_airport_cursor_is_refused_under_other_text(string? find)
+    public async Task ListAirportsAsync_when_the_cursor_has_other_text_refuses_it(string? find)
     {
         var first = await _data.ListAirportsAsync("Field", new PageRequest(Size: 1), forAdmin: false, CancellationToken.None);
 
@@ -82,7 +82,7 @@ public sealed class ReferenceDataCursorFilterTests
 
 
     [Fact]
-    public async Task A_resort_cursor_is_accepted_under_the_text_it_was_issued_under()
+    public async Task ListResortsAsync_when_the_cursor_has_the_same_text_accepts_it()
     {
         var first = await _data.ListResortsAsync("Example", new PageRequest(Size: 1), forAdmin: true, CancellationToken.None);
 
@@ -94,7 +94,7 @@ public sealed class ReferenceDataCursorFilterTests
 
 
     [Fact]
-    public async Task A_resort_cursor_is_refused_under_other_text()
+    public async Task ListResortsAsync_when_the_cursor_has_other_text_refuses_it()
     {
         var first = await _data.ListResortsAsync("Example", new PageRequest(Size: 1), forAdmin: false, CancellationToken.None);
 

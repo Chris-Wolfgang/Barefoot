@@ -79,7 +79,7 @@ public sealed class ResultServiceCursorFilterTests
 
 
     [Fact]
-    public async Task A_cursor_of_the_runs_of_a_search_is_accepted_for_that_search()
+    public async Task ListRunsAsync_when_the_cursor_is_of_the_same_search_accepts_it()
     {
         var first = await _service.ListRunsAsync(Mine, new PageRequest(Size: 1), CancellationToken.None);
 
@@ -91,7 +91,7 @@ public sealed class ResultServiceCursorFilterTests
 
 
     [Fact]
-    public async Task A_cursor_of_the_runs_of_a_search_is_refused_for_another_search()
+    public async Task ListRunsAsync_when_the_cursor_is_of_another_search_refuses_it()
     {
         var first = await _service.ListRunsAsync(Mine, new PageRequest(Size: 1), CancellationToken.None);
 
@@ -106,7 +106,7 @@ public sealed class ResultServiceCursorFilterTests
 
 
     [Fact]
-    public async Task A_cursor_of_the_rows_of_a_run_is_accepted_under_the_same_filter()
+    public async Task ListAsync_when_the_cursor_has_the_same_filter_accepts_it()
     {
         var first = await _service.ListAsync(LatestPart, ResultScope.Everything, "Garden", new PageRequest(Size: 1), CancellationToken.None);
 
@@ -122,7 +122,7 @@ public sealed class ResultServiceCursorFilterTests
     [InlineData(ResultScope.MatchingFilters, "Garden")]
     [InlineData(ResultScope.Everything, "villa")]
     [InlineData(ResultScope.Everything, null)]
-    public async Task A_cursor_of_the_rows_of_a_run_is_refused_under_another_filter(ResultScope scope, string? find)
+    public async Task ListAsync_when_the_cursor_has_another_filter_refuses_it(ResultScope scope, string? find)
     {
         var first = await _service.ListAsync(LatestPart, ResultScope.Everything, "Garden", new PageRequest(Size: 1), CancellationToken.None);
 
@@ -137,7 +137,7 @@ public sealed class ResultServiceCursorFilterTests
 
 
     [Fact]
-    public async Task A_cursor_of_the_rows_of_a_run_is_refused_for_another_run()
+    public async Task ListAsync_when_the_cursor_is_of_another_run_refuses_it()
     {
         var first = await _service.ListAsync(LatestPart, ResultScope.Everything, "Garden", new PageRequest(Size: 1), CancellationToken.None);
 
@@ -152,7 +152,7 @@ public sealed class ResultServiceCursorFilterTests
 
 
     [Fact]
-    public async Task A_cursor_of_the_options_of_a_flight_set_is_refused_for_another_flight_set()
+    public async Task ListFlightOptionsAsync_when_the_cursor_is_of_another_flight_set_refuses_it()
     {
         var flightSet = Guid.Parse("70000000-0000-4000-8000-000000000001");
 
@@ -167,7 +167,7 @@ public sealed class ResultServiceCursorFilterTests
 
 
     [Fact]
-    public async Task A_cursor_of_the_options_of_a_flight_set_passes_the_page_check_for_that_flight_set()
+    public async Task ListFlightOptionsAsync_when_the_cursor_is_of_the_flight_set_passes_the_page_check()
     {
         var flightSet = Guid.Parse("70000000-0000-4000-8000-000000000001");
 
