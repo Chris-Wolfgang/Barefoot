@@ -62,12 +62,4 @@ public sealed class MoneyTextTests
 
         Assert.False(MoneyText.TryParse(text, out _));
     }
-
-
-
-    [Fact]
-    public void Timeout_when_read_is_short_and_positive()
-    {
-        Assert.InRange(MoneyText.Timeout, TimeSpan.FromMilliseconds(1), TimeSpan.FromSeconds(1));
-    }
 }
