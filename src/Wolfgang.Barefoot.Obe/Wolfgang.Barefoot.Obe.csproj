@@ -10,6 +10,11 @@
     <Description>The booking-engine adapter: reads the rooms and flights the public booking site shows (DESIGN §3). Only bf-scraper references it.</Description>
   </PropertyGroup>
 
+  <!-- What Obe reads is handed on as the Contracts records the scraper posts to the API (DESIGN §2). -->
+  <ItemGroup>
+    <ProjectReference Include="..\Wolfgang.Barefoot.Contracts\Wolfgang.Barefoot.Contracts.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Wolfgang.Barefoot.Obe.Tests.Unit" />
   </ItemGroup>
