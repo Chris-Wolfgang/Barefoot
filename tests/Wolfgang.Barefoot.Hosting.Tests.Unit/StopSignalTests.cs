@@ -43,26 +43,36 @@ public sealed class StopSignalTests
     public async Task Request_when_many_come_at_once_keeps_the_process_for_exactly_one()
     {
         using var stop = new StopSignal();
-        using var start = new ManualResetEventSlim();
 
-        var requests = Enumerable
-            .Range(0, 16)
-            .Select
+        var kept = await RequestAllAtOnceAsync(stop, 16);
+
+        Assert.Single(kept, keep => keep);
+    }
+
+
+
+    private static async Task<bool[]> RequestAllAtOnceAsync(StopSignal stop, int count)
+    {
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var requests = new List<Task<bool>>();
+
+        for (var i = 0; i < count; i++)
+        {
+            requests.Add
             (
-                _ => Task.Run
+                Task.Run
                 (
-                    () =>
+                    async () =>
                     {
-                        start.Wait();
+                        await start.Task;
                         return stop.Request();
                     }
                 )
-            )
-            .ToList();
-        start.Set();
+            );
+        }
 
-        var kept = await Task.WhenAll(requests);
+        start.SetResult();
 
-        Assert.Single(kept, keep => keep);
+        return await Task.WhenAll(requests);
     }
 }
