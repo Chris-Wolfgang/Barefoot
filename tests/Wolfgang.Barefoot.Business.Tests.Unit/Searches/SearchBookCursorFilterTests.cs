@@ -53,7 +53,7 @@ public sealed class SearchBookCursorFilterTests
 
 
     [Fact]
-    public async Task A_cursor_is_accepted_under_the_filter_it_was_issued_under()
+    public async Task ListAsync_when_the_cursor_has_the_same_filter_accepts_it()
     {
         await CreateAsync();
 
@@ -68,7 +68,7 @@ public sealed class SearchBookCursorFilterTests
 
     [Theory]
     [MemberData(nameof(OtherFilters))]
-    public async Task A_cursor_is_refused_under_another_filter(SearchFilter other)
+    public async Task ListAsync_when_the_cursor_has_another_filter_refuses_it(SearchFilter other)
     {
         await CreateAsync();
         var first = await _book.ListAsync(Mine, Narrowed, new PageRequest(Size: 1), CancellationToken.None);

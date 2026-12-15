@@ -27,7 +27,7 @@ public sealed class UserAccountsCursorFilterTests
 
 
     [Fact]
-    public async Task A_cursor_is_accepted_under_the_filter_it_was_issued_under()
+    public async Task ListAsync_when_the_cursor_has_the_same_filter_accepts_it()
     {
         await SignInAsync();
         var filter = new UserFilter(Find: "Example");
@@ -43,7 +43,7 @@ public sealed class UserAccountsCursorFilterTests
 
     [Theory]
     [MemberData(nameof(OtherFilters))]
-    public async Task A_cursor_is_refused_under_another_filter(UserFilter other)
+    public async Task ListAsync_when_the_cursor_has_another_filter_refuses_it(UserFilter other)
     {
         await SignInAsync();
         var first = await _accounts.ListAsync(new UserFilter(Find: "Example"), new PageRequest(Size: 1), CancellationToken.None);
