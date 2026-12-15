@@ -7,7 +7,6 @@ using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Paging;
 using Wolfgang.Barefoot.Core.Results;
-using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Business.Tests.Unit.Results;
