@@ -1,6 +1,4 @@
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
-using System.Text.RegularExpressions;
 
 namespace Wolfgang.Barefoot.Obe.Text;
 
@@ -13,21 +11,13 @@ namespace Wolfgang.Barefoot.Obe.Text;
 /// <remarks>
 /// The text is read exactly or not at all (DESIGN §3; Barefoot#84): anything other than one amount
 /// in that form, with nothing before or after it, is not an amount. The expression is anchored,
-/// runs without backtracking and gives up after <see cref="Timeout"/>.
+/// runs without backtracking and gives up after a short time (<see cref="ExactPattern"/>).
 /// </remarks>
 public static class MoneyText
 {
-    /// <summary>
-    /// How long one match may take. Text from a page is short; a match that takes longer is not a
-    /// price.
-    /// </summary>
-    internal static readonly TimeSpan Timeout = TimeSpan.FromMilliseconds(100);
-
-    private static readonly Regex Pattern = new
+    private static readonly ExactPattern Pattern = new
     (
-        @"\A\$(?<dollars>0|[1-9][0-9]{0,2}(?:,[0-9]{3})*)(?:\.(?<cents>[0-9]{2}))?\z",
-        RegexOptions.CultureInvariant | RegexOptions.NonBacktracking | RegexOptions.ExplicitCapture,
-        Timeout
+        @"\A\$(?<dollars>0|[1-9][0-9]{0,2}(?:,[0-9]{3})*)(?:\.(?<cents>[0-9]{2}))?\z"
     );
 
 
@@ -46,7 +36,7 @@ public static class MoneyText
     {
         amount = 0m;
 
-        if (text is null || !TryMatch(text, out var match))
+        if (!Pattern.TryMatch(text, out var match))
         {
             return false;
         }
@@ -62,32 +52,6 @@ public static class MoneyText
             : 0m;
 
         amount = dollars + cents;
-
-        return true;
-    }
-
-
-
-    /// <summary>
-    /// Matches the text, and treats a match that runs out of time as no match.
-    /// </summary>
-    private static bool TryMatch(string text, [NotNullWhen(true)] out Match? match)
-    {
-        try
-        {
-            match = Pattern.Match(text);
-        }
-        catch (RegexMatchTimeoutException)
-        {
-            match = null;
-            return false;
-        }
-
-        if (!match.Success)
-        {
-            match = null;
-            return false;
-        }
 
         return true;
     }
