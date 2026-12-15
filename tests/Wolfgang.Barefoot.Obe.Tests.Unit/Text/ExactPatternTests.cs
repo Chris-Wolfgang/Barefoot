@@ -70,4 +70,33 @@ public sealed class ExactPatternTests
     {
         Assert.InRange(ExactPattern.Timeout, TimeSpan.FromMilliseconds(1), TimeSpan.FromSeconds(1));
     }
+
+
+
+    [Fact]
+    public void Constructor_when_the_pattern_is_not_anchored_says_how_it_must_be()
+    {
+        var refused = Assert.Throws<ArgumentException>(() => new ExactPattern("[A-Z]{3}"));
+
+        Assert.StartsWith(@"An exact pattern starts with \A and ends with \z.", refused.Message, StringComparison.Ordinal);
+    }
+
+
+
+    [Fact]
+    public void Constructor_when_the_pattern_needs_backtracking_throws()
+    {
+        Assert.Throws<NotSupportedException>(() => new ExactPattern(@"\A(?<a>x)\k<a>\z"));
+    }
+
+
+
+    [Fact]
+    public void TryMatch_when_the_pattern_has_an_unnamed_group_captures_only_the_named_ones()
+    {
+        var pattern = new ExactPattern(@"\A(a)(?<b>b)\z");
+
+        Assert.True(pattern.TryMatch("ab", out var match));
+        Assert.Equal(["0", "b"], match.Groups.Keys);
+    }
 }
