@@ -53,26 +53,19 @@ public sealed class StopSignalTests
 
     private static async Task<bool[]> RequestAllAtOnceAsync(StopSignal stop, int count)
     {
-        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        var requests = new List<Task<bool>>();
+        var kept = new bool[count];
 
-        for (var i = 0; i < count; i++)
-        {
-            requests.Add
-            (
-                Task.Run
-                (
-                    async () =>
-                    {
-                        await start.Task;
-                        return stop.Request();
-                    }
-                )
-            );
-        }
+        await Parallel.ForEachAsync
+        (
+            Enumerable.Range(0, count),
+            CancellationToken.None,
+            (i, _) =>
+            {
+                kept[i] = stop.Request();
+                return ValueTask.CompletedTask;
+            }
+        );
 
-        start.SetResult();
-
-        return await Task.WhenAll(requests);
+        return kept;
     }
 }
