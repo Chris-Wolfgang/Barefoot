@@ -37,7 +37,9 @@ public sealed class ObeSelectorsTests
     [InlineData("PH1")]
     public void AirportOption_when_the_code_is_not_three_capital_letters_throws(string? code)
     {
-        Assert.Throws<ArgumentException>("airportCode", () => ObeSelectors.AirportOption(code!));
+        var thrown = Assert.Throws<ArgumentException>("airportCode", () => ObeSelectors.AirportOption(code!));
+
+        Assert.StartsWith("An airport code is three capital letters.", thrown.Message, StringComparison.Ordinal);
     }
 
 
@@ -65,7 +67,14 @@ public sealed class ObeSelectorsTests
     [InlineData("SLU'")]
     public void ResortOptionValue_when_the_code_is_not_capital_letters_and_digits_throws(string? code)
     {
-        Assert.Throws<ArgumentException>("resortCode", () => ObeSelectors.ResortOptionValue(code!));
+        var thrown = Assert.Throws<ArgumentException>("resortCode", () => ObeSelectors.ResortOptionValue(code!));
+
+        Assert.StartsWith
+        (
+            "A resort code is 1 to 32 capital letters and digits.",
+            thrown.Message,
+            StringComparison.Ordinal
+        );
     }
 
 
