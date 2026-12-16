@@ -7,9 +7,18 @@ namespace Wolfgang.Barefoot.Obe.Tests.Unit.Pacing;
 /// <summary>
 /// A failed lookup is tried again a set number of times, each try paced (DESIGN §5; Barefoot#86).
 /// </summary>
-public sealed class LookupRetriesTests
+public sealed class LookupRetriesTests : IDisposable
 {
     private static readonly WorkerSettings NoPause = new(PolitenessDelayMs: 0, PolitenessJitterMs: 0);
+
+    private readonly CancellationTokenSource _stop = new();
+
+
+
+    public void Dispose()
+    {
+        _stop.Dispose();
+    }
 
 
 
@@ -67,22 +76,21 @@ public sealed class LookupRetriesTests
     [Fact]
     public async Task RunAsync_when_the_operator_stops_the_lookup_does_not_try_again()
     {
-        using var stop = new CancellationTokenSource();
         var tries = 0;
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>
         (
-            () => LookupRetries.RunAsync<int>
+            () => LookupRetries.RunAsync
             (
                 token =>
                 {
                     tries++;
-                    stop.Cancel();
+                    _stop.Cancel();
                     return Task.FromCanceled<int>(token);
                 },
                 2,
                 Pacer(),
-                stop.Token
+                _stop.Token
             )
         );
 
