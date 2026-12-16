@@ -35,7 +35,8 @@ public static class LookupRetries
         ArgumentOutOfRangeException.ThrowIfNegative(retries);
         ArgumentNullException.ThrowIfNull(pacer);
 
-        for (var tried = 0; ; tried++)
+        var tried = 0;
+        while (true)
         {
             // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             await pacer.WaitTurnAsync(stop).ConfigureAwait(false);
@@ -48,6 +49,7 @@ public static class LookupRetries
             catch (Exception exception) when (tried < retries && LookupEndings.Of(exception, stop) == LookupEnding.Failed)
             {
                 // Tried again on the next pass, after the pause.
+                tried++;
             }
             finally
             {
