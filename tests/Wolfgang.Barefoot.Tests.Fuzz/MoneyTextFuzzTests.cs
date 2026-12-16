@@ -11,10 +11,19 @@ namespace Wolfgang.Barefoot.Tests.Fuzz;
 /// </summary>
 public sealed class MoneyTextFuzzTests
 {
+    private static readonly Gen<string> Written = Gen.OneOf
+    (
+        Gen.Long[0, 999_999_999_999].Select(dollars => "$" + dollars.ToString("#,##0", CultureInfo.InvariantCulture)),
+        Gen.Long[0, 99_999_999_999_999].Select(cents => "$" + (cents / 100m).ToString("#,##0.00", CultureInfo.InvariantCulture))
+    );
+
     private static readonly Gen<string> AnyText = Gen.OneOf
     (
         Gen.String[0, 24],
-        Gen.String[Gen.Char["$0123456789,. -+"], 0, 24]
+        Gen.String[Gen.Char["$0123456789,. -+"], 0, 24],
+        Written,
+        Gen.Select(Written, Gen.Int[0, 40], (text, at) => text.Remove(at % text.Length, 1)),
+        Gen.Select(Written, Gen.Int[0, 40], Gen.Char["$0123456789,. -+"], (text, at, added) => text.Insert(at % (text.Length + 1), added.ToString()))
     );
 
 
