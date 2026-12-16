@@ -97,7 +97,7 @@ public sealed class ItineraryListReaderTests
     [Fact]
     public void TryRead_when_the_cards_are_missing_counts_none()
     {
-        AssertRefused(Step with { Cards = null! }, "The page says 2 round trips and 0 cards were read.");
+        AssertRefused(Step with { Cards = null }, "The page says 2 round trips and 0 cards were read.");
     }
 
 
@@ -121,6 +121,11 @@ public sealed class ItineraryListReaderTests
         Assert.Throws<ArgumentNullException>("departureCode", () => ItineraryListReader.TryRead(Step, null!, "UVF", "RP", out _, out _));
         Assert.Throws<ArgumentNullException>("gatewayCode", () => ItineraryListReader.TryRead(Step, "PHL", null!, "RP", out _, out _));
         Assert.Throws<ArgumentNullException>("roomCategoryCode", () => ItineraryListReader.TryRead(Step, "PHL", "UVF", null!, out _, out _));
+        Assert.Throws<ArgumentNullException>
+        (
+            "roomCategoryCode",
+            () => ItineraryListReader.TryRead(Step with { HeadingText = "No heading" }, "PHL", "UVF", null!, out _, out _)
+        );
     }
 
 
