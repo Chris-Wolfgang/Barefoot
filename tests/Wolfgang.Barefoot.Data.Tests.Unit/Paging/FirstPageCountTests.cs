@@ -2,15 +2,18 @@ using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Contracts.Users;
 using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Catalog;
+using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Paging;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Users;
 using Wolfgang.Barefoot.Data.Catalog;
+using Wolfgang.Barefoot.Data.Digests;
 using Wolfgang.Barefoot.Data.Runs;
 using Wolfgang.Barefoot.Data.Searches;
 using Wolfgang.Barefoot.Data.Users;
@@ -18,7 +21,7 @@ using Wolfgang.Barefoot.Data.Users;
 namespace Wolfgang.Barefoot.Data.Tests.Unit.Paging;
 
 /// <summary>
-/// A list counts its rows for the first page only; a later page takes the total its cursor carries,
+/// Each list counts its rows for the first page only; a later page takes the total its cursor carries,
 /// so asking for it runs one count fewer (ADR 0012). On SQLite.
 /// </summary>
 public sealed class FirstPageCountTests
@@ -95,6 +98,21 @@ public sealed class FirstPageCountTests
             RunLists.Latest,
             RunLists.SortValueOf(new DateTimeOffset(2026, 11, 4, 6, 40, 0, TimeSpan.Zero)),
             (context, query) => new RunMonitorStore(context).ListHistoryAsync(query, CancellationToken.None)
+        );
+
+        Assert.Equal(1, saved);
+    }
+
+
+
+    [Fact]
+    public async Task DeliveryStore_ListAsync_when_a_later_page_is_asked_for_does_not_count_again()
+    {
+        var saved = await CountsSavedAsync
+        (
+            DigestLists.NewestFirst,
+            DigestLists.SortValueOf(new DateTimeOffset(2026, 11, 4, 6, 40, 0, TimeSpan.Zero)),
+            (context, query) => new DeliveryStore(context).ListAsync(Visibility.EveryOwner, new DigestFilter(), query, CancellationToken.None)
         );
 
         Assert.Equal(1, saved);
