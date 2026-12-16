@@ -132,7 +132,7 @@ public sealed class UserAccounts
     {
         ArgumentNullException.ThrowIfNull(filter);
 
-        var query = PageQuery.TryResolve(page, UserLists.Fields, UserLists.ByName, out var resolved)
+        var query = PageQuery.TryResolve(page, UserLists.Fields, UserLists.ByName, FilterOf(filter), out var resolved)
             ? resolved
             : throw new ErrorCodeException(PageErrors.Malformed);
 
@@ -265,6 +265,21 @@ public sealed class UserAccounts
             user.DefaultInfantCount,
             user.SessionsValidAfterUtc,
             user.Version
+        );
+    }
+
+
+
+    /// <summary>
+    /// The fingerprint of what narrows the list, which its cursors carry: a cursor from the list
+    /// narrowed another way is refused, since the position and total it carries are not this list's.
+    /// </summary>
+    private static string FilterOf(UserFilter filter)
+    {
+        return PageFilter.Of
+        (
+            filter.Find,
+            filter.CanOwnSearchOnly ? "can-own-search" : null
         );
     }
 }
