@@ -87,7 +87,7 @@ public static class ObeSelectors
     /// <exception cref="ArgumentException"><paramref name="airportCode"/> is not three capital letters.</exception>
     public static string AirportOption(string airportCode)
     {
-        if (!AirportCodePattern.TryMatch(airportCode, out _))
+        if (!IsAirportCode(airportCode))
         {
             throw new ArgumentException("An airport code is three capital letters.", nameof(airportCode));
         }
@@ -108,11 +108,29 @@ public static class ObeSelectors
     /// </exception>
     public static string ResortOptionValue(string resortCode)
     {
-        if (!ResortCodePattern.TryMatch(resortCode, out _))
+        if (!IsResortCode(resortCode))
         {
             throw new ArgumentException("A resort code is 1 to 32 capital letters and digits.", nameof(resortCode));
         }
 
         return resortCode;
     }
+
+
+
+    /// <summary>
+    /// Whether a value is an airport code: three capital letters.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns><see langword="true"/> when it is.</returns>
+    internal static bool IsAirportCode(string? value) => AirportCodePattern.TryMatch(value, out _);
+
+
+
+    /// <summary>
+    /// Whether a value is a resort code: 1 to 32 capital letters and digits.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <returns><see langword="true"/> when it is.</returns>
+    internal static bool IsResortCode(string? value) => ResortCodePattern.TryMatch(value, out _);
 }
