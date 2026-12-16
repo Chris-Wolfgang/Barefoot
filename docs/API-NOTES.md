@@ -202,6 +202,36 @@ What an itinerary gives:
 These are descriptions, not the expressions to use. The parsers are written with anchored,
 `NonBacktracking`, time-limited regular expressions and tested against captured markup (DESIGN §3).
 
+### Where each is read
+
+Every expression goes through `ExactPattern` in `src/Wolfgang.Barefoot.Obe/Text/`, and an
+architecture test keeps every other Obe file from building one. Each text has one reader, and a text
+it refuses is an error for that item: nothing is built from part of a card.
+
+| Text | Reader |
+|---|---|
+| Money | `MoneyText` |
+| Time | `ClockText` |
+| Airport name and code | `AirportText` |
+| Date and ` - Overnight Flight` | `FlightDateText` |
+| Rooms left, stops | `CountText` |
+| A leg's flight, cabin, time-and-airport and operating-carrier lines | `LegLineText` |
+| The Flights heading and the round-trip count | `FlightsPageText` (in `Flights/`) |
+| A calendar cell's `aria-label`, the departure airport suggestion | `FormText` |
+
+The leg, room card, itinerary card and whole lists are put together in `Flights/` and `Rooms/`,
+which also check that a card holds together: stops equal legs − 1, legs connect, a sold-out card has
+no price, the heading names the airports asked for, and the count matches the cards read.
+
+What the readers assume beyond the sample, so that the first real page that differs shows up as an
+error rather than a quiet guess:
+
+- `1 ROOM LEFT`, `0 Stops` and `2 Stops` are read as the ordinary singular and plural of the forms
+  seen. `Nonstop` was never seen and is refused.
+- A leg whose arrival names no operating carrier is taken to be operated by the carrier it is sold
+  under; airlines name an operating carrier only when it is another one.
+- A fare code is one capital letter, as in every sample.
+
 ## Open points
 
 1. **Which view, type and features a room has.** They are filter groups, not card text. Either the
