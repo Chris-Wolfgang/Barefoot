@@ -8,12 +8,21 @@ namespace Wolfgang.Barefoot.ApiClient.Tests.Unit;
 /// every client method names an operation the document has, and no operation has two methods.
 /// </summary>
 /// <remarks>
-/// The other half of §4, that every operation has a method, is checked once the client covers the
-/// document; until then most operations have none.
+/// The other half of §4, that every operation has a method, holds for all but <see cref="Unbound"/>.
 /// </remarks>
 public sealed class OperationBindingTests
 {
     private const string CommittedPath = "docs/api/openapi-v0.json";
+
+    /// <summary>
+    /// The operations the client does not call yet, each with why. It only shrinks: a test fails when
+    /// one of them gains a method.
+    /// </summary>
+    private static readonly string[] Unbound =
+    [
+        // Answers one list by kind, while IReferenceDataService asks for a page found by text.
+        "listVocabulary",
+    ];
 
     private const string SolutionFileName = "Wolfgang.Barefoot.slnx";
 
@@ -29,6 +38,21 @@ public sealed class OperationBindingTests
         Assert.NotEmpty(bound);
         Assert.Empty(bound.Except(documented, StringComparer.Ordinal));
         Assert.Equal(bound.Count, bound.Distinct(StringComparer.Ordinal).Count());
+    }
+
+
+
+    [Fact]
+    public async Task Operations_when_documented_each_have_a_method_but_the_ones_listed_unbound()
+    {
+        var documented = await DocumentedOperationsAsync();
+
+        var missing = documented
+            .Except(Bound(), StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+
+        Assert.Equal(Unbound.Order(StringComparer.Ordinal), missing);
     }
 
 

@@ -77,7 +77,7 @@ public sealed class ResultService : IResultService
         CancellationToken cancellationToken
     )
     {
-        var query = Resolve(page, ResultLists.RunFields, ResultLists.LatestFirst);
+        var query = Resolve(page, ResultLists.RunFields, ResultLists.LatestFirst, PageFilter.Of(searchId.ToString()));
         var runs = await _store.ReadRunsAsync(searchId, Seen, cancellationToken).ConfigureAwait(false)
             ?? throw new ErrorCodeException(SearchStateErrors.NotFound, searchId);
 
@@ -128,7 +128,7 @@ public sealed class ResultService : IResultService
         CancellationToken cancellationToken
     )
     {
-        var query = Resolve(page, ResultLists.RowFields, ResultLists.CheapestFirst);
+        var query = Resolve(page, ResultLists.RowFields, ResultLists.CheapestFirst, PageFilter.Of(searchRunId.ToString(), scope.ToString(), find));
         var found = await ReadAsync(searchRunId, cancellationToken).ConfigureAwait(false);
         var text = find?.Trim() ?? "";
 
@@ -164,7 +164,7 @@ public sealed class ResultService : IResultService
         var size = page.Size ?? await _settings
             .GetAsync(ResultSettings.FlightOptionsPageSize, cancellationToken)
             .ConfigureAwait(false);
-        var query = Resolve(page with { Size = size }, ResultLists.FlightOptionFields, ResultLists.CheapestFareFirst);
+        var query = Resolve(page with { Size = size }, ResultLists.FlightOptionFields, ResultLists.CheapestFareFirst, PageFilter.Of(flightSetId.ToString()));
         var options = await _store.ReadFlightOptionsAsync(flightSetId, Seen, cancellationToken).ConfigureAwait(false)
             ?? throw new ErrorCodeException(ResultErrors.FlightSetNotFound, flightSetId);
 
@@ -177,9 +177,16 @@ public sealed class ResultService : IResultService
 
 
 
-    private static PageQuery Resolve(PageRequest page, IReadOnlyList<string> fields, PageSort fallback)
+    /// <summary>
+    /// The page asked for, read and checked against the fields the list can be ordered by and
+    /// against what the list is of and narrowed by: a cursor from another search, run or flight
+    /// set, or from the rows narrowed another way, is refused, since the position and total it
+    /// carries are not this list's.
+    /// </summary>
+    /// <exception cref="ErrorCodeException"><see cref="PageErrors.Malformed"/>: the page asked for is not valid.</exception>
+    private static PageQuery Resolve(PageRequest page, IReadOnlyList<string> fields, PageSort fallback, string filter)
     {
-        return PageQuery.TryResolve(page, fields, fallback, out var query)
+        return PageQuery.TryResolve(page, fields, fallback, filter, out var query)
             ? query
             : throw new ErrorCodeException(PageErrors.Malformed);
     }

@@ -72,7 +72,23 @@ public static class DigestLists
     /// <returns><see langword="false"/> for a malformed request.</returns>
     public static bool TryResolve(PageRequest request, [NotNullWhen(true)] out PageQuery? query)
     {
-        if (!PageQuery.TryResolve(request, Fields, NewestFirst, out var resolved)
+        return TryResolve(request, PageFilter.None, out query);
+    }
+
+
+
+    /// <summary>
+    /// Whether a page asked for is valid for a list of digests narrowed by filters: its sort is one
+    /// the lists know, and a cursor, when there is one, carries an instant and was issued under the
+    /// same filters.
+    /// </summary>
+    /// <param name="request">What the caller sent.</param>
+    /// <param name="filter">The fingerprint of the filters of the list (<see cref="PageFilter.Of"/>).</param>
+    /// <param name="query">The request, read.</param>
+    /// <returns><see langword="false"/> for a malformed request.</returns>
+    public static bool TryResolve(PageRequest request, string filter, [NotNullWhen(true)] out PageQuery? query)
+    {
+        if (!PageQuery.TryResolve(request, Fields, NewestFirst, filter, out var resolved)
             || (resolved.Cursor is { } cursor && !TryReadSortValue(cursor.SortValue, out _)))
         {
             query = null;
