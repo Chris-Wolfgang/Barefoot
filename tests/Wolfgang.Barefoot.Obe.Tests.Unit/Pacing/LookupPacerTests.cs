@@ -104,17 +104,12 @@ public sealed class LookupPacerTests
         var turn = pacer.WaitTurnAsync(stop.Token);
         await stop.CancelAsync();
 
-        OperationCanceledException? caught = null;
-        try
-        {
-            await turn;
-        }
-        catch (OperationCanceledException exception)
-        {
-            caught = exception;
-        }
+        await turn.ConfigureAwait
+        (
+            ConfigureAwaitOptions.SuppressThrowing | ConfigureAwaitOptions.ContinueOnCapturedContext
+        );
 
-        Assert.NotNull(caught);
+        Assert.True(turn.IsCanceled);
     }
 
 
