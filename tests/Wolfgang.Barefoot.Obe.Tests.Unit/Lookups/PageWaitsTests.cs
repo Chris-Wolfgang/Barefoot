@@ -29,12 +29,7 @@ public sealed class PageWaitsTests
     [Fact]
     public async Task RunAsync_when_time_runs_out_throws_a_timeout_that_names_the_wait()
     {
-        var clock = TestClock.Create();
-        var run = PageWaits.RunAsync("the room list", WaitForever, Limit, clock, CancellationToken.None);
-
-        clock.Advance(Limit);
-
-        var timeout = await Assert.ThrowsAsync<TimeoutException>(() => run);
+        var timeout = await Assert.ThrowsAsync<TimeoutException>(RunOutOfTimeAsync);
         Assert.Equal("Waited 45 s for the room list.", timeout.Message);
         Assert.Equal(LookupEnding.Failed, LookupEndings.Of(timeout, CancellationToken.None));
     }
@@ -45,11 +40,8 @@ public sealed class PageWaitsTests
     public async Task RunAsync_when_the_operator_stops_cancels_the_wait_at_once()
     {
         using var stop = new CancellationTokenSource();
-        var run = PageWaits.RunAsync("the room list", WaitForever, Limit, TestClock.Create(), stop.Token);
 
-        await stop.CancelAsync();
-
-        var cancelled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+        var cancelled = await Assert.ThrowsAnyAsync<OperationCanceledException>(() => StopDuringWaitAsync(stop));
         Assert.Equal(LookupEnding.Cancelled, LookupEndings.Of(cancelled, stop.Token));
     }
 
@@ -87,6 +79,29 @@ public sealed class PageWaitsTests
         await Assert.ThrowsAsync<ArgumentNullException>("wait", () => PageWaits.RunAsync<int>("x", null!, Limit, clock, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentNullException>("clock", () => PageWaits.RunAsync("x", _ => Task.FromResult(0), Limit, null!, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentOutOfRangeException>("limit", () => PageWaits.RunAsync("x", _ => Task.FromResult(0), TimeSpan.Zero, clock, CancellationToken.None));
+    }
+
+
+
+    private static async Task<int> RunOutOfTimeAsync()
+    {
+        var clock = TestClock.Create();
+        var run = PageWaits.RunAsync("the room list", WaitForever, Limit, clock, CancellationToken.None);
+
+        clock.Advance(Limit);
+
+        return await run;
+    }
+
+
+
+    private static async Task<int> StopDuringWaitAsync(CancellationTokenSource stop)
+    {
+        var run = PageWaits.RunAsync("the room list", WaitForever, Limit, TestClock.Create(), stop.Token);
+
+        await stop.CancelAsync();
+
+        return await run;
     }
 
 
