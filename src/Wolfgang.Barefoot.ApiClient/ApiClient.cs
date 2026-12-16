@@ -47,6 +47,7 @@ public sealed class ApiClient
         Catalog = new CatalogClient(transport);
         Readiness = new ReadinessClient(transport);
         Results = new ResultClient(transport);
+        ReferenceData = new ReferenceDataClient(transport);
         Revision = revision;
     }
 
@@ -131,6 +132,11 @@ public sealed class ApiClient
 
     /// <summary>What the runs of a search found: the runs, a run's summary, and its rows.</summary>
     public IResultService Results { get; }
+
+
+
+    /// <summary>The resorts and airports the site lists, and what has been said about them.</summary>
+    public IReferenceDataService ReferenceData { get; }
 
 
 
