@@ -60,6 +60,7 @@ public readonly record struct Visibility
     /// <param name="roles">The caller's roles, as the claims carry them.</param>
     public static Visibility Of(Guid? personId, IEnumerable<string> roles)
     {
+        // Stryker disable once Statement : RolePermissions.Grants refuses missing roles with the same ArgumentNullException for 'roles', so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(roles);
 
         if (RolePermissions.Grants(roles, Permissions.ManageAnyUser))
