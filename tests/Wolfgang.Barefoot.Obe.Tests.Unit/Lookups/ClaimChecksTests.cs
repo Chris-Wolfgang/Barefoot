@@ -74,6 +74,15 @@ public sealed class ClaimChecksTests
 
 
     [Fact]
+    public void TryCheck_when_one_adult_travels_passes_it()
+    {
+        Assert.True(ClaimChecks.TryCheck(Lookup with { AdultCount = 1 }, out var error));
+        Assert.Null(error);
+    }
+
+
+
+    [Fact]
     public void TryCheck_when_the_flight_set_is_sound_passes_it()
     {
         Assert.True(ClaimChecks.TryCheck(FlightSet, out var error));

@@ -20,6 +20,7 @@ public static class FlightLookupResults
     /// <exception cref="ArgumentNullException"><paramref name="flightSet"/> is <see langword="null"/>.</exception>
     public static FlightsResult? Refused(ClaimedFlightSet flightSet)
     {
+        // Stryker disable once Statement : ClaimChecks.TryCheck throws the same ArgumentNullException for flightSet, so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(flightSet);
 
         return ClaimChecks.TryCheck(flightSet, out var error)
@@ -40,7 +41,9 @@ public static class FlightLookupResults
     public static FlightsResult Read(ClaimedFlightSet flightSet, string roomCategoryCode, ItineraryListTexts texts)
     {
         ArgumentNullException.ThrowIfNull(flightSet);
+        // Stryker disable once Statement : ItineraryListReader.TryRead throws the same ArgumentNullException for roomCategoryCode, so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(roomCategoryCode);
+        // Stryker disable once Statement : ItineraryListReader.TryRead throws the same ArgumentNullException for texts, so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(texts);
 
         return ItineraryListReader.TryRead
@@ -72,6 +75,7 @@ public static class FlightLookupResults
     public static FlightsResult? Failed(ClaimedFlightSet flightSet, Exception exception, CancellationToken stop)
     {
         ArgumentNullException.ThrowIfNull(flightSet);
+        // Stryker disable once Statement : LookupEndings.Of throws the same ArgumentNullException for exception, so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(exception);
 
         return LookupEndings.Of(exception, stop) == LookupEnding.Cancelled

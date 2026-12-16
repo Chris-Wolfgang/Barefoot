@@ -101,6 +101,17 @@ public sealed class RoomListReaderTests
 
 
     [Fact]
+    public void RoomToReachFlights_when_an_open_room_has_no_price_passes_it_over()
+    {
+        var unpriced = new ScrapedRoom("AA", "Room", "Club", null, false, null, null, null, []);
+        Assert.True(RoomListReader.TryRead([Rondoval], out var rooms, out _));
+
+        Assert.Equal("RP", RoomListReader.RoomToReachFlights([unpriced, .. rooms])?.CategoryCode);
+    }
+
+
+
+    [Fact]
     public void RoomToReachFlights_when_the_rooms_are_missing_throws()
     {
         Assert.Throws<ArgumentNullException>("rooms", () => RoomListReader.RoomToReachFlights(null!));

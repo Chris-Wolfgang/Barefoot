@@ -19,6 +19,7 @@ public static class RoomLookupResults
     /// <exception cref="ArgumentNullException"><paramref name="lookup"/> is <see langword="null"/>.</exception>
     public static RoomsResult? Refused(ClaimedLookup lookup)
     {
+        // Stryker disable once Statement : ClaimChecks.TryCheck throws the same ArgumentNullException for lookup, so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(lookup);
 
         return ClaimChecks.TryCheck(lookup, out var error)
@@ -38,6 +39,7 @@ public static class RoomLookupResults
     public static RoomsResult Read(ClaimedLookup lookup, IReadOnlyList<RoomCardTexts> cards)
     {
         ArgumentNullException.ThrowIfNull(lookup);
+        // Stryker disable once Statement : RoomListReader.TryRead throws the same ArgumentNullException for cards, so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(cards);
 
         return RoomListReader.TryRead(cards, out var rooms, out var error)
@@ -61,6 +63,7 @@ public static class RoomLookupResults
     public static RoomsResult? Failed(ClaimedLookup lookup, Exception exception, CancellationToken stop)
     {
         ArgumentNullException.ThrowIfNull(lookup);
+        // Stryker disable once Statement : LookupEndings.Of throws the same ArgumentNullException for exception, so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(exception);
 
         return LookupEndings.Of(exception, stop) == LookupEnding.Cancelled
