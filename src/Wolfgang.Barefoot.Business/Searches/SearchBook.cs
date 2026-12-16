@@ -87,7 +87,7 @@ public sealed class SearchBook
     {
         ArgumentNullException.ThrowIfNull(filter);
 
-        var query = PageQuery.TryResolve(page, SearchLists.Fields, SearchLists.ByName, out var resolved)
+        var query = PageQuery.TryResolve(page, SearchLists.Fields, SearchLists.ByName, FilterOf(filter), out var resolved)
             ? resolved
             : throw new ErrorCodeException(PageErrors.Malformed);
 
@@ -228,5 +228,21 @@ public sealed class SearchBook
             ChildCount = young ? owner.DefaultChildCount : definition.ChildCount,
             InfantCount = young ? owner.DefaultInfantCount : definition.InfantCount,
         };
+    }
+
+
+
+    /// <summary>
+    /// The fingerprint of what narrows the list, which its cursors carry: a cursor from the list
+    /// narrowed another way is refused, since the position and total it carries are not this list's.
+    /// </summary>
+    private static string FilterOf(SearchFilter filter)
+    {
+        return PageFilter.Of
+        (
+            filter.Status?.ToString(),
+            filter.Find,
+            filter.OwnerId?.ToString()
+        );
     }
 }

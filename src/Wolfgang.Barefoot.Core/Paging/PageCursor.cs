@@ -33,6 +33,12 @@ public sealed record PageCursor
     /// <summary>The number of rows the list had when it was first asked for.</summary>
     public required int TotalCount { get; init; }
 
+    /// <summary>
+    /// The fingerprint of the filters the cursor was issued under (<see cref="PageFilter"/>). It is
+    /// refused under others. A cursor that carries none reads as <see cref="PageFilter.None"/>.
+    /// </summary>
+    public string Filter { get; init; } = PageFilter.None;
+
 
 
     /// <summary>
@@ -40,7 +46,7 @@ public sealed record PageCursor
     /// </summary>
     public string Encode()
     {
-        var wire = new Wire(Sort, IsBefore, SortValue, RowId, FirstItemIndex, TotalCount);
+        var wire = new Wire(Sort, IsBefore, SortValue, RowId, FirstItemIndex, TotalCount, Filter);
 
         return Base64Url.EncodeToString(JsonSerializer.SerializeToUtf8Bytes(wire));
     }
@@ -89,6 +95,7 @@ public sealed record PageCursor
             RowId = wire.R,
             FirstItemIndex = wire.I,
             TotalCount = wire.N,
+            Filter = wire.F ?? PageFilter.None,
         };
 
         return true;
@@ -106,6 +113,7 @@ public sealed record PageCursor
         string? V,
         Guid R,
         int I,
-        int N
+        int N,
+        string? F
     );
 }
