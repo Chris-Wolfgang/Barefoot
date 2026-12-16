@@ -104,6 +104,7 @@ public static class PageSlice
             RowId = key.RowId,
             FirstItemIndex = firstItemIndex,
             TotalCount = total,
+            Filter = query.Filter,
         };
 
         return cursor.Encode();
