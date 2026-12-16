@@ -38,6 +38,7 @@ internal static class FreeQuota
     )
     {
         var numbers = ErrorNumbers(configuration.GetSection(ErrorNumbersKey));
+        // Stryker disable once Block : without this return the classifier is built from no numbers, which throws an ArgumentException that the catch below turns into the same null, so the change is not one a test can see.
         if (numbers is null)
         {
             return null;
@@ -54,6 +55,7 @@ internal static class FreeQuota
                 errorNumbersOf
             );
         }
+        // Stryker disable once Block : an emptied catch block ends the method with the default value, which is the same null, so the change is not one a test can see.
         catch (ArgumentException)
         {
             return null;

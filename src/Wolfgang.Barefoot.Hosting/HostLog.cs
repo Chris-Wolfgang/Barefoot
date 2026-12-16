@@ -23,6 +23,12 @@ public sealed class HostLog : IDisposable
     /// <summary>What one line on stderr looks like: the level and the message, with no stack trace.</summary>
     internal const string ErrorTemplate = "[{Level:u3}] {Message:lj}{NewLine}";
 
+    /// <summary>
+    /// The category EF Core logs the database commands it runs under. They are logged from Warning
+    /// up only (DESIGN §14; Barefoot#142), so a migration does not write the SQL of every command.
+    /// </summary>
+    internal const string DatabaseCommandCategory = "Microsoft.EntityFrameworkCore.Database.Command";
+
     private readonly SerilogLoggerFactory _factory;
 
 
@@ -64,6 +70,8 @@ public sealed class HostLog : IDisposable
         var configuration = new LoggerConfiguration()
             .MinimumLevel
             .Information()
+            .MinimumLevel
+            .Override(DatabaseCommandCategory, LogEventLevel.Warning)
             .WriteTo
             .Console
             (

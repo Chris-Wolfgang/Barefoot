@@ -132,6 +132,7 @@ internal static class SqlServerDatabase
     /// <exception cref="ArgumentException"><paramref name="connectionString"/> is not a connection string.</exception>
     public static BarefootDbContext Open(string connectionString, TimeProvider clock)
     {
+        // Stryker disable once Statement : UseAuditTrail refuses a missing clock with the same ArgumentNullException for 'clock', so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(clock);
 
         // The string is set first, so the two settings after it replace whatever it says.

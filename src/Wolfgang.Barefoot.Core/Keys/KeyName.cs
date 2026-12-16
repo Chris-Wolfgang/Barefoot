@@ -12,6 +12,7 @@ namespace Wolfgang.Barefoot.Core.Keys;
 /// </remarks>
 public static class KeyName
 {
+    // Stryker disable once Bitwise : the pattern has no case-insensitive part and nothing to backtrack into, so dropping both options matches the same names in the same way; the change is not one a test can see.
     private static readonly Regex Pattern = new
     (
         @"\A[a-z][a-z0-9]*(?:_[a-z0-9]+)*(?:\.[a-z][a-z0-9]*(?:_[a-z0-9]+)*)+\z",
