@@ -30,6 +30,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Wolfgang.Barefoot.Business\Wolfgang.Barefoot.Business.csproj" />
     <ProjectReference Include="..\..\src\Wolfgang.Barefoot.Core\Wolfgang.Barefoot.Core.csproj" />
+    <ProjectReference Include="..\..\src\Wolfgang.Barefoot.Obe\Wolfgang.Barefoot.Obe.csproj" />
   </ItemGroup>
 
 </Project>
