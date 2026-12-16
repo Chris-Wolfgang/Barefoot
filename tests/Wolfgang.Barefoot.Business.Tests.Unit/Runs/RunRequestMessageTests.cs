@@ -1,6 +1,5 @@
 using Wolfgang.Barefoot.Business.Runs;
 using Wolfgang.Barefoot.Contracts.Runs;
-using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Business.Tests.Unit.Runs;
