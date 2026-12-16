@@ -99,7 +99,8 @@ internal static class MigrateCommand
                         ? StatusAsync
                         : (context, streams, cancellation) => MoveAsync(context, streams, new MoveRequest(target, confirmed, roles), cancellation),
                     cancellationToken,
-                    parsed.GetValue(options.Status) ? null : context => UnknownTarget(context, target)
+                    // --to is refused with --status, so there the target is null and nothing is checked.
+                    context => UnknownTarget(context, target)
                 );
             }
         );
