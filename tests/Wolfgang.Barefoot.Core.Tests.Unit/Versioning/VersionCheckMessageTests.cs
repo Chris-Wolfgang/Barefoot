@@ -1,4 +1,3 @@
-using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Core.Versioning;
 
 namespace Wolfgang.Barefoot.Core.Tests.Unit.Versioning;
