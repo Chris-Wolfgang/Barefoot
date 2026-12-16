@@ -11,7 +11,7 @@ public sealed class PageFilterMissingPartTests
     [Fact]
     public void Of_when_one_part_is_not_set_differs_from_no_parts()
     {
-        Assert.NotEqual(PageFilter.Of(), PageFilter.Of([null]));
+        Assert.NotEqual(PageFilter.Of(), PageFilter.Of((string?)null));
     }
 
 
