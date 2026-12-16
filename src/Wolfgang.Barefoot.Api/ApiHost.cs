@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using Microsoft.EntityFrameworkCore;
 using Wolfgang.Barefoot.Api.Access;
 using Wolfgang.Barefoot.Api.Configuration;
 using Wolfgang.Barefoot.Api.Endpoints;
@@ -47,6 +48,7 @@ internal static class ApiHost
             .AddExceptionHandler<ProblemExceptionHandler>();
 
         LogTraceIds(builder.Logging);
+        QuietDatabaseCommands(builder.Logging);
 
         builder
             .Services
@@ -145,4 +147,14 @@ internal static class ApiHost
             .Configure(options => options.ActivityTrackingOptions |= ActivityTrackingOptions.TraceId)
             .AddSimpleConsole(options => options.IncludeScopes = true);
     }
+
+
+
+    /// <summary>
+    /// Logs EF Core's database commands from Warning up only (DESIGN §14; Barefoot#142). At
+    /// Information each command would write its SQL into the log of every call.
+    /// </summary>
+    /// <param name="logging">The host's logging.</param>
+    internal static void QuietDatabaseCommands(ILoggingBuilder logging) =>
+        logging.AddFilter(DbLoggerCategory.Database.Command.Name, LogLevel.Warning);
 }
