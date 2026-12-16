@@ -14,10 +14,10 @@ public static class LookupRetries
     /// asked for is never retried (<see cref="LookupEndings.Of"/>).
     /// </summary>
     /// <typeparam name="T">What the lookup returns.</typeparam>
-    /// <param name="lookup">The lookup, given the operator's stop token.</param>
+    /// <param name="lookup">The lookup, given the token the operator cancels.</param>
     /// <param name="retries">How many times a failed lookup is tried again; 0 for none.</param>
     /// <param name="pacer">The run's pacer.</param>
-    /// <param name="stop">The token the operator cancels to stop the scraper.</param>
+    /// <param name="cancellationToken">The token the operator cancels to stop the scraper.</param>
     /// <returns>What the first try that succeeded returned.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="lookup"/> or <paramref name="pacer"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="retries"/> is negative.</exception>
@@ -28,7 +28,7 @@ public static class LookupRetries
         Func<CancellationToken, Task<T>> lookup,
         int retries,
         LookupPacer pacer,
-        CancellationToken stop
+        CancellationToken cancellationToken
     )
     {
         ArgumentNullException.ThrowIfNull(lookup);
@@ -39,14 +39,14 @@ public static class LookupRetries
         while (true)
         {
             // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
-            await pacer.WaitTurnAsync(stop).ConfigureAwait(false);
+            await pacer.WaitTurnAsync(cancellationToken).ConfigureAwait(false);
 
             try
             {
                 // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
-                return await lookup(stop).ConfigureAwait(false);
+                return await lookup(cancellationToken).ConfigureAwait(false);
             }
-            catch (Exception exception) when (tried < retries && LookupEndings.Of(exception, stop) == LookupEnding.Failed)
+            catch (Exception exception) when (tried < retries && LookupEndings.Of(exception, cancellationToken) == LookupEnding.Failed)
             {
                 // Tried again on the next pass, after the pause.
                 tried++;
