@@ -1,0 +1,77 @@
+namespace Wolfgang.Barefoot.Obe.Lookups;
+
+/// <summary>
+/// Decides how a lookup that threw has ended, and closes what a lookup opened without hiding why it
+/// ended (Barefoot#87).
+/// </summary>
+public static class LookupEndings
+{
+    /// <summary>
+    /// Decides how a lookup ended. Only a cancellation the caller asked for is
+    /// <see cref="LookupEnding.Cancelled"/>: a <see cref="TimeoutException"/>, or an
+    /// <see cref="OperationCanceledException"/> raised while <paramref name="stop"/> was not
+    /// cancelled (a browser wait that timed out), is <see cref="LookupEnding.Failed"/>.
+    /// </summary>
+    /// <param name="exception">What the lookup threw.</param>
+    /// <param name="stop">The token the operator cancels to stop the scraper.</param>
+    /// <returns>How the lookup ended.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/>.</exception>
+    public static LookupEnding Of(Exception exception, CancellationToken stop)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        return exception is OperationCanceledException && stop.IsCancellationRequested
+            ? LookupEnding.Cancelled
+            : LookupEnding.Failed;
+    }
+
+
+
+    /// <summary>
+    /// Runs a lookup, then closes what it opened, so that a failure to close never replaces the
+    /// lookup's own error. When the lookup threw, that exception is the one that leaves here and an
+    /// error from closing is dropped; when the lookup succeeded, an error from closing leaves here.
+    /// </summary>
+    /// <typeparam name="T">What the lookup returns.</typeparam>
+    /// <param name="lookup">The lookup.</param>
+    /// <param name="close">Closes what the lookup opened, such as the page.</param>
+    /// <returns>What the lookup returned.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public static async Task<T> RunThenCloseAsync<T>(Func<Task<T>> lookup, Func<ValueTask> close)
+    {
+        ArgumentNullException.ThrowIfNull(lookup);
+        ArgumentNullException.ThrowIfNull(close);
+
+        T result;
+
+        try
+        {
+            result = await lookup().ConfigureAwait(false);
+        }
+        catch
+        {
+            await CloseQuietlyAsync(close).ConfigureAwait(false);
+            throw;
+        }
+
+        await close().ConfigureAwait(false);
+
+        return result;
+    }
+
+
+
+#pragma warning disable CA1031 // The lookup's own error is already on its way out; a close error must not replace it.
+    private static async Task CloseQuietlyAsync(Func<ValueTask> close)
+    {
+        try
+        {
+            await close().ConfigureAwait(false);
+        }
+        catch (Exception)
+        {
+            // Dropped on purpose: see RunThenCloseAsync.
+        }
+    }
+#pragma warning restore CA1031
+}
