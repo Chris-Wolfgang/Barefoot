@@ -44,15 +44,16 @@ public static class FlightsPageText
             return false;
         }
 
-        var at = text.IndexOf(Separator, StringComparison.Ordinal);
+        // The separator starts with the departure airport's closing parenthesis, which the split takes away.
+        var parts = text.Split(Separator);
 
-        if (at < 0 || text.IndexOf(Separator, at + 1, StringComparison.Ordinal) >= 0)
+        if (parts.Length != 2)
         {
             return false;
         }
 
-        if (!AirportText.TryParse(text[..(at + 1)], out _, out var from)
-            || !AirportText.TryParse(text[(at + Separator.Length)..], out _, out var to))
+        if (!AirportText.TryParse(parts[0] + ")", out _, out var from)
+            || !AirportText.TryParse(parts[1], out _, out var to))
         {
             return false;
         }
