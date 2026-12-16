@@ -74,7 +74,8 @@ The other conditions in the status table have no code name yet *(open: gap A-1)*
 - the generated-catalogue test, `GeneratedDocumentTests.ToMarkdown_when_compared_with_the_committed_error_catalogue_is_identical`
   in `Wolfgang.Barefoot.Tests.Architecture`: it fails when the committed `docs/api/errors.md` differs from
   `ErrorCodes.ToMarkdown()`, and its message says to run `scripts/Update-GeneratedDocs.ps1`;
-- the API contract tests over `WebApplicationFactory` + SQLite through `ApiClient` (arrive with phase 4);
+- the API contract tests in `Wolfgang.Barefoot.Api.Tests.Contract`: the real `ApiClient` against the real
+  host on SQLite, reading the code of each problem it is answered with;
 - review checklist line: "a handler picks an `ErrorCode`; it never writes a status code or a message of its
   own" (pr-gate skill, phase 0).
 
@@ -292,6 +293,9 @@ same way (phase 4); the committed OpenAPI document (phase 4).
 - Every `operationId` in the committed document has exactly one `ApiClient` method. The binding is an
   `[Operation("…")]` attribute. There is no naming convention beside it. Every `ApiClient` method names an
   operation that exists.
+  **Enforced by** `OperationBindingTests` in `Wolfgang.Barefoot.ApiClient.Tests.Unit`. An operation without a
+  method is allowed only when the test lists it as unbound, with the reason. The list only shrinks: today it
+  holds `listVocabulary`, which answers one list by kind while `IReferenceDataService` asks for a page.
 - A PR that touches the API carries the document diff. Reviewers read the document.
 
 ### Contract revision and `GET /version`

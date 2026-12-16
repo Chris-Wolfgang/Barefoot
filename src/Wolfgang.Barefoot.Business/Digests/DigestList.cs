@@ -1,3 +1,4 @@
+using System.Globalization;
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Core.Access;
@@ -14,6 +15,12 @@ namespace Wolfgang.Barefoot.Business.Digests;
 /// </summary>
 public sealed class DigestList
 {
+    /// <summary>The list of every digest the caller sees, as its cursors name it.</summary>
+    private const string EveryList = "every";
+
+    /// <summary>The list of the caller's own digests, as its cursors name it.</summary>
+    private const string MineList = "mine";
+
     private readonly IDeliveryStore _store;
 
     private readonly ICaller _caller;
@@ -51,7 +58,7 @@ public sealed class DigestList
         CancellationToken cancellationToken
     )
     {
-        return ListAsync(Visibility.Of(_caller.PersonId, _caller.Roles), filter, page, cancellationToken);
+        return ListAsync(Visibility.Of(_caller.PersonId, _caller.Roles), EveryList, filter, page, cancellationToken);
     }
 
 
@@ -76,7 +83,7 @@ public sealed class DigestList
         var person = _caller.PersonId
             ?? throw new ErrorCodeException(GeneralErrors.NotSignedIn);
 
-        return ListAsync(Visibility.OnlyOf(person), filter, page, cancellationToken);
+        return ListAsync(Visibility.OnlyOf(person), MineList, filter, page, cancellationToken);
     }
 
 
@@ -84,17 +91,43 @@ public sealed class DigestList
     private Task<Page<DigestDeliveryResponse>> ListAsync
     (
         Visibility visibility,
+        string list,
         DigestFilter filter,
         PageRequest page,
         CancellationToken cancellationToken
     )
     {
+        ArgumentNullException.ThrowIfNull(filter);
         ArgumentNullException.ThrowIfNull(page);
 
-        var query = DigestLists.TryResolve(page, out var resolved)
+        var query = DigestLists.TryResolve(page, FilterOf(list, filter), out var resolved)
             ? resolved
             : throw new ErrorCodeException(PageErrors.Malformed);
 
         return _store.ListAsync(visibility, filter, query, cancellationToken);
+    }
+
+
+
+    /// <summary>
+    /// The fingerprint of what narrows the list, which its cursors carry: a cursor from the other
+    /// list or from the list narrowed another way is refused, since the position and total it
+    /// carries are not this list's.
+    /// </summary>
+    private static string FilterOf(string list, DigestFilter filter)
+    {
+        return PageFilter.Of
+        (
+            list,
+            filter.SearchId?.ToString(),
+            filter.From?.ToString("O", CultureInfo.InvariantCulture),
+            filter.To?.ToString("O", CultureInfo.InvariantCulture),
+            filter.Text,
+            filter.UndeliveredOnly ? "undelivered" : null,
+            filter.Status?.ToString(),
+            filter.RunId?.ToString(),
+            filter.OwnerId?.ToString(),
+            filter.Address
+        );
     }
 }

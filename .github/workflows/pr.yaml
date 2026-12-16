@@ -273,10 +273,14 @@ jobs:
   #   cannot see is a cross-file ".Global" finding (a member left unused, say),
   #   in those files or in files it did not touch. inspectcode-full.yaml
   #   inspects the whole of develop each week to catch those.
+  # - A pull request that changes a project file also inspects every C# file of
+  #   that project, and so does one that adds or removes a project in the .slnx.
+  #   A project file can change findings in projects that reference it; the
+  #   weekly full scan catches those.
   # - A pull request that changes anything every file's analysis depends on
-  #   (a project or solution file, Directory.Build.*, .editorconfig,
-  #   .DotSettings, *.globalconfig, global.json, the tool manifest), or more
-  #   files than fit on one command line, inspects everything.
+  #   (a .sln, any other .slnx change, Directory.Build.* or any .props/.targets,
+  #   .editorconfig, .DotSettings, *.globalconfig, global.json, the tool
+  #   manifest), or more files than fit on one command line, inspects everything.
   # - A pull request with no C# change inspects nothing, and the job passes.
   # - A push to main inspects everything.
   # The results of a partial run go to Code Scanning under their own category,
@@ -333,19 +337,57 @@ jobs:
           # Deleted files are left out: there is nothing left to inspect in them.
           mapfile -t changed < <(git diff --name-only --diff-filter=d "$BASE_SHA" HEAD)
 
-          config_pattern='(^|/)(\.editorconfig|global\.json|Directory\.(Build|Packages)\.(props|targets)|[^/]+\.(csproj|props|targets|sln|slnx|DotSettings|globalconfig))$|^\.config/dotnet-tools\.json$'
+          # These change how every file is analysed, so the whole solution is inspected.
+          solution_wide='(^|/)(\.editorconfig|global\.json|[^/]+\.(props|targets|sln|DotSettings|globalconfig))$|^\.config/dotnet-tools\.json$'
+          # A project file shapes how its own files are analysed, so a changed .csproj adds
+          # its project's C# files. A .slnx change that only adds or removes one-line
+          # <Project Path="..." /> entries adds those projects the same way; any other .slnx
+          # change inspects everything.
+          project_line='^[-+][[:space:]]*<Project Path="([^"]+\.csproj)"[[:space:]]*/>[[:space:]]*$'
+          projects=()
           for f in "${changed[@]}"; do
-            if [[ "$f" =~ $config_pattern ]]; then
+            if [[ "$f" =~ $solution_wide ]]; then
               decide full "$f changes how every file is analysed"
               exit 0
             fi
+            if [[ "$f" =~ \.csproj$ ]]; then
+              projects+=("$f")
+            elif [[ "$f" =~ \.slnx$ ]]; then
+              mapfile -t edits < <(git diff --unified=0 "$BASE_SHA" HEAD -- "$f" | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) ')
+              for line in "${edits[@]}"; do
+                if [[ "$line" =~ $project_line ]]; then
+                  projects+=("${BASH_REMATCH[1]}")
+                else
+                  decide full "$f changes more than which projects it lists"
+                  exit 0
+                fi
+              done
+            fi
           done
 
+          # The changed C# files, then every tracked C# file of each project above, each once.
+          declare -A seen=()
           sources=()
-          for f in "${changed[@]}"; do
-            if [[ "$f" =~ \.(cs|razor|cshtml)$ ]]; then
-              sources+=("$f")
+          add_source()
+          {
+            if [[ "$1" =~ \.(cs|razor|cshtml)$ && -z "${seen[$1]:-}" ]]; then
+              seen[$1]=1
+              sources+=("$1")
             fi
+          }
+          for f in "${changed[@]}"; do
+            add_source "$f"
+          done
+          declare -A listed=()
+          for p in "${projects[@]}"; do
+            if [ -n "${listed[$p]:-}" ]; then
+              continue
+            fi
+            listed[$p]=1
+            mapfile -t own < <(git ls-files -- "$(dirname "$p")/")
+            for f in "${own[@]}"; do
+              add_source "$f"
+            done
           done
 
           if [ ${#sources[@]} -eq 0 ]; then
@@ -362,7 +404,11 @@ jobs:
 
           include=$(IFS=';'; echo "${sources[*]}")
           echo "include=$include" >> "$GITHUB_OUTPUT"
-          decide changed "${#sources[@]} C# file(s) the pull request changes"
+          if [ ${#listed[@]} -eq 0 ]; then
+            decide changed "${#sources[@]} C# file(s) the pull request changes"
+          else
+            decide changed "${#sources[@]} C# file(s): those the pull request changes, and all of ${#listed[@]} project(s) whose project file it changes"
+          fi
           printf '  %s\n' "${sources[@]}"
 
       - name: Setup .NET
