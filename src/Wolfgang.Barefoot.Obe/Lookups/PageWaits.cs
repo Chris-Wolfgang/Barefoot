@@ -44,6 +44,7 @@ public static class PageWaits
 
         try
         {
+            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             return await wait(either.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!stop.IsCancellationRequested && timer.IsCancellationRequested)

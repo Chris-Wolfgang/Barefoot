@@ -83,25 +83,25 @@ public sealed class PageWaitsTests
 
 
 
-    private static async Task<int> RunOutOfTimeAsync()
+    private static Task<int> RunOutOfTimeAsync()
     {
         var clock = TestClock.Create();
         var run = PageWaits.RunAsync("the room list", WaitForever, Limit, clock, CancellationToken.None);
 
         clock.Advance(Limit);
 
-        return await run;
+        return run;
     }
 
 
 
-    private static async Task<int> StopDuringWaitAsync(CancellationTokenSource stop)
+    private static Task<int> StopDuringWaitAsync(CancellationTokenSource stop)
     {
         var run = PageWaits.RunAsync("the room list", WaitForever, Limit, TestClock.Create(), stop.Token);
 
-        await stop.CancelAsync();
+        stop.Cancel();
 
-        return await run;
+        return run;
     }
 
 
