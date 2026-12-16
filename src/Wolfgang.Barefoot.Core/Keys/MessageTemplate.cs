@@ -71,14 +71,14 @@ internal static class MessageTemplate
     private static int ReadPlaceholder(string template, int open, SortedSet<int> indexes)
     {
         var close = template.IndexOf('}', open);
-        if (close < 0)
+        if (close == -1)
         {
             throw new FormatException($"The '{{' at position {open} is never closed. Write '{{{{' for a literal brace.");
         }
 
         var body = template.AsSpan(open + 1, close - open - 1);
         var end = body.IndexOfAny(',', ':');
-        var number = end < 0 ? body : body[..end];
+        var number = end == -1 ? body : body[..end];
 
         if (number.Length == 0 || number.ContainsAnyExceptInRange('0', '9') || number.Length > 2)
         {
@@ -90,7 +90,7 @@ internal static class MessageTemplate
             throw new FormatException($"The placeholder at position {open} contains a '{{'.");
         }
 
-        if (end >= 0 && body[end] == ',' && !IsAlignment(AlignmentOf(body[(end + 1)..])))
+        if (end != -1 && body[end] == ',' && !IsAlignment(AlignmentOf(body[(end + 1)..])))
         {
             throw new FormatException($"The placeholder at position {open} has an alignment that is not a whole number of at most {MaxAlignmentDigits} digits. Write '{{0,8}}' or '{{0,-8}}'.");
         }
@@ -109,7 +109,7 @@ internal static class MessageTemplate
     {
         var colon = afterComma.IndexOf(':');
 
-        return colon < 0 ? afterComma : afterComma[..colon];
+        return colon == -1 ? afterComma : afterComma[..colon];
     }
 
 

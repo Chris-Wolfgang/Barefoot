@@ -9,20 +9,36 @@ public static class LookupEndings
     /// <summary>
     /// Decides how a lookup ended. Only a cancellation the caller asked for is
     /// <see cref="LookupEnding.Cancelled"/>: a <see cref="TimeoutException"/>, or an
-    /// <see cref="OperationCanceledException"/> raised while <paramref name="stop"/> was not
+    /// <see cref="OperationCanceledException"/> raised while <paramref name="cancellationToken"/> was not
     /// cancelled (a browser wait that timed out), is <see cref="LookupEnding.Failed"/>.
     /// </summary>
     /// <param name="exception">What the lookup threw.</param>
-    /// <param name="stop">The token the operator cancels to stop the scraper.</param>
+    /// <param name="cancellationToken">The token the operator cancels to stop the scraper.</param>
     /// <returns>How the lookup ended.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/>.</exception>
-    public static LookupEnding Of(Exception exception, CancellationToken stop)
+    public static LookupEnding Of(Exception exception, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(exception);
 
-        return exception is OperationCanceledException && stop.IsCancellationRequested
+        return exception is OperationCanceledException && cancellationToken.IsCancellationRequested
             ? LookupEnding.Cancelled
             : LookupEnding.Failed;
+    }
+
+
+
+    /// <summary>
+    /// The sentence a failed lookup reports: the kind of exception and its message, for example
+    /// <c>TimeoutException: The room list did not load in 45 s.</c>
+    /// </summary>
+    /// <param name="exception">What the lookup threw.</param>
+    /// <returns>The sentence.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="exception"/> is <see langword="null"/>.</exception>
+    public static string Describe(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+
+        return $"{exception.GetType().Name}: {exception.Message}";
     }
 
 
@@ -46,14 +62,17 @@ public static class LookupEndings
 
         try
         {
+            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             result = await lookup().ConfigureAwait(false);
         }
         catch
         {
+            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             await CloseQuietlyAsync(close).ConfigureAwait(false);
             throw;
         }
 
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         await close().ConfigureAwait(false);
 
         return result;
@@ -66,6 +85,7 @@ public static class LookupEndings
     {
         try
         {
+            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             await close().ConfigureAwait(false);
         }
         catch (Exception)
