@@ -62,14 +62,17 @@ public static class LookupEndings
 
         try
         {
+            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             result = await lookup().ConfigureAwait(false);
         }
         catch
         {
+            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             await CloseQuietlyAsync(close).ConfigureAwait(false);
             throw;
         }
 
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         await close().ConfigureAwait(false);
 
         return result;
@@ -82,6 +85,7 @@ public static class LookupEndings
     {
         try
         {
+            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             await close().ConfigureAwait(false);
         }
         catch (Exception)
