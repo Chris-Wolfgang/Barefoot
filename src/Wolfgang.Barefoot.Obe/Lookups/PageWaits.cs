@@ -2,7 +2,7 @@ namespace Wolfgang.Barefoot.Obe.Lookups;
 
 /// <summary>
 /// Runs one wait on the page, such as waiting for the room list to load, under both the operator's
-/// stop token and a time limit (Barefoot#87). The operator's cancellation reaches the wait at once
+/// cancellation token and a time limit (Barefoot#87). The operator's cancellation reaches the wait at once
 /// and leaves as an <see cref="OperationCanceledException"/> for that token; running out of time
 /// leaves as a <see cref="TimeoutException"/>, so <see cref="LookupEndings.Of"/> calls it a failed
 /// lookup, never a cancelled one.
@@ -17,7 +17,7 @@ public static class PageWaits
     /// <param name="wait">The wait, given a token that is cancelled when either the operator stops or time runs out.</param>
     /// <param name="limit">How long the wait may take.</param>
     /// <param name="clock">The clock the limit is measured on.</param>
-    /// <param name="stop">The token the operator cancels to stop the scraper.</param>
+    /// <param name="cancellationToken">The token the operator cancels to stop the scraper.</param>
     /// <returns>What the wait returned.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="limit"/> is not positive.</exception>
@@ -29,7 +29,7 @@ public static class PageWaits
         Func<CancellationToken, Task<T>> wait,
         TimeSpan limit,
         TimeProvider clock,
-        CancellationToken stop
+        CancellationToken cancellationToken
     )
     {
         ArgumentNullException.ThrowIfNull(what);
@@ -37,17 +37,17 @@ public static class PageWaits
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(limit, TimeSpan.Zero);
 
-        stop.ThrowIfCancellationRequested();
+        cancellationToken.ThrowIfCancellationRequested();
 
         using var timer = new CancellationTokenSource(limit, clock);
-        using var either = CancellationTokenSource.CreateLinkedTokenSource(stop, timer.Token);
+        using var either = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, timer.Token);
 
         try
         {
             // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             return await wait(either.Token).ConfigureAwait(false);
         }
-        catch (OperationCanceledException) when (!stop.IsCancellationRequested && timer.IsCancellationRequested)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && timer.IsCancellationRequested)
         {
             throw new TimeoutException($"Waited {limit.TotalSeconds:0.#} s for {what}.");
         }

@@ -66,19 +66,19 @@ public static class FlightLookupResults
     /// </summary>
     /// <param name="flightSet">The claimed flight set.</param>
     /// <param name="exception">What the lookup threw.</param>
-    /// <param name="stop">The token the operator cancels to stop the scraper.</param>
+    /// <param name="cancellationToken">The token the operator cancels to stop the scraper.</param>
     /// <returns>
     /// A result with the error, or <see langword="null"/> when the operator cancelled the lookup
     /// (<see cref="LookupEndings.Of"/>): nothing is posted for it.
     /// </returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public static FlightsResult? Failed(ClaimedFlightSet flightSet, Exception exception, CancellationToken stop)
+    public static FlightsResult? Failed(ClaimedFlightSet flightSet, Exception exception, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(flightSet);
         // Stryker disable once Statement : LookupEndings.Of throws the same ArgumentNullException for exception, so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(exception);
 
-        return LookupEndings.Of(exception, stop) == LookupEnding.Cancelled
+        return LookupEndings.Of(exception, cancellationToken) == LookupEnding.Cancelled
             ? null
             : new FlightsResult(flightSet.Attempt, Options: null, LookupEndings.Describe(exception));
     }
