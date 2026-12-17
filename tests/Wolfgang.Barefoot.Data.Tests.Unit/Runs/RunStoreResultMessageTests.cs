@@ -10,7 +10,7 @@ namespace Wolfgang.Barefoot.Data.Tests.Unit.Runs;
 /// </summary>
 public sealed class RunStoreResultMessageTests
 {
-    private const string Hash = "3f1c9a7e5b2d4086a1c3e5f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b";
+    private static readonly string Hash = new('3', 64);
 
     private static readonly Guid RunId = Guid.Parse("00000000-0000-4000-8000-000000000040");
 
