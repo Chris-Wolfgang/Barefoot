@@ -196,8 +196,9 @@ public sealed class RunStore : IRunStore
     /// Claims again when another worker took the row between the read and the write. The loser of
     /// such a race is given the next row that waits, not the database's exception.
     /// </summary>
+    /// <remarks>Internal so the tests can lose the race on purpose.</remarks>
     /// <exception cref="DbUpdateConcurrencyException">The claim was lost <see cref="MaxClaimTries"/> times in a row.</exception>
-    private async Task<T?> ClaimAsync<T>(Func<Task<T?>> claimOnce)
+    internal async Task<T?> ClaimAsync<T>(Func<Task<T?>> claimOnce)
         where T : class
     {
         var tries = 0;
