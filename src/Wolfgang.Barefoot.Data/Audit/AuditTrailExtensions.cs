@@ -31,6 +31,7 @@ public static class AuditTrailExtensions
         where TBuilder : DbContextOptionsBuilder
     {
         ArgumentNullException.ThrowIfNull(optionsBuilder);
+        // Stryker disable once Statement : the interceptor's constructor refuses a missing user provider with the same ArgumentNullException for 'userProvider', so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(userProvider);
         ArgumentNullException.ThrowIfNull(clock);
 
