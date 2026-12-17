@@ -298,8 +298,8 @@ public sealed class SearchStore : ISearchStore
             return SearchWriteOutcome.StatusConflict;
         }
 
-        _context.ChangeTracker.Clear();
-
+        // Every row read here was deleted, and a deleted row is no longer tracked once it is saved,
+        // so the context already tracks nothing.
         return SearchWriteOutcome.Stored;
     }
 

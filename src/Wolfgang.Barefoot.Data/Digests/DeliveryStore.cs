@@ -105,10 +105,8 @@ public sealed class DeliveryStore : IDeliveryStore
                 .SingleAsync(matrixRun => matrixRun.Id == delivery.MatrixRunId, cancellationToken)
                 .ConfigureAwait(false);
 
-            if (part.Stage < SearchRunStage.Emailed)
-            {
-                part.Stage = SearchRunStage.Emailed;
-            }
+            // Emailed is the last stage, so the part is never past it and is simply set to it.
+            part.Stage = SearchRunStage.Emailed;
         }
 
         await _context.SaveAsync(cancellationToken).ConfigureAwait(false);
@@ -136,9 +134,7 @@ public sealed class DeliveryStore : IDeliveryStore
         }
 
         delivery.AttemptCount++;
-        delivery.LastError = error.Length > ColumnLengths.ErrorText
-            ? error[..ColumnLengths.ErrorText]
-            : error;
+        delivery.LastError = error[..Math.Min(error.Length, ColumnLengths.ErrorText)];
 
         await _context.SaveAsync(cancellationToken).ConfigureAwait(false);
 
