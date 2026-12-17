@@ -42,6 +42,21 @@ public sealed class SearchStoreNameCheckTests
 
 
 
+    [Fact]
+    public async Task AddAsync_when_the_name_is_free_tries_the_save()
+    {
+        await using var database = await CreateAsync();
+        var saveTried = false;
+        await using var context = database.NewContextThatIsOvertaken(_ => MarkAsync(() => saveTried = true));
+
+        var written = await new SearchStore(context).AddAsync(new NewSearch(Pat, Definition("Autumn"), Now), CancellationToken.None);
+
+        Assert.Equal(SearchWriteOutcome.Stored, written.Outcome);
+        Assert.True(saveTried);
+    }
+
+
+
     private static Task MarkAsync(Action mark)
     {
         mark();
