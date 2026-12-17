@@ -496,6 +496,7 @@ internal static class MigrateCommand
         }
 
         var target = MigrationTarget.Resolve(shipped, to ?? before.Expected ?? MigrationTarget.EmptySchema);
+        // Stryker disable once Block : no run reaches this block. UnknownTarget refuses a --to that names no shipped migration before the database is touched, and without --to the target is the latest shipped id or 0, which always resolve.
         if (target.Id is null)
         {
             return await RefuseAsync(streams, TargetProblem(to, target, shipped), ExitCode.Usage).ConfigureAwait(false);
