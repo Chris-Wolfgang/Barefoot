@@ -236,8 +236,6 @@ public sealed class RunResults
     {
         var note = text?.Trim();
 
-        return note is { Length: > RoomsToStore.MaxNoteLength }
-            ? note[..RoomsToStore.MaxNoteLength]
-            : note;
+        return note?[..Math.Min(note.Length, RoomsToStore.MaxNoteLength)];
     }
 }

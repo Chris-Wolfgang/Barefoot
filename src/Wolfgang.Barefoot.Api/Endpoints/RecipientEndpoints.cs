@@ -143,6 +143,7 @@ internal static class RecipientEndpoints
     {
         var ownerId = caller.PersonId ?? throw new ErrorCodeException(GeneralErrors.NotSignedIn);
 
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         var recipients = await book
             .ListAsync(ownerId, cancellationToken)
             .ConfigureAwait(false);
@@ -166,8 +167,10 @@ internal static class RecipientEndpoints
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         await RequireUserAsync(users, userId, cancellationToken).ConfigureAwait(false);
 
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         var recipients = await book
             .ListAsync(userId, cancellationToken)
             .ConfigureAwait(false);
@@ -193,8 +196,10 @@ internal static class RecipientEndpoints
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         await RequireUserAsync(users, userId, cancellationToken).ConfigureAwait(false);
 
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         var created = await book
             .CreateAsync(userId, request, cancellationToken)
             .ConfigureAwait(false);
@@ -282,6 +287,7 @@ internal static class RecipientEndpoints
     /// </exception>
     private static async Task RequireUserAsync(IUserStore users, Guid userId, CancellationToken cancellationToken)
     {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         var user = await users
             .FindAsync(userId, cancellationToken)
             .ConfigureAwait(false);

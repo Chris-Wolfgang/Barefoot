@@ -79,6 +79,7 @@ internal static class SearchEndpoints
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         var page = await searches
             .ListAsync
             (
@@ -106,6 +107,7 @@ internal static class SearchEndpoints
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         var search = await searches
             .GetAsync(id, cancellationToken)
             .ConfigureAwait(false);
