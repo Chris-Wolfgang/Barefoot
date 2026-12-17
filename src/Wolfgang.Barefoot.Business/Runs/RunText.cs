@@ -24,12 +24,11 @@ public static class RunText
     public static string Within(string text, int length)
     {
         ArgumentNullException.ThrowIfNull(text);
+        // Stryker disable once Statement : the slice below is Substring(0, length), which throws the same exception for the same parameter.
         ArgumentOutOfRangeException.ThrowIfNegative(length);
 
         var trimmed = text.Trim();
 
-        return trimmed.Length <= length
-            ? trimmed
-            : trimmed[..length];
+        return trimmed[..Math.Min(trimmed.Length, length)];
     }
 }
