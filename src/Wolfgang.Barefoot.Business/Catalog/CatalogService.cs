@@ -40,6 +40,7 @@ public sealed class CatalogService : ICatalogService
     /// </exception>
     public async Task<CatalogRefreshResponse> RefreshAirportsAsync(AirportSnapshot snapshot, CancellationToken cancellationToken)
     {
+        // Stryker disable once Statement : without it the catalog is read and SnapshotCodes.Settle refuses the null snapshot with the same ArgumentNullException for 'snapshot', so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(snapshot);
 
         var receivedUtc = _clock.GetUtcNow();
@@ -64,6 +65,7 @@ public sealed class CatalogService : ICatalogService
     /// </exception>
     public async Task<CatalogRefreshResponse> RefreshResortsAsync(ResortSnapshot snapshot, CancellationToken cancellationToken)
     {
+        // Stryker disable once Statement : without it the catalog is read and SnapshotCodes.Settle refuses the null snapshot with the same ArgumentNullException for 'snapshot', so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(snapshot);
 
         var receivedUtc = _clock.GetUtcNow();
