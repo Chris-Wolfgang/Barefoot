@@ -102,6 +102,11 @@ internal static class ApiHost
 
         // Every data endpoint maps on this group: until the database is ready it answers the readiness 503.
         var api = ReadinessGate.MapGated(open);
+
+        // After the readiness gate, so a token is checked against the user row only once the database is
+        // ready (ADR 0005: a token older than the caller's sessions is 401).
+        api.AddEndpointFilter<SessionGate>();
+
         api.MapRecipients();
         api.MapIssues();
         api.MapDigests();

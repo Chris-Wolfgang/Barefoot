@@ -42,8 +42,8 @@ namespace Wolfgang.Barefoot.Api;
 /// <summary>
 /// The one composition root of the API (ADR 0002): the stores of the Data layer behind their Core
 /// interfaces, and the Business services the endpoints call. Each is scoped to a request, as the
-/// <see cref="Wolfgang.Barefoot.Data.BarefootDbContext"/> they share is; the setting cache lives for
-/// the life of the host, and so does the registry of settings.
+/// <see cref="Wolfgang.Barefoot.Data.BarefootDbContext"/> they share is; the setting cache, the
+/// session cache and the registry of settings live for the life of the host.
 /// </summary>
 internal static class ApiServices
 {
@@ -70,6 +70,8 @@ internal static class ApiServices
             .AddScoped<IUserStore, UserStore>()
             .AddScoped<UserAccounts>()
             .AddScoped<IUserService, UserService>()
+            .AddSingleton<SessionCache>()
+            .AddScoped<ISessionValidity, CachedSessionValidity>()
             .AddScoped<ISearchStore, SearchStore>()
             .AddScoped<SearchBook>()
             .AddScoped<SearchLifecycle>()
