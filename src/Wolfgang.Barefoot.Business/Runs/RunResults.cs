@@ -55,6 +55,7 @@ public sealed class RunResults
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Statement : ResultBody.StatusOf on the next line throws the same exception for the same parameter.
         ArgumentNullException.ThrowIfNull(result);
 
         var status = ResultBody.StatusOf(result) ?? throw new ErrorCodeException(RunErrors.ResultInvalid);
@@ -123,6 +124,7 @@ public sealed class RunResults
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Statement : ResultBody.StatusOf on the next line throws the same exception for the same parameter.
         ArgumentNullException.ThrowIfNull(result);
 
         var status = ResultBody.StatusOf(result) ?? throw new ErrorCodeException(RunErrors.ResultInvalid);
