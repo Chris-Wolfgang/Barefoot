@@ -1,6 +1,5 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Digests;
