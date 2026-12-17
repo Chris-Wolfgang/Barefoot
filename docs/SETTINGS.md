@@ -139,7 +139,7 @@ a static" (pr-gate skill, phase 0); the Business tests of the cache and its prob
 | reset | its `Version` | `DELETE` with `If-Match` removes the row; the row count changes, so the cache probe sees it |
 
 **`bf settings`.** `bf` reads and writes settings through the same endpoints: `bf settings list`, `get`,
-`set`, `reset`. It signs the Admin in interactively, so the audit trail names that person. No unattended
+`set`, `reset` ([BF.md](BF.md)). It signs the Admin in interactively, so the audit trail names that person. No unattended
 identity holds Admin rights. `list` writes one line per setting, tab-separated: key, value, default, who
 last changed it (`-` for nobody) and the description. `get`, `set` and `reset` write the setting they end
 with as `name: value` lines. A change reads the setting first and sends the version it read as `If-Match`;

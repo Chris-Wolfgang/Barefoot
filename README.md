@@ -42,7 +42,7 @@ which build phase ([docs/DESIGN.md](docs/DESIGN.md) §13) brings the rest. A pha
 - **`bf-scraper`** (a home machine): drives the booking site in a real browser and posts results
   to the API.
 - **`bf`**: the command-line face of the product; scriptable steps over the API (`send-digests`,
-  `search list`, ...).
+  `search list`, ...); see [docs/BF.md](docs/BF.md).
 - **`bf-maint`**: schema migrations and repair; the one direct-database client.
 - **Web UI** (Blazor, Fluent UI): per-user matrices, results, price history and digests.
 - **Database**: Azure SQL Database, free offer, serverless; it sleeps when idle and the app waits for it.
