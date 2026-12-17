@@ -111,6 +111,7 @@ internal static class AdminHost
             VersionCommand.Create(),
             SendDigestsCommand.Create(api),
             DigestsCommand.Create(api),
+            SearchCommand.Create(api),
             SettingsCommand.Create(api),
         };
     }
