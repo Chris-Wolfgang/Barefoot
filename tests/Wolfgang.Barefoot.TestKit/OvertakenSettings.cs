@@ -18,8 +18,10 @@ public sealed class OvertakenSettings(Func<Task> meanwhile) : ISettings
     public async ValueTask<T> GetAsync<T>(SettingKey<T> key, CancellationToken cancellationToken)
         where T : notnull
     {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         await meanwhile().ConfigureAwait(false);
 
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         return await _settings
             .GetAsync(key, cancellationToken)
             .ConfigureAwait(false);
