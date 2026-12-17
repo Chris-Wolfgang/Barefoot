@@ -35,7 +35,7 @@ public sealed class FindByShortNameTests
 
 
     [Fact]
-    public async Task SearchStore_ListAsync_when_only_a_resorts_short_name_holds_the_text_finds_its_searches()
+    public async Task SearchStoreList_when_only_a_resorts_short_name_holds_the_text_finds_its_searches()
     {
         await using var database = await SunriseAsync();
         await using var context = database.NewContext();
