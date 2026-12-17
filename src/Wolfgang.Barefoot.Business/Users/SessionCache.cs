@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.InteropServices;
 using Wolfgang.Barefoot.Core.Users;
 
 namespace Wolfgang.Barefoot.Business.Users;
@@ -59,5 +60,6 @@ public sealed class SessionCache
 
 
     /// <summary>One read of a person's instant, and when it was made.</summary>
+    [StructLayout(LayoutKind.Auto)]
     private readonly record struct Entry(DateTimeOffset? ValidAfterUtc, DateTimeOffset ReadUtc);
 }

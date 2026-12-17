@@ -153,6 +153,16 @@ public sealed class MaintenanceConfigurationTests
 
 
 
+    [Fact]
+    public void NeverOpened_when_a_run_opens_the_database_fails_naming_the_connection_string()
+    {
+        var thrown = Assert.Throws<InvalidOperationException>(() => NeverOpened("Server=nowhere"));
+
+        Assert.Equal("The run opened Server=nowhere, which it must not do.", thrown.Message);
+    }
+
+
+
     private static BarefootDbContext NeverOpened(string connectionString)
     {
         throw new InvalidOperationException($"The run opened {connectionString}, which it must not do.");
