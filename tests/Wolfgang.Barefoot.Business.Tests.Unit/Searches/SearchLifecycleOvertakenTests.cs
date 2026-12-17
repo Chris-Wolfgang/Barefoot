@@ -4,7 +4,6 @@ using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Concurrency;
 using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Searches;
-using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Business.Tests.Unit.Searches;
@@ -35,7 +34,7 @@ public sealed class SearchLifecycleOvertakenTests
     {
         var written = await _store.AddAsync(new NewSearch(Pat, Complete("Winter"), TestClock.DefaultStart), CancellationToken.None);
         var draft = written.Search!;
-        var settings = new EditsMeanwhile
+        var settings = new OvertakenSettings
         (
             () => _store.UpdateAsync(draft.Id, draft.Version, Complete("Winter trip"), Visibility.EveryOwner, CancellationToken.None)
         );
@@ -66,23 +65,5 @@ public sealed class SearchLifecycleOvertakenTests
             FirstCheckIn = new DateOnly(2027, 1, 10),
             LastCheckIn = new DateOnly(2027, 1, 20),
         };
-    }
-
-
-
-    /// <summary>The settings, read after another session edited the search.</summary>
-    private sealed class EditsMeanwhile(Func<Task<SearchWrite>> meanwhile) : ISettings
-    {
-        private readonly InMemorySettings _settings = new();
-
-
-
-        public async ValueTask<T> GetAsync<T>(SettingKey<T> key, CancellationToken cancellationToken)
-            where T : notnull
-        {
-            await meanwhile();
-
-            return await _settings.GetAsync(key, cancellationToken);
-        }
     }
 }
