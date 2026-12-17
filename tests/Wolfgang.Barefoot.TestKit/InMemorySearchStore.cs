@@ -364,6 +364,7 @@ public sealed class InMemorySearchStore : ISearchStore
 
         var text = find.Trim();
 
+        // Stryker disable once Linq : Any over side-effect-free Contains calls gives the same answer whatever the order; every named resort is held, so no lookup can throw.
         return definition.ResortIds.Select(id => _resorts[id])
             .Concat(definition.DepartureAirportIds.Select(id => _airports[id]))
             .SelectMany(choice => new[] { choice.Code, choice.Name })

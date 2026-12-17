@@ -57,6 +57,7 @@ public sealed class RecordingHttpHandler(Func<HttpRequestMessage, HttpResponseMe
         var ifMatch = request.Headers.IfMatch.Count == 0
             ? null
             : request.Headers.IfMatch.ToString();
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         var body = request.Content is null
             ? null
             : await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);

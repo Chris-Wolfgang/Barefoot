@@ -167,6 +167,7 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
         }
 
         found.AttemptCount++;
+        // Stryker disable once Equality : an error exactly MaxErrorLength long cut off at MaxErrorLength is the same text, so >= stores what > stores.
         found.Error = error.Length > MaxErrorLength
             ? error[..MaxErrorLength]
             : error;
