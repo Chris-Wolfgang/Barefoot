@@ -9,7 +9,8 @@ namespace Wolfgang.Barefoot.Business.Runs;
 /// What a run does about the searches it could not run in full (DESIGN §4): a search whose
 /// one-time window has passed is taken out of the runs and its owner is told; the owner of a
 /// search with a resort the booking site does not list is told that the resort is skipped, until
-/// a later run finds the resort listed again.
+/// a later run finds the resort listed again. The owner of a search whose window passed is told
+/// until the search runs again: it was given a window that has not passed and was activated.
 /// </summary>
 public sealed class RunNotices
 {
@@ -61,6 +62,9 @@ public sealed class RunNotices
             .Where(search => search.Kind == SkipKind.WindowPassed)
             .Select(search => search.SearchId)
             .ToList();
+
+        await ResolveWindowsAsync(searches, passed, now, cancellationToken).ConfigureAwait(false);
+
         var offline = searches
             .Where(search => !passed.Contains(search.SearchId))
             .SelectMany(search => search.Resorts.Where(resort => !resort.IsOnline).Select(resort => (search.SearchId, resort.ResortId)))
@@ -124,6 +128,33 @@ public sealed class RunNotices
         {
             await _issues
                 .ResolveAsync(IssueKind.ResortOffline, resortId, now, cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+
+
+    /// <summary>
+    /// A search that is active again with a window that has not passed puts right the issue that said
+    /// its window had passed (DESIGN §12: it resolves when a new window is set).
+    /// </summary>
+    private async Task ResolveWindowsAsync
+    (
+        IReadOnlyList<ActiveSearch> searches,
+        List<Guid> passed,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        var running = searches
+            .Select(search => search.SearchId)
+            .Where(searchId => !passed.Contains(searchId))
+            .Distinct();
+
+        foreach (var searchId in running)
+        {
+            await _issues
+                .ResolveAsync(IssueKind.WindowPassed, searchId, now, cancellationToken)
                 .ConfigureAwait(false);
         }
     }
