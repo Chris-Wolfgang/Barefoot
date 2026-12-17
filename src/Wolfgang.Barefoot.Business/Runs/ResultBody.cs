@@ -82,7 +82,7 @@ public static class ResultBody
             return null;
         }
 
-        if (string.IsNullOrWhiteSpace(error ?? notAvailable))
+        if (string.IsNullOrWhiteSpace(failed ? error : notAvailable))
         {
             return null;
         }
