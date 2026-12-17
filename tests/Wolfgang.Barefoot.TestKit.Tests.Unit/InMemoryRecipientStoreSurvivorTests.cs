@@ -13,7 +13,7 @@ public sealed class InMemoryRecipientStoreSurvivorTests
 
 
     [Fact]
-    public async Task An_owner_is_counted_only_their_own_recipients()
+    public async Task CountAsync_when_owners_hold_different_numbers_counts_only_their_own()
     {
         await _store.AddAsync(new NewRecipient(Pat, "lee@example.com", "Lee Example"), CancellationToken.None);
         await _store.AddAsync(new NewRecipient(Pat, "sam@example.com", "Sam Example"), CancellationToken.None);

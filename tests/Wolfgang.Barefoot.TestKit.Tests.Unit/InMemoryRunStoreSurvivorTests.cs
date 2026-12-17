@@ -20,7 +20,7 @@ public sealed class InMemoryRunStoreSurvivorTests
 
 
     [Fact]
-    public async Task What_overtakes_a_flight_result_runs_before_the_flight_set_is_looked_at()
+    public async Task StoreFlightsAsync_when_overtaken_runs_the_hook_before_the_flight_set_is_looked_at()
     {
         _store.SetFlightSetAttempt(RunId, FlightSetId, new WorkAttempt(Stale, Instant, ResultSha256: null));
         var runs = 0;

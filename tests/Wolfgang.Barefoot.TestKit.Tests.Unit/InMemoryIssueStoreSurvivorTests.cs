@@ -16,7 +16,7 @@ public sealed class InMemoryIssueStoreSurvivorTests
 
 
     [Fact]
-    public async Task Resolving_one_kind_and_target_leaves_an_Admin_issue_that_shares_only_one_of_them()
+    public async Task ResolveAsync_when_an_Admin_issue_shares_only_the_kind_or_the_target_leaves_it_open()
     {
         _store.HoldAdmins(Alex);
         await _store.RaiseForAdminsAsync(Issue(IssueKind.AllDeliveriesFailed, Target), CancellationToken.None);

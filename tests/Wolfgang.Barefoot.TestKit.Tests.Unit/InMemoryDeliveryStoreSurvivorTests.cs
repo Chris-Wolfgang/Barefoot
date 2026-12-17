@@ -15,7 +15,7 @@ public sealed class InMemoryDeliveryStoreSurvivorTests
 
 
     [Fact]
-    public async Task A_cursor_without_an_instant_is_refused_with_the_sentence_the_real_store_gives()
+    public async Task ListAsync_when_the_cursor_carries_no_instant_refuses_with_the_real_store_sentence()
     {
         var unreadable = new PageQuery
         (
@@ -44,7 +44,7 @@ public sealed class InMemoryDeliveryStoreSurvivorTests
 
 
     [Fact]
-    public void Asking_about_a_delivery_never_held_names_it_in_the_refusal()
+    public void StatusOf_when_the_delivery_was_never_held_names_it_in_the_refusal()
     {
         var thrown = Assert.Throws<InvalidOperationException>(() => _store.StatusOf(Missing));
 

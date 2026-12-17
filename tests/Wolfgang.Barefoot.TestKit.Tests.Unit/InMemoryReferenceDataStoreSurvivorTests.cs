@@ -15,7 +15,7 @@ public sealed class InMemoryReferenceDataStoreSurvivorTests
 
 
     [Fact]
-    public async Task A_resort_listed_with_counts_keeps_the_count_it_was_held_with()
+    public async Task ListResortsAsync_when_counts_are_asked_keeps_the_count_the_resort_was_held_with()
     {
         _store.Hold
         (

@@ -13,7 +13,7 @@ public sealed class InMemoryDigestStoreSurvivorTests
 
 
     [Fact]
-    public async Task A_digest_for_a_search_outside_the_run_is_refused_with_the_sentence_the_real_store_gives()
+    public async Task StoreAsync_when_the_search_is_outside_the_run_refuses_with_the_real_store_sentence()
     {
         var digest = new DigestToStore
         {
