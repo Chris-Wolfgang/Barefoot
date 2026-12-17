@@ -121,6 +121,16 @@ public sealed class ApiConnectionTests
 
 
 
+    [Fact]
+    public async Task NeverRun_when_a_verb_runs_fails_saying_so()
+    {
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => NeverRun(null!, CancellationToken.None));
+
+        Assert.Equal("The verb ran.", thrown.Message);
+    }
+
+
+
     private static Task<int> NeverRun(ApiClient.ApiClient api, CancellationToken cancellationToken)
     {
         throw new InvalidOperationException("The verb ran.");
