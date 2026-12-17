@@ -196,6 +196,7 @@ internal static class Keyset
     {
         protected override Expression VisitParameter(ParameterExpression node)
         {
+            // Stryker disable once Conditional : the only body visited is an id selector such as row => row.Id, whose one parameter is from, so always taking to changes nothing a test can see.
             return node == from ? to : node;
         }
     }
