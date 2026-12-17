@@ -31,7 +31,7 @@ public sealed class FirstPageCountTests
 
 
     [Fact]
-    public async Task SearchStore_ListAsync_when_a_later_page_is_asked_for_does_not_count_again()
+    public async Task SearchStoreList_when_a_later_page_is_asked_for_does_not_count_again()
     {
         var saved = await CountsSavedAsync
         (
@@ -46,7 +46,7 @@ public sealed class FirstPageCountTests
 
 
     [Fact]
-    public async Task UserStore_ListAsync_when_a_later_page_is_asked_for_does_not_count_again()
+    public async Task UserStoreList_when_a_later_page_is_asked_for_does_not_count_again()
     {
         var saved = await CountsSavedAsync
         (
@@ -61,7 +61,7 @@ public sealed class FirstPageCountTests
 
 
     [Fact]
-    public async Task ReferenceDataStore_ListAirportsAsync_when_a_later_page_is_asked_for_does_not_count_again()
+    public async Task AirportList_when_a_later_page_is_asked_for_does_not_count_again()
     {
         var saved = await CountsSavedAsync
         (
@@ -76,7 +76,7 @@ public sealed class FirstPageCountTests
 
 
     [Fact]
-    public async Task ReferenceDataStore_ListResortsAsync_when_a_later_page_is_asked_for_does_not_count_again()
+    public async Task ResortList_when_a_later_page_is_asked_for_does_not_count_again()
     {
         var saved = await CountsSavedAsync
         (
@@ -91,7 +91,7 @@ public sealed class FirstPageCountTests
 
 
     [Fact]
-    public async Task RunMonitorStore_ListHistoryAsync_when_a_later_page_is_asked_for_does_not_count_again()
+    public async Task RunHistory_when_a_later_page_is_asked_for_does_not_count_again()
     {
         var saved = await CountsSavedAsync
         (
@@ -106,7 +106,7 @@ public sealed class FirstPageCountTests
 
 
     [Fact]
-    public async Task DeliveryStore_ListAsync_when_a_later_page_is_asked_for_does_not_count_again()
+    public async Task DeliveryStoreList_when_a_later_page_is_asked_for_does_not_count_again()
     {
         var saved = await CountsSavedAsync
         (
@@ -123,11 +123,11 @@ public sealed class FirstPageCountTests
     /// <summary>
     /// How many fewer count queries the list runs for a later page than for the first one.
     /// </summary>
-    private static async Task<int> CountsSavedAsync
+    private static async Task<int> CountsSavedAsync<TPage>
     (
         PageSort sort,
         string sortValue,
-        Func<BarefootDbContext, PageQuery, Task> list
+        Func<BarefootDbContext, PageQuery, Task<TPage>> list
     )
     {
         await using var connection = new SqliteConnection("DataSource=:memory:");
@@ -177,21 +177,6 @@ public sealed class FirstPageCountTests
     private sealed class CountCounter : DbCommandInterceptor
     {
         public int Counted { get; set; }
-
-
-
-        public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync
-        (
-            DbCommand command,
-            CommandEventData eventData,
-            InterceptionResult<object> result,
-            CancellationToken cancellationToken = default
-        )
-        {
-            Note(command);
-
-            return base.ScalarExecutingAsync(command, eventData, result, cancellationToken);
-        }
 
 
 
