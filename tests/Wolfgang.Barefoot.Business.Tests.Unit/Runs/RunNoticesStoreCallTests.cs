@@ -19,7 +19,7 @@ public sealed class RunNoticesStoreCallTests
 
     private static readonly DateOnly Today = new(2027, 3, 1);
 
-    private readonly Counting _store = new();
+    private readonly CountingRunNoticeStore _store = new();
 
 
 
@@ -85,47 +85,5 @@ public sealed class RunNoticesStoreCallTests
             AdultCount = 2,
             RunOrder = 50,
         };
-    }
-
-
-
-    /// <summary>The in-memory store, counting the reads of facts and the deactivations asked of it.</summary>
-    private sealed class Counting : IRunNoticeStore
-    {
-        public InMemoryRunNoticeStore Inner { get; } = new();
-
-        public int FactReads { get; private set; }
-
-        public int Deactivations { get; private set; }
-
-
-
-        public Task<RunNoticeFacts> ReadFactsAsync
-        (
-            IReadOnlyCollection<Guid> searchIds,
-            IReadOnlyCollection<Guid> resortIds,
-            CancellationToken cancellationToken
-        )
-        {
-            FactReads++;
-
-            return Inner.ReadFactsAsync(searchIds, resortIds, cancellationToken);
-        }
-
-
-
-        public Task<IReadOnlyList<Guid>> ReadResortsBackOnlineAsync(CancellationToken cancellationToken)
-        {
-            return Inner.ReadResortsBackOnlineAsync(cancellationToken);
-        }
-
-
-
-        public Task<int> DeactivateAsync(IReadOnlyCollection<Guid> searchIds, CancellationToken cancellationToken)
-        {
-            Deactivations++;
-
-            return Inner.DeactivateAsync(searchIds, cancellationToken);
-        }
     }
 }
