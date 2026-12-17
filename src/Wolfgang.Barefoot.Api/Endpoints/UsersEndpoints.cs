@@ -157,6 +157,7 @@ internal static class UsersEndpoints
         var filter = new UserFilter(find, canOwnSearchOnly ?? false);
         var page = new PageRequest(after, before, sort, size);
 
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         return TypedResults.Ok(await users.ListAsync(filter, page, cancellationToken).ConfigureAwait(false));
     }
 
@@ -169,6 +170,7 @@ internal static class UsersEndpoints
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         return Tagged(http, await users.GetCurrentAsync(cancellationToken).ConfigureAwait(false));
     }
 
@@ -182,6 +184,7 @@ internal static class UsersEndpoints
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         return Tagged(http, await users.GetAsync(id, cancellationToken).ConfigureAwait(false));
     }
 
@@ -194,6 +197,7 @@ internal static class UsersEndpoints
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         return Changed(http, await users.SignInAsync(cancellationToken).ConfigureAwait(false));
     }
 
@@ -207,6 +211,7 @@ internal static class UsersEndpoints
         CancellationToken cancellationToken
     )
     {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         return Changed(http, await users.AcceptDisclaimerAsync(request, cancellationToken).ConfigureAwait(false));
     }
 
@@ -222,6 +227,7 @@ internal static class UsersEndpoints
     {
         var version = VersionRead(http);
 
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         return Changed(http, await users.UpdateProfileAsync(version, request, cancellationToken).ConfigureAwait(false));
     }
 
@@ -237,6 +243,7 @@ internal static class UsersEndpoints
     {
         var version = VersionRead(http);
 
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         return Changed(http, await users.SignOutEverywhereAsync(id, version, cancellationToken).ConfigureAwait(false));
     }
 
