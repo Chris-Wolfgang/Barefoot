@@ -279,6 +279,7 @@ public sealed class UserAccounts
         return PageFilter.Of
         (
             filter.Find,
+            // Stryker disable once String : the fingerprint is only compared with itself, and PageFilter.Of tells any text, the empty one too, from a missing part, so another text changes nothing a test can see.
             filter.CanOwnSearchOnly ? "can-own-search" : null
         );
     }
