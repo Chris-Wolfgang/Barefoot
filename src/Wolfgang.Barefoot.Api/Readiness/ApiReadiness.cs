@@ -87,10 +87,12 @@ internal static class ApiReadiness
     {
         var scope = scopes.CreateAsyncScope();
 
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         await using (scope.ConfigureAwait(false))
         {
             var context = scope.ServiceProvider.GetRequiredService<BarefootDbContext>();
 
+            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             return await SchemaProbe
                 .ReadAsync(context, cancellationToken)
                 .ConfigureAwait(false);
