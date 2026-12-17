@@ -180,7 +180,7 @@ by definition.**
 | session lifetimes, absolute and idle | web host | applied before any user is signed in; the registry is readable only by a signed-in Admin |
 | the mail pickup folder (`Mail:PickupFolder`) | API | for local runs: each message is written there as an `.eml` file instead of being mailed (DESIGN §9). At start-up the API refuses a blank one, or one holding a character no path may hold, naming the key. One that is not set is checked only when a message is handed over, which fails with the key named. A mail server replaces it with Barefoot#111 |
 | secrets (the e-mail sender's credential) | API | a Key Vault reference; no secret is a setting |
-| the API address and the sign-in | `bf-scraper`, `bf` | the scraper has no other configuration. Service-principal secrets live in user-secrets on the home machine, never in the repository |
+| the API address and the sign-in | `bf-scraper`, `bf` | the scraper has no other configuration. Service-principal secrets live in user-secrets on the home machine, never in the repository. `bf` reads the address from `Api:BaseUrl` (environment variable `Api__BaseUrl`, or user secrets): one that is set but is not an absolute http or https address stops every verb with exit code 4, and one that is not set stops every verb that calls the API the same way. It warns at start-up of any other key of the `Api` section. Until Entra is connected it sends no token |
 
 The `Database` options section (ADR 0001 §1):
 

@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- The version of the release this was built for (docs/DELIVERY-PROCESS.md, Versioning). The release sets it; 0.0.0 is a build of no release. -->
+    <Version>0.0.0</Version>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- The binary is bf (ADR 0009); the project is Admin (ADR 0007). -->
+    <AssemblyName>bf</AssemblyName>
+    <RootNamespace>Wolfgang.Barefoot.Admin</RootNamespace>
+    <!-- Barefoot is an application: its assemblies ship inside the hosts, never as NuGet packages. -->
+    <IsPackable>false</IsPackable>
+    <!-- Where `dotnet user-secrets` keeps the settings of this project on a developer machine. -->
+    <UserSecretsId>wolfgang-barefoot-admin</UserSecretsId>
+    <Description>bf, Barefoot's command-line client: the scriptable "API, do X" steps, such as sending the digests of a run (ADR 0007).</Description>
+  </PropertyGroup>
+
+  <!-- Admin reaches the API through ApiClient and never references Data or Obe (DESIGN §2). -->
+  <ItemGroup>
+    <ProjectReference Include="..\Wolfgang.Barefoot.ApiClient\Wolfgang.Barefoot.ApiClient.csproj" />
+    <!-- The log to stderr and to the daily file (ADR 0007, Consequences). -->
+    <ProjectReference Include="..\Wolfgang.Barefoot.Hosting\Wolfgang.Barefoot.Hosting.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The API address comes from the environment or from user secrets, as bf-maint's connection string does. -->
+    <PackageReference Include="Microsoft.Extensions.Configuration.EnvironmentVariables" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.UserSecrets" Version="10.0.15" />
+    <PackageReference Include="System.CommandLine" Version="3.0.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Wolfgang.Barefoot.Admin.Tests.Unit" />
+    <!-- The architecture tests name a type of every src/ assembly; this one has no public type. -->
+    <InternalsVisibleTo Include="Wolfgang.Barefoot.Tests.Architecture" />
+  </ItemGroup>
+
+</Project>
