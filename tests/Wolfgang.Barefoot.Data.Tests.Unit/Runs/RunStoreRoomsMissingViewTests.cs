@@ -36,7 +36,7 @@ public sealed class RunStoreRoomsMissingViewTests
 
 
     [Fact]
-    public async Task A_card_with_no_view_gets_none_even_when_another_card_names_a_view()
+    public async Task StoreRoomsAsync_when_a_card_names_no_view_gives_it_none_even_if_another_card_names_one()
     {
         await using var database = await SeededAsync();
         var named = Card("BV", NamedView);
