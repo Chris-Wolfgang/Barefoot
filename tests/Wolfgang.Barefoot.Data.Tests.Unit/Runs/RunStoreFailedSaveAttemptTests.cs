@@ -31,7 +31,7 @@ public sealed class RunStoreFailedSaveAttemptTests
 
 
     [Fact]
-    public async Task A_lookup_removed_before_a_failed_save_gives_false()
+    public async Task StoreRoomsAsync_when_the_lookup_is_removed_before_a_failed_save_gives_false()
     {
         await using var database = await SeededAsync();
         await using var overtaken = database.NewContextThatIsOvertaken
@@ -52,7 +52,7 @@ public sealed class RunStoreFailedSaveAttemptTests
 
 
     [Fact]
-    public async Task A_lookup_claimed_again_before_a_failed_save_gives_false()
+    public async Task StoreRoomsAsync_when_the_lookup_is_claimed_again_before_a_failed_save_gives_false()
     {
         await using var database = await SeededAsync();
         await using var overtaken = database.NewContextThatIsOvertaken
