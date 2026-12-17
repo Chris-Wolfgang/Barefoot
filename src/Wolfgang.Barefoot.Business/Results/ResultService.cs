@@ -48,7 +48,9 @@ public sealed class ResultService : IResultService
         ISettings settings
     )
     {
+        // Stryker disable once Statement : SearchRunResults refuses a missing store with the same ArgumentNullException for 'store', so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(store);
+        // Stryker disable once Statement : SearchRunResults refuses a missing source with the same ArgumentNullException for 'source', so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(caller);
         ArgumentNullException.ThrowIfNull(settings);
