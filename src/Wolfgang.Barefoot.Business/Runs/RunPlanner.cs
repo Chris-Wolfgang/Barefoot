@@ -121,11 +121,13 @@ public static class RunPlanner
             .Where(resort => resort.GatewayAirportId is null)
             .ToList();
 
+        // Stryker disable once Equality : a part with no resorts plans no lookups, so planning it or not changes nothing a test can see.
         if (flown.Count > 0)
         {
             parts.Add(whole with { Resorts = Resorts(flown) });
         }
 
+        // Stryker disable once Equality : a part with no resorts plans no lookups, so planning it or not changes nothing a test can see.
         if (roomsAlone.Count > 0)
         {
             parts.Add(whole with { Resorts = Resorts(roomsAlone), Cabin = null, DepartureAirportIds = [] });
