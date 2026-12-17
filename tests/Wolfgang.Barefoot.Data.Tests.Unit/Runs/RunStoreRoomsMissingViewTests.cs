@@ -15,8 +15,6 @@ namespace Wolfgang.Barefoot.Data.Tests.Unit.Runs;
 /// </summary>
 public sealed class RunStoreRoomsMissingViewTests
 {
-    private const string Hash = "3f1c9a7e5b2d4086a1c3e5f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b";
-
     // Any text a card can name as its view; this one is also the text Stryker puts in place of
     // the empty text a missing view is looked up by, so the test tells the two apart.
     private const string NamedView = "Stryker was here!";
@@ -69,7 +67,7 @@ public sealed class RunStoreRoomsMissingViewTests
             RequestId = RequestId,
             Status = WorkStatus.Succeeded,
             Attempt = Attempt,
-            ResultSha256 = Hash,
+            ResultSha256 = new string('a', 64),
             CapturedUtc = Leased.AddMinutes(1),
             Rooms = cards,
         };
