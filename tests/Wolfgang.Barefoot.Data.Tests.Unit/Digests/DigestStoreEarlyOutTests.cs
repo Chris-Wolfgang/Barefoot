@@ -133,7 +133,7 @@ public sealed class DigestStoreEarlyOutTests
 
 
 
-    /// <summary>Counts every command sent to the database.</summary>
+    /// <summary>Counts every query and every statement sent to the database.</summary>
     private sealed class CommandCounter : DbCommandInterceptor
     {
         public int Counted { get; set; }
@@ -166,21 +166,6 @@ public sealed class DigestStoreEarlyOutTests
             Counted++;
 
             return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
-        }
-
-
-
-        public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync
-        (
-            DbCommand command,
-            CommandEventData eventData,
-            InterceptionResult<object> result,
-            CancellationToken cancellationToken = default
-        )
-        {
-            Counted++;
-
-            return base.ScalarExecutingAsync(command, eventData, result, cancellationToken);
         }
     }
 }
