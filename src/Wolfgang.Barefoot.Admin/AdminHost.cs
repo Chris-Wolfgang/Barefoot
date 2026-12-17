@@ -110,6 +110,7 @@ internal static class AdminHost
         {
             VersionCommand.Create(),
             SendDigestsCommand.Create(api),
+            SettingsCommand.Create(api),
         };
     }
 
