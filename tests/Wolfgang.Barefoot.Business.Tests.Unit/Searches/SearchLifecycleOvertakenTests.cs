@@ -36,7 +36,7 @@ public sealed class SearchLifecycleOvertakenTests
         var draft = written.Search!;
         var settings = new OvertakenSettings
         (
-            () => _store.UpdateAsync(draft.Id, draft.Version, Complete("Winter trip"), Visibility.EveryOwner, CancellationToken.None)
+            async () => _ = await _store.UpdateAsync(draft.Id, draft.Version, Complete("Winter trip"), Visibility.EveryOwner, CancellationToken.None)
         );
         var lifecycle = new SearchLifecycle(_store, settings);
 
