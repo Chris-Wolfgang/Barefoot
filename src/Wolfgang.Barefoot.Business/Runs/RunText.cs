@@ -28,8 +28,6 @@ public static class RunText
 
         var trimmed = text.Trim();
 
-        return trimmed.Length <= length
-            ? trimmed
-            : trimmed[..length];
+        return trimmed[..Math.Min(trimmed.Length, length)];
     }
 }
