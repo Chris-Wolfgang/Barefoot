@@ -82,7 +82,7 @@ public sealed class RunResults
                     Status = status,
                     ResultSha256 = hash,
                     CapturedUtc = now,
-                    Note = NoteOf(result.Error ?? result.NotAvailable),
+                    Note = NoteOf(status == WorkStatus.Failed ? result.Error : result.NotAvailable),
                     Rooms = status == WorkStatus.Succeeded ? result.Rooms! : [],
                 },
                 cancellationToken
@@ -151,7 +151,7 @@ public sealed class RunResults
                     Status = status,
                     ResultSha256 = hash,
                     CapturedUtc = now,
-                    Note = NoteOf(result.Error ?? result.NotAvailable),
+                    Note = NoteOf(status == WorkStatus.Failed ? result.Error : result.NotAvailable),
                     Options = status == WorkStatus.Succeeded ? result.Options! : [],
                 },
                 cancellationToken
@@ -238,8 +238,6 @@ public sealed class RunResults
     {
         var note = text?.Trim();
 
-        return note is { Length: > RoomsToStore.MaxNoteLength }
-            ? note[..RoomsToStore.MaxNoteLength]
-            : note;
+        return note?[..Math.Min(note.Length, RoomsToStore.MaxNoteLength)];
     }
 }

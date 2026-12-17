@@ -53,6 +53,7 @@ internal static class AuditTables
     /// <param name="modelBuilder">The model being built.</param>
     public static void Configure(ModelBuilder modelBuilder)
     {
+        // Stryker disable once Statement : ApplyAuditing refuses a missing builder with the same ArgumentNullException for 'modelBuilder', so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(modelBuilder);
 
         modelBuilder.ApplyAuditing(NewOptions());
