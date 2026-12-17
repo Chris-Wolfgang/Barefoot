@@ -277,7 +277,7 @@ internal static class MigrateCommand
 
     /// <summary>
     /// Opens the database the configuration names and runs <paramref name="work"/> on it. Without a
-    /// usable connection string or with a free-allowance setting that is not valid it exits
+    /// usable connection string it exits
     /// <see cref="ExitCode.Usage"/>; when the month's free allowance is used up,
     /// <see cref="ExitCode.QuotaExhausted"/>; when the database cannot be reached for another reason,
     /// <see cref="ExitCode.DatabaseUnavailable"/>. In each of these cases <paramref name="work"/> is not run.
@@ -300,12 +300,6 @@ internal static class MigrateCommand
                 "No connection string. Set the environment variable ConnectionStrings__Barefoot, or the user secret ConnectionStrings:Barefoot.",
                 ExitCode.Usage
             ).ConfigureAwait(false);
-        }
-
-        var quota = FreeQuota.Read(database.Configuration, database.ErrorNumbersOf);
-        if (quota is null)
-        {
-            return await RefuseAsync(streams, FreeQuota.NotValid, ExitCode.Usage).ConfigureAwait(false);
         }
 
         BarefootDbContext context;
@@ -337,7 +331,7 @@ internal static class MigrateCommand
 
             if (!canConnect)
             {
-                return await UnreachableAsync(streams, database, context, quota).ConfigureAwait(false);
+                return await UnreachableAsync(streams, database, context, database.Quota).ConfigureAwait(false);
             }
 
             return await work(context, streams, cancellationToken).ConfigureAwait(false);
