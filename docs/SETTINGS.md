@@ -209,8 +209,14 @@ into `appsettings` by mistake cannot hide there: it is either a known bootstrap 
 The API checks the sections it binds: `Barefoot`, `Database`, `Mail` and `Cors`. A key under one of them that
 no option reads is logged as a warning, by its full path, when the API starts; it does not stop the API.
 
-**Enforced by:** the start-up check that logs the warning (`UnknownConfigurationKeys`), with tests that an
-unknown key is reported and a known one, in any case, is not.
+`bf-maint` checks its `Database` section before it runs any verb. It reads only `FreeQuotaErrorNumbers` and
+`FreeQuotaMessagePattern` there (its connection options are fixed; docs/MIGRATE.md), so any other key is
+logged as a warning by its full path. A free-allowance setting that is not valid stops every verb with
+`Usage` (4), even one that never opens the database.
+
+**Enforced by:** the start-up check that logs the warning (`UnknownConfigurationKeys` in the API,
+`MaintenanceConfiguration` in `bf-maint`), with tests that an unknown key is reported and a known one, in any
+case, is not.
 
 ## Adding a setting
 

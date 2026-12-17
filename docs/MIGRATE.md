@@ -283,7 +283,7 @@ a release:
 - `Database__FreeQuotaErrorNumbers` is a list of whole numbers separated by commas (or
   `Database__FreeQuotaErrorNumbers__0`, `__1`, …).
 - `Database__FreeQuotaMessagePattern` is a regular expression, matched whatever the case of the letters.
-- A setting that is not valid makes the tool exit `Usage` (4) before it opens anything.
+- A setting that is not valid makes the tool exit `Usage` (4) before it runs any verb or opens anything.
 
 Whenever the database cannot be opened, the tool logs the raw error numbers and the message as a warning,
 on stderr and in the log file. The first real pause shows there whether the defaults are right.
