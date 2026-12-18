@@ -62,6 +62,7 @@ internal static class OwnerScopedRoutes
     public static readonly IReadOnlyDictionary<string, string> Unowned = new Dictionary<string, string>(StringComparer.Ordinal)
     {
         ["POST /api/v0/searches"] = "creates a search the caller owns",
+        ["POST /api/v0/searches/preview"] = "reads only the definition sent and data every caller shares",
         ["GET /api/v0/catalog/status"] = "the catalog every caller shares",
         ["GET /api/v0/airports"] = "reference data every caller shares",
         ["GET /api/v0/resorts"] = "reference data every caller shares",

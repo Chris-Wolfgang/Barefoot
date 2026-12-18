@@ -1892,6 +1892,87 @@
         }
       }
     },
+    "/api/v0/searches/preview": {
+      "post": {
+        "tags": [
+          "Searches"
+        ],
+        "summary": "Says what a search would add to a run, and the dates its window resolves to, without saving it.",
+        "operationId": "previewSearch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchDefinition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/users/{userId}/searches": {
       "post": {
         "tags": [
@@ -8331,6 +8412,87 @@
           }
         },
         "description": "What a person entered for a search, before it is known to be valid: the two halves of DESIGN §4,\n\"what to search\" and the digest filters, plus the run order."
+      },
+      "SearchPreviewResponse": {
+        "required": [
+          "firstCheckIn",
+          "lastCheckIn",
+          "windowPassed",
+          "resortCount",
+          "checkInCount",
+          "roomLookupCount",
+          "airportCount",
+          "flightLookupCount",
+          "secondsPerLookup",
+          "estimatedMinutes",
+          "offlineResorts"
+        ],
+        "type": "object",
+        "properties": {
+          "firstCheckIn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The first check-in date a run would look up today, or `null` when the window is\nnot complete yet or has passed.",
+            "format": "date"
+          },
+          "lastCheckIn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The last check-in date, or `null` like FirstCheckIn.",
+            "format": "date"
+          },
+          "windowPassed": {
+            "type": "boolean",
+            "description": "Whether the one-time window has passed, so a run would skip the search."
+          },
+          "resortCount": {
+            "type": "integer",
+            "description": "How many of its resorts a run would look up: the online ones.",
+            "format": "int32"
+          },
+          "checkInCount": {
+            "type": "integer",
+            "description": "How many check-in dates a run would look up.",
+            "format": "int32"
+          },
+          "roomLookupCount": {
+            "type": "integer",
+            "description": "Resorts × check-in dates: the room lookups.",
+            "format": "int32"
+          },
+          "airportCount": {
+            "type": "integer",
+            "description": "How many departure airports a run would look up flights from; zero without flights.",
+            "format": "int32"
+          },
+          "flightLookupCount": {
+            "type": "integer",
+            "description": "The flight lookups; zero without flights.",
+            "format": "int32"
+          },
+          "secondsPerLookup": {
+            "type": "number",
+            "description": "How long one lookup is taken to last: the most recent run's average, or the pause between two\nlookups when no run has one yet.",
+            "format": "double"
+          },
+          "estimatedMinutes": {
+            "type": "integer",
+            "description": "The minutes the search adds to a run, rounded up.",
+            "format": "int32"
+          },
+          "offlineResorts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of its resorts the booking site does not list now, which a run would skip, in name order."
+          }
+        },
+        "description": "What a search would add to a run, worked out without saving it: the search editor's footer and\nthe dates its window resolves to (DESIGN §12, Search editor; Barefoot#69, #66)."
       },
       "SearchProgressResponse": {
         "required": [
