@@ -1,3 +1,4 @@
+using System.Net;
 using Microsoft.Extensions.Options;
 using Wolfgang.Barefoot.Api.Mail;
 using Wolfgang.Barefoot.Core.Mail;
@@ -141,7 +142,7 @@ public sealed class SmtpMailClientDeliveryTests : IAsyncLifetime
     {
         var options = new SmtpOptions
         {
-            Host = "127.0.0.1",
+            Host = IPAddress.Loopback.ToString(),
             Port = port ?? _server.Port,
             TlsMode = SmtpTlsMode.None,
             Username = username,
