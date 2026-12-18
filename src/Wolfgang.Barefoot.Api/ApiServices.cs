@@ -64,11 +64,7 @@ internal static class ApiServices
             .AddMail()
             .AddCrossOrigin()
             .AddApiResponseCompression()
-            .AddSingleton<SettingCache>()
-            .AddScoped<ISettingStore, SettingStore>()
-            .AddScoped<ISettings, CachedSettings>()
-            .AddSingleton(BarefootSettings.Registry)
-            .AddScoped<ISettingService, SettingService>()
+            .AddSettings()
             .AddScoped<IUserStore, UserStore>()
             .AddScoped<UserAccounts>()
             .AddScoped<IUserService, UserService>()
@@ -114,6 +110,22 @@ internal static class ApiServices
             .AddScoped<IPriceHistoryStore, PriceHistoryStore>()
             .AddScoped<IPriceHistoryService, PriceHistoryService>()
             .AddScoped<DigestList>();
+    }
+
+
+
+    /// <summary>
+    /// Registers the settings of ADR 0011: the cache that lives for the life of the host, the store
+    /// and the reader behind it, the registry of keys, and the service the endpoints call.
+    /// </summary>
+    private static IServiceCollection AddSettings(this IServiceCollection services)
+    {
+        return services
+            .AddSingleton<SettingCache>()
+            .AddScoped<ISettingStore, SettingStore>()
+            .AddScoped<ISettings, CachedSettings>()
+            .AddSingleton(BarefootSettings.Registry)
+            .AddScoped<ISettingService, SettingService>();
     }
 
 
