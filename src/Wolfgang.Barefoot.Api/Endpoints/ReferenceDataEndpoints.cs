@@ -312,16 +312,27 @@ internal static class ReferenceDataEndpoints
 
 
     /// <summary>
-    /// The room vocabulary values of one <paramref name="kind"/>, or of all four, stale ones included, each with its age.
+    /// One page of the room vocabulary values of one <paramref name="kind"/>, or of all four, stale ones included, each with its age, whose text contains <paramref name="find"/>.
     /// </summary>
-    internal static Task<IReadOnlyList<VocabularyValueResponse>> ListVocabularyAsync
+    internal static Task<Page<VocabularyValueResponse>> ListVocabularyAsync
     (
         VocabularyAges vocabulary,
         VocabularyKind? kind,
+        string? find,
+        string? after,
+        string? before,
+        string? sort,
+        int? size,
         CancellationToken cancellationToken
     )
     {
-        return vocabulary.ListAsync(kind, cancellationToken);
+        return vocabulary.ListAsync
+        (
+            kind,
+            find,
+            new PageRequest(after, before, sort, size),
+            cancellationToken
+        );
     }
 
 
