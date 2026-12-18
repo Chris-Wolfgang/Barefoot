@@ -14,6 +14,7 @@ internal static class SourceAssemblies
     /// </summary>
     public static IReadOnlyList<Assembly> All { get; } =
     [
+        typeof(Admin.AdminHost).Assembly,
         typeof(Api.ApiHost).Assembly,
         typeof(ApiClient.ApiClient).Assembly,
         typeof(Business.Settings.SettingRegistry).Assembly,
