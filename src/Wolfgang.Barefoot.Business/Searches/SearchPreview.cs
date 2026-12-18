@@ -183,7 +183,7 @@ public sealed class SearchPreview : ISearchPreviewService
         var recent = history
             .Items
             .Select(run => RunMonitorService.HistoryOf(run).SecondsPerLookup)
-            .FirstOrDefault(seconds => seconds is not null);
+            .FirstOrDefault(perLookup => perLookup is not null);
 
         if (recent is { } seconds)
         {
