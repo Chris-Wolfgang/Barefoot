@@ -11,13 +11,15 @@ namespace Wolfgang.Barefoot.Api.Mail;
 
 /// <summary>
 /// Hands each message to the mail server of <see cref="SmtpOptions"/> over SMTP (DESIGN §9; Barefoot#111),
-/// with MailKit. One connection per message: connect, sign in when a user name is set, send, quit. A
+/// with MailKit, each from <see cref="MailOptions.FromAddress"/>. One connection per message: connect, sign in when a user name is set, send, quit. A
 /// message the server refuses, or a server that cannot be reached, is a failed outcome; nothing is logged,
 /// so no address or body reaches a log (Barefoot#106).
 /// </summary>
 internal sealed class SmtpMailClient : IMailClient
 {
     private readonly IOptions<SmtpOptions> _options;
+
+    private readonly IOptions<MailOptions> _mail;
 
     private readonly TimeProvider _clock;
 
@@ -27,25 +29,37 @@ internal sealed class SmtpMailClient : IMailClient
     /// Makes the client.
     /// </summary>
     /// <param name="options">The mail server.</param>
+    /// <param name="mail">The address every message is from (<see cref="MailOptions.FromAddress"/>).</param>
     /// <param name="clock">The clock, for each message's date.</param>
-    public SmtpMailClient(IOptions<SmtpOptions> options, TimeProvider clock)
+    public SmtpMailClient(IOptions<SmtpOptions> options, IOptions<MailOptions> mail, TimeProvider clock)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(mail);
         ArgumentNullException.ThrowIfNull(clock);
 
         _options = options;
+        _mail = mail;
         _clock = clock;
     }
 
 
 
     /// <inheritdoc />
-    /// <exception cref="InvalidOperationException">The configuration names no mail server.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The configuration names no sender address, or no mail server.
+    /// </exception>
     public async Task<MailOutcome> SendAsync(OutgoingMail mail, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(mail);
 
-        var message = Message(mail, _clock.GetUtcNow());
+        var fromAddress = _mail.Value.FromAddress;
+
+        if (string.IsNullOrWhiteSpace(fromAddress))
+        {
+            throw new InvalidOperationException($"{MailOptions.FromAddressKey} is not set, so no mail can be handed to a mail server.");
+        }
+
+        var message = Message(mail, _clock.GetUtcNow(), fromAddress);
 
         if (message is null)
         {
@@ -59,13 +73,15 @@ internal sealed class SmtpMailClient : IMailClient
 
 
     /// <summary>
-    /// The message as MailKit sends it: to the one address, with the subject, the date, and a
-    /// plain-text part and an HTML part as alternatives. <see langword="null"/> when the address is
-    /// not exactly one mailbox.
+    /// The message as MailKit sends it: from the sender address, shown with the message's sender
+    /// name when it has one, to the one address, with the subject, the date, and a plain-text part
+    /// and an HTML part as alternatives. MimeKit encodes the name and the subject. <see langword="null"/>
+    /// when the address is not exactly one mailbox.
     /// </summary>
     /// <param name="mail">The message.</param>
     /// <param name="date">When it is handed over.</param>
-    internal static MimeMessage? Message(OutgoingMail mail, DateTimeOffset date)
+    /// <param name="fromAddress">The sender's address (<see cref="MailOptions.FromAddress"/>).</param>
+    internal static MimeMessage? Message(OutgoingMail mail, DateTimeOffset date, string fromAddress)
     {
         if (!MailboxAddress.TryParse(mail.ToAddress, out var to))
         {
@@ -85,6 +101,9 @@ internal sealed class SmtpMailClient : IMailClient
             Body = body.ToMessageBody(),
         };
 
+        var senderName = string.IsNullOrWhiteSpace(mail.SenderDisplayName) ? null : mail.SenderDisplayName;
+
+        message.From.Add(new MailboxAddress(senderName, fromAddress));
         message.To.Add(to);
 
         return message;
@@ -98,7 +117,7 @@ internal sealed class SmtpMailClient : IMailClient
     /// <param name="message">The message, with its sender.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     /// <exception cref="InvalidOperationException">The configuration names no mail server.</exception>
-    internal async Task<MailOutcome> DeliverAsync(MimeMessage message, CancellationToken cancellationToken)
+    private async Task<MailOutcome> DeliverAsync(MimeMessage message, CancellationToken cancellationToken)
     {
         var options = _options.Value;
 

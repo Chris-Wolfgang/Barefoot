@@ -17,6 +17,7 @@ public sealed class ApiMailSinkTests
                 "--environment=Production",
                 "--ConnectionStrings:Barefoot=Server=db.example",
                 "--Mail:PickupFolder=C:/mail",
+                "--Mail:FromAddress=digests@example.com",
                 "--Smtp:Host=smtp.example.com",
                 "--Smtp:Port=465",
                 "--Smtp:TlsMode=SslOnConnect",

@@ -10,7 +10,7 @@ public sealed class SmtpOptionsValidatorTests
     [Fact]
     public void Validate_when_no_host_is_set_succeeds_whatever_else_is_set()
     {
-        var result = new SmtpOptionsValidator().Validate(null, new SmtpOptions { Port = 0, Username = "digests@example.com" });
+        var result = Validator().Validate(null, new SmtpOptions { Port = 0, Username = "digests@example.com" });
 
         Assert.True(result.Succeeded);
     }
@@ -25,7 +25,7 @@ public sealed class SmtpOptionsValidatorTests
     {
         var options = new SmtpOptions { Host = "smtp.example.com", Port = port, TlsMode = Enum.Parse<SmtpTlsMode>(mode), Username = username, Password = password };
 
-        var result = new SmtpOptionsValidator().Validate(null, options);
+        var result = Validator().Validate(null, options);
 
         Assert.True(result.Succeeded);
     }
@@ -44,7 +44,7 @@ public sealed class SmtpOptionsValidatorTests
     {
         var options = new SmtpOptions { Host = host, Port = port, TlsMode = Enum.Parse<SmtpTlsMode>(mode), Username = username, Password = password };
 
-        var result = new SmtpOptionsValidator().Validate(null, options);
+        var result = Validator().Validate(null, options);
 
         Assert.Equal([failure], result.Failures);
     }
@@ -54,7 +54,7 @@ public sealed class SmtpOptionsValidatorTests
     [Fact]
     public void Validate_when_several_values_are_wrong_names_every_key()
     {
-        var result = new SmtpOptionsValidator().Validate(null, new SmtpOptions { Host = " ", Port = -1, Password = "secret" });
+        var result = Validator().Validate(null, new SmtpOptions { Host = " ", Port = -1, Password = "secret" });
 
         Assert.Equal
         (
@@ -65,6 +65,48 @@ public sealed class SmtpOptionsValidatorTests
             ],
             result.Failures
         );
+    }
+
+
+
+    [Fact]
+    public void Validate_when_a_host_is_set_but_no_sender_address_names_the_sender_key()
+    {
+        var validator = new SmtpOptionsValidator(Options.Create(new MailOptions()));
+
+        var result = validator.Validate(null, new SmtpOptions { Host = "smtp.example.com" });
+
+        Assert.Equal(["Mail:FromAddress is not set; a mail server takes no message without the address it is from."], result.Failures);
+    }
+
+
+
+    [Fact]
+    public void Validate_when_no_host_is_set_needs_no_sender_address()
+    {
+        var validator = new SmtpOptionsValidator(Options.Create(new MailOptions()));
+
+        Assert.True(validator.Validate(null, new SmtpOptions()).Succeeded);
+    }
+
+
+
+    [Fact]
+    public void SmtpOptionsValidator_when_given_no_mail_options_throws()
+    {
+        Assert.Throws<ArgumentNullException>("mail", () => new SmtpOptionsValidator(null!));
+    }
+
+
+
+    [Fact]
+    public async Task AddMail_when_the_host_starts_with_a_mail_server_and_no_sender_address_refuses_to_start_naming_the_key()
+    {
+        await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example", "--Smtp:Host=smtp.example.com"]);
+
+        var refusal = Assert.Throws<OptionsValidationException>(() => app.Services.GetRequiredService<IOptions<SmtpOptions>>().Value);
+
+        Assert.Equal(["Mail:FromAddress is not set; a mail server takes no message without the address it is from."], refusal.Failures);
     }
 
 
@@ -83,7 +125,7 @@ public sealed class SmtpOptionsValidatorTests
     [Fact]
     public void Validate_when_given_no_options_throws()
     {
-        Assert.Throws<ArgumentNullException>("options", () => new SmtpOptionsValidator().Validate(null, null!));
+        Assert.Throws<ArgumentNullException>("options", () => Validator().Validate(null, null!));
     }
 
 
@@ -91,10 +133,17 @@ public sealed class SmtpOptionsValidatorTests
     [Fact]
     public async Task AddMail_when_the_host_starts_with_a_port_out_of_range_refuses_to_start_naming_the_key()
     {
-        await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example", "--Smtp:Host=smtp.example.com", "--Smtp:Port=70000"]);
+        await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example", "--Smtp:Host=smtp.example.com", "--Smtp:Port=70000", "--Mail:FromAddress=digests@example.com"]);
 
         var refusal = Assert.Throws<OptionsValidationException>(() => app.Services.GetRequiredService<IOptions<SmtpOptions>>().Value);
 
         Assert.Equal(["Smtp:Port is 70000; a port is from 1 to 65535."], refusal.Failures);
+    }
+
+
+
+    private static SmtpOptionsValidator Validator()
+    {
+        return new SmtpOptionsValidator(Options.Create(new MailOptions { FromAddress = "digests@example.com" }));
     }
 }
