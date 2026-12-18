@@ -4,6 +4,7 @@ using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Mail;
 using Wolfgang.Barefoot.Core.Runs;
+using Wolfgang.Barefoot.Core.Settings;
 
 namespace Wolfgang.Barefoot.Business.Digests;
 
@@ -28,6 +29,8 @@ public sealed class DigestSending
 
     private readonly DeliveryIssues _issues;
 
+    private readonly ISettings? _settings;
+
 
 
     /// <summary>
@@ -39,6 +42,10 @@ public sealed class DigestSending
     /// <param name="runs">The runs.</param>
     /// <param name="ending">Finishes a run that was left in progress.</param>
     /// <param name="issues">Tells an owner that a digest was not delivered.</param>
+    /// <param name="settings">
+    /// The settings, for the sender's name (<see cref="DigestSettings.SenderDisplayName"/>); with none,
+    /// mail goes out under the bare sender address.
+    /// </param>
     public DigestSending
     (
         IDeliveryStore store,
@@ -46,7 +53,8 @@ public sealed class DigestSending
         TimeProvider clock,
         IRunStore runs,
         RunEnding ending,
-        DeliveryIssues issues
+        DeliveryIssues issues,
+        ISettings? settings = null
     )
     {
         ArgumentNullException.ThrowIfNull(store);
@@ -62,6 +70,7 @@ public sealed class DigestSending
         _runs = runs;
         _ending = ending;
         _issues = issues;
+        _settings = settings;
     }
 
 
@@ -84,6 +93,7 @@ public sealed class DigestSending
         var failedCount = 0;
         var failedSearches = new HashSet<Guid>();
         var sentSearches = new HashSet<Guid>();
+        var senderName = await SenderDisplayNameAsync(cancellationToken).ConfigureAwait(false);
 
         foreach (var delivery in pending)
         {
@@ -92,7 +102,8 @@ public sealed class DigestSending
                 delivery.Address,
                 delivery.Subject,
                 delivery.HtmlBody,
-                delivery.TextBody
+                delivery.TextBody,
+                senderName
             );
 
             var outcome = await _client.SendAsync(mail, cancellationToken).ConfigureAwait(false);
@@ -185,5 +196,18 @@ public sealed class DigestSending
         }
 
         await _ending.FinishAsync(runId, cancellationToken).ConfigureAwait(false);
+    }
+
+
+
+    /// <summary>
+    /// The name the mail goes out under, read once per send so that every message of it carries
+    /// the same one.
+    /// </summary>
+    private async ValueTask<string?> SenderDisplayNameAsync(CancellationToken cancellationToken)
+    {
+        return _settings is null
+            ? null
+            : await _settings.GetAsync(DigestSettings.SenderDisplayName, cancellationToken).ConfigureAwait(false);
     }
 }
