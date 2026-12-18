@@ -30,6 +30,14 @@ public sealed record RunClosure
 
 
 
+    /// <summary>
+    /// What kind of trouble made the worker stop, or <see langword="null"/> when it did not stop the
+    /// run or could not tell.
+    /// </summary>
+    public AbortKind? AbortKind { get; init; }
+
+
+
     /// <summary>How the run went for each of its searches, by the id of the search.</summary>
     public required IReadOnlyDictionary<Guid, RunStatus> Outcomes { get; init; }
 }
