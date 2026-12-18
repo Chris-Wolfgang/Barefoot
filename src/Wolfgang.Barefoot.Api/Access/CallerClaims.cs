@@ -20,4 +20,7 @@ internal static class CallerClaims
 
     /// <summary>The name the person signs in with; for an invited guest, their e-mail address.</summary>
     public const string PreferredUsername = "preferred_username";
+
+    /// <summary>When the token was issued, in seconds since the Unix epoch.</summary>
+    public const string IssuedAt = "iat";
 }
