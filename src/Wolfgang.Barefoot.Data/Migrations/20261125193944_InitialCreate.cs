@@ -1061,6 +1061,11 @@ namespace Wolfgang.Barefoot.Data.Migrations
                 column: "updated_by_user_id");
 
             migrationBuilder.CreateIndex(
+                name: "ix_vocabulary_value_value_id",
+                table: "vocabulary_value",
+                columns: new[] { "value", "id" });
+
+            migrationBuilder.CreateIndex(
                 name: "ux_vocabulary_value_kind_value",
                 table: "vocabulary_value",
                 columns: new[] { "kind", "value" },

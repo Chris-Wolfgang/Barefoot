@@ -245,7 +245,7 @@ public sealed class BarefootModelTests
         await using var context = database.NewContext();
         var indexes = context.Model.GetEntityTypes().SelectMany(entity => entity.GetIndexes()).ToList();
 
-        Assert.Equal(53, indexes.Count);
+        Assert.Equal(54, indexes.Count);
         Assert.All
         (
             indexes,
@@ -290,7 +290,7 @@ public sealed class BarefootModelTests
             .Concat(entities.SelectMany(entity => entity.GetKeys()).Select(key => key.GetName()!))
             .ToList();
 
-        Assert.Equal(121, names.Count);
+        Assert.Equal(122, names.Count);
         Assert.All(names, name => Assert.InRange(name.Length, 1, 128));
     }
 
