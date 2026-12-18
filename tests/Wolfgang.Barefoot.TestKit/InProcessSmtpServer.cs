@@ -71,31 +71,19 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
 
     private async Task ServeAsync()
     {
-        try
+        while (!_stop.IsCancellationRequested)
         {
-            while (true)
+            try
             {
                 using var connection = await _listener.AcceptTcpClientAsync(_stop.Token);
-                await ServeOneAsync(connection);
+                await ConverseAsync(connection.GetStream(), _stop.Token);
             }
-        }
-        catch (OperationCanceledException)
-        {
-            // Stopped.
-        }
-    }
-
-
-
-    private async Task ServeOneAsync(TcpClient connection)
-    {
-        try
-        {
-            await ConverseAsync(connection.GetStream(), _stop.Token);
-        }
-        catch (IOException)
-        {
-            // The client went away without quitting; serve the next one.
+            catch (Exception exception) when (exception is OperationCanceledException or IOException)
+            {
+                // Stopped, or the client went away without quitting. A reset connection throws on
+                // Windows and reads as the end on Linux, so both end up here or at the end of the
+                // conversation; either way the next client is served until the server is stopped.
+            }
         }
     }
 
@@ -106,7 +94,7 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
         using var reader = new StreamReader(stream, Encoding.UTF8);
         await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { NewLine = "\r\n", AutoFlush = true };
 
-        await writer.WriteLineAsync("220 localhost ready");
+        await writer.WriteLineAsync("220 smtp.example.com ready");
 
         var sender = string.Empty;
         var recipients = new List<string>();
@@ -119,7 +107,7 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
             switch (verb)
             {
                 case "EHLO":
-                    await writer.WriteLineAsync("250-localhost");
+                    await writer.WriteLineAsync("250-smtp.example.com");
                     await writer.WriteLineAsync("250 AUTH PLAIN");
                     break;
                 case "AUTH" when RefusesSignIn:
