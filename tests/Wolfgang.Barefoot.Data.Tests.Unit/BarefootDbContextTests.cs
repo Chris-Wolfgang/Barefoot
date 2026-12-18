@@ -190,6 +190,7 @@ public sealed class BarefootDbContextTests
                 "ix_search_resort_resort_id",
                 "ix_search_room_filter_vocabulary_value_id",
                 "ix_setting_updated_by_user_id",
+                "ix_vocabulary_value_value_id",
                 "ux_airport_code",
                 "ux_flight_direction_flight_option_id_is_return",
                 "ux_flight_leg_flight_direction_id_sequence",

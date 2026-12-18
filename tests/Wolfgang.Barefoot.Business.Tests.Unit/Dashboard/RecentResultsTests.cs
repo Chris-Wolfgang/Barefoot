@@ -110,11 +110,11 @@ public sealed class RecentResultsTests
 
 
     [Fact]
-    public void RowOf_when_the_run_failed_gives_its_reason_as_the_note()
+    public void RowOf_when_the_run_failed_gives_a_plain_note_and_not_its_reason()
     {
-        var row = RecentResults.RowOf(Facts(RunStatus.Failed) with { AbortReason = "site unavailable" }, summary: null);
+        var row = RecentResults.RowOf(Facts(RunStatus.Failed) with { AbortReason = "The site answered 429 five times.", AbortKind = AbortKind.SiteBlocked }, summary: null);
 
-        Assert.Equal((RecentResultStatus.Failed, "site unavailable"), (row.Status, row.Note));
+        Assert.Equal((RecentResultStatus.Failed, FailedRunNotes.SiteBlocked), (row.Status, row.Note));
     }
 
 

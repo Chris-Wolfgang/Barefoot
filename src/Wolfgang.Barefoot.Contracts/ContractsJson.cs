@@ -86,7 +86,7 @@ namespace Wolfgang.Barefoot.Contracts;
 [JsonSerializable(typeof(UpdateProfileRequest))]
 [JsonSerializable(typeof(UpdateResortRequest))]
 [JsonSerializable(typeof(Page<UserResponse>))]
+[JsonSerializable(typeof(Page<VocabularyValueResponse>))]
 [JsonSerializable(typeof(UserResponse))]
-[JsonSerializable(typeof(IReadOnlyList<VocabularyValueResponse>))]
 [JsonSerializable(typeof(VersionResponse))]
 public sealed partial class ContractsJson : JsonSerializerContext;

@@ -1,5 +1,7 @@
+using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Catalog;
 using Wolfgang.Barefoot.Core.Catalog;
+using Wolfgang.Barefoot.Core.Paging;
 
 namespace Wolfgang.Barefoot.TestKit;
 
@@ -51,6 +53,61 @@ public sealed class InMemoryVocabularyStore : IVocabularyStore
             .ToList();
 
         return Task.FromResult(values);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<Page<SeenVocabularyValue>> ListValuesAsync
+    (
+        VocabularyKind? kind,
+        string? find,
+        PageQuery query,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var matching = _values
+            .Where
+            (
+                value => (kind is null || value.Kind == kind)
+                    && (string.IsNullOrWhiteSpace(find) || value.Value.Contains(find.Trim(), StringComparison.OrdinalIgnoreCase))
+            )
+            .ToList();
+        var cursor = query.Cursor;
+        var ascending = query.Sort.IsDescending == (cursor?.IsBefore == true);
+        var sign = ascending ? 1 : -1;
+
+        var beyond = cursor is null
+            ? matching
+            : matching.Where
+            (
+                value => Math.Sign(string.CompareOrdinal(value.Value, cursor.SortValue)) == sign
+                    || (string.Equals(value.Value, cursor.SortValue, StringComparison.Ordinal) && Math.Sign(value.Id.CompareTo(cursor.RowId)) == sign)
+            );
+
+        var ordered = ascending
+            ? beyond
+                .OrderBy(value => value.Value, StringComparer.Ordinal)
+                .ThenBy(value => value.Id)
+            : beyond
+                .OrderByDescending(value => value.Value, StringComparer.Ordinal)
+                .ThenByDescending(value => value.Id);
+
+        return Task.FromResult
+        (
+            PageSlice.Of
+            (
+                query,
+                ordered
+                    .Take(query.Size + 1)
+                    .ToList(),
+                matching.Count,
+                value => (value.Value, value.Id)
+            )
+        );
     }
 
 

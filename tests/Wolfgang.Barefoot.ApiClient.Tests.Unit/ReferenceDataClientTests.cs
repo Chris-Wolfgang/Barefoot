@@ -119,20 +119,6 @@ public sealed class ReferenceDataClientTests
 
 
     [Fact]
-    public async Task ListVocabularyAsync_when_called_fails_until_the_API_serves_a_page()
-    {
-        using var handler = Answering("[]");
-        using var http = handler.Client(Root);
-
-        var failure = await Assert.ThrowsAsync<NotSupportedException>(() => Client(http).ListVocabularyAsync(kind: null, find: null, new PageRequest(), CancellationToken.None));
-
-        Assert.Contains("listVocabulary", failure.Message, StringComparison.Ordinal);
-        Assert.Empty(handler.Requests);
-    }
-
-
-
-    [Fact]
     public async Task ListResortsAsync_when_given_nothing_throws_as_its_siblings_do()
     {
         using var handler = Answering("{}");

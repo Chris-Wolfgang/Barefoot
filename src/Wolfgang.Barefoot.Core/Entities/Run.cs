@@ -44,6 +44,14 @@ public sealed class Run
 
 
     /// <summary>
+    /// What kind of trouble made the worker stop the run, or <see langword="null"/> when it did not
+    /// stop the run or could not tell.
+    /// </summary>
+    public AbortKind? AbortKind { get; set; }
+
+
+
+    /// <summary>
     /// When the run was last resumed, or <see langword="null"/> when it never was.
     /// </summary>
     public DateTimeOffset? ResumedUtc { get; set; }

@@ -171,6 +171,7 @@ public sealed class DashboardStore : IDashboardStore
                     RunStartedUtc = run.StartedUtc,
                     Outcome = part.Outcome,
                     AbortReason = run.AbortReason,
+                    AbortKind = run.AbortKind,
                     SkipReason = part.SkipReason,
                 }
             )

@@ -65,7 +65,27 @@ internal static class ApiHost
         // A key no option reads is reported, so a setting typed in the wrong place cannot hide.
         UnknownConfigurationKeys.Warn(app.Configuration, app.Logger);
 
-        // First in the pipeline, so that a failure anywhere after it is answered as a problem detail.
+        UseMiddleware(app);
+
+        MapRoutes(app);
+
+        return app;
+    }
+
+
+
+    /// <summary>
+    /// Puts the middleware in order: response compression, problem details for failures and
+    /// bare statuses, CORS, and sign-in.
+    /// </summary>
+    /// <param name="app">The application.</param>
+    private static void UseMiddleware(WebApplication app)
+    {
+        // First, so that a problem detail is compressed as any other answer is. An authentication
+        // endpoint is never compressed, not even its problem details (ADR 0012 §6, BREACH).
+        app.UseResponseCompression();
+
+        // Next in the pipeline, so that a failure anywhere after it is answered as a problem detail.
         // ProblemExceptionHandler answers every exception, so the pipeline the middleware asks for as
         // its fallback has nothing in it.
         app.UseExceptionHandler(_ => { });
@@ -79,10 +99,6 @@ internal static class ApiHost
         // After the status-code pages, so a challenge (401) or a refusal (403) is answered as a problem.
         app.UseAuthentication();
         app.UseAuthorization();
-
-        MapRoutes(app);
-
-        return app;
     }
 
 

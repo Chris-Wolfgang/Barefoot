@@ -26,5 +26,9 @@ internal sealed class VocabularyValueConfiguration : IEntityTypeConfiguration<Vo
         builder
             .HasIndex(value => new { value.Kind, value.Value })
             .IsUnique();
+
+        // Serves: listing the values of all four vocabularies in text order (ADR 0012 §5). Two
+        // vocabularies may each have the same text, so the id breaks the tie.
+        builder.HasIndex(value => new { value.Value, value.Id });
     }
 }

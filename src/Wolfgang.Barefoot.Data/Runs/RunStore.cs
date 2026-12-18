@@ -525,6 +525,7 @@ public sealed class RunStore : IRunStore
         run.Status = closure.Status;
         run.FinishedUtc = closure.FinishedUtc;
         run.AbortReason = closure.AbortReason;
+        run.AbortKind = closure.AbortKind;
 
         foreach (var part in parts)
         {
@@ -591,6 +592,7 @@ public sealed class RunStore : IRunStore
         run.Status = RunStatus.InProgress;
         run.FinishedUtc = null;
         run.AbortReason = null;
+        run.AbortKind = null;
         run.ResumedUtc = resumedUtc;
 
         foreach (var part in parts)

@@ -19,4 +19,13 @@ public static class ReferenceLists
 
     /// <summary>The order of a list of reference data when the caller names none: by code, A to Z.</summary>
     public static PageSort ByCode { get; } = new(Code, IsDescending: false);
+
+    /// <summary>The field the list of room vocabulary values is ordered by: the value's text.</summary>
+    public const string Value = "value";
+
+    /// <summary>The fields the list of room vocabulary values can be ordered by.</summary>
+    public static IReadOnlyList<string> VocabularyFields { get; } = [Value];
+
+    /// <summary>The order of the list of room vocabulary values when the caller names none: by text, A to Z.</summary>
+    public static PageSort ByValue { get; } = new(Value, IsDescending: false);
 }

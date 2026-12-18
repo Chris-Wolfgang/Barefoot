@@ -21,7 +21,8 @@ public static class RecentResults
     /// </param>
     /// <returns>
     /// The row. A search the run left out has no part to open, no total and the skip reason as its
-    /// note; a run that stopped gives its reason as the note. While the run is in progress there is no
+    /// note; a failed run the worker stopped gives a plain note on what went wrong with the site
+    /// (<see cref="FailedRunNotes"/>), never the worker's own reason, which is for an Admin. While the run is in progress there is no
     /// change and no duration. The duration runs from the run's start to the last of the search's
     /// lookups, in whole minutes rounded up.
     /// </returns>
@@ -48,7 +49,7 @@ public static class RecentResults
             facts.DoneLookupCount,
             facts.LookupCount,
             facts.FailedLookupCount,
-            facts.SkipReason ?? (facts.Outcome == RunStatus.Failed ? facts.AbortReason : null),
+            facts.SkipReason ?? NoteOfFailure(facts),
             summary?.CheapestTotal?.TotalAmount,
             over ? summary?.ChangeAmount : null,
             facts.DigestSentUtc
@@ -75,6 +76,15 @@ public static class RecentResults
             RunStatus.Incomplete => RecentResultStatus.Incomplete,
             _ => RecentResultStatus.Failed,
         };
+    }
+
+
+
+    private static string? NoteOfFailure(SearchRunFacts facts)
+    {
+        return facts.Outcome == RunStatus.Failed && facts.AbortReason is not null
+            ? FailedRunNotes.Of(facts.AbortKind)
+            : null;
     }
 
 

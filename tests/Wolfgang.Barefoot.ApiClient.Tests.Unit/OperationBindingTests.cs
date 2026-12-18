@@ -18,11 +18,7 @@ public sealed class OperationBindingTests
     /// The operations the client does not call yet, each with why. It only shrinks: a test fails when
     /// one of them gains a method.
     /// </summary>
-    private static readonly string[] Unbound =
-    [
-        // Answers one list by kind, while IReferenceDataService asks for a page found by text.
-        "listVocabulary",
-    ];
+    private static readonly string[] Unbound = [];
 
     private const string SolutionFileName = "Wolfgang.Barefoot.slnx";
 
