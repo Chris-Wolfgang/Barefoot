@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Wolfgang.Barefoot.Api.Access;
+using Wolfgang.Barefoot.Api.Compression;
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Users;
 using Wolfgang.Barefoot.Core.Access;
@@ -74,7 +75,8 @@ internal static class UsersEndpoints
             .Produces<ProblemResponse>(StatusCodes.Status403Forbidden, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemType)
             // Every person role holds it: a Viewer reads their own row too.
-            .RequirePermission(Permissions.ReadOwn);
+            .RequirePermission(Permissions.ReadOwn)
+            .WithoutResponseCompression();
 
         routes
             .MapGet("/users/{id:guid}", GetAsync)
@@ -98,7 +100,8 @@ internal static class UsersEndpoints
             .Produces<ProblemResponse>(StatusCodes.Status401Unauthorized, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status403Forbidden, ProblemType)
             // Every person role holds it; a service principal holds none and is refused.
-            .RequirePermission(Permissions.ReadOwn);
+            .RequirePermission(Permissions.ReadOwn)
+            .WithoutResponseCompression();
 
         routes
             .MapPost("/users/me/terms", AcceptDisclaimerAsync)
@@ -110,7 +113,8 @@ internal static class UsersEndpoints
             .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status422UnprocessableEntity, ProblemType)
             // A Viewer accepts the terms too: it is their own row.
-            .RequirePermission(Permissions.ReadOwn);
+            .RequirePermission(Permissions.ReadOwn)
+            .WithoutResponseCompression();
 
         routes
             .MapPut("/users/me/profile", UpdateProfileAsync)
@@ -124,7 +128,8 @@ internal static class UsersEndpoints
             .Produces<ProblemResponse>(StatusCodes.Status422UnprocessableEntity, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status428PreconditionRequired, ProblemType)
             // A Viewer sets their own time zone and party too: it is their own row.
-            .RequirePermission(Permissions.ReadOwn);
+            .RequirePermission(Permissions.ReadOwn)
+            .WithoutResponseCompression();
 
         routes
             .MapPost("/users/{id:guid}/sign-out-everywhere", SignOutEverywhereAsync)
@@ -135,7 +140,8 @@ internal static class UsersEndpoints
             .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status412PreconditionFailed, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status428PreconditionRequired, ProblemType)
-            .RequirePermission(Permissions.ManageUsers);
+            .RequirePermission(Permissions.ManageUsers)
+            .WithoutResponseCompression();
     }
 
 
