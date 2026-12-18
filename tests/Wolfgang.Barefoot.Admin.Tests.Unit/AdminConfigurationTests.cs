@@ -52,11 +52,21 @@ public sealed class AdminConfigurationTests
     [Theory]
     [InlineData("https://api.example.com/", "https://api.example.com/")]
     [InlineData("https://api.example.com", "https://api.example.com/")]
-    [InlineData("http://api.example.com:5080/barefoot", "http://api.example.com:5080/barefoot/")]
     public void TryReadBaseUrl_when_the_address_is_valid_gives_it_ending_in_a_slash(string value, string expected)
     {
         Assert.True(AdminConfiguration.TryReadBaseUrl(AdminRun.Configuration(("Api:BaseUrl", value)), out var baseUrl));
         Assert.Equal(new Uri(expected), baseUrl);
+    }
+
+
+
+    [Fact]
+    public void TryReadBaseUrl_when_the_address_is_plain_http_with_a_port_and_path_gives_it_ending_in_a_slash()
+    {
+        var address = new UriBuilder(Uri.UriSchemeHttp, "api.example.com", 5080, "barefoot").Uri;
+
+        Assert.True(AdminConfiguration.TryReadBaseUrl(AdminRun.Configuration(("Api:BaseUrl", address.AbsoluteUri)), out var baseUrl));
+        Assert.Equal(new UriBuilder(Uri.UriSchemeHttp, "api.example.com", 5080, "barefoot/").Uri, baseUrl);
     }
 
 
