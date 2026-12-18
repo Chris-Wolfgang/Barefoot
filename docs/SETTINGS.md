@@ -140,7 +140,12 @@ a static" (pr-gate skill, phase 0); the Business tests of the cache and its prob
 
 **`bf settings`.** `bf` reads and writes settings through the same endpoints: `bf settings list`, `get`,
 `set`, `reset`. It signs the Admin in interactively, so the audit trail names that person. No unattended
-identity holds Admin rights.
+identity holds Admin rights. `list` writes one line per setting, tab-separated: key, value, default, who
+last changed it (`-` for nobody) and the description. `get`, `set` and `reset` write the setting they end
+with as `name: value` lines. A change reads the setting first and sends the version it read as `If-Match`;
+`reset` of a setting with nothing stored sends nothing. An unknown key (`404`) or a refused value (`422`)
+exits 4 (`Usage`); a setting changed by someone else meanwhile (`412`) says their value and exits 10
+(`Refused`).
 
 **Enforced by:** the architecture test that every endpoint declares a permission (scanner in phase 0;
 endpoints from phase 4); the API contract tests for `428` / `412`, the `"0"` first write and the reset
