@@ -19,6 +19,7 @@ internal static class UnknownConfigurationKeys
         (DigestOptions.SectionName, typeof(DigestOptions)),
         (DatabaseOptions.SectionName, typeof(DatabaseOptions)),
         (MailOptions.SectionName, typeof(MailOptions)),
+        (SmtpOptions.SectionName, typeof(SmtpOptions)),
         (CrossOriginOptions.SectionName, typeof(CrossOriginOptions)),
     ];
 
