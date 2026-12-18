@@ -16,7 +16,9 @@ internal static class MaintenanceHost
 {
     /// <summary>
     /// Parses <paramref name="args"/>, runs the verb they name and returns its <see cref="ExitCode"/>
-    /// as a number. Arguments that do not parse exit <see cref="ExitCode.Usage"/>; an exception no verb
+    /// as a number. A free-allowance setting that is not valid, and arguments that do not parse, exit
+    /// <see cref="ExitCode.Usage"/>; a key of the <c>Database</c> section the tool does not read is
+    /// logged as a warning. An exception no verb
     /// handled is logged as an error, which is one line on stderr and the stack trace in the file, and
     /// exits <see cref="ExitCode.Failed"/>.
     /// </summary>
@@ -54,7 +56,21 @@ internal static class MaintenanceHost
 
         using var errors = new LoggedWriter(error, log);
 
-        var database = new DatabaseAccess(configuration, openContext, errorNumbersOf, clock, log);
+        // The configuration is checked before any verb runs, so a setting that is not valid stops every
+        // verb, even one that never opens the database (issue #137).
+        MaintenanceConfiguration.WarnUnknownKeys(configuration, log);
+
+        var quota = FreeQuota.Read(configuration, errorNumbersOf);
+        if (quota is null)
+        {
+            await errors
+                .WriteLineAsync(FreeQuota.NotValid)
+                .ConfigureAwait(false);
+
+            return Exit(log, (int)ExitCode.Usage);
+        }
+
+        var database = new DatabaseAccess(configuration, openContext, errorNumbersOf, quota, clock, log);
 
         var exitCode = await RunVerbAsync
             (
@@ -77,6 +93,13 @@ internal static class MaintenanceHost
             )
             .ConfigureAwait(false);
 
+        return Exit(log, exitCode);
+    }
+
+
+
+    private static int Exit(ILogger log, int exitCode)
+    {
         log.LogInformation("exit code {Code} ({Name})", exitCode, ((ExitCode)exitCode).ToString());
 
         return exitCode;
