@@ -103,6 +103,7 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     started_utc = table.Column<DateTime>(type: "datetime2(3)", precision: 3, nullable: false),
                     finished_utc = table.Column<DateTime>(type: "datetime2(3)", precision: 3, nullable: true),
                     abort_reason = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    abort_kind = table.Column<int>(type: "int", nullable: true),
                     resumed_utc = table.Column<DateTime>(type: "datetime2(3)", precision: 3, nullable: true),
                     worked_seconds_before_resume = table.Column<int>(type: "int", nullable: false),
                     worker_name = table.Column<string>(type: "nvarchar(200)", maxLength: 200, nullable: true),
@@ -1059,6 +1060,11 @@ namespace Wolfgang.Barefoot.Data.Migrations
                 name: "ix_setting_updated_by_user_id",
                 table: "setting",
                 column: "updated_by_user_id");
+
+            migrationBuilder.CreateIndex(
+                name: "ix_vocabulary_value_value_id",
+                table: "vocabulary_value",
+                columns: new[] { "value", "id" });
 
             migrationBuilder.CreateIndex(
                 name: "ux_vocabulary_value_kind_value",

@@ -1,5 +1,8 @@
+using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Catalog;
 using Wolfgang.Barefoot.Core.Catalog;
+using Wolfgang.Barefoot.Core.Keys;
+using Wolfgang.Barefoot.Core.Paging;
 using Wolfgang.Barefoot.Core.Settings;
 
 namespace Wolfgang.Barefoot.Business.Catalog;
@@ -52,24 +55,80 @@ public sealed class VocabularyAges
             .ConfigureAwait(false);
 
         return values
-            .Select
-            (
-                value =>
-                {
-                    var age = VocabularyStaleness.Of(value.LastSeenUtc, runStarts, staleAfter);
-
-                    return new VocabularyValueResponse
-                    (
-                        value.Id,
-                        value.Kind,
-                        value.Value,
-                        value.LastSeenUtc,
-                        age.RunsSinceSeenCount,
-                        age.IsStale,
-                        SearchCount: null
-                    );
-                }
-            )
+            .Select(value => ResponseOf(value, runStarts, staleAfter))
             .ToList();
+    }
+
+
+
+    /// <summary>
+    /// One page of the values of one vocabulary, or of all four, each with its age, ordered by the
+    /// value's text. The number of searches that use a value is not told here.
+    /// </summary>
+    /// <param name="kind">Only values of this vocabulary, or <see langword="null"/> for all four.</param>
+    /// <param name="find">Text a value must contain, whatever its case, or <see langword="null"/> to list them all.</param>
+    /// <param name="page">Which page.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <exception cref="ErrorCodeException">
+    /// <see cref="PageErrors.Malformed"/>: the page asked for is not valid, or its cursor is from the
+    /// list of another vocabulary or of other text.
+    /// </exception>
+    public async Task<Page<VocabularyValueResponse>> ListAsync
+    (
+        VocabularyKind? kind,
+        string? find,
+        PageRequest page,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(page);
+
+        if (!PageQuery.TryResolve(page, ReferenceLists.VocabularyFields, ReferenceLists.ByValue, PageFilter.Of(kind?.ToString(), find), out var query))
+        {
+            throw new ErrorCodeException(PageErrors.Malformed);
+        }
+
+        var staleAfter = await _settings
+            .GetAsync(VocabularySettings.StaleAfterRuns, cancellationToken)
+            .ConfigureAwait(false);
+        var values = await _store
+            .ListValuesAsync(kind, find, query, cancellationToken)
+            .ConfigureAwait(false);
+        var runStarts = await _store
+            .ReadRunStartsAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return new Page<VocabularyValueResponse>
+        (
+            values
+                .Items
+                .Select(value => ResponseOf(value, runStarts, staleAfter))
+                .ToList(),
+            values.NextCursor,
+            values.PreviousCursor,
+            values.FirstItemIndex,
+            values.TotalCount
+        );
+    }
+
+
+
+    /// <summary>
+    /// A value as the API answers it: with its age against the runs that read results.
+    /// </summary>
+    private static VocabularyValueResponse ResponseOf(SeenVocabularyValue value, IReadOnlyList<DateTimeOffset> runStarts, int staleAfter)
+    {
+        var age = VocabularyStaleness.Of(value.LastSeenUtc, runStarts, staleAfter);
+
+        return new VocabularyValueResponse
+        (
+            value.Id,
+            value.Kind,
+            value.Value,
+            value.LastSeenUtc,
+            age.RunsSinceSeenCount,
+            age.IsStale,
+            SearchCount: null
+        );
     }
 }

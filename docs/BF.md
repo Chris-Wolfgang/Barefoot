@@ -5,6 +5,9 @@ This document is the operator contract for `bf` (`Wolfgang.Barefoot.Admin`): the
 restates ADR 0007 (the three hosts and the shared `ExitCode` enum), ADR 0010 §8 (the contract check), ADR 0006
 (digests), ADR 0011 (settings), ADR 0012 §5 (paging) and ADR 0005 (identity). It adds no decision.
 
+Its operator twin is the site page [Use the bf tool](../docfx_project/docs/use-the-bf-tool.md) (ADR 0013 §3).
+When one changes, change the other in the same pull request.
+
 ## What it is
 
 - `bf` is the command-line client of the API: each verb asks the API to do one thing, or to list something.

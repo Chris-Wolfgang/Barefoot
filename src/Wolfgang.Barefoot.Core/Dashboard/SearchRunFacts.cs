@@ -70,6 +70,14 @@ public sealed record SearchRunFacts
 
 
 
+    /// <summary>
+    /// What kind of trouble made the run stop, or <see langword="null"/> when it did not stop or the
+    /// worker could not tell.
+    /// </summary>
+    public AbortKind? AbortKind { get; init; }
+
+
+
     /// <summary>Why the run left the search out, or <see langword="null"/> when it looked the search up.</summary>
     public string? SkipReason { get; init; }
 

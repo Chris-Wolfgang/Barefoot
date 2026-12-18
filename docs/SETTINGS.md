@@ -38,7 +38,7 @@ key ships in the same PR as the code that reads it" (pr-gate skill, phase 0).
 
 ## Initial registry
 
-Nine keys. Defaults and validators are those of ADR 0011 §10–§11, plus the two lower bounds the keys in `Core` add where the ADR states none (`run.politeness_jitter_ms`, `vocab.stale_after_runs`).
+Nine keys. Defaults and validators are those of ADR 0011 §10–§11, plus the two lower bounds the keys in `Core` add where the ADR states none (`run.politeness_jitter_ms`, `vocab.stale_after_runs`) and the refusal of a blank `digest.sender_display_name`.
 
 | Key | Type | Default | Validator | Read by |
 |---|---|---|---|---|
@@ -47,7 +47,7 @@ Nine keys. Defaults and validators are those of ADR 0011 §10–§11, plus the t
 | `run.politeness_delay_ms` | integer † | 2500 | ≥ 1000 | handed to the worker in the run's `worker` block |
 | `run.politeness_jitter_ms` | integer † | 750 | ≥ 0 | handed to the worker in the run's `worker` block |
 | `run.max_active_searches_per_user` | integer † | 5 | ≥ 1 | Business; over the limit is `422 search.active_limit_reached` |
-| `digest.sender_display_name` | string † | the product name | none stated | digest delivery |
+| `digest.sender_display_name` | string † | the product name ("Barefoot Vacation") | not blank | Business, on every digest sent or resent: the name shown with the sender address (`Mail:FromAddress`) |
 | `digest.max_recipients_per_owner` | integer † | 5 | 0–20 | Business; an owner over the cap is `422` |
 | `vocab.stale_after_runs` | integer † | 6 | ≥ 1 | the search editor: a vocabulary value not seen in this many runs is greyed |
 | `results.flight_options_page_size` | integer † | 10 | 1–50 | the flight-options endpoint's page size |
@@ -184,6 +184,7 @@ by definition.**
 | the CORS allow-list (`Cors:AllowedOrigins`, empty by default) | API | applied at start-up, whether or not the database is awake. The browser never calls the API; the web host does. Each entry is an origin (an http or https scheme, a host and an optional port, nothing after them); the API refuses to start on any other, naming the key and the entry |
 | session lifetimes, absolute and idle | web host | applied before any user is signed in; the registry is readable only by a signed-in Admin |
 | the mail pickup folder (`Mail:PickupFolder`) | API | for local runs: each message is written there as an `.eml` file instead of being mailed (DESIGN §9). At start-up the API refuses a blank one, or one holding a character no path may hold, naming the key. One that is not set is checked only when a message is handed over, which fails with the key named. A mail server replaces it with Barefoot#111 |
+| the sender address (`Mail:FromAddress`) | API | the dedicated mailbox every message is from (Barefoot#111); the name shown with it is `digest.sender_display_name`. At start-up the API refuses one that is set but is not one bare e-mail address, naming the key. One that is not set leaves the pickup folder's messages with no `From` line |
 | secrets (the e-mail sender's credential) | API | a Key Vault reference; no secret is a setting |
 | the API address and the sign-in | `bf-scraper`, `bf` | the scraper has no other configuration. Service-principal secrets live in user-secrets on the home machine, never in the repository. `bf` reads the address from `Api:BaseUrl` (environment variable `Api__BaseUrl`, or user secrets): one that is set but is not an absolute http or https address stops every verb with exit code 4, and one that is not set stops every verb that calls the API the same way. It warns at start-up of any other key of the `Api` section. Until Entra is connected it sends no token |
 

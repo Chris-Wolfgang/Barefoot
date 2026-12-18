@@ -25,8 +25,9 @@ namespace Wolfgang.Barefoot.Contracts.Dashboard;
 /// <param name="LookupCount">How many lookups the search wanted.</param>
 /// <param name="FailedLookupCount">How many of them failed.</param>
 /// <param name="Note">
-/// Why the search failed or was left out, in a few words ("site unavailable", "window passed"), or
-/// <see langword="null"/> when there is nothing to add.
+/// Why the search failed or was left out, in a few plain words ("The site is down or not
+/// responding.", "window passed"), or <see langword="null"/> when there is nothing to add. A failed
+/// run's note never carries the worker's own reason, which only an Admin sees.
 /// </param>
 /// <param name="CheapestTotalAmount">
 /// The cheapest total found, or <see langword="null"/> when nothing was found. While the run is in

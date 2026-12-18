@@ -19,4 +19,18 @@ public static class DigestSettings
         "How many extra recipients one person's address book may hold.",
         value => value.IsInRange(0, 20) ? null : "An address book holds between 0 and 20 recipients."
     );
+
+
+
+    /// <summary>
+    /// The name mail from Barefoot shows as its sender (ADR 0011 §11; Barefoot#111): the product
+    /// name until one is chosen (ADR 0009). The address it goes with is bootstrap configuration.
+    /// </summary>
+    public static readonly SettingKey<string> SenderDisplayName = new
+    (
+        "digest.sender_display_name",
+        "Barefoot Vacation",
+        "The name mail from Barefoot shows as its sender.",
+        value => string.IsNullOrWhiteSpace(value) ? "The sender's name cannot be blank." : null
+    );
 }
