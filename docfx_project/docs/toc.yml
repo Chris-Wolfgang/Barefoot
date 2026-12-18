@@ -4,5 +4,7 @@
   href: introduction.md
 - name: Running Barefoot
   href: getting-started.md
+- name: Migrate the schema
+  href: migrate-the-schema.md
 - name: Source and design
   href: 'https://github.com/Chris-Wolfgang/barefoot'
