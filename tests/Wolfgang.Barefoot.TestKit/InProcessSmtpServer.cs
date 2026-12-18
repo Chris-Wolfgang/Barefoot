@@ -1,0 +1,184 @@
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+
+namespace Wolfgang.Barefoot.TestKit;
+
+/// <summary>
+/// A mail server for tests, on a loopback port of its own: it speaks just enough SMTP, in the clear,
+/// for a client to sign in with <c>AUTH PLAIN</c> and send, and keeps every message it took. A test
+/// can make it refuse the recipients or the sign-in, or drop the connection once a message is taken.
+/// It serves one connection at a time.
+/// </summary>
+public sealed class InProcessSmtpServer : IAsyncDisposable
+{
+    private readonly TcpListener _listener;
+
+    private readonly CancellationTokenSource _stop = new();
+
+    private readonly List<ReceivedSmtpMessage> _received = [];
+
+    private readonly Task _serving;
+
+
+
+    private InProcessSmtpServer()
+    {
+        _listener = new TcpListener(IPAddress.Loopback, 0);
+        _listener.Start();
+        _serving = ServeAsync();
+    }
+
+
+
+    /// <summary>The port it listens on, on <c>127.0.0.1</c>.</summary>
+    public int Port => ((IPEndPoint)_listener.LocalEndpoint).Port;
+
+    /// <summary>The messages it took, in the order sent.</summary>
+    public IReadOnlyList<ReceivedSmtpMessage> Received => _received;
+
+    /// <summary>The reply to every <c>RCPT TO</c>, such as <c>550 5.1.1 No such user</c>; <see langword="null"/> to take every recipient.</summary>
+    public string? RecipientRefusal { get; set; }
+
+    /// <summary>Whether every <c>AUTH</c> is refused with <c>535</c>.</summary>
+    public bool RefusesSignIn { get; set; }
+
+    /// <summary>Whether the connection is closed right after a message is taken and acknowledged, before the client quits.</summary>
+    public bool DropsAfterMessage { get; set; }
+
+
+
+    /// <summary>
+    /// Starts a server on a free loopback port.
+    /// </summary>
+    public static InProcessSmtpServer Start()
+    {
+        return new InProcessSmtpServer();
+    }
+
+
+
+    /// <summary>Stops listening and waits for the connection being served to end.</summary>
+    public async ValueTask DisposeAsync()
+    {
+        await _stop.CancelAsync();
+        _listener.Stop();
+        await _serving;
+        _stop.Dispose();
+    }
+
+
+
+    private async Task ServeAsync()
+    {
+        try
+        {
+            while (true)
+            {
+                using var connection = await _listener.AcceptTcpClientAsync(_stop.Token);
+                await ServeOneAsync(connection);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // Stopped.
+        }
+    }
+
+
+
+    private async Task ServeOneAsync(TcpClient connection)
+    {
+        try
+        {
+            await ConverseAsync(connection.GetStream(), _stop.Token);
+        }
+        catch (IOException)
+        {
+            // The client went away without quitting; serve the next one.
+        }
+    }
+
+
+
+    private async Task ConverseAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        using var reader = new StreamReader(stream, Encoding.UTF8);
+        await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { NewLine = "\r\n", AutoFlush = true };
+
+        await writer.WriteLineAsync("220 localhost ready");
+
+        var sender = string.Empty;
+        var recipients = new List<string>();
+        string? signIn = null;
+
+        while (await reader.ReadLineAsync(cancellationToken) is { } line)
+        {
+            var verb = line.Length < 4 ? line.ToUpperInvariant() : line[..4].ToUpperInvariant();
+
+            switch (verb)
+            {
+                case "EHLO":
+                    await writer.WriteLineAsync("250-localhost");
+                    await writer.WriteLineAsync("250 AUTH PLAIN");
+                    break;
+                case "AUTH" when RefusesSignIn:
+                    await writer.WriteLineAsync("535 5.7.8 Authentication credentials invalid");
+                    break;
+                case "AUTH":
+                    signIn = Encoding.UTF8.GetString(Convert.FromBase64String(line[(line.LastIndexOf(' ') + 1)..]));
+                    await writer.WriteLineAsync("235 2.7.0 Authentication successful");
+                    break;
+                case "MAIL":
+                    sender = After(line);
+                    await writer.WriteLineAsync("250 2.1.0 OK");
+                    break;
+                case "RCPT" when RecipientRefusal is { } refusal:
+                    await writer.WriteLineAsync(refusal);
+                    break;
+                case "RCPT":
+                    recipients.Add(After(line));
+                    await writer.WriteLineAsync("250 2.1.5 OK");
+                    break;
+                case "DATA":
+                    await writer.WriteLineAsync("354 End data with <CR><LF>.<CR><LF>");
+                    _received.Add(new ReceivedSmtpMessage(sender, recipients.ToList(), signIn, await DataAsync(reader, cancellationToken)));
+                    await writer.WriteLineAsync("250 2.0.0 OK");
+
+                    if (DropsAfterMessage)
+                    {
+                        return;
+                    }
+
+                    break;
+                case "QUIT":
+                    await writer.WriteLineAsync("221 2.0.0 Bye");
+                    return;
+                default:
+                    await writer.WriteLineAsync("250 OK");
+                    break;
+            }
+        }
+    }
+
+
+
+    private static string After(string line)
+    {
+        return line[(line.IndexOf(':', StringComparison.Ordinal) + 1)..].Trim();
+    }
+
+
+
+    private static async Task<string> DataAsync(StreamReader reader, CancellationToken cancellationToken)
+    {
+        var data = new StringBuilder();
+
+        while (await reader.ReadLineAsync(cancellationToken) is { } line && !string.Equals(line, ".", StringComparison.Ordinal))
+        {
+            data.Append(line.StartsWith('.') ? line[1..] : line).Append("\r\n");
+        }
+
+        return data.ToString();
+    }
+}
