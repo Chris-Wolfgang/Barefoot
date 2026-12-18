@@ -20,6 +20,11 @@ internal static class AdminConfiguration
 
 
 
+    /// <summary>The character the API's address ends in, so relative routes resolve under it.</summary>
+    private const char PathSeparator = '/';
+
+
+
     /// <summary>The keys of <see cref="SectionName"/> that the tool reads.</summary>
     internal static readonly IReadOnlyList<string> KnownKeys =
     [
@@ -91,9 +96,9 @@ internal static class AdminConfiguration
             return false;
         }
 
-        baseUrl = address.AbsoluteUri.EndsWith('/')
+        baseUrl = address.AbsoluteUri.EndsWith(PathSeparator)
             ? address
-            : new Uri(address.AbsoluteUri + '/');
+            : new Uri(address.AbsoluteUri + PathSeparator);
 
         return true;
     }
