@@ -8,3 +8,5 @@
   href: migrate-the-schema.md
 - name: Source and design
   href: 'https://github.com/Chris-Wolfgang/barefoot'
+- name: Use the bf tool
+  href: use-the-bf-tool.md
