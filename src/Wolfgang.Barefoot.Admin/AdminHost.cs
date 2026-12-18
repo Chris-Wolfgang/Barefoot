@@ -30,7 +30,9 @@ internal static class AdminHost
     /// <param name="output">Where a verb writes its own output.</param>
     /// <param name="error">Where everything else is written.</param>
     /// <param name="log">The log of this run. Its warnings and errors reach the same stderr as <paramref name="error"/>.</param>
+    /// <param name="clock">Times the waits before a failed call to the API is sent again.</param>
     /// <param name="configuration">Holds the <c>Api</c> section.</param>
+    /// <param name="connect">Makes the HTTP client whose base address is the API's address.</param>
     /// <param name="cancellationToken">Cancels the verb.</param>
     public static async Task<int> RunAsync
     (
@@ -38,7 +40,9 @@ internal static class AdminHost
         TextWriter output,
         TextWriter error,
         ILogger log,
+        TimeProvider clock,
         IConfiguration configuration,
+        Func<Uri, HttpClient> connect,
         CancellationToken cancellationToken = default
     )
     {
@@ -50,7 +54,7 @@ internal static class AdminHost
         // every verb, even one that never calls the API (issue #137).
         AdminConfiguration.WarnUnknownKeys(configuration, log);
 
-        if (!AdminConfiguration.TryReadBaseUrl(configuration, out _))
+        if (!AdminConfiguration.TryReadBaseUrl(configuration, out var baseUrl))
         {
             await errors
                 .WriteLineAsync(BaseUrlNotValid)
@@ -58,6 +62,8 @@ internal static class AdminHost
 
             return Exit(log, (int)ExitCode.Usage);
         }
+
+        var api = new ApiConnection(baseUrl, connect, clock);
 
         var exitCode = await RunVerbAsync
             (
@@ -69,7 +75,7 @@ internal static class AdminHost
                     EnableDefaultExceptionHandler = false,
                 },
                 log,
-                Root(),
+                Root(api),
                 cancellationToken
             )
             .ConfigureAwait(false);
@@ -95,13 +101,15 @@ internal static class AdminHost
 
 
     /// <summary>
-    /// Every verb of <c>bf</c>.
+    /// Every verb of <c>bf</c>, each given the way to the API.
     /// </summary>
-    private static RootCommand Root()
+    /// <param name="api">How a verb reaches the API.</param>
+    private static RootCommand Root(ApiConnection api)
     {
         return new RootCommand("Barefoot's command-line client: the steps that ask the API to do something.")
         {
             VersionCommand.Create(),
+            SendDigestsCommand.Create(api),
         };
     }
 

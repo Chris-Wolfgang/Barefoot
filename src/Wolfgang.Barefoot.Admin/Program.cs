@@ -6,7 +6,7 @@ namespace Wolfgang.Barefoot.Admin;
 
 /// <summary>
 /// The entry point of <c>bf</c>. It reads the configuration, starts the log, hands the host the
-/// console's two streams, and returns the host's exit code.
+/// console's two streams and the network, and returns the host's exit code.
 /// </summary>
 internal static class Program
 {
@@ -54,6 +54,17 @@ internal static class Program
 
 
 
+    /// <summary>
+    /// The HTTP client the host calls the API with.
+    /// </summary>
+    /// <param name="baseUrl">The API's address, ending in <c>/</c>.</param>
+    internal static HttpClient Connect(Uri baseUrl)
+    {
+        return new HttpClient { BaseAddress = baseUrl };
+    }
+
+
+
     private static async Task<int> RunHostAsync(string[] args, string logFolder)
     {
         var configuration = new ConfigurationBuilder()
@@ -76,7 +87,9 @@ internal static class Program
                 log
                     .Factory
                     .CreateLogger(HostName),
-                configuration
+                TimeProvider.System,
+                configuration,
+                Connect
             )
             .ConfigureAwait(false);
 #pragma warning restore RS0030

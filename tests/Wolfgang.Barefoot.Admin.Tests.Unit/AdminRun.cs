@@ -1,6 +1,7 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
 using Wolfgang.Barefoot.Core.Hosting;
+using Wolfgang.Barefoot.TestKit;
 using Wolfgang.Extensions.Logging.InMemoryLogger;
 
 namespace Wolfgang.Barefoot.Admin.Tests.Unit;
@@ -18,17 +19,20 @@ internal sealed record AdminRun(ExitCode ExitCode, string Output, string Error, 
     /// <param name="args">The command line.</param>
     /// <param name="configuration">The tool's configuration.</param>
     /// <param name="output">Where the verb's output goes; a new writer when not given.</param>
+    /// <param name="network">Answers the calls to the API; when not given, a call fails the test.</param>
     public static async Task<AdminRun> StartAsync
     (
         string[] args,
         IConfiguration configuration,
-        TextWriter? output = null
+        TextWriter? output = null,
+        RecordingHttpHandler? network = null
     )
     {
         using var ownOutput = new StringWriter(CultureInfo.InvariantCulture);
         using var error = new StringWriter(CultureInfo.InvariantCulture);
 
         using var provider = new InMemoryLoggerProvider();
+        using var unused = new RecordingHttpHandler(request => throw new InvalidOperationException($"No call was expected: {request.RequestUri}"));
 
         var exitCode = await AdminHost.RunAsync
         (
@@ -36,7 +40,9 @@ internal sealed record AdminRun(ExitCode ExitCode, string Output, string Error, 
             output ?? ownOutput,
             error,
             provider.CreateLogger(Program.HostName),
-            configuration
+            TestClock.Create(),
+            configuration,
+            (network ?? unused).Client
         );
 
         return new AdminRun
