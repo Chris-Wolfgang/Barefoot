@@ -295,7 +295,7 @@ same way (phase 4); the committed OpenAPI document (phase 4).
   operation that exists.
   **Enforced by** `OperationBindingTests` in `Wolfgang.Barefoot.ApiClient.Tests.Unit`. An operation without a
   method is allowed only when the test lists it as unbound, with the reason. The list only shrinks: today it
-  holds `listVocabulary`, which answers one list by kind while `IReferenceDataService` asks for a page.
+  is empty, since `listVocabulary` answers the page `IReferenceDataService` asks for.
 - A PR that touches the API carries the document diff. Reviewers read the document.
 
 ### Contract revision and `GET /version`

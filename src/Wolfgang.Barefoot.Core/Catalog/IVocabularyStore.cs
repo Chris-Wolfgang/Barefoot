@@ -1,4 +1,6 @@
+using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Catalog;
+using Wolfgang.Barefoot.Core.Paging;
 
 namespace Wolfgang.Barefoot.Core.Catalog;
 
@@ -15,6 +17,27 @@ public interface IVocabularyStore
     /// <param name="kind">Only values of this vocabulary, or <see langword="null"/> for all four.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     Task<IReadOnlyList<SeenVocabularyValue>> ReadValuesAsync(VocabularyKind? kind, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// One page of the values of one vocabulary, or of all four, stale ones included, by keyset
+    /// (ADR 0012 §5): ordered by the value's text and then by its id, since two vocabularies may
+    /// each have the same text.
+    /// </summary>
+    /// <param name="kind">Only values of this vocabulary, or <see langword="null"/> for all four.</param>
+    /// <param name="find">
+    /// Text a value must contain, whatever its case, or <see langword="null"/> to list them all.
+    /// </param>
+    /// <param name="query">Which page, ordered by one of <see cref="ReferenceLists.VocabularyFields"/>.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<Page<SeenVocabularyValue>> ListValuesAsync
+    (
+        VocabularyKind? kind,
+        string? find,
+        PageQuery query,
+        CancellationToken cancellationToken
+    );
 
 
 

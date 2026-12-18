@@ -21,5 +21,5 @@ public static class ContractVersion
     /// The contract revision. Raise it by one with every breaking change to <c>v0</c>; the
     /// <c>openapi-diff</c> job fails a pull request whose change is breaking and leaves it as it was.
     /// </summary>
-    public const int Revision = 1;
+    public const int Revision = 2;
 }

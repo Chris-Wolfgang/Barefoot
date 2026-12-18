@@ -1385,7 +1385,7 @@
         "tags": [
           "Reference data"
         ],
-        "summary": "The room vocabulary values of one kind, or of all four, stale ones included, each with its age.",
+        "summary": "One page of the room vocabulary values of one kind, or of all four, stale ones included, each with its age, whose text contains find.",
         "operationId": "listVocabulary",
         "parameters": [
           {
@@ -1393,6 +1393,42 @@
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/VocabularyKind"
+            }
+          },
+          {
+            "name": "find",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
             }
           }
         ],
@@ -1412,10 +1448,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/VocabularyValueResponse"
-                  }
+                  "$ref": "#/components/schemas/PageOfVocabularyValueResponse"
                 }
               }
             }
@@ -6672,6 +6705,50 @@
         },
         "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\ncursors, and there are no page numbers."
       },
+      "PageOfVocabularyValueResponse": {
+        "required": [
+          "items",
+          "nextCursor",
+          "previousCursor",
+          "firstItemIndex",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VocabularyValueResponse"
+            },
+            "description": "The rows of this page, in the order of the requested sort."
+          },
+          "nextCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `after` for the next page, or `null` on the last page."
+          },
+          "previousCursor": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The cursor to send as `before` for the previous page, or `null` on the first page."
+          },
+          "firstItemIndex": {
+            "type": "integer",
+            "description": "The position in the whole list of this page's first row, counted from zero: the first page reports 0,\nand a screen that says \"Showing 26–50\" has a page whose index is 25.",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "description": "The number of rows the list had when it was first requested. It is counted once and carried in\nthe cursor, so it can be slightly stale on a later page.",
+            "format": "int32"
+          }
+        },
+        "description": "One page of a list (ADR 0012 §5). Paging is by keyset: a page names its neighbours with opaque\ncursors, and there are no page numbers."
+      },
       "PriceCaptureResponse": {
         "required": [
           "capturedUtc",
@@ -8906,5 +8983,5 @@
       "name": "Price history"
     }
   ],
-  "x-contract-revision": 1
+  "x-contract-revision": 2
 }

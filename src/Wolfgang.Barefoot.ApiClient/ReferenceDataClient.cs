@@ -95,17 +95,14 @@ public sealed class ReferenceDataClient : IReferenceDataService
 
 
 
-    /// <summary>
-    /// Not served yet: <c>listVocabulary</c> answers every value of a kind as one list, while this
-    /// method asks for a page found by text. The two are reconciled in the API first.
-    /// </summary>
-    /// <param name="kind">Which kind of value.</param>
-    /// <param name="find">Text the values contain.</param>
-    /// <param name="page">Which page.</param>
-    /// <param name="cancellationToken">Stops the call.</param>
-    /// <returns>A task that fails with <see cref="NotSupportedException"/>, until the API serves a page.</returns>
+    /// <inheritdoc />
+    [Operation("listVocabulary")]
     public Task<Page<VocabularyValueResponse>> ListVocabularyAsync(VocabularyKind? kind, string? find, PageRequest page, CancellationToken cancellationToken)
     {
-        return Task.FromException<Page<VocabularyValueResponse>>(new NotSupportedException("The API's listVocabulary answers a list, not a page found by text."));
+        ArgumentNullException.ThrowIfNull(page);
+
+        var path = Query.Of("vocabulary", [("kind", kind?.ToString()), ("find", find), .. Query.PageOf(page)]);
+
+        return _transport.GetAsync(path, ContractsJson.Default.PageVocabularyValueResponse, signedIn: true, cancellationToken);
     }
 }

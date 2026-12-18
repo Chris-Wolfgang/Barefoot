@@ -223,12 +223,12 @@ public sealed class ReferenceDataEndpointsTests
     [Fact]
     public async Task ListVocabularyAsync_when_given_a_kind_lists_its_values_with_their_age()
     {
-        var values = await ReferenceDataEndpoints.ListVocabularyAsync(Vocabulary(), VocabularyKind.RoomView, CancellationToken.None);
+        var values = await ReferenceDataEndpoints.ListVocabularyAsync(Vocabulary(), VocabularyKind.RoomView, find: null, after: null, before: null, sort: null, size: null, CancellationToken.None);
 
         Assert.Equal
         (
             [new VocabularyValueResponse(new Guid("00000000-0000-0000-0000-000000000022"), VocabularyKind.RoomView, "Oceanview", Seen, 2, true, null)],
-            values
+            values.Items
         );
     }
 
@@ -237,10 +237,10 @@ public sealed class ReferenceDataEndpointsTests
     [Fact]
     public async Task ListVocabularyAsync_when_given_no_kind_lists_every_vocabulary()
     {
-        var values = await ReferenceDataEndpoints.ListVocabularyAsync(Vocabulary(), kind: null, CancellationToken.None);
+        var values = await ReferenceDataEndpoints.ListVocabularyAsync(Vocabulary(), kind: null, find: null, after: null, before: null, sort: null, size: null, CancellationToken.None);
 
-        Assert.Equal(["Club", "Oceanview"], values.Select(value => value.Value));
-        Assert.Equal([false, true], values.Select(value => value.IsStale));
+        Assert.Equal(["Club", "Oceanview"], values.Items.Select(value => value.Value));
+        Assert.Equal([false, true], values.Items.Select(value => value.IsStale));
     }
 
 

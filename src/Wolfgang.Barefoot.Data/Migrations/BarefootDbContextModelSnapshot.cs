@@ -1539,6 +1539,9 @@ namespace Wolfgang.Barefoot.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ux_vocabulary_value_kind_value");
 
+                    b.HasIndex("Value", "Id")
+                        .HasDatabaseName("ix_vocabulary_value_value_id");
+
                     b.ToTable("vocabulary_value");
                 });
 
