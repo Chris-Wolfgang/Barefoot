@@ -93,7 +93,7 @@ internal static class AdminConfiguration
 
         baseUrl = address.AbsoluteUri.EndsWith('/')
             ? address
-            : new Uri(address.AbsoluteUri + "/");
+            : new Uri(address.AbsoluteUri + '/');
 
         return true;
     }

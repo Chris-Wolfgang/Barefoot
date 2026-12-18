@@ -1,6 +1,5 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.Logging;
 using Wolfgang.Barefoot.Core.Hosting;
 using Wolfgang.Extensions.Logging.InMemoryLogger;
 

@@ -52,7 +52,7 @@ public sealed class AdminConfigurationTests
     [Theory]
     [InlineData("https://api.example.com/", "https://api.example.com/")]
     [InlineData("https://api.example.com", "https://api.example.com/")]
-    [InlineData("http://localhost:5080/barefoot", "http://localhost:5080/barefoot/")]
+    [InlineData("http://api.example.com:5080/barefoot", "http://api.example.com:5080/barefoot/")]
     public void TryReadBaseUrl_when_the_address_is_valid_gives_it_ending_in_a_slash(string value, string expected)
     {
         Assert.True(AdminConfiguration.TryReadBaseUrl(AdminRun.Configuration(("Api:BaseUrl", value)), out var baseUrl));
