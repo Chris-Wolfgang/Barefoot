@@ -147,14 +147,16 @@ POST /runs/{id}/requests/{r}/result {attempt, rooms[] | error}   → idempotent 
 POST /runs/{id}/flight-sets/claim   {worker}           → next Pending flight set + attempt + leaseExpiresUtc, or "none left"
 POST /runs/{id}/flight-sets/{f}/result {attempt, options[] | error}
 POST /runs/{id}/searches/{s}/complete                  → Downloaded → Aggregated; stores the digest (no send)
-POST /runs/{id}/abort           {reason}               → breaker tripped; the rest waits for resume
+POST /runs/{id}/abort           {reason, kind?}        → breaker tripped; the rest waits for resume
 POST /runs/{id}/finish                                 → derives Complete | Incomplete | Failed
 POST /runs/{id}/digests/send                           → mails every Pending digest (bf); 200 with sent/failed counts
 ```
 
 Scraper loop: `POST /runs` (or `/resume`) → claim → scrape → result … until none left → flight
 sets the same way → `complete` each search whose work is done → `finish`. A tripped breaker calls
-`abort` and exits 3. The API sets every lease (`run.lease_seconds`, 5 min by default; the worker
+`abort` and exits 3. The reason is the Admin's; `kind` (site not responding, site blocked, site
+changed, or none when the scraper cannot tell) picks the plain note an Editor sees on the failed
+run ("The site is down or not responding.", or "The run stopped early." without a kind). The API sets every lease (`run.lease_seconds`, 5 min by default; the worker
 does not choose it) and hands the worker its politeness values with the run, so the scraper reads
 no settings of its own (ADR 0011). A crashed worker's leases expire and its requests return to Pending;
 a late duplicate `result` is ignored by its `attempt` token. No call carries an idempotency header:

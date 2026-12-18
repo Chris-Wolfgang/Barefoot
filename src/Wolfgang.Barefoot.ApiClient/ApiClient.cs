@@ -174,11 +174,15 @@ public sealed class ApiClient
 
 
     /// <summary>
-    /// Asks the API which contract revision it serves and stops when it is not this client's
-    /// (ADR 0010 §8). During <c>v0</c> the two must be equal. Call it before the first real call.
+    /// Asks the API which contract revision it serves and stops when this client cannot use it
+    /// (ADR 0010 §8). While the API serves <c>v0</c> the two revisions must be equal; once it serves
+    /// a frozen version, which changes only additively, only an API older than this client is
+    /// refused. Call it before the first real call.
     /// </summary>
     /// <param name="cancellationToken">Stops the call.</param>
-    /// <exception cref="ContractMismatchException">The API serves another revision.</exception>
+    /// <exception cref="ContractMismatchException">
+    /// The API serves another revision during <c>v0</c>, or an older one after it.
+    /// </exception>
     /// <exception cref="ApiCallException">The API did not answer <c>GET /version</c> with a success.</exception>
     public async Task EnsureCompatibleAsync(CancellationToken cancellationToken)
     {
@@ -186,7 +190,14 @@ public sealed class ApiClient
             .GetVersionAsync(cancellationToken)
             .ConfigureAwait(false);
 
-        if (served.Revision != Revision)
+        var compatibility = VersionCheck.Compare
+        (
+            served.Revision,
+            Revision,
+            VersionCheck.IsFrozen(served.ContractVersion)
+        );
+
+        if (compatibility != VersionCompatibility.Compatible)
         {
             throw new ContractMismatchException(served.Revision, Revision);
         }

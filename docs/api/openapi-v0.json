@@ -5309,6 +5309,14 @@
   },
   "components": {
     "schemas": {
+      "AbortKind": {
+        "enum": [
+          "SiteNotResponding",
+          "SiteBlocked",
+          "SiteChanged",
+          null
+        ]
+      },
       "AbortRunRequest": {
         "required": [
           "reason"
@@ -5318,6 +5326,17 @@
           "reason": {
             "type": "string",
             "description": "Why the worker stopped. Shown to an Admin only (ADR 0006)."
+          },
+          "kind": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "What kind of trouble it was, which picks the plain note an Editor sees, or `null`\nwhen the worker cannot tell; the note then only says that the run stopped early.",
+                "$ref": "#/components/schemas/AbortKind"
+              }
+            ]
           }
         },
         "description": "The body of `POST /runs/{id}/abort`: the worker stopped the run, and the rest waits for a\nresume (DESIGN §5)."
@@ -7119,7 +7138,7 @@
               "null",
               "string"
             ],
-            "description": "Why the search failed or was left out, in a few words (\"site unavailable\", \"window passed\"), or\n`null` when there is nothing to add."
+            "description": "Why the search failed or was left out, in a few plain words (\"The site is down or not\nresponding.\", \"window passed\"), or `null` when there is nothing to add. A failed\nrun's note never carries the worker's own reason, which only an Admin sees."
           },
           "cheapestTotalAmount": {
             "type": [

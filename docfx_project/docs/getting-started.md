@@ -16,7 +16,7 @@ installation will consist of. Each step gets its own page here when the feature 
 
 1. Create the database and the two containers.
 2. Register the application in Entra and invite the people who will use it.
-3. Create the schema with `bf-maint migrate`.
+3. Create the schema with `bf-maint migrate` ([Migrate the schema](migrate-the-schema.md)).
 4. Schedule the semiweekly job on the home machine: refresh the airport and resort lists, run the
    lookups, send the digests.
 5. Sign in to the web site and create a search.

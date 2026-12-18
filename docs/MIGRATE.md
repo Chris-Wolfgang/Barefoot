@@ -11,6 +11,9 @@ and `--script` with `--from`, `--to` and `--output`. `bf-maint grant-roles` is b
 the firewall rule and the managed identity arrive with phase 6. Points the ADRs leave open are listed in
 [the gaps note](notes/2026-11-20-convention-gaps.md) and are marked here as *(open: gap M-n)*.
 
+Its operator twin is the site page [Migrate the schema](../docfx_project/docs/migrate-the-schema.md) (ADR 0013 §3).
+When one changes, change the other in the same pull request.
+
 ## What it is
 
 - `bf-maint` is the one way the schema is created, upgraded, scripted or rolled back. Nothing else migrates.

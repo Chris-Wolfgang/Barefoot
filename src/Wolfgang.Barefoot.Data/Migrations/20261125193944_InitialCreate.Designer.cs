@@ -1016,6 +1016,10 @@ namespace Wolfgang.Barefoot.Data.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
+                    b.Property<int?>("AbortKind")
+                        .HasColumnType("int")
+                        .HasColumnName("abort_kind");
+
                     b.Property<string>("AbortReason")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)")

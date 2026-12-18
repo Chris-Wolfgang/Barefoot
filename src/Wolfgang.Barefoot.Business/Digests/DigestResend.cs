@@ -3,6 +3,7 @@ using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Mail;
+using Wolfgang.Barefoot.Core.Settings;
 
 namespace Wolfgang.Barefoot.Business.Digests;
 
@@ -21,6 +22,8 @@ public sealed class DigestResend
 
     private readonly DeliveryIssues _issues;
 
+    private readonly ISettings? _settings;
+
 
 
     /// <summary>
@@ -30,12 +33,17 @@ public sealed class DigestResend
     /// <param name="client">The mail client.</param>
     /// <param name="clock">The clock.</param>
     /// <param name="issues">Tells an owner that a digest was not delivered.</param>
+    /// <param name="settings">
+    /// The settings, for the sender's name (<see cref="DigestSettings.SenderDisplayName"/>); with none,
+    /// mail goes out under the bare sender address.
+    /// </param>
     public DigestResend
     (
         IDeliveryStore store,
         ISmtpClient client,
         TimeProvider clock,
-        DeliveryIssues issues
+        DeliveryIssues issues,
+        ISettings? settings = null
     )
     {
         ArgumentNullException.ThrowIfNull(store);
@@ -47,6 +55,7 @@ public sealed class DigestResend
         _client = client;
         _clock = clock;
         _issues = issues;
+        _settings = settings;
     }
 
 
@@ -70,13 +79,15 @@ public sealed class DigestResend
     )
     {
         var stored = await ReadAsync(deliveryId, visibility, cancellationToken).ConfigureAwait(false);
+        var senderName = await SenderDisplayNameAsync(cancellationToken).ConfigureAwait(false);
 
         var mail = new OutgoingMail
         (
             stored.Delivery.RecipientAddress,
             stored.Delivery.Subject,
             stored.HtmlBody,
-            stored.TextBody
+            stored.TextBody,
+            senderName
         );
 
         var outcome = await _client.SendAsync(mail, cancellationToken).ConfigureAwait(false);
@@ -139,5 +150,18 @@ public sealed class DigestResend
     {
         return await _store.ReadAsync(deliveryId, visibility, cancellationToken).ConfigureAwait(false)
             ?? throw new ErrorCodeException(DigestErrors.NotFound, deliveryId);
+    }
+
+
+
+    /// <summary>
+    /// The name the mail goes out under, read once per send so that every message of it carries
+    /// the same one.
+    /// </summary>
+    private async ValueTask<string?> SenderDisplayNameAsync(CancellationToken cancellationToken)
+    {
+        return _settings is null
+            ? null
+            : await _settings.GetAsync(DigestSettings.SenderDisplayName, cancellationToken).ConfigureAwait(false);
     }
 }
