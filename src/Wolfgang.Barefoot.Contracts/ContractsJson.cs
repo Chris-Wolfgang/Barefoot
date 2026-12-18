@@ -76,6 +76,7 @@ namespace Wolfgang.Barefoot.Contracts;
 [JsonSerializable(typeof(ResultSummaryResponse))]
 [JsonSerializable(typeof(SchemaResponse))]
 [JsonSerializable(typeof(SearchDefinition))]
+[JsonSerializable(typeof(SearchPreviewResponse))]
 [JsonSerializable(typeof(Page<SearchResponse>))]
 [JsonSerializable(typeof(SearchResponse))]
 [JsonSerializable(typeof(SetAirportTimeZoneRequest))]

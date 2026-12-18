@@ -42,7 +42,19 @@ public sealed record SearchCost
     {
         ArgumentNullException.ThrowIfNull(search);
 
-        var expansion = Expander.Expand([search]);
+        return OfExpansion(Expander.Expand([search]));
+    }
+
+
+
+    /// <summary>
+    /// The cost of the work list <see cref="Expander"/> built for one search, which may have been
+    /// given to it in parts (as <see cref="Runs.RunPlanner"/> does for resorts without a gateway).
+    /// </summary>
+    /// <param name="expansion">The work list of that one search.</param>
+    public static SearchCost OfExpansion(Expansion expansion)
+    {
+        ArgumentNullException.ThrowIfNull(expansion);
 
         return new SearchCost
         (

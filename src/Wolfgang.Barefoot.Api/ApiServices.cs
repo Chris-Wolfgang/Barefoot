@@ -76,6 +76,7 @@ internal static class ApiServices
             .AddScoped<SearchBook>()
             .AddScoped<SearchLifecycle>()
             .AddScoped<ISearchService, SearchService>()
+            .AddSearchPreview()
             .AddScoped<IRecipientStore, RecipientStore>()
             .AddScoped<RecipientBook>()
             .AddScoped<IDeliveryStore, DeliveryStore>()
@@ -111,5 +112,15 @@ internal static class ApiServices
             .AddScoped<IPriceHistoryStore, PriceHistoryStore>()
             .AddScoped<IPriceHistoryService, PriceHistoryService>()
             .AddScoped<DigestList>();
+    }
+
+
+
+    /// <summary>Registers what <c>POST /searches/preview</c> reads (Barefoot#69).</summary>
+    private static IServiceCollection AddSearchPreview(this IServiceCollection services)
+    {
+        return services
+            .AddScoped<ISearchPreviewStore, SearchPreviewStore>()
+            .AddScoped<ISearchPreviewService, SearchPreview>();
     }
 }

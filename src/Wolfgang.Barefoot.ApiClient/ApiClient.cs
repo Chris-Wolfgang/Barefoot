@@ -34,6 +34,7 @@ public sealed class ApiClient
     {
         Version = new VersionClient(transport);
         Searches = new SearchClient(transport);
+        SearchPreview = new SearchPreviewClient(transport);
         Settings = new SettingClient(transport);
         Issues = new IssueClient(transport);
         SystemStatus = new SystemStatusClient(transport);
@@ -60,6 +61,11 @@ public sealed class ApiClient
 
     /// <summary>The searches the caller sees, and the changes the caller may make to them.</summary>
     public ISearchService Searches { get; }
+
+
+
+    /// <summary>What a search would add to a run, worked out without saving it.</summary>
+    public ISearchPreviewService SearchPreview { get; }
 
 
 
