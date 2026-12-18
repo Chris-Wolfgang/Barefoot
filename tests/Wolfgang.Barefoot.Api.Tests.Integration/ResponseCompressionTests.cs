@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using System.Net;
-using Microsoft.AspNetCore.Http.Metadata;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
@@ -127,7 +126,7 @@ public sealed class ResponseCompressionTests : IClassFixture<AnotherOwnersData>
     // Over HTTPS, as the API is reached: compression there is what BREACH is about.
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string route, string? encoding, string? json = null)
     {
-        using var http = _data.Factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://localhost") });
+        using var http = _data.Factory.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = new Uri("https://api.example.com") });
         using var request = new HttpRequestMessage(method, route);
         if (encoding is not null)
         {
