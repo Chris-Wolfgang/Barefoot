@@ -13,6 +13,9 @@ internal sealed class MailOptions
     /// <summary>The configuration key of <see cref="PickupFolder"/>.</summary>
     public const string PickupFolderKey = SectionName + ":" + nameof(PickupFolder);
 
+    /// <summary>The configuration key of <see cref="FromAddress"/>.</summary>
+    public const string FromAddressKey = SectionName + ":" + nameof(FromAddress);
+
 
 
     /// <summary>
@@ -20,4 +23,14 @@ internal sealed class MailOptions
     /// <see langword="null"/> when the configuration has none.
     /// </summary>
     public string? PickupFolder { get; set; }
+
+
+
+    /// <summary>
+    /// The address every message is from: a dedicated mailbox, not a person's own (Barefoot#111).
+    /// The name shown with it is the setting <c>digest.sender_display_name</c>.
+    /// <see langword="null"/> when the configuration has none; the pickup folder then writes no
+    /// sender.
+    /// </summary>
+    public string? FromAddress { get; set; }
 }

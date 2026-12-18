@@ -58,7 +58,7 @@ internal sealed class PickupFolderMailClient : ISmtpClient
 
             // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
             await File
-                .WriteAllTextAsync(path, Message(mail, now), Encoding.ASCII, cancellationToken)
+                .WriteAllTextAsync(path, Message(mail, now, _options.Value.FromAddress), Encoding.ASCII, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -73,11 +73,20 @@ internal sealed class PickupFolderMailClient : ISmtpClient
 
     /// <summary>
     /// The message in MIME: the plain-text part, then the HTML part, each in base64 UTF-8 so any
-    /// character survives, and the subject as an encoded word.
+    /// character survives, and the subject as an encoded word. With a sender address, a <c>From</c>
+    /// line comes first, the sender's name, when the message has one, as an encoded word too.
     /// </summary>
-    internal static string Message(OutgoingMail mail, DateTimeOffset date)
+    /// <param name="mail">The message.</param>
+    /// <param name="date">When it is handed over.</param>
+    /// <param name="fromAddress">
+    /// The sender's address (<see cref="MailOptions.FromAddress"/>); <see langword="null"/> for no
+    /// <c>From</c> line.
+    /// </param>
+    internal static string Message(OutgoingMail mail, DateTimeOffset date, string? fromAddress = null)
     {
         var message = new StringBuilder();
+
+        AppendFrom(message, fromAddress, mail.SenderDisplayName);
 
         message
             .Append("To: ").Append(mail.ToAddress).Append("\r\n")
@@ -93,6 +102,26 @@ internal sealed class PickupFolderMailClient : ISmtpClient
         return message
             .Append("--").Append(Boundary).Append("--\r\n")
             .ToString();
+    }
+
+
+
+    private static void AppendFrom(StringBuilder message, string? fromAddress, string? displayName)
+    {
+        if (fromAddress is null)
+        {
+            return;
+        }
+
+        message.Append("From: ");
+
+        if (!string.IsNullOrWhiteSpace(displayName))
+        {
+            message.Append("=?utf-8?B?").Append(Base64(displayName)).Append("?= ");
+        }
+
+        message
+            .Append('<').Append(fromAddress).Append(">\r\n");
     }
 
 
