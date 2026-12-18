@@ -29,8 +29,8 @@ public sealed class InProcessSmtpServerTests : IAsyncLifetime
     {
         await using var client = await Client.ConnectAsync(_server.Port);
 
-        Assert.Equal("220 localhost ready", await client.ReadAsync());
-        Assert.Equal("250-localhost", await client.SendAsync("EHLO me"));
+        Assert.Equal("220 smtp.example.com ready", await client.ReadAsync());
+        Assert.Equal("250-smtp.example.com", await client.SendAsync("EHLO me"));
         Assert.Equal("250 AUTH PLAIN", await client.ReadAsync());
         Assert.Equal("235 2.7.0 Authentication successful", await client.SendAsync("AUTH PLAIN " + Convert.ToBase64String(Encoding.UTF8.GetBytes("\0lee\0pw"))));
         Assert.Equal("250 2.1.0 OK", await client.SendAsync("MAIL FROM:<digests@example.com>"));
@@ -100,7 +100,7 @@ public sealed class InProcessSmtpServerTests : IAsyncLifetime
 
         await using var second = await Client.ConnectAsync(_server.Port);
 
-        Assert.Equal("220 localhost ready", await second.ReadAsync());
+        Assert.Equal("220 smtp.example.com ready", await second.ReadAsync());
     }
 
 
