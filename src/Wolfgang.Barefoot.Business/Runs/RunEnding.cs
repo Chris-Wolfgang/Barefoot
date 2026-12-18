@@ -55,7 +55,7 @@ public sealed class RunEnding
     /// </exception>
     public async Task<RunResponse> FinishAsync(Guid runId, CancellationToken cancellationToken)
     {
-        var (status, work) = await CloseAsync(runId, abortReason: null, cancellationToken).ConfigureAwait(false);
+        var (status, work) = await CloseAsync(runId, abortReason: null, abortKind: null, cancellationToken).ConfigureAwait(false);
 
         var delay = await _settings
             .GetAsync(RunSettings.PolitenessDelayMs, cancellationToken)
@@ -80,7 +80,10 @@ public sealed class RunEnding
     /// far; what is left waits for a resume.
     /// </summary>
     /// <param name="runId">The run.</param>
-    /// <param name="request">Why the worker stopped.</param>
+    /// <param name="request">
+    /// Why the worker stopped, and what kind of trouble it was. A kind this build does not know is
+    /// stored as none.
+    /// </param>
     /// <param name="cancellationToken">Stops the call.</param>
     /// <exception cref="ArgumentException">The request gives no reason.</exception>
     /// <exception cref="ErrorCodeException">
@@ -101,7 +104,10 @@ public sealed class RunEnding
             throw new ArgumentException("An abort needs a reason.", nameof(request));
         }
 
-        return CloseAsync(runId, RunText.Within(request.Reason, RunText.MaxAbortReasonLength), cancellationToken);
+        // A kind this build does not know is kept as "could not tell", so the Editor's note falls back.
+        var kind = request.Kind is { } given && Enum.IsDefined(given) ? given : (AbortKind?)null;
+
+        return CloseAsync(runId, RunText.Within(request.Reason, RunText.MaxAbortReasonLength), kind, cancellationToken);
     }
 
 
@@ -114,6 +120,7 @@ public sealed class RunEnding
     (
         Guid runId,
         string? abortReason,
+        AbortKind? abortKind,
         CancellationToken cancellationToken
     )
     {
@@ -141,6 +148,7 @@ public sealed class RunEnding
                     Status = status,
                     FinishedUtc = _clock.GetUtcNow(),
                     AbortReason = abortReason,
+                    AbortKind = abortKind,
                     Outcomes = OutcomesOf(work),
                 },
                 cancellationToken
