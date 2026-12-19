@@ -68,7 +68,8 @@ public sealed class RunStarter
     /// <param name="cancellationToken">Stops the call.</param>
     /// <exception cref="ArgumentException">The request does not say what started the run.</exception>
     /// <exception cref="ErrorCodeException">
-    /// <see cref="RunErrors.InProgress"/>: a worker holds a lease on the run before this one.
+    /// <see cref="RunErrors.InProgress"/>: a worker is on the run before this one: it holds a lease, or
+    /// claimed work less than one lease length ago (ADR 0020).
     /// </exception>
     public async Task<RunResponse> StartAsync(StartRunRequest request, CancellationToken cancellationToken)
     {
@@ -83,7 +84,8 @@ public sealed class RunStarter
         var last = await _store
             .ReadLastRunAsync(cancellationToken)
             .ConfigureAwait(false);
-        var decision = RunStart.Decide(last is null ? null : new LastRun(last.Status, last.LatestLeaseExpiresUtc), now);
+        var leaseLength = await LeaseLengthAsync(cancellationToken).ConfigureAwait(false);
+        var decision = RunStart.Decide(last is null ? null : LastRunOf(last), now, leaseLength);
 
         if (decision == RunStartDecision.Refuse)
         {
@@ -141,7 +143,8 @@ public sealed class RunStarter
     /// or there is no run.
     /// </returns>
     /// <exception cref="ErrorCodeException">
-    /// <see cref="RunErrors.InProgress"/>: a worker holds a lease on the run at this moment.
+    /// <see cref="RunErrors.InProgress"/>: a worker is on the run at this moment: it holds a lease, or
+    /// claimed work less than one lease length ago (ADR 0020). Nothing is put back in the queue.
     /// </exception>
     public async Task<RunResponse?> ResumeAsync(CancellationToken cancellationToken)
     {
@@ -155,7 +158,9 @@ public sealed class RunStarter
             return null;
         }
 
-        if (last.Status == RunStatus.InProgress && RunStart.IsLeaseLive(last.LatestLeaseExpiresUtc, now))
+        var leaseLength = await LeaseLengthAsync(cancellationToken).ConfigureAwait(false);
+
+        if (last.Status == RunStatus.InProgress && RunStart.HasWorker(LastRunOf(last), now, leaseLength))
         {
             throw new ErrorCodeException(RunErrors.InProgress);
         }
@@ -175,6 +180,13 @@ public sealed class RunStarter
             work.CoveredSearchIds,
             await WorkerSettingsAsync(cancellationToken).ConfigureAwait(false)
         );
+    }
+
+
+
+    private static LastRun LastRunOf(RunState run)
+    {
+        return new LastRun(run.Status, run.LatestLeaseExpiresUtc, run.LastClaimUtc);
     }
 
 
@@ -214,5 +226,16 @@ public sealed class RunStarter
             .ConfigureAwait(false);
 
         return new WorkerSettings(delay, jitter);
+    }
+
+
+
+    private async Task<TimeSpan> LeaseLengthAsync(CancellationToken cancellationToken)
+    {
+        var seconds = await _settings
+            .GetAsync(RunSettings.LeaseSeconds, cancellationToken)
+            .ConfigureAwait(false);
+
+        return TimeSpan.FromSeconds(seconds);
     }
 }

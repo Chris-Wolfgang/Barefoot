@@ -140,8 +140,8 @@ about *the site* are the scraper's.
 | advance stages; aggregate; store digests; derive run status; resume semantics | — |
 
 ```
-POST /runs                      {trigger}              → run + worker {politenessDelayMs, politenessJitterMs}; 409 if one is in progress
-POST /runs/resume                                      → the incomplete run + worker {…}, or 404
+POST /runs                      {trigger}              → run + worker {politenessDelayMs, politenessJitterMs}; 409 while a worker is on the last run (ADR 0019 §6, ADR 0020)
+POST /runs/resume                                      → the incomplete run + worker {…}, or 404; 409 as above
 POST /runs/{id}/requests/claim  {worker}               → next Pending request (run-order) + attempt + leaseExpiresUtc, or "none left"
 POST /runs/{id}/requests/{r}/result {attempt, rooms[] | error}   → idempotent on attempt (ADR 0012)
 POST /runs/{id}/flight-sets/claim   {worker}           → next Pending flight set + attempt + leaseExpiresUtc, or "none left"
@@ -435,7 +435,8 @@ vocabularies (stale values greyed, "not seen in N runs" under the name), Max tot
 to resort, Max flight time incl. layovers and Max stops (flights only). *Run order* is its own
 section. *Recipients* last: a pick-list from the owner's address book, changed by an Admin and
 read-only for the owner. The footer shows resorts × dates → room lookups, airports → flight
-lookups, minutes per run, and holds Cancel / Save.
+lookups, minutes per run, and holds Cancel / Save. The minutes use the seconds per lookup of the
+latest timed runs, `run.seconds_per_lookup_runs` of them (Barefoot#812; [settings](SETTINGS.md)).
 
 **Results (locked 2026-11-06, mockup v37).** One search, one run. Pickers: Search name, Run (capture
 date + outcome), Find; scope *Matching my digest filters* / *Everything found*; sort defaults to

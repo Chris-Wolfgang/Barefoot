@@ -66,6 +66,24 @@ public static class RunSettings
 
 
 
+    /// <summary>The most runs <see cref="SecondsPerLookupRuns"/> may name.</summary>
+    public const int MaxSecondsPerLookupRuns = 100;
+
+
+
+    /// <summary>
+    /// How many of the latest timed runs the search cost preview averages the time of one lookup
+    /// over (Barefoot#812). A run is timed when it is over, has a finish and did some work.
+    /// </summary>
+    public static readonly SettingKey<int> SecondsPerLookupRuns = new
+    (
+        "run.seconds_per_lookup_runs",
+        5,
+        "How many of the latest runs the time of one lookup is averaged over, for the cost a search adds to a run.",
+        value => value.IsInRange(1, MaxSecondsPerLookupRuns) ? null : "The time of one lookup is averaged over 1 to 100 runs."
+    );
+
+
 
     /// <summary>
     /// How many searches one person may have Active at a time (ADR 0005). Activating one more is
