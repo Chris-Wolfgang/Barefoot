@@ -132,6 +132,14 @@ After a `412`, run the command again to change the setting.
 | 11 | `MissingMigration` | the API answered `503`: the database is behind the API. Run `bf-maint migrate` |
 
 `bf` does not use 3 or 6. For 5, 7, 8, 9, 10 and 11, `bf` writes the reason as one line on stderr.
+For 9 that line is the sentence `bf-maint` prints too (ADR 0001 §3):
+
+```text
+Monthly free database allowance used up. The database is paused until 1 December 2026 00:00 UTC (7:00 PM 30 November, local time).
+```
+
+The instant is the one in the answer's `Retry-After` header. When the answer has none, `bf` names
+00:00 UTC on the first day of the next month by its own clock, the same rule the API uses.
 
 ## Output and logging
 

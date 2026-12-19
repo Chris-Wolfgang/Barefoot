@@ -71,9 +71,7 @@ internal static class ApiServices
             .AddSingleton<SessionCache>()
             .AddScoped<ISessionValidity, CachedSessionValidity>()
             .AddScoped<ISearchStore, SearchStore>()
-            .AddScoped<SearchBook>()
-            .AddScoped<SearchLifecycle>()
-            .AddScoped<ISearchService, SearchService>()
+            .AddSearches()
             .AddSearchPreview()
             .AddScoped<IRecipientStore, RecipientStore>()
             .AddScoped<RecipientBook>()
@@ -110,6 +108,21 @@ internal static class ApiServices
             .AddScoped<IPriceHistoryStore, PriceHistoryStore>()
             .AddScoped<IPriceHistoryService, PriceHistoryService>()
             .AddScoped<DigestList>();
+    }
+
+
+
+    /// <summary>
+    /// Registers the service the search endpoints call: <see cref="SearchService"/>, behind the one
+    /// that gives each listed search its last run (<see cref="SearchListService"/>; Barefoot#73).
+    /// </summary>
+    private static IServiceCollection AddSearches(this IServiceCollection services)
+    {
+        return services
+            .AddScoped<SearchBook>()
+            .AddScoped<SearchLifecycle>()
+            .AddScoped<SearchService>()
+            .AddScoped<ISearchService, SearchListService>();
     }
 
 

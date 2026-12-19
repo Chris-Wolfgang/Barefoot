@@ -254,7 +254,7 @@ internal sealed class ApiTransport
 
                 if (!more || !RetryPolicy.IsPassingReadiness(response.StatusCode, problem))
                 {
-                    throw new ApiCallException(response.StatusCode, problem);
+                    throw new ApiCallException(response.StatusCode, problem, response.Headers.RetryAfter?.Date);
                 }
             }
 

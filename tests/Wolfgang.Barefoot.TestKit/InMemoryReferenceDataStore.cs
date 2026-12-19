@@ -61,7 +61,7 @@ public sealed class InMemoryReferenceDataStore : IReferenceDataStore
         cancellationToken.ThrowIfCancellationRequested();
 
         var matching = _airports
-            .Where(airport => Holds(find, airport.Code, airport.Name))
+            .Where(airport => Holds(find, airport.Code, airport.Name, airport.City))
             .Select(airport => withSearchCounts ? airport with { SearchCount = airport.SearchCount ?? 0 } : airport with { SearchCount = null });
 
         return Task.FromResult(PageOf(matching, query, airport => airport.Code, airport => airport.Id));

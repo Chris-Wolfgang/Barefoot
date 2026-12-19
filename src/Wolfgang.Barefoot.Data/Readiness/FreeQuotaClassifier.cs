@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Wolfgang.Barefoot.Core.SystemStatus;
 
 namespace Wolfgang.Barefoot.Data.Readiness;
 
@@ -115,14 +116,12 @@ public sealed class FreeQuotaClassifier
 
 
     /// <summary>
-    /// When the allowance is given again: 00:00 UTC on the first day of the month after
-    /// <paramref name="now"/>.
+    /// When the allowance is given again: <see cref="FreeAllowance.ResetsAtUtc"/>, the one rule every
+    /// host shares.
     /// </summary>
     /// <param name="now">The present instant, in any offset.</param>
     public static DateTimeOffset ResetsAtUtc(DateTimeOffset now)
     {
-        var utc = now.ToUniversalTime();
-
-        return new DateTimeOffset(utc.Year, utc.Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(1);
+        return FreeAllowance.ResetsAtUtc(now);
     }
 }

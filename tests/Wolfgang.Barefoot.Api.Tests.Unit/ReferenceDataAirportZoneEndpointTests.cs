@@ -89,7 +89,7 @@ public sealed class ReferenceDataAirportZoneEndpointTests
     private static AirportZones Zones()
     {
         var store = new InMemoryReferenceDataStore();
-        store.Hold(new AirportResponse(Field, "GGG", "Example International", TimeZoneId: null, IsDeparture: true, IsGateway: false, Now, SearchCount: 2, Version: 3));
+        store.Hold(new AirportResponse(Field, "GGG", "Example International", "Example City", TimeZoneId: null, IsDeparture: true, IsGateway: false, Now, SearchCount: 2, Version: 3));
 
         return new AirportZones(store, new InMemoryIssueStore(), TestClock.At(Now));
     }

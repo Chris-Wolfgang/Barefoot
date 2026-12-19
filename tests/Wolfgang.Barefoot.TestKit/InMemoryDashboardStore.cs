@@ -36,6 +36,14 @@ public sealed class InMemoryDashboardStore : IDashboardStore
 
 
 
+    /// <summary>
+    /// The searches the last <see cref="ReadLatestAsync"/> was given, or <see langword="null"/> before
+    /// any.
+    /// </summary>
+    public IReadOnlyCollection<Guid>? LastSearchIds { get; private set; }
+
+
+
     /// <inheritdoc />
     public Task<DashboardStrip> ReadStripAsync(Guid personId, CancellationToken cancellationToken)
     {
@@ -82,5 +90,30 @@ public sealed class InMemoryDashboardStore : IDashboardStore
             .ToList();
 
         return Task.FromResult(recent);
+    }
+
+
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// For each of the searches, its first entry in <see cref="Recent"/>, which is read as the latest
+    /// run first; the entries keep the order of <see cref="Recent"/>.
+    /// </remarks>
+    public Task<IReadOnlyList<SearchRunFacts>> ReadLatestAsync
+    (
+        IReadOnlyCollection<Guid> searchIds,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(searchIds);
+        cancellationToken.ThrowIfCancellationRequested();
+        LastSearchIds = searchIds;
+
+        IReadOnlyList<SearchRunFacts> latest = Recent
+            .Where(facts => searchIds.Contains(facts.SearchId))
+            .DistinctBy(facts => facts.SearchId)
+            .ToList();
+
+        return Task.FromResult(latest);
     }
 }

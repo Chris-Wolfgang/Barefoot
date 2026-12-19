@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Wolfgang.Barefoot.Contracts.Searches;
 
 /// <summary>
@@ -18,4 +20,12 @@ public sealed record SearchResponse
     SearchStatus Status,
     long Version,
     SearchDefinition Definition
-);
+)
+{
+    /// <summary>
+    /// The latest run the search took part in. Only the list of searches fills it (Barefoot#73); it is
+    /// left out of the list for a search that never ran, and out of every other response.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SearchLastRunResponse? LastRun { get; init; }
+}

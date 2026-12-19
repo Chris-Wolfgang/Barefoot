@@ -25,7 +25,7 @@ public sealed class ReferenceDataCursorFilterTests
 
         foreach (var code in new[] { "AAA", "BBB", "CCC" })
         {
-            store.Hold(new AirportResponse(Guid.NewGuid(), code, "Field " + code, TimeZoneId: null, IsDeparture: true, IsGateway: false, Now, SearchCount: 0, Version: 1));
+            store.Hold(new AirportResponse(Guid.NewGuid(), code, "Field " + code, "Example City", TimeZoneId: null, IsDeparture: true, IsGateway: false, Now, SearchCount: 0, Version: 1));
             store.Hold
             (
                 new ResortResponse
