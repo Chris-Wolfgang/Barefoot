@@ -1,7 +1,6 @@
 using Wolfgang.Barefoot.Business.Searches;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Searches;
-using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
