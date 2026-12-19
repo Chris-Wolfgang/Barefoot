@@ -1,7 +1,6 @@
 using Wolfgang.Barefoot.Business.Runs;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Keys;
-using Wolfgang.Barefoot.Core.Paging;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
@@ -15,15 +14,14 @@ namespace Wolfgang.Barefoot.Business.Searches;
 /// disagree.
 /// </summary>
 /// <remarks>
-/// The minutes are the most recent run's seconds per lookup times the lookups; with no such run
-/// yet, the pause between two lookups and its random part (owner's decision, 2026-12-18).
-/// Barefoot#812 is to average more runs.
+/// The minutes are the seconds per lookup times the lookups. The seconds per lookup are those of the
+/// latest timed runs, as many as <see cref="RunSettings.SecondsPerLookupRuns"/> names or as many as
+/// there are: their worked seconds added up over their lookups added up, so a long run counts for
+/// more than a short one. With no timed run yet, they are the pause between two lookups and its
+/// random part (owner's decisions, 2026-12-18 and Barefoot#812).
 /// </remarks>
 public sealed class SearchPreview : ISearchPreviewService
 {
-    /// <summary>How many of the latest runs are looked at for one with an average: the run in progress has none.</summary>
-    private const int RunsLookedAt = 5;
-
     private const decimal MillisecondsPerSecond = 1000m;
 
     private static readonly Expansion Nothing = new([], [], []);
@@ -172,22 +170,27 @@ public sealed class SearchPreview : ISearchPreviewService
 
 
     /// <summary>
-    /// The most recent run's seconds per lookup (<see cref="RunMonitorService.HistoryOf"/>), or,
-    /// before any run has one, the longest pause a worker makes between two lookups.
+    /// The seconds per lookup of the latest timed runs (<see cref="IRunMonitorStore.ListTimedAsync"/>),
+    /// rounded to a tenth as the history rounds a run's (<see cref="RunMonitorService.HistoryOf"/>),
+    /// or, before any run is timed, the longest pause a worker makes between two lookups.
     /// </summary>
     private async Task<decimal> SecondsPerLookupAsync(CancellationToken cancellationToken)
     {
-        var history = await _runs
-            .ListHistoryAsync(new PageQuery(RunLists.Latest, RunsLookedAt, Cursor: null), cancellationToken)
+        var count = await _settings
+            .GetAsync(RunSettings.SecondsPerLookupRuns, cancellationToken)
             .ConfigureAwait(false);
-        var recent = history
-            .Items
-            .Select(run => RunMonitorService.HistoryOf(run).SecondsPerLookup)
-            .FirstOrDefault(perLookup => perLookup is not null);
+        var timed = await _runs
+            .ListTimedAsync(count, cancellationToken)
+            .ConfigureAwait(false);
+        var doneCount = timed.Sum(RunMonitorService.DoneCountOf);
 
-        if (recent is { } seconds)
+        if (doneCount > 0)
         {
-            return seconds;
+            var workedSeconds = timed
+                .Sum(RunMonitorService.WorkedSecondsOf)
+                .GetValueOrDefault();
+
+            return Math.Round((decimal)workedSeconds / doneCount, 1, MidpointRounding.AwayFromZero);
         }
 
         var delay = await _settings

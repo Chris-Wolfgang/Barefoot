@@ -163,6 +163,44 @@ public sealed class RunMonitorStore : IRunMonitorStore
             .Take(query.Size + 1)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+        var past = await CountedAsync(runs, cancellationToken).ConfigureAwait(false);
+
+        return PageSlice.Of(query, past, total, run => (RunLists.SortValueOf(run.StartedUtc), run.Id));
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<PastRun>> ListTimedAsync(int count, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+
+        // Serves: the latest runs first by run (started_utc, id), as the history orders them; the
+        // work a run did is found by the indexes of search_request and flight_set that lead with run_id.
+        var runs = await _context
+            .Runs
+            .AsNoTracking()
+            .Where
+            (
+                run => run.Status != RunStatus.InProgress
+                    && run.FinishedUtc != null
+                    && (_context.SearchRequests.Any(request => request.RunId == run.Id && request.Status != WorkStatus.Pending)
+                        || _context.FlightSets.Any(flights => flights.RunId == run.Id && flights.Status != WorkStatus.Pending))
+            )
+            .OrderByDescending(run => run.StartedUtc)
+            .ThenByDescending(run => run.Id)
+            .Take(count)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return await CountedAsync(runs, cancellationToken).ConfigureAwait(false);
+    }
+
+
+
+    /// <summary>The runs with their work and digests counted, in the order given.</summary>
+    private async Task<List<PastRun>> CountedAsync(List<Run> runs, CancellationToken cancellationToken)
+    {
         var runIds = runs
             .Select(run => run.Id)
             .ToList();
@@ -171,7 +209,7 @@ public sealed class RunMonitorStore : IRunMonitorStore
         var flightSets = await FlightSetCountsAsync(runIds, cancellationToken).ConfigureAwait(false);
         var deliveries = await DeliveryCountsAsync(runIds, cancellationToken).ConfigureAwait(false);
 
-        var past = runs
+        return runs
             .Select
             (
                 run => new PastRun
@@ -195,8 +233,6 @@ public sealed class RunMonitorStore : IRunMonitorStore
                 )
             )
             .ToList();
-
-        return PageSlice.Of(query, past, total, run => (RunLists.SortValueOf(run.StartedUtc), run.Id));
     }
 
 

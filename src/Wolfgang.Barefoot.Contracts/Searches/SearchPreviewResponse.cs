@@ -16,8 +16,10 @@ namespace Wolfgang.Barefoot.Contracts.Searches;
 /// <param name="AirportCount">How many departure airports a run would look up flights from; zero without flights.</param>
 /// <param name="FlightLookupCount">The flight lookups; zero without flights.</param>
 /// <param name="SecondsPerLookup">
-/// How long one lookup is taken to last: the most recent run's average, or the pause between two
-/// lookups when no run has one yet.
+/// How long one lookup is taken to last, to a tenth of a second: the worked seconds of the latest
+/// timed runs (setting <c>run.seconds_per_lookup_runs</c>, 5 by default) over their lookups, or the
+/// pause between two lookups when no run is timed yet. A run is timed when it is over, has a finish
+/// and did some work.
 /// </param>
 /// <param name="EstimatedMinutes">The minutes the search adds to a run, rounded up.</param>
 /// <param name="OfflineResorts">

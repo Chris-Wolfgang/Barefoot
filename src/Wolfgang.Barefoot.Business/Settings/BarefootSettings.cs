@@ -20,6 +20,7 @@ public static class BarefootSettings
             SettingEntry.For(RunSettings.MinLeadDays),
             SettingEntry.For(RunSettings.PolitenessDelayMs),
             SettingEntry.For(RunSettings.PolitenessJitterMs),
+            SettingEntry.For(RunSettings.SecondsPerLookupRuns),
             SettingEntry.For(VocabularySettings.StaleAfterRuns),
         ]
     );
