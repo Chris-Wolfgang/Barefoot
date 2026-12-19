@@ -139,6 +139,7 @@ public sealed class DashboardStore : IDashboardStore
 
         var ids = searchIds.ToList();
         // One row for each search: its part of the run that started last (ix_matrix_run_search_matrix_id).
+        // Stryker disable once Linq : the subquery always holds the part itself, so First and FirstOrDefault translate to the same TOP 1 and answer alike.
         var latest = _context
             .MatrixRuns
             .Where
