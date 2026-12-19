@@ -122,7 +122,7 @@ public sealed class RunStore : IRunStore
             .MaxAsync(flights => flights.LeaseExpiresUtc, cancellationToken)
             .ConfigureAwait(false);
 
-        return new RunState(last.Id, last.Status, Later(roomLease, flightLease));
+        return new RunState(last.Id, last.Status, Later(roomLease, flightLease), last.LastClaimUtc);
     }
 
 

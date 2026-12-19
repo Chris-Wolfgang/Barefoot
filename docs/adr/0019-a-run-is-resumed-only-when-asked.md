@@ -2,7 +2,9 @@
 
 - **Status:** Accepted, 2026-11-27. Adds to [ADR 0003](0003-api-owns-the-run-lifecycle.md) (resume
   semantics) and [ADR 0007](0007-three-hosts-scraper-admin-maintenance.md) (`run [--resume]`). It
-  closes the point [ADR 0017](0017-answers-to-the-blocking-questions-of-2026-11-27.md) left open
+  closes the point [ADR 0017](0017-answers-to-the-blocking-questions-of-2026-11-27.md) left open.
+  Amended by [0020](0020-a-recently-claimed-run-has-a-worker.md): a run claimed within one lease length
+  still has a worker (§6)
 - **Deciders:** the owner (points 1 to 3); the builder (points 4 to 8, marked, for the owner's review)
 - **Scope:** `Business` (run lifecycle), `Api`, `bf-scraper`, the scheduled job
 

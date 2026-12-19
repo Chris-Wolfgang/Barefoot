@@ -3068,7 +3068,7 @@
         "tags": [
           "Runs"
         ],
-        "summary": "Starts a run over every active search, with its whole work list; 409 while a worker holds a lease.",
+        "summary": "Starts a run over every active search, with its whole work list; 409 while a worker holds a lease or claimed work within one lease length.",
         "operationId": "startRun",
         "requestBody": {
           "content": {

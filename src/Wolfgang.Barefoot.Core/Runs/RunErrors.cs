@@ -8,7 +8,8 @@ namespace Wolfgang.Barefoot.Core.Runs;
 public static class RunErrors
 {
     /// <summary>
-    /// A new run was asked for while a worker holds a lease on the run before it (ADR 0019 §6).
+    /// A new run or a resume was asked for while a worker is on the run before it: it holds a lease,
+    /// or claimed work less than one lease length ago (ADR 0019 §6; ADR 0020).
     /// Nothing was changed.
     /// </summary>
     public static readonly ErrorCode InProgress =
