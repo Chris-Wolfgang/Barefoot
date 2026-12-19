@@ -44,7 +44,7 @@ public sealed class ProblemExceptionHandlerTests
     public async Task TryHandleAsync_when_nobody_foresaw_the_failure_answers_500_with_the_trace_id_and_nothing_of_the_exception()
     {
         await using var factory = new WebApplicationFactory<Program>();
-        await using var failing = FailingWith(factory, new InvalidOperationException("the connection string is Server=db1"));
+        await using var failing = FailingWith(factory, new InvalidOperationException("the connection string is Server=sql-server-only"));
         using var client = failing.CreateClient();
 
         using var response = await client.GetAsync(new Uri(Route, UriKind.Relative));
@@ -53,7 +53,7 @@ public sealed class ProblemExceptionHandlerTests
 
         Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
         Assert.Equal(ProblemWriter.ContentType, response.Content.Headers.ContentType?.MediaType);
-        Assert.DoesNotContain("db1", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("sql-server-only", body, StringComparison.Ordinal);
         Assert.NotNull(problem);
         Assert.Equal
         (
