@@ -116,25 +116,74 @@ public sealed class DashboardStore : IDashboardStore
         return parts
             .Select
             (
-                part =>
+                part => Counted(part, lookups) with
                 {
-                    var wanted = lookups
-                        .Where(lookup => lookup.PartId == part.SearchRunId)
-                        .ToList();
-
-                    return part with
-                    {
-                        LookupCount = wanted.Count,
-                        DoneLookupCount = wanted.Count(lookup => lookup.Status != WorkStatus.Pending),
-                        FailedLookupCount = wanted.Count(lookup => lookup.Status == WorkStatus.Failed),
-                        LastCapturedUtc = wanted.Max(lookup => lookup.CapturedUtc),
-                        DigestSentUtc = digests
-                            .Where(digest => digest.MatrixRunId == part.SearchRunId)
-                            .Max(digest => digest.SentUtc),
-                    };
+                    DigestSentUtc = digests
+                        .Where(digest => digest.MatrixRunId == part.SearchRunId)
+                        .Max(digest => digest.SentUtc),
                 }
             )
             .ToList();
+    }
+
+
+
+    /// <inheritdoc />
+    public async Task<IReadOnlyList<SearchRunFacts>> ReadLatestAsync
+    (
+        IReadOnlyCollection<Guid> searchIds,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(searchIds);
+
+        var ids = searchIds.ToList();
+        // One row for each search: its part of the run that started last (ix_matrix_run_search_matrix_id).
+        var latest = _context
+            .MatrixRuns
+            .Where
+            (
+                part => ids.Contains(part.SearchMatrixId)
+                    && part.RunId == _context
+                        .MatrixRuns
+                        .Where(other => other.SearchMatrixId == part.SearchMatrixId)
+                        .Join(_context.Runs, other => other.RunId, run => run.Id, (_, run) => run)
+                        .OrderByDescending(run => run.StartedUtc)
+                        .ThenByDescending(run => run.Id)
+                        .Select(run => run.Id)
+                        .First()
+            );
+        var parts = await FactsOf(latest)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+        var partIds = parts
+            .Select(part => part.SearchRunId)
+            .ToList();
+        var lookups = await ReadLookupsAsync(partIds, cancellationToken).ConfigureAwait(false);
+
+        return parts
+            .Select(part => Counted(part, lookups))
+            .ToList();
+    }
+
+
+
+    /// <summary>
+    /// A part of a run with its lookups counted.
+    /// </summary>
+    private static SearchRunFacts Counted(SearchRunFacts part, List<PartLookup> lookups)
+    {
+        var wanted = lookups
+            .Where(lookup => lookup.PartId == part.SearchRunId)
+            .ToList();
+
+        return part with
+        {
+            LookupCount = wanted.Count,
+            DoneLookupCount = wanted.Count(lookup => lookup.Status != WorkStatus.Pending),
+            FailedLookupCount = wanted.Count(lookup => lookup.Status == WorkStatus.Failed),
+            LastCapturedUtc = wanted.Max(lookup => lookup.CapturedUtc),
+        };
     }
 
 
@@ -150,12 +199,36 @@ public sealed class DashboardStore : IDashboardStore
         CancellationToken cancellationToken
     )
     {
-        var parts = await
+        var parts = await FactsOf
             (
                 from part in _context.MatrixRuns
                 where runIds.Contains(part.RunId)
                 join search in _context.SearchMatrices on part.SearchMatrixId equals search.Id
                 where search.OwnerId == personId
+                select part
+            )
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return parts
+            .OrderByDescending(part => part.RunStartedUtc)
+            .ThenByDescending(part => part.RunId)
+            // A person's search names are unique (ux on owner and normalized name), so the name settles it.
+            .ThenBy(part => part.SearchName, StringComparer.Ordinal)
+            .ToList();
+    }
+
+
+
+    /// <summary>
+    /// The parts of runs as stored, with their search and run; with no lookups counted yet.
+    /// </summary>
+    private IQueryable<SearchRunFacts> FactsOf(IQueryable<MatrixRun> parts)
+    {
+        return
+            (
+                from part in parts
+                join search in _context.SearchMatrices on part.SearchMatrixId equals search.Id
                 join run in _context.Runs on part.RunId equals run.Id
                 select new SearchRunFacts
                 {
@@ -175,16 +248,7 @@ public sealed class DashboardStore : IDashboardStore
                     SkipReason = part.SkipReason,
                 }
             )
-            .AsNoTracking()
-            .ToListAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        return parts
-            .OrderByDescending(part => part.RunStartedUtc)
-            .ThenByDescending(part => part.RunId)
-            // A person's search names are unique (ux on owner and normalized name), so the name settles it.
-            .ThenBy(part => part.SearchName, StringComparer.Ordinal)
-            .ToList();
+            .AsNoTracking();
     }
 
 
