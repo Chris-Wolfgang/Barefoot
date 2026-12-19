@@ -75,7 +75,7 @@ public sealed class ReferenceDataRecordsTests
     [Fact]
     public void AirportResponse_when_an_airport_has_a_zone_keeps_each_value()
     {
-        var airport = new AirportResponse(Id, "AAA", "First Airport", "America/New_York", IsDeparture: true, IsGateway: false, Seen, 7, 2);
+        var airport = new AirportResponse(Id, "AAA", "First Airport", "First City", "America/New_York", IsDeparture: true, IsGateway: false, Seen, 7, 2);
 
         Assert.Equal(Id, airport.Id);
         Assert.Equal("AAA", airport.Code);
@@ -93,7 +93,7 @@ public sealed class ReferenceDataRecordsTests
     [Fact]
     public void AirportResponse_when_the_zone_is_not_known_has_none()
     {
-        var airport = new AirportResponse(Id, "BBB", "Second Airport", null, IsDeparture: false, IsGateway: true, Seen, null, 1);
+        var airport = new AirportResponse(Id, "BBB", "Second Airport", "Second City", null, IsDeparture: false, IsGateway: true, Seen, null, 1);
 
         Assert.Null(airport.TimeZoneId);
         Assert.False(airport.IsDeparture);

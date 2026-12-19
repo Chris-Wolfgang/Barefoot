@@ -1,5 +1,6 @@
 using System.Globalization;
 using Microsoft.Extensions.Configuration;
+using Wolfgang.Barefoot.Core.SystemStatus;
 using Wolfgang.Barefoot.Data.Readiness;
 
 namespace Wolfgang.Barefoot.Maintenance;
@@ -71,14 +72,7 @@ internal static class FreeQuota
     /// <param name="clock">The clock, and the time zone of this machine.</param>
     public static string Sentence(TimeProvider clock)
     {
-        var resets = FreeQuotaClassifier.ResetsAtUtc(clock.GetUtcNow());
-        var local = TimeZoneInfo.ConvertTime(resets, clock.LocalTimeZone);
-
-        return string.Create
-        (
-            CultureInfo.InvariantCulture,
-            $"Monthly free database allowance used up. The database is paused until {resets:d MMMM yyyy HH:mm} UTC ({local:h:mm tt d MMMM}, local time)."
-        );
+        return FreeAllowance.UsedUp(FreeAllowance.ResetsAtUtc(clock.GetUtcNow()), clock.LocalTimeZone);
     }
 
 

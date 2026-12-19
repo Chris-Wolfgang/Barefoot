@@ -1247,7 +1247,7 @@
         "tags": [
           "Reference data"
         ],
-        "summary": "One page of the airports whose code or name contains find.",
+        "summary": "One page of the airports whose code, name or city contains find.",
         "operationId": "listAirports",
         "parameters": [
           {
@@ -5441,6 +5441,7 @@
           "id",
           "code",
           "name",
+          "city",
           "timeZoneId",
           "isDeparture",
           "isGateway",
@@ -5462,6 +5463,10 @@
           "name": {
             "type": "string",
             "description": "The airport's name."
+          },
+          "city": {
+            "type": "string",
+            "description": "The city the airport serves, as the booking site gives it."
           },
           "timeZoneId": {
             "type": [

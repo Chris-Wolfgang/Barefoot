@@ -24,7 +24,7 @@ public sealed class ReferenceDataTests
 
         foreach (var code in new[] { "CCC", "AAA", "BBB" })
         {
-            _store.Hold(new AirportResponse(Guid.NewGuid(), code, "Field " + code, TimeZoneId: null, IsDeparture: true, IsGateway: false, Now, SearchCount: 3, Version: 1));
+            _store.Hold(new AirportResponse(Guid.NewGuid(), code, "Field " + code, "Example City", TimeZoneId: null, IsDeparture: true, IsGateway: false, Now, SearchCount: 3, Version: 1));
         }
 
         foreach (var code in new[] { "RES2", "RES1" })

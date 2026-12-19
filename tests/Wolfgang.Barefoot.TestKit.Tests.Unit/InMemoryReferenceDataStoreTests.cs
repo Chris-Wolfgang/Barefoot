@@ -171,6 +171,7 @@ public sealed class InMemoryReferenceDataStoreTests
             new Guid(id, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0),
             code,
             name,
+            "Example City",
             TimeZoneId: null,
             IsDeparture: true,
             IsGateway: false,
