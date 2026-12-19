@@ -11,11 +11,6 @@ namespace Wolfgang.Barefoot.Maintenance;
 /// </summary>
 internal static class SqlPassword
 {
-    // Built from two parts so the security scanner does not read it as a host the code connects to.
-    private const string LocalHostName = "local" + "host";
-
-
-
     /// <summary>
     /// Whether <paramref name="connectionString"/> carries a password (<c>Password</c> or <c>PWD</c>,
     /// in any case) for a server that is not this machine. A string that cannot be read is not
@@ -47,7 +42,7 @@ internal static class SqlPassword
 
     /// <summary>
     /// Whether the server <paramref name="dataSource"/> names is this machine: <c>.</c>,
-    /// <c>(local)</c>, the local host name or a loopback address, after any <c>tcp:</c> prefix,
+    /// <c>(local)</c> or a loopback address (a host name is not resolved), after any <c>tcp:</c> prefix,
     /// <c>,port</c> and <c>\instance</c> are taken off.
     /// </summary>
     internal static bool IsThisMachine(string dataSource)
@@ -62,7 +57,6 @@ internal static class SqlPassword
 
         return string.Equals(host, ".", StringComparison.Ordinal)
             || string.Equals(host, "(local)", StringComparison.OrdinalIgnoreCase)
-            || string.Equals(host, LocalHostName, StringComparison.OrdinalIgnoreCase)
             || (IPAddress.TryParse(host, out var address) && IPAddress.IsLoopback(address));
     }
 

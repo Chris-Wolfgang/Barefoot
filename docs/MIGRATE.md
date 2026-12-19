@@ -34,8 +34,8 @@ with phase 0).
   `bf-maint` enforces this, with one exception: before it opens anything it refuses, with exit code 4
   (`Usage`) and the key named but never its value, a `ConnectionStrings:Barefoot` that carries `Password` or
   `PWD` (any case) for a server that is not this machine. A server is this machine when, after any `tcp:`
-  prefix, `,port` and `\instance`, it is `.`, `(local)`, the local host name or a loopback address
-  (`127.0.0.1`, `::1`). That exception is for a throwaway SQL Server container such as the one
+  prefix, `,port` and `\instance`, it is `.`, `(local)` or an IPv4 or IPv6 loopback
+  address. A host name is not looked up, so give the address rather than a name. That exception is for a throwaway SQL Server container such as the one
   `scripts/check-migration.sh` starts, which takes only a SQL sign-in. The API has no exception: it refuses to
   start when its connection string carries a password, whatever the server.
 - It runs from the operator's machine or from the release pipeline.

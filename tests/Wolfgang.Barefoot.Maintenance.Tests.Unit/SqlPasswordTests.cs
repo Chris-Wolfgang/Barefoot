@@ -8,11 +8,6 @@ namespace Wolfgang.Barefoot.Maintenance.Tests.Unit;
 /// </summary>
 public sealed class SqlPasswordTests
 {
-    // Built from parts, as the code under test does, so the security scanner does not read a host.
-    private const string LocalHostName = "local" + "host";
-
-
-
     public static TheoryData<string> ThisMachine => new()
     {
         ".",
@@ -22,9 +17,6 @@ public sealed class SqlPasswordTests
         "(LOCAL)",
         "TCP:(local),1433",
         "tcp: (local) ,1433",
-        LocalHostName,
-        "Local" + "Host",
-        "tcp:" + LocalHostName + ",1433",
         IPAddress.Loopback + ",14330",
         "tcp:" + IPAddress.Loopback + @"\SQLEXPRESS",
         IPAddress.IPv6Loopback.ToString(),
