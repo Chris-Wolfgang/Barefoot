@@ -1,4 +1,5 @@
 using Wolfgang.Barefoot.Contracts.Runs;
+using Wolfgang.Barefoot.Core.Digests;
 
 namespace Wolfgang.Barefoot.Core.Dashboard;
 
@@ -110,4 +111,13 @@ public sealed record SearchRunFacts
     /// was not.
     /// </summary>
     public DateTimeOffset? DigestSentUtc { get; init; }
+
+
+
+    /// <summary>
+    /// The totals stored for the search's part of the run when the search was completed, or
+    /// <see langword="null"/> when none were or the search has been changed since: its filters may
+    /// no longer be the ones the totals were worked out with (Barefoot#828).
+    /// </summary>
+    public PartTotals? Totals { get; init; }
 }

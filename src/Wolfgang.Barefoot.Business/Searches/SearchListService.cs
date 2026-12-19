@@ -15,10 +15,11 @@ namespace Wolfgang.Barefoot.Business.Searches;
 /// the list given its last run (DESIGN §4; Barefoot#73). Every other call is the inner service's.
 /// </summary>
 /// <remarks>
-/// The latest runs of a page are read at once (<see cref="IDashboardStore.ReadLatestAsync"/>); each
-/// becomes the row the Dashboard's Recent results would show for it (<see cref="RecentResults.RowOf"/>),
-/// so the cheapest total and its change are the ones the Results screen and the digest show. What a
-/// run found is read for each search on the page that was looked up on its last run.
+/// The latest runs of a page are read at once (<see cref="IDashboardStore.ReadLatestAsync"/>), with
+/// the cheapest total and its change stored when each search was completed for its run; each becomes
+/// the row the Dashboard's Recent results would show for it, so the totals are the ones the Results
+/// screen and the digest show. What a run found is read only for a search on the page whose last run
+/// has no totals that hold: it is not completed yet, or the search was changed since (Barefoot#828).
 /// </remarks>
 public sealed class SearchListService : ISearchService
 {
@@ -26,7 +27,7 @@ public sealed class SearchListService : ISearchService
 
     private readonly IDashboardStore _store;
 
-    private readonly SearchRunResults _results;
+    private readonly RecentRows _rows;
 
     private readonly ICaller _caller;
 
@@ -57,7 +58,7 @@ public sealed class SearchListService : ISearchService
         _inner = inner;
         _store = store;
         // SearchRunResults refuses a missing source under the same parameter name.
-        _results = new SearchRunResults(results, source);
+        _rows = new RecentRows(new SearchRunResults(results, source));
         _caller = caller;
     }
 
@@ -181,10 +182,7 @@ public sealed class SearchListService : ISearchService
         CancellationToken cancellationToken
     )
     {
-        var summary = facts.SkipReason is null
-            ? await _results.ReadSummaryAsync(facts.SearchRunId, visibility, cancellationToken).ConfigureAwait(false)
-            : null;
-        var row = RecentResults.RowOf(facts, summary);
+        var row = await _rows.RowOfAsync(facts, visibility, cancellationToken).ConfigureAwait(false);
 
         return new SearchLastRunResponse
         (
