@@ -176,7 +176,7 @@ internal static class ReferenceDataEndpoints
 
 
     /// <summary>
-    /// One page of the airports whose code or name contains <paramref name="find"/>.
+    /// One page of the airports whose code, name or city contains <paramref name="find"/>.
     /// </summary>
     internal static Task<Page<AirportResponse>> ListAirportsAsync
     (

@@ -8,6 +8,7 @@ namespace Wolfgang.Barefoot.Contracts.Catalog;
 /// <param name="Id">The airport's id.</param>
 /// <param name="Code">The three-letter airport code.</param>
 /// <param name="Name">The airport's name.</param>
+/// <param name="City">The city the airport serves, as the booking site gives it.</param>
 /// <param name="TimeZoneId">
 /// The IANA time zone, or <see langword="null"/> when none is known. Until one is set the airport's
 /// flight times are shown as the site gave them.
@@ -25,6 +26,7 @@ public sealed record AirportResponse
     Guid Id,
     string Code,
     string Name,
+    string City,
     string? TimeZoneId,
     bool IsDeparture,
     bool IsGateway,

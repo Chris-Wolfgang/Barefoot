@@ -34,7 +34,7 @@ public sealed class ReferenceDataStoreAirportZoneTests
             new ReferenceWrite<AirportResponse>
             (
                 ReferenceWriteOutcome.Done,
-                new AirportResponse(Field, "GGG", "Example International", "America/St_Vincent", IsDeparture: true, IsGateway: false, Now, SearchCount: 1, Version: 2)
+                new AirportResponse(Field, "GGG", "Example International", "Example City", "America/St_Vincent", IsDeparture: true, IsGateway: false, Now, SearchCount: 1, Version: 2)
             ),
             write
         );

@@ -358,8 +358,8 @@ public sealed class ReferenceDataEndpointsTests
     private static InMemoryReferenceDataStore AirportStore()
     {
         var store = new InMemoryReferenceDataStore();
-        store.Hold(new AirportResponse(new Guid("00000000-0000-0000-0000-000000000002"), "UVF", "Hewanorra", "America/St_Lucia", false, true, Seen, null, 1));
-        store.Hold(new AirportResponse(new Guid("00000000-0000-0000-0000-000000000001"), "MBJ", "Montego Bay", "America/Jamaica", true, true, Seen, 2, 1));
+        store.Hold(new AirportResponse(new Guid("00000000-0000-0000-0000-000000000002"), "UVF", "Hewanorra", "Vieux Fort", "America/St_Lucia", false, true, Seen, null, 1));
+        store.Hold(new AirportResponse(new Guid("00000000-0000-0000-0000-000000000001"), "MBJ", "Montego Bay", "Montego Bay", "America/Jamaica", true, true, Seen, 2, 1));
 
         return store;
     }

@@ -60,7 +60,7 @@ public interface IReferenceDataService
     /// One page of the airports.
     /// </summary>
     /// <param name="find">
-    /// Text an airport's code or name must contain, or <see langword="null"/> to list them all.
+    /// Text an airport's code, name or city must contain, or <see langword="null"/> to list them all.
     /// </param>
     /// <param name="page">Which page.</param>
     /// <param name="cancellationToken">Stops the call.</param>
