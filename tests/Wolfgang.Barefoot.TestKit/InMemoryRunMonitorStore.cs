@@ -31,6 +31,13 @@ public sealed class InMemoryRunMonitorStore : IRunMonitorStore
 
 
     /// <summary>
+    /// How many timed runs were last asked for, or <see langword="null"/> when they never were.
+    /// </summary>
+    public int? LastTimedCount { get; private set; }
+
+
+
+    /// <summary>
     /// Adds a run that is over to the history, after those added before it.
     /// </summary>
     /// <param name="run">The run.</param>
@@ -62,6 +69,28 @@ public sealed class InMemoryRunMonitorStore : IRunMonitorStore
         LastQuery = query;
 
         return Task.FromResult(new Page<PastRun>([.. _history], NextCursor: null, PreviousCursor: null, 0, _history.Count));
+    }
+
+
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Gives the held runs that have a finish and did some work, in the order they were added, as
+    /// many as asked for.
+    /// </remarks>
+    public Task<IReadOnlyList<PastRun>> ListTimedAsync(int count, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(count, 1);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        LastTimedCount = count;
+
+        IReadOnlyList<PastRun> timed = _history
+            .Where(run => run.FinishedUtc is not null && run.Lookups.DoneCount + run.FlightSets.DoneCount > 0)
+            .Take(count)
+            .ToList();
+
+        return Task.FromResult(timed);
     }
 
 
