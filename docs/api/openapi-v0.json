@@ -8413,6 +8413,52 @@
         },
         "description": "What a person entered for a search, before it is known to be valid: the two halves of DESIGN §4,\n\"what to search\" and the digest filters, plus the run order."
       },
+      "SearchLastRunResponse": {
+        "required": [
+          "searchRunId",
+          "startedUtc",
+          "status",
+          "cheapestTotalAmount",
+          "changeAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "searchRunId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The id of the search's part of the run, which the Results screen takes, or `null`\nwhen the run left the search out.",
+            "format": "uuid"
+          },
+          "startedUtc": {
+            "type": "string",
+            "description": "When the run started.",
+            "format": "date-time"
+          },
+          "status": {
+            "description": "How the search fared on the run.",
+            "$ref": "#/components/schemas/RecentResultStatus"
+          },
+          "cheapestTotalAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The lowest total of a match on the run, or `null` when nothing matched, the run\nleft the search out, or what it found cannot be read.",
+            "format": "double"
+          },
+          "changeAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "The cheapest total less the run before's cheapest total: negative is cheaper. It is\n`null` while the run is in progress, or when there is no run before to compare with.",
+            "format": "double"
+          }
+        },
+        "description": "The latest run a search took part in, as a row of the searches list shows it: the date, the\noutcome pill, the cheapest total and the change since the run before (DESIGN §4; Barefoot#73).\nIt is read as a row of the Dashboard's Recent results is (RecentResultResponse)."
+      },
       "SearchPreviewResponse": {
         "required": [
           "firstCheckIn",
@@ -8566,6 +8612,17 @@
           "definition": {
             "description": "What the search looks for and what its digest shows.",
             "$ref": "#/components/schemas/SearchDefinition"
+          },
+          "lastRun": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The latest run the search took part in. Only the list of searches fills it (Barefoot#73); it is\nleft out of the list for a search that never ran, and out of every other response.",
+                "$ref": "#/components/schemas/SearchLastRunResponse"
+              }
+            ]
           }
         },
         "description": "A stored search, as the API returns it."
