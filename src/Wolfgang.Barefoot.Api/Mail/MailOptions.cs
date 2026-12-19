@@ -2,8 +2,8 @@ namespace Wolfgang.Barefoot.Api.Mail;
 
 /// <summary>
 /// How the API hands mail over (DESIGN §9; ADR 0006): bootstrap configuration under
-/// <see cref="SectionName"/> (docs/SETTINGS.md). For now the only way is a pickup folder, for local
-/// runs; a mail server comes with Barefoot#111.
+/// <see cref="SectionName"/> (docs/SETTINGS.md): the sender address, and the pickup folder used for
+/// local runs when no mail server (<see cref="SmtpOptions"/>) is set.
 /// </summary>
 internal sealed class MailOptions
 {

@@ -183,9 +183,10 @@ by definition.**
 | logging | every host | applied at start-up |
 | the CORS allow-list (`Cors:AllowedOrigins`, empty by default) | API | applied at start-up, whether or not the database is awake. The browser never calls the API; the web host does. Each entry is an origin (an http or https scheme, a host and an optional port, nothing after them); the API refuses to start on any other, naming the key and the entry |
 | session lifetimes, absolute and idle | web host | applied before any user is signed in; the registry is readable only by a signed-in Admin |
-| the mail pickup folder (`Mail:PickupFolder`) | API | for local runs: each message is written there as an `.eml` file instead of being mailed (DESIGN §9). At start-up the API refuses a blank one, or one holding a character no path may hold, naming the key. One that is not set is checked only when a message is handed over, which fails with the key named. A mail server replaces it with Barefoot#111 |
+| the mail pickup folder (`Mail:PickupFolder`) | API | for local runs: each message is written there as an `.eml` file instead of being mailed (DESIGN §9). At start-up the API refuses a blank one, or one holding a character no path may hold, naming the key. One that is not set is checked only when a message is handed over, which fails with the key named. It is used only when no mail server (`Smtp:Host`) is set |
 | the sender address (`Mail:FromAddress`) | API | the dedicated mailbox every message is from (Barefoot#111); the name shown with it is `digest.sender_display_name`. At start-up the API refuses one that is set but is not one bare e-mail address, naming the key. One that is not set leaves the pickup folder's messages with no `From` line |
 | secrets (the e-mail sender's credential) | API | a Key Vault reference; no secret is a setting |
+| the mail server (`Smtp:Host`, `Smtp:Port`, 587 by default, `Smtp:TlsMode`: `StartTls`, the default, `SslOnConnect` or `None`, and `Smtp:Username` with `Smtp:Password`) | API | when `Smtp:Host` is set, each message is handed to that server over SMTP (MailKit) instead of the pickup folder, one connection per message (Barefoot#111). At start-up the API refuses, naming the key, a blank host, a port outside 1–65535, an unknown TLS mode, a user name without a password or a password without a user name, a sign-in with `None`, which would send the password in the clear, and a host with no sender address (`Mail:FromAddress`). Each message is from that address, shown with `digest.sender_display_name`. The password is a secret: user-secrets on a developer's machine, a Key Vault reference in Azure |
 | the API address and the sign-in | `bf-scraper`, `bf` | the scraper has no other configuration. Service-principal secrets live in user-secrets on the home machine, never in the repository. `bf` reads the address from `Api:BaseUrl` (environment variable `Api__BaseUrl`, or user secrets): one that is set but is not an absolute http or https address stops every verb with exit code 4, and one that is not set stops every verb that calls the API the same way. It warns at start-up of any other key of the `Api` section. Until Entra is connected it sends no token |
 
 The `Database` options section (ADR 0001 §1):
@@ -212,7 +213,7 @@ Key names other than `Hosting:BehindProxy` and the `Database` options are not fi
 An unknown key under the application's configuration section produces a start-up warning. A value typed
 into `appsettings` by mistake cannot hide there: it is either a known bootstrap key or it is reported.
 
-The API checks the sections it binds: `Barefoot`, `Database`, `Mail` and `Cors`. A key under one of them that
+The API checks the sections it binds: `Barefoot`, `Database`, `Mail`, `Smtp` and `Cors`. A key under one of them that
 no option reads is logged as a warning, by its full path, when the API starts; it does not stop the API.
 
 `bf-maint` checks its `Database` section before it runs any verb. It reads only `FreeQuotaErrorNumbers` and

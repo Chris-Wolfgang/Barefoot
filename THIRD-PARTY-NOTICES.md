@@ -15,6 +15,7 @@ Projects covered: `Wolfgang.Barefoot.Admin`, `Wolfgang.Barefoot.Api`, `Wolfgang.
 | Azure.Core | 1.50.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/Azure/azure-sdk-for-net/blob/Azure.Core_1.50.0/sdk/core/Azure.Core/README.md> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | Azure.Identity | 1.17.1 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/Azure/azure-sdk-for-net/blob/Azure.Identity_1.17.1/sdk/identity/Azure.Identity/README.md> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | Humanizer.Core | 2.14.1 | MIT | Copyright (c) .NET Foundation and Contributors | <https://github.com/Humanizr/Humanizer> | Wolfgang.Barefoot.Data |
+| MailKit | 5.1.1 | MIT | .NET Foundation and Contributors | <http://www.mimekit.net/> | Wolfgang.Barefoot.Api |
 | Microsoft.AspNetCore.OpenApi | 10.0.15 | MIT | © Microsoft Corporation. All rights reserved. | <https://asp.net/> | Wolfgang.Barefoot.Api |
 | Microsoft.Bcl.AsyncInterfaces | 8.0.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | Microsoft.Build.Framework | 18.0.2 | MIT | © Microsoft Corporation. All rights reserved. | <http://go.microsoft.com/fwlink/?LinkId=624683> | Wolfgang.Barefoot.Data |
@@ -62,6 +63,7 @@ Projects covered: `Wolfgang.Barefoot.Admin`, `Wolfgang.Barefoot.Api`, `Wolfgang.
 | Microsoft.OpenApi | 2.13.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/Microsoft/OpenAPI.NET> | Wolfgang.Barefoot.Api |
 | Microsoft.SqlServer.Server | 1.0.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://aka.ms/sqlclientproject> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | Microsoft.VisualStudio.SolutionPersistence | 1.0.52 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/microsoft/vs-solutionpersistence> | Wolfgang.Barefoot.Data |
+| MimeKit.Core | 5.1.1 | MIT | .NET Foundation and Contributors | <https://www.mimekit.net/> | Wolfgang.Barefoot.Api |
 | Mono.TextTemplating | 3.0.0 | MIT |  | <https://github.com/mono/t4> | Wolfgang.Barefoot.Data |
 | Newtonsoft.Json | 13.0.4 | MIT | Copyright © James Newton-King 2008 | <https://www.newtonsoft.com/json> | Wolfgang.Barefoot.Data |
 | Serilog.Extensions.Logging | 10.0.0 | Apache-2.0 |  | <https://github.com/serilog/serilog-extensions-logging> | Wolfgang.Barefoot.Admin, Wolfgang.Barefoot.Hosting, Wolfgang.Barefoot.Maintenance |

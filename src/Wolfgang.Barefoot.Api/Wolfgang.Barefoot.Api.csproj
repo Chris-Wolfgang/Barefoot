@@ -8,6 +8,8 @@
     <!-- Barefoot is an application: its assemblies ship inside the hosts, never as NuGet packages. -->
     <IsPackable>false</IsPackable>
     <Description>Barefoot's Web API, the one way every client reaches the database (ADR 0002).</Description>
+    <!-- A Development host reads user-secrets, such as the mail server password (Smtp:Password; docs/SETTINGS.md). -->
+    <UserSecretsId>wolfgang-barefoot-api</UserSecretsId>
   </PropertyGroup>
 
   <!-- The API hosts Business over Data, and never references Obe or Hosting (DESIGN §2). -->
@@ -19,6 +21,8 @@
   <ItemGroup>
     <!-- Serves the OpenAPI document, which is the contract (ADR 0010 §2). -->
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />
+    <!-- Hands mail to the mail server over SMTP (Barefoot#111); MimeKit builds each message. -->
+    <PackageReference Include="MailKit" Version="5.1.1" />
   </ItemGroup>
 
   <ItemGroup>
