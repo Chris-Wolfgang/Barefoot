@@ -1,12 +1,14 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Wolfgang.Barefoot.Web.ApiAccess;
 
 namespace Wolfgang.Barefoot.Web.Tests.Unit;
 
 /// <summary>
-/// <see cref="WebHost"/>, run in memory: each page renders inside the shell on the server, and the
-/// health probe answers without the API.
+/// <see cref="WebHost"/>, run in memory: each page renders inside the shell on the server, the health
+/// probe answers without the API, and a missing API address stops the host.
 /// </summary>
 public sealed class WebHostTests
 {
@@ -62,7 +64,7 @@ public sealed class WebHostTests
     [Fact]
     public async Task Get_when_the_host_runs_outside_development_tells_the_browser_to_keep_to_https()
     {
-        await using var host = Production();
+        await using var host = Production("https://api.example.com/");
         using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = Secure });
 
         using var answer = await client.GetAsync(new Uri(WebHost.HealthPath, UriKind.Relative));
@@ -99,9 +101,39 @@ public sealed class WebHostTests
 
 
 
-    private static WebApplicationFactory<Program> Production()
+    [Fact]
+    public async Task Start_when_the_api_address_is_not_set_refuses_naming_the_key()
+    {
+        await using var host = Production(null);
+
+        var exception = Assert.ThrowsAny<Exception>(() => host.CreateClient());
+
+        Assert.Contains(ApiOptions.BaseUrlKey, exception.ToString(), StringComparison.Ordinal);
+    }
+
+
+
+    [Fact]
+    public async Task Services_when_a_circuit_asks_for_the_api_client_gives_one_on_the_configured_address()
+    {
+        await using var host = Production("https://api.example.com/");
+        using var scope = host
+            .Services
+            .CreateScope();
+
+        Assert.NotNull(scope.ServiceProvider.GetRequiredService<ApiClient.ApiClient>());
+    }
+
+
+
+    private static WebApplicationFactory<Program> Production(string? baseUrl)
     {
         return new WebApplicationFactory<Program>()
-            .WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+            .WithWebHostBuilder
+            (
+                builder => builder
+                    .UseEnvironment("Production")
+                    .UseSetting(ApiOptions.BaseUrlKey, baseUrl)
+            );
     }
 }

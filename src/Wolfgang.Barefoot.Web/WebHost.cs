@@ -1,4 +1,5 @@
 using Microsoft.FluentUI.AspNetCore.Components;
+using Wolfgang.Barefoot.Web.ApiAccess;
 using Wolfgang.Barefoot.Web.Components;
 
 namespace Wolfgang.Barefoot.Web;
@@ -30,6 +31,17 @@ internal static class WebHost
         builder
             .Services
             .AddFluentUIComponents();
+
+#pragma warning disable RS0030 // Only the composition root names the system clock; the API client waits on what it is handed.
+        builder
+            .Services
+            .AddSingleton(TimeProvider.System);
+#pragma warning restore RS0030
+
+        // The API's address is checked when the host starts, by key (docs/SETTINGS.md).
+        builder
+            .Services
+            .AddBarefootApi();
 
         // Liveness only: answering it never calls the API, so a probe never wakes the database (ADR 0001).
         builder
