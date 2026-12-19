@@ -31,6 +31,9 @@ with phase 0).
 - It connects with a **DDL identity**: the operator's Entra user when run locally, or the pipeline job's
   managed identity in the release pipeline.
 - `Authentication=Active Directory Default` is on the connection string. There is no SQL password anywhere.
+  The API enforces this: it refuses to start when `ConnectionStrings:Barefoot` carries a `Password` or `PWD`.
+  `bf-maint` does not refuse one yet: the migration check (`scripts/check-migration.sh`) signs in to its
+  throwaway SQL Server container as `sa` with a password.
 - It runs from the operator's machine or from the release pipeline.
 - It works **after warm-up**: it waits for the serverless database to resume, so a migration never starts
   against a sleeping database. It uses the same connection options as the API (`Connect Timeout` 90 s, the
