@@ -18,7 +18,7 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
 
     private readonly List<ReceivedSmtpMessage> _received = [];
 
-    private readonly Task _serving;
+    private readonly SemaphoreSlim _stopped = new(0, 1);
 
 
 
@@ -26,7 +26,7 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
     {
         _listener = new TcpListener(IPAddress.Loopback, 0);
         _listener.Start();
-        _serving = ServeAsync();
+        _ = ServeAsync();
     }
 
 
@@ -63,7 +63,8 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
     {
         await _stop.CancelAsync();
         _listener.Stop();
-        await _serving;
+        await _stopped.WaitAsync();
+        _stopped.Dispose();
         _stop.Dispose();
     }
 
@@ -71,19 +72,26 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
 
     private async Task ServeAsync()
     {
-        while (!_stop.IsCancellationRequested)
+        try
         {
-            try
+            while (!_stop.IsCancellationRequested)
             {
-                using var connection = await _listener.AcceptTcpClientAsync(_stop.Token);
-                await ConverseAsync(connection.GetStream(), _stop.Token);
+                try
+                {
+                    using var connection = await _listener.AcceptTcpClientAsync(_stop.Token);
+                    await ConverseAsync(connection.GetStream(), _stop.Token);
+                }
+                catch (Exception exception) when (exception is OperationCanceledException or IOException)
+                {
+                    // Stopped, or the client went away without quitting. A reset connection throws on
+                    // Windows and reads as the end on Linux, so both end up here or at the end of the
+                    // conversation; either way the next client is served until the server is stopped.
+                }
             }
-            catch (Exception exception) when (exception is OperationCanceledException or IOException)
-            {
-                // Stopped, or the client went away without quitting. A reset connection throws on
-                // Windows and reads as the end on Linux, so both end up here or at the end of the
-                // conversation; either way the next client is served until the server is stopped.
-            }
+        }
+        finally
+        {
+            _stopped.Release();
         }
     }
 
@@ -92,7 +100,9 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
     private async Task ConverseAsync(Stream stream, CancellationToken cancellationToken)
     {
         using var reader = new StreamReader(stream, Encoding.UTF8);
-        await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { NewLine = "\r\n", AutoFlush = true };
+        await using var writer = new StreamWriter(stream, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        writer.NewLine = "\r\n";
+        writer.AutoFlush = true;
 
         await writer.WriteLineAsync("220 smtp.example.com ready");
 
