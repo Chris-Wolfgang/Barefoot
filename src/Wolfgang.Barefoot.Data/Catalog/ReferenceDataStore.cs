@@ -48,13 +48,20 @@ public sealed class ReferenceDataStore : IReferenceDataStore
 
         if (!string.IsNullOrWhiteSpace(find))
         {
-            // Case is ignored on every column. The codes have a binary collation and the names the
-            // database's own, so both sides are made upper case: the same on any database.
+            // The text is looked for in the code, the name and the city, so that an airport can be
+            // picked by its city. Case is ignored on every column. The codes have a binary collation
+            // and the names the database's own, so both sides are made upper case: the same on any
+            // database.
             var text = find
                 .Trim()
                 .ToUpperInvariant();
 
-            matching = matching.Where(airport => airport.Code.ToUpper().Contains(text) || airport.Name.ToUpper().Contains(text));
+            matching = matching.Where
+            (
+                airport => airport.Code.ToUpper().Contains(text)
+                    || airport.Name.ToUpper().Contains(text)
+                    || airport.City.ToUpper().Contains(text)
+            );
         }
 
         // The total is counted once, for the first page; later pages carry it in their cursor.
@@ -115,6 +122,7 @@ public sealed class ReferenceDataStore : IReferenceDataStore
             airport.Id,
             airport.Code,
             airport.Name,
+            airport.City,
             airport.TimeZoneId,
             airport.IsDeparture,
             airport.IsGateway,
