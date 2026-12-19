@@ -18,6 +18,8 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
 
     private readonly List<ReceivedSmtpMessage> _received = [];
 
+    private const int VerbLength = 4;
+
     private readonly SemaphoreSlim _stopped = new(0, 1);
 
 
@@ -63,8 +65,14 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
     {
         await _stop.CancelAsync();
         _listener.Stop();
-        await _stopped.WaitAsync();
+
+        // Stryker disable once Statement : waiting only keeps the semaphore alive until the serving loop releases it; without it the release fails in the background, where no test can see it.
+        await _stopped.WaitAsync(CancellationToken.None);
+
+        // Stryker disable once Statement : disposing a semaphore and a token source no one uses again changes nothing a test can see.
         _stopped.Dispose();
+
+        // Stryker disable once Statement : disposing a semaphore and a token source no one uses again changes nothing a test can see.
         _stop.Dispose();
     }
 
@@ -112,7 +120,7 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
 
         while (await reader.ReadLineAsync(cancellationToken) is { } line)
         {
-            var verb = line.Length < 4 ? line.ToUpperInvariant() : line[..4].ToUpperInvariant();
+            var verb = line[..Math.Min(VerbLength, line.Length)].ToUpperInvariant();
 
             switch (verb)
             {

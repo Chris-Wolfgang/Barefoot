@@ -25,6 +25,20 @@ public sealed class InProcessSmtpServerTests : IAsyncLifetime
 
 
     [Fact]
+    public async Task Converse_when_a_client_connects_greets_it_with_no_byte_order_mark()
+    {
+        using var tcp = new TcpClient();
+        await tcp.ConnectAsync(IPAddress.Loopback, _server.Port);
+        var buffer = new byte[3];
+
+        await tcp.GetStream().ReadExactlyAsync(buffer);
+
+        Assert.Equal("220", Encoding.ASCII.GetString(buffer));
+    }
+
+
+
+    [Fact]
     public async Task Converse_when_a_client_signs_in_and_sends_keeps_the_message_with_its_envelope()
     {
         await using var client = await Client.ConnectAsync(_server.Port);
@@ -133,6 +147,20 @@ public sealed class InProcessSmtpServerTests : IAsyncLifetime
         await server.DisposeAsync();
 
         Assert.Null(await client.ReadAsync());
+    }
+
+
+
+    [Fact]
+    public async Task DisposeAsync_when_done_stops_listening_on_its_port()
+    {
+        var server = InProcessSmtpServer.Start();
+        var port = server.Port;
+
+        await server.DisposeAsync();
+
+        using var tcp = new TcpClient();
+        await Assert.ThrowsAsync<SocketException>(() => tcp.ConnectAsync(IPAddress.Loopback, port));
     }
 
 
