@@ -1,6 +1,7 @@
 using System.CommandLine;
 using Wolfgang.Barefoot.ApiClient;
 using Wolfgang.Barefoot.Core.Hosting;
+using Wolfgang.Barefoot.Core.SystemStatus;
 
 namespace Wolfgang.Barefoot.Admin;
 
@@ -65,10 +66,30 @@ internal sealed class ApiConnection(Uri? baseUrl, Func<Uri, HttpClient> connect,
         {
             await streams
                 .Error
-                .WriteLineAsync(failure.Message)
+                .WriteLineAsync(MessageOf(failure, code))
                 .ConfigureAwait(false);
 
             return (int)code;
         }
+    }
+
+
+
+    /// <summary>
+    /// The line a failure of the API is reported with. A used-up free allowance is the sentence of
+    /// ADR 0001 §3, naming the instant of the answer's <c>Retry-After</c> header, or, when the answer
+    /// named none, the first of the next month by this tool's clock; any other failure is its message.
+    /// </summary>
+    private string MessageOf(Exception failure, ExitCode code)
+    {
+        if (code != ExitCode.QuotaExhausted)
+        {
+            return failure.Message;
+        }
+
+        // ApiExitCodes gives QuotaExhausted only for an ApiCallException.
+        var resetsAt = ((ApiCallException)failure).RetryAt ?? FreeAllowance.ResetsAtUtc(clock.GetUtcNow());
+
+        return FreeAllowance.UsedUp(resetsAt, clock.LocalTimeZone);
     }
 }
