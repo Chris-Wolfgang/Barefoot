@@ -18,10 +18,24 @@ public sealed class ApiCallException : Exception
     /// <param name="status">The status the API answered with.</param>
     /// <param name="problem">The problem details it sent, or <see langword="null"/> when the body was not one.</param>
     public ApiCallException(HttpStatusCode status, ProblemResponse? problem)
+        : this(status, problem, retryAt: null)
+    {
+    }
+
+
+
+    /// <summary>
+    /// Makes the exception for an answer that said when to try again.
+    /// </summary>
+    /// <param name="status">The status the API answered with.</param>
+    /// <param name="problem">The problem details it sent, or <see langword="null"/> when the body was not one.</param>
+    /// <param name="retryAt">The instant its <c>Retry-After</c> header named, or <see langword="null"/> when it named none.</param>
+    public ApiCallException(HttpStatusCode status, ProblemResponse? problem, DateTimeOffset? retryAt)
         : base(MessageOf(status, problem))
     {
         Status = status;
         Problem = problem;
+        RetryAt = retryAt;
     }
 
 
@@ -33,6 +47,14 @@ public sealed class ApiCallException : Exception
 
     /// <summary>The problem details the API sent, or <see langword="null"/> when the body was not one.</summary>
     public ProblemResponse? Problem { get; }
+
+
+
+    /// <summary>
+    /// The instant the answer's <c>Retry-After</c> header named, or <see langword="null"/> when it named
+    /// none. A used-up free allowance names the instant it resets (API-CONVENTIONS, Readiness).
+    /// </summary>
+    public DateTimeOffset? RetryAt { get; }
 
 
 
