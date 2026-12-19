@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Dashboard;
+using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Core.Entities;
 
 namespace Wolfgang.Barefoot.Data.Dashboard;
@@ -247,6 +248,10 @@ public sealed class DashboardStore : IDashboardStore
                     AbortReason = run.AbortReason,
                     AbortKind = run.AbortKind,
                     SkipReason = part.SkipReason,
+                    // Totals hold only while the search keeps the version they were worked out under.
+                    Totals = part.TotalsSearchVersion == search.Version
+                        ? new PartTotals(part.CheapestTotalAmount, part.ChangeAmount, search.Version)
+                        : null,
                 }
             )
             .AsNoTracking();

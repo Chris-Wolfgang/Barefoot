@@ -42,7 +42,7 @@ internal static class RunStartEndpoints
             )
             .WithName(StartOperationId)
             .WithTags(Tag)
-            .WithSummary("Starts a run over every active search, with its whole work list; 409 while a worker holds a lease.")
+            .WithSummary("Starts a run over every active search, with its whole work list; 409 while a worker holds a lease or claimed work within one lease length.")
             .ProducesProblems
             (
                 StatusCodes.Status400BadRequest,

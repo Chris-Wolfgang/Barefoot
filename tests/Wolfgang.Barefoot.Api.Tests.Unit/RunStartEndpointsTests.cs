@@ -43,7 +43,7 @@ public sealed class RunStartEndpointsTests
 
 
     [Theory]
-    [InlineData("/runs", RunStartEndpoints.StartOperationId, "Starts a run over every active search, with its whole work list; 409 while a worker holds a lease.")]
+    [InlineData("/runs", RunStartEndpoints.StartOperationId, "Starts a run over every active search, with its whole work list; 409 while a worker holds a lease or claimed work within one lease length.")]
     [InlineData("/runs/resume", RunStartEndpoints.ResumeOperationId, "Puts the last unfinished run back in progress; 404 when there is none.")]
     public async Task MapRunStarts_when_the_api_is_built_maps_a_POST_that_needs_ExecuteRuns(string route, string operationId, string summary)
     {

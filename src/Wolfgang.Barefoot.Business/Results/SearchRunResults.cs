@@ -51,34 +51,68 @@ public sealed class SearchRunResults
             return null;
         }
 
-        var search = await _source.ReadSearchAsync(run.RunId, run.SearchId, cancellationToken).ConfigureAwait(false);
+        return await ReadAsync(_source, run.RunId, run.SearchId, cancellationToken).ConfigureAwait(false);
+    }
+
+
+
+    /// <summary>
+    /// What a search found on a run, compared with the run before it: the one rule the Results
+    /// screen, the Dashboard and the totals stored when a search is completed all read by.
+    /// </summary>
+    /// <param name="source">Reads what a run found for a search.</param>
+    /// <param name="runId">The run.</param>
+    /// <param name="searchId">The search.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns><see langword="null"/> when the search is not part of the run.</returns>
+    internal static async Task<SearchRunFound?> ReadAsync
+    (
+        IDigestSource source,
+        Guid runId,
+        Guid searchId,
+        CancellationToken cancellationToken
+    )
+    {
+        var search = await source.ReadSearchAsync(runId, searchId, cancellationToken).ConfigureAwait(false);
 
         if (search is null)
         {
             return null;
         }
 
-        var previousRunId = await _source.ReadPreviousRunAsync(run.RunId, run.SearchId, cancellationToken).ConfigureAwait(false);
+        var previousRunId = await source.ReadPreviousRunAsync(runId, searchId, cancellationToken).ConfigureAwait(false);
         var previousSearch = previousRunId is { } earlier
-            ? await _source.ReadSearchAsync(earlier, run.SearchId, cancellationToken).ConfigureAwait(false)
+            ? await source.ReadSearchAsync(earlier, searchId, cancellationToken).ConfigureAwait(false)
             : null;
 
         if (previousRunId is not { } previousRun || previousSearch is null)
         {
-            var alone = await RowsOfAsync(run.RunId, search, PreviousTotals.NoPreviousRun, cancellationToken).ConfigureAwait(false);
+            var alone = await RowsOfAsync(source, runId, search, PreviousTotals.NoPreviousRun, cancellationToken).ConfigureAwait(false);
 
             return new SearchRunFound(search, alone, Previous: null);
         }
 
         // The run before is looked at under the search's filters as they are now, as a digest does.
-        var before = await RowsOfAsync(previousRun, search, PreviousTotals.NoPreviousRun, cancellationToken).ConfigureAwait(false);
+        var before = await RowsOfAsync(source, previousRun, search, PreviousTotals.NoPreviousRun, cancellationToken).ConfigureAwait(false);
         var cheapestBefore = before
             .Where(row => row.MatchesFilters)
             .Select(row => (decimal?)row.TotalAmount)
             .Min();
-        var rows = await RowsOfAsync(run.RunId, search, ResultRows.TotalsOf(before), cancellationToken).ConfigureAwait(false);
+        var rows = await RowsOfAsync(source, runId, search, ResultRows.TotalsOf(before), cancellationToken).ConfigureAwait(false);
 
         return new SearchRunFound(search, rows, new PreviousRun(previousSearch.RunStartedUtc, cheapestBefore));
+    }
+
+
+
+    /// <summary>
+    /// The summary of what a search found on a run: the cheapest total and its change that the
+    /// Dashboard and the searches list show.
+    /// </summary>
+    /// <param name="found">What the run found for the search.</param>
+    internal static ResultSummaryResponse SummaryOf(SearchRunFound found)
+    {
+        return ResultSummary.Of(found.Rows, found.Previous, offlineResorts: []);
     }
 
 
@@ -99,21 +133,22 @@ public sealed class SearchRunResults
 
         return found is null
             ? null
-            : ResultSummary.Of(found.Rows, found.Previous, offlineResorts: []);
+            : SummaryOf(found);
     }
 
 
 
-    private async Task<IReadOnlyList<ResultRowResponse>> RowsOfAsync
+    private static async Task<IReadOnlyList<ResultRowResponse>> RowsOfAsync
     (
+        IDigestSource source,
         Guid runId,
         DigestSearch search,
         PreviousTotals previous,
         CancellationToken cancellationToken
     )
     {
-        var rooms = await _source.ReadRoomsAsync(runId, search.SearchId, cancellationToken).ConfigureAwait(false);
-        var fares = await _source.ReadFaresAsync(runId, search.SearchId, cancellationToken).ConfigureAwait(false);
+        var rooms = await source.ReadRoomsAsync(runId, search.SearchId, cancellationToken).ConfigureAwait(false);
+        var fares = await source.ReadFaresAsync(runId, search.SearchId, cancellationToken).ConfigureAwait(false);
 
         return ResultRows.Of(search, rooms, fares, previous);
     }

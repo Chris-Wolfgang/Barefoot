@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Wolfgang.Barefoot.Business.Digests;
+using Wolfgang.Barefoot.Business.Results;
 using Wolfgang.Barefoot.Core.Digests;
 using Wolfgang.Barefoot.Data.Digests;
 
@@ -23,7 +24,7 @@ internal static class ApiDigests
     /// <summary>
     /// Binds and validates <see cref="DigestOptions"/> (checked when the host starts) and registers
     /// the digest links, the <see cref="DigestLayout"/>, the stored digests and
-    /// <see cref="SearchCompletion"/>.
+    /// <see cref="SearchCompletion"/>, with <see cref="SearchRunTotals"/> that stores a completed search's totals.
     /// </summary>
     /// <param name="services">The services of the host.</param>
     public static IServiceCollection AddDigests(this IServiceCollection services)
@@ -39,7 +40,8 @@ internal static class ApiDigests
             .AddSingleton<IDigestLinks, WebUiDigestLinks>()
             .AddSingleton(LayoutOf)
             .AddScoped<IDigestStore, DigestStore>()
-            .AddScoped<SearchCompletion>();
+            .AddScoped<SearchCompletion>()
+            .AddScoped<SearchRunTotals>();
     }
 
 

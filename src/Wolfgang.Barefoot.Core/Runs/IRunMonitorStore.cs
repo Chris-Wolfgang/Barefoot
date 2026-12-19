@@ -35,6 +35,19 @@ public interface IRunMonitorStore
 
 
     /// <summary>
+    /// The latest runs that are timed, latest first, with their work counted as
+    /// <see cref="ListHistoryAsync"/> counts it. A run is timed when it is not in progress, has a
+    /// finish, and did at least one lookup or flight set: the runs the history gives a time per
+    /// lookup (Barefoot#812).
+    /// </summary>
+    /// <param name="count">How many runs at most; at least 1.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="count"/> is below 1.</exception>
+    Task<IReadOnlyList<PastRun>> ListTimedAsync(int count, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
     /// The worker that last claimed work in any run, or <see langword="null"/> when none ever has.
     /// </summary>
     /// <param name="cancellationToken">Stops the call.</param>
