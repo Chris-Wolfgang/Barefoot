@@ -1,0 +1,20 @@
+@inject IThemeService Themes
+
+@code {
+    /// <summary>The accent, the resorts' light blue (DESIGN §12); the library derives its dark-mode shade.</summary>
+    internal const string Accent = "#05b2e8";
+
+
+
+    /// <summary>
+    /// Sets the accent once the circuit is interactive. The mode follows the system's light or dark
+    /// setting (ADR 0008 §2, Barefoot#144).
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await Themes.SetThemeAsync(new ThemeSettings(Accent, 0, 0, ThemeMode.System, false));
+        }
+    }
+}

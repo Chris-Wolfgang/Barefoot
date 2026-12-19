@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <!-- The version of the release this was built for (docs/DELIVERY-PROCESS.md, Versioning). The release sets it; 0.0.0 is a build of no release. -->
+    <Version>0.0.0</Version>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Barefoot is an application: its assemblies ship inside the hosts, never as NuGet packages. -->
+    <IsPackable>false</IsPackable>
+    <Description>Barefoot's web UI: a Blazor Web App on Fluent UI Blazor that reaches the API through ApiClient (ADR 0008).</Description>
+  </PropertyGroup>
+
+  <!-- Web reaches the API through ApiClient and never references Data or Hosting (DESIGN §2). -->
+  <ItemGroup>
+    <ProjectReference Include="..\Wolfgang.Barefoot.ApiClient\Wolfgang.Barefoot.ApiClient.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The component library and its light and dark theme (ADR 0008 §2). -->
+    <PackageReference Include="Microsoft.FluentUI.AspNetCore.Components" Version="5.1.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Wolfgang.Barefoot.Web.Tests.Unit" />
+    <!-- The architecture tests name a type of every src/ assembly; this one has no public type. -->
+    <InternalsVisibleTo Include="Wolfgang.Barefoot.Tests.Architecture" />
+  </ItemGroup>
+
+</Project>

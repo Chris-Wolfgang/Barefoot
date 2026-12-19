@@ -24,6 +24,7 @@ internal static class SourceAssemblies
         typeof(Hosting.HostLog).Assembly,
         typeof(Maintenance.MaintenanceHost).Assembly,
         typeof(Obe.Text.MoneyText).Assembly,
+        typeof(Web.WebHost).Assembly,
     ];
 
 

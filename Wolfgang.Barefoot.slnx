@@ -10,6 +10,7 @@
     <Project Path="src/Wolfgang.Barefoot.Hosting/Wolfgang.Barefoot.Hosting.csproj" />
     <Project Path="src/Wolfgang.Barefoot.Maintenance/Wolfgang.Barefoot.Maintenance.csproj" />
     <Project Path="src/Wolfgang.Barefoot.Obe/Wolfgang.Barefoot.Obe.csproj" />
+    <Project Path="src/Wolfgang.Barefoot.Web/Wolfgang.Barefoot.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Wolfgang.Barefoot.Admin.Tests.Unit/Wolfgang.Barefoot.Admin.Tests.Unit.csproj" />
@@ -28,5 +29,6 @@
     <Project Path="tests/Wolfgang.Barefoot.TestKit/Wolfgang.Barefoot.TestKit.csproj" />
     <Project Path="tests/Wolfgang.Barefoot.Tests.Architecture/Wolfgang.Barefoot.Tests.Architecture.csproj" />
     <Project Path="tests/Wolfgang.Barefoot.Tests.Fuzz/Wolfgang.Barefoot.Tests.Fuzz.csproj" />
+    <Project Path="tests/Wolfgang.Barefoot.Web.Tests.Unit/Wolfgang.Barefoot.Web.Tests.Unit.csproj" />
   </Folder>
 </Solution>

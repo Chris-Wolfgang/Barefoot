@@ -1,0 +1,59 @@
+using Microsoft.FluentUI.AspNetCore.Components;
+using Wolfgang.Barefoot.Web.Components;
+
+namespace Wolfgang.Barefoot.Web;
+
+/// <summary>
+/// Builds the web host: a Blazor Web App whose every page runs <c>InteractiveServer</c> (ADR 0008 §1),
+/// on Fluent UI Blazor (ADR 0008 §2).
+/// </summary>
+internal static class WebHost
+{
+    /// <summary>The path the container's probe asks whether the host is up. It does not call the API.</summary>
+    internal const string HealthPath = "/health";
+
+
+
+    /// <summary>
+    /// Builds the web host from a command line. The host is not started.
+    /// </summary>
+    /// <param name="args">The command line, without the name of the executable.</param>
+    public static WebApplication Create(string[] args)
+    {
+        var builder = WebApplication.CreateBuilder(args);
+
+        builder
+            .Services
+            .AddRazorComponents()
+            .AddInteractiveServerComponents();
+
+        builder
+            .Services
+            .AddFluentUIComponents();
+
+        // Liveness only: answering it never calls the API, so a probe never wakes the database (ADR 0001).
+        builder
+            .Services
+            .AddHealthChecks();
+
+        var app = builder.Build();
+
+        if (!app.Environment.IsDevelopment())
+        {
+            app.UseHsts();
+        }
+
+        // The component endpoints carry anti-forgery metadata, so a form post without a valid token is refused.
+        app.UseAntiforgery();
+
+        app.MapStaticAssets();
+
+        app
+            .MapRazorComponents<App>()
+            .AddInteractiveServerRenderMode();
+
+        app.MapHealthChecks(HealthPath);
+
+        return app;
+    }
+}
