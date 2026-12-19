@@ -101,7 +101,8 @@ public sealed class RecentRowsTests
             CancellationToken.None
         );
 
-        Assert.Equal((5_000m, (decimal?)null), (row.CheapestTotalAmount, row.ChangeAmount));
+        Assert.Equal(5_000m, row.CheapestTotalAmount);
+        Assert.Null(row.ChangeAmount);
         Assert.Equal(RecentResultStatus.InProgress, row.Status);
     }
 
