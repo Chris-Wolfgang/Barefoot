@@ -47,7 +47,7 @@ public sealed class ReferenceData
     /// One page of the airports.
     /// </summary>
     /// <param name="find">
-    /// Text an airport's code or name must contain, or <see langword="null"/> to list them all.
+    /// Text an airport's code, name or city must contain, or <see langword="null"/> to list them all.
     /// </param>
     /// <param name="page">Which page.</param>
     /// <param name="forAdmin">Whether the caller is an Admin, who is told how many searches use each airport.</param>

@@ -86,7 +86,7 @@ public sealed class ReferenceDataClientTests
     [Fact]
     public async Task ListAirportsAsync_when_given_text_and_a_page_sends_both()
     {
-        var airport = new AirportResponse(Id, "KIN", "Norman Manley", "America/Jamaica", IsDeparture: false, IsGateway: true, TestClock.DefaultStart, SearchCount: null, Version: 1);
+        var airport = new AirportResponse(Id, "KIN", "Norman Manley", "Kingston", "America/Jamaica", IsDeparture: false, IsGateway: true, TestClock.DefaultStart, SearchCount: null, Version: 1);
         using var handler = Answering(JsonSerializer.Serialize(new Page<AirportResponse>([airport], null, null, 0, 1), ContractsJson.Default.PageAirportResponse));
         using var http = handler.Client(Root);
 
@@ -101,7 +101,7 @@ public sealed class ReferenceDataClientTests
     [Fact]
     public async Task SetAirportTimeZoneAsync_when_called_puts_the_zone_at_the_version()
     {
-        var airport = new AirportResponse(Id, "KIN", "Norman Manley", "America/Jamaica", IsDeparture: false, IsGateway: true, TestClock.DefaultStart, SearchCount: null, Version: 3);
+        var airport = new AirportResponse(Id, "KIN", "Norman Manley", "Kingston", "America/Jamaica", IsDeparture: false, IsGateway: true, TestClock.DefaultStart, SearchCount: null, Version: 3);
         using var handler = Answering(JsonSerializer.Serialize(airport, ContractsJson.Default.AirportResponse));
         using var http = handler.Client(Root);
         var request = new SetAirportTimeZoneRequest("America/Jamaica");

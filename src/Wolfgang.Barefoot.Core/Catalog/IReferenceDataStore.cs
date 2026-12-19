@@ -13,8 +13,8 @@ public interface IReferenceDataStore
     /// One page of the airports.
     /// </summary>
     /// <param name="find">
-    /// Text an airport's code or name must contain, whatever its case, or <see langword="null"/> to
-    /// list them all.
+    /// Text an airport's code, name or city must contain, whatever its case, or
+    /// <see langword="null"/> to list them all.
     /// </param>
     /// <param name="query">Which page, ordered by one of <see cref="ReferenceLists.AirportFields"/>.</param>
     /// <param name="withSearchCounts">

@@ -48,6 +48,6 @@ public sealed class InMemoryReferenceDataStoreAirportZoneTests
 
     private static AirportResponse Airport(Guid id, long version)
     {
-        return new AirportResponse(id, "GGG", "Example International", TimeZoneId: null, IsDeparture: true, IsGateway: false, new DateTimeOffset(2026, 11, 4, 6, 40, 0, TimeSpan.Zero), SearchCount: 2, version);
+        return new AirportResponse(id, "GGG", "Example International", "Example City", TimeZoneId: null, IsDeparture: true, IsGateway: false, new DateTimeOffset(2026, 11, 4, 6, 40, 0, TimeSpan.Zero), SearchCount: 2, version);
     }
 }

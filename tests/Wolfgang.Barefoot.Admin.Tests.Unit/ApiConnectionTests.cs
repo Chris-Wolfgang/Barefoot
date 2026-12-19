@@ -90,7 +90,11 @@ public sealed class ApiConnectionTests
         );
 
         Assert.Equal((int)ExitCode.QuotaExhausted, exitCode);
-        Assert.Equal("The API answered 503 (database.quota_exhausted): d" + Environment.NewLine, streams.Error.ToString());
+        Assert.Equal
+        (
+            "Monthly free database allowance used up. The database is paused until 1 February 2026 00:00 UTC (12:00 AM 1 February, local time)." + Environment.NewLine,
+            streams.Error.ToString()
+        );
     }
 
 
