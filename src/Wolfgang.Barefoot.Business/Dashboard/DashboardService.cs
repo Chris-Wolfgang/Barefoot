@@ -110,7 +110,7 @@ public sealed class DashboardService : IDashboardService
         foreach (var facts in recent)
         {
             var summary = facts.SkipReason is null
-                ? await SummaryOfAsync(facts.SearchRunId, Visibility.OnlyOf(person), cancellationToken).ConfigureAwait(false)
+                ? await _results.ReadSummaryAsync(facts.SearchRunId, Visibility.OnlyOf(person), cancellationToken).ConfigureAwait(false)
                 : null;
 
             rows.Add(RecentResults.RowOf(facts, summary));
@@ -215,22 +215,6 @@ public sealed class DashboardService : IDashboardService
                     row.ChangeAmount.GetValueOrDefault()
                 )
             );
-    }
-
-
-
-    private async Task<ResultSummaryResponse?> SummaryOfAsync
-    (
-        Guid searchRunId,
-        Visibility visibility,
-        CancellationToken cancellationToken
-    )
-    {
-        var found = await _results.ReadAsync(searchRunId, visibility, cancellationToken).ConfigureAwait(false);
-
-        return found is null
-            ? null
-            : ResultSummary.Of(found.Rows, found.Previous, offlineResorts: []);
     }
 
 

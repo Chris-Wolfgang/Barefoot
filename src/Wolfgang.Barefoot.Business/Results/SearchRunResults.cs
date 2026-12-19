@@ -83,6 +83,27 @@ public sealed class SearchRunResults
 
 
 
+    /// <summary>
+    /// The summary of what a search's part of a run found, compared with the run before it: the
+    /// cheapest total and its change that the Dashboard and the searches list show.
+    /// </summary>
+    /// <param name="searchRunId">The id of the search's part of the run.</param>
+    /// <param name="visibility">Whose searches may be seen.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>
+    /// <see langword="null"/> when there is no such part, or its search is not seen.
+    /// </returns>
+    public async Task<ResultSummaryResponse?> ReadSummaryAsync(Guid searchRunId, Visibility visibility, CancellationToken cancellationToken)
+    {
+        var found = await ReadAsync(searchRunId, visibility, cancellationToken).ConfigureAwait(false);
+
+        return found is null
+            ? null
+            : ResultSummary.Of(found.Rows, found.Previous, offlineResorts: []);
+    }
+
+
+
     private async Task<IReadOnlyList<ResultRowResponse>> RowsOfAsync
     (
         Guid runId,
