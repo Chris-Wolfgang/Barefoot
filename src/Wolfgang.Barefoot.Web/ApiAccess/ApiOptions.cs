@@ -14,6 +14,10 @@ internal sealed class ApiOptions
 
 
 
+    private const char PathSeparator = '/';
+
+
+
     /// <summary>
     /// The API's address, such as <c>https://api.example.com/</c>: an absolute http or https address
     /// with no query and no fragment. Required.
@@ -31,8 +35,8 @@ internal sealed class ApiOptions
     {
         var address = BaseUrl ?? throw new InvalidOperationException($"{BaseUrlKey} is not set.");
 
-        return address.AbsoluteUri.EndsWith('/')
+        return address.AbsoluteUri.EndsWith(PathSeparator)
             ? address
-            : new Uri(address.AbsoluteUri + '/');
+            : new Uri(address.AbsoluteUri + PathSeparator);
     }
 }
