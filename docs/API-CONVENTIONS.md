@@ -46,7 +46,7 @@ Codes the ADRs name:
 | `recipient.not_found` | 404 | the owner's address book has no recipient with that id (ADR 0006 §2) |
 | `user.not_found` | 404 | nobody with that id has signed in |
 | `user.terms_version_not_current` | 422 | the terms a person accepted are not the version in force (ADR 0008 §6) |
-| `run.in_progress` | 409 | a new run was asked for while a worker holds a lease on the run before it (ADR 0019 §6) |
+| `run.in_progress` | 409 | a new run or a resume was asked for while a worker is on the run before it: it holds a lease, or claimed within one lease length (ADR 0019 §6, ADR 0020) |
 | `run.not_found` | 404 | there is no run with that id |
 | `run.not_in_progress` | 409 | work was asked of a run that is finished |
 | `run.work_not_found` | 404 | the run has no room lookup or flight set with that id |
