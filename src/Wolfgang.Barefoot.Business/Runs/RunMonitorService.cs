@@ -80,10 +80,8 @@ public sealed class RunMonitorService : IRunMonitorService
     /// <param name="run">The run.</param>
     internal static RunHistoryResponse HistoryOf(PastRun run)
     {
-        int? workedSeconds = run.FinishedUtc is { } finished
-            ? run.WorkedSecondsBeforeResume + Math.Max(0, (int)(finished - (run.ResumedUtc ?? run.StartedUtc)).TotalSeconds)
-            : null;
-        var doneCount = run.Lookups.DoneCount + run.FlightSets.DoneCount;
+        var workedSeconds = WorkedSecondsOf(run);
+        var doneCount = DoneCountOf(run);
 
         return new RunHistoryResponse
         (
@@ -104,5 +102,28 @@ public sealed class RunMonitorService : IRunMonitorService
                 : null,
             run.AbortReason
         );
+    }
+
+
+
+    /// <summary>
+    /// The seconds the worker was at a run: the time before the last resume, and the time from the
+    /// last resume (or the start) to the finish; <see langword="null"/> while it has no finish.
+    /// </summary>
+    /// <param name="run">The run.</param>
+    internal static int? WorkedSecondsOf(PastRun run)
+    {
+        return run.FinishedUtc is { } finished
+            ? run.WorkedSecondsBeforeResume + Math.Max(0, (int)(finished - (run.ResumedUtc ?? run.StartedUtc)).TotalSeconds)
+            : null;
+    }
+
+
+
+    /// <summary>The lookups and flight sets a run did.</summary>
+    /// <param name="run">The run.</param>
+    internal static int DoneCountOf(PastRun run)
+    {
+        return run.Lookups.DoneCount + run.FlightSets.DoneCount;
     }
 }

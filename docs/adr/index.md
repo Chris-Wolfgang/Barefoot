@@ -32,7 +32,8 @@ are.
 | [0016](0016-bf-maint-open-points-of-migrate-and-the-other-verbs.md) | `bf-maint`: the open points of `migrate`, and `grant-roles`, `assign-owner`, `verify-schema` and logging | Accepted |
 | [0017](0017-answers-to-the-blocking-questions-of-2026-11-27.md) | Answers to the blocking questions of 2026-11-27 | Accepted |
 | [0018](0018-a-schema-that-does-not-match-stops-every-tool.md) | A schema that does not match the build stops every tool | Accepted |
-| [0019](0019-a-run-is-resumed-only-when-asked.md) | A run is resumed only when asked | Accepted |
+| [0019](0019-a-run-is-resumed-only-when-asked.md) | A run is resumed only when asked | Accepted, amended by [0020](0020-a-recently-claimed-run-has-a-worker.md) |
+| [0020](0020-a-recently-claimed-run-has-a-worker.md) | A run claimed within one lease length still has a worker | Accepted |
 
 ## Status legend
 

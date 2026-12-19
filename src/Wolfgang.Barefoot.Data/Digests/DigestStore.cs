@@ -82,6 +82,38 @@ public sealed class DigestStore : IDigestStore
 
 
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// One statement, so a repeat, or two calls at once, leave the totals of whichever ran last.
+    /// </remarks>
+    public async Task<bool> StoreTotalsAsync
+    (
+        Guid runId,
+        Guid searchId,
+        PartTotals totals,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(totals);
+
+        var changed = await _context
+            .MatrixRuns
+            .Where(part => part.RunId == runId && part.SearchMatrixId == searchId)
+            .ExecuteUpdateAsync
+            (
+                rows => rows
+                    .SetProperty(part => part.CheapestTotalAmount, totals.CheapestTotalAmount)
+                    .SetProperty(part => part.ChangeAmount, totals.ChangeAmount)
+                    .SetProperty(part => part.TotalsSearchVersion, totals.SearchVersion),
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+
+        return changed > 0;
+    }
+
+
+
     /// <summary>
     /// Moves the search to aggregated and stores its deliveries, in one transaction, unless another
     /// call moved it first. The move is one statement that changes the row only while it is not yet

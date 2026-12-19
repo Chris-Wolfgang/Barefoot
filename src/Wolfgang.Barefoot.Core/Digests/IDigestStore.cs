@@ -32,4 +32,22 @@ public interface IDigestStore
     /// <param name="cancellationToken">Stops the call.</param>
     /// <returns>Whether the digest was stored; <see langword="false"/> when the search already had one.</returns>
     Task<bool> StoreAsync(DigestToStore digest, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// Stores the totals of a search's part of a run in place of any it had (Barefoot#828).
+    /// </summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="searchId">The search.</param>
+    /// <param name="totals">The totals.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>Whether they were stored; <see langword="false"/> when the search is not part of the run.</returns>
+    Task<bool> StoreTotalsAsync
+    (
+        Guid runId,
+        Guid searchId,
+        PartTotals totals,
+        CancellationToken cancellationToken
+    );
 }

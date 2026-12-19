@@ -38,7 +38,7 @@ key ships in the same PR as the code that reads it" (pr-gate skill, phase 0).
 
 ## Initial registry
 
-Nine keys. Defaults and validators are those of ADR 0011 §10–§11, plus the two lower bounds the keys in `Core` add where the ADR states none (`run.politeness_jitter_ms`, `vocab.stale_after_runs`) and the refusal of a blank `digest.sender_display_name`.
+Ten keys: the nine of ADR 0011 §11, and `run.seconds_per_lookup_runs`, the owner's decision on Barefoot#812 (2026-12-19). Defaults and validators are those of ADR 0011 §10–§11, plus the two lower bounds the keys in `Core` add where the ADR states none (`run.politeness_jitter_ms`, `vocab.stale_after_runs`) and the refusal of a blank `digest.sender_display_name`.
 
 | Key | Type | Default | Validator | Read by |
 |---|---|---|---|---|
@@ -46,6 +46,7 @@ Nine keys. Defaults and validators are those of ADR 0011 §10–§11, plus the t
 | `run.min_lead_days` | integer † | 4 | 0 to 365 | the API, when it resolves check-in windows; never reaches the worker |
 | `run.politeness_delay_ms` | integer † | 2500 | ≥ 1000 | handed to the worker in the run's `worker` block |
 | `run.politeness_jitter_ms` | integer † | 750 | ≥ 0 | handed to the worker in the run's `worker` block |
+| `run.seconds_per_lookup_runs` | integer | 5 | 1 to 100 | Business, by the search cost preview (`POST /searches/preview`): the seconds per lookup are the worked seconds of this many latest timed runs (over, finished, with some work done) added up, over their lookups added up; fewer runs are averaged when fewer exist, and with none the pause between two lookups plus its random part is used |
 | `run.max_active_searches_per_user` | integer † | 5 | ≥ 1 | Business; over the limit is `422 search.active_limit_reached` |
 | `digest.sender_display_name` | string † | the product name ("Barefoot Vacation") | not blank | Business, on every digest sent or resent: the name shown with the sender address (`Mail:FromAddress`) |
 | `digest.max_recipients_per_owner` | integer † | 5 | 0–20 | Business; an owner over the cap is `422` |
@@ -109,6 +110,7 @@ review checklist line: "no setting holds a secret" (pr-gate skill, phase 0).
 - The lease length is the API's alone. `claim` takes no `leaseSeconds`; the API applies `run.lease_seconds`
   and returns `leaseExpiresUtc`.
 - `run.min_lead_days` is applied by the API and never sent to the worker.
+- `run.seconds_per_lookup_runs` is read by the API for the search cost preview and never sent to the worker.
 
 **Enforced by:** review checklist line: "settings are read through `ISettings`, never from configuration or
 a static" (pr-gate skill, phase 0); the Business tests of the cache and its probe, driven by a fake clock

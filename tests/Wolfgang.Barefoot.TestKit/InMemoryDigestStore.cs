@@ -13,10 +13,24 @@ public sealed class InMemoryDigestStore : IDigestStore
 
     private readonly List<DigestToStore> _stored = [];
 
+    private readonly Dictionary<(Guid RunId, Guid SearchId), PartTotals> _totals = [];
+
 
 
     /// <summary>The digests that were stored, in the order stored.</summary>
     public IReadOnlyList<DigestToStore> Stored => _stored;
+
+
+
+    /// <summary>
+    /// The totals stored for a search's part of a run, or <see langword="null"/> when none were.
+    /// </summary>
+    /// <param name="runId">The run.</param>
+    /// <param name="searchId">The search.</param>
+    public PartTotals? TotalsOf(Guid runId, Guid searchId)
+    {
+        return _totals.GetValueOrDefault((runId, searchId));
+    }
 
 
 
@@ -71,6 +85,31 @@ public sealed class InMemoryDigestStore : IDigestStore
 
         _stages[key] = SearchRunStage.Aggregated;
         _stored.Add(digest);
+
+        return Task.FromResult(true);
+    }
+
+
+
+    /// <inheritdoc />
+    /// <remarks>A search is part of a run once it was held there (<see cref="Hold"/>).</remarks>
+    public Task<bool> StoreTotalsAsync
+    (
+        Guid runId,
+        Guid searchId,
+        PartTotals totals,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(totals);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (!_stages.ContainsKey((runId, searchId)))
+        {
+            return Task.FromResult(false);
+        }
+
+        _totals[(runId, searchId)] = totals;
 
         return Task.FromResult(true);
     }
