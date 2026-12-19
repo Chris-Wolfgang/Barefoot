@@ -277,8 +277,8 @@ internal static class MigrateCommand
 
     /// <summary>
     /// Opens the database the configuration names and runs <paramref name="work"/> on it. Without a
-    /// usable connection string it exits
-    /// <see cref="ExitCode.Usage"/>; when the month's free allowance is used up,
+    /// usable connection string, or with one that carries a password for a server that is not this
+    /// machine (<see cref="SqlPassword"/>), it exits <see cref="ExitCode.Usage"/>; when the month's free allowance is used up,
     /// <see cref="ExitCode.QuotaExhausted"/>; when the database cannot be reached for another reason,
     /// <see cref="ExitCode.DatabaseUnavailable"/>. In each of these cases <paramref name="work"/> is not run.
     /// </summary>
@@ -298,6 +298,17 @@ internal static class MigrateCommand
             (
                 streams,
                 "No connection string. Set the environment variable ConnectionStrings__Barefoot, or the user secret ConnectionStrings:Barefoot.",
+                ExitCode.Usage
+            ).ConfigureAwait(false);
+        }
+
+        if (SqlPassword.IsRefused(connectionString))
+        {
+            // The value is never written: it is the secret.
+            return await RefuseAsync
+            (
+                streams,
+                "The connection string ConnectionStrings:Barefoot carries a password for a server that is not this machine. Connect with Authentication=Active Directory Default; a password is taken only for a SQL Server on this machine.",
                 ExitCode.Usage
             ).ConfigureAwait(false);
         }
