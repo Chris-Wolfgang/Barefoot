@@ -428,7 +428,10 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     last_check_in = table.Column<DateOnly>(type: "date", nullable: false),
                     stage = table.Column<int>(type: "int", nullable: false),
                     outcome = table.Column<int>(type: "int", nullable: false),
-                    skip_reason = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true)
+                    skip_reason = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true),
+                    cheapest_total_amount = table.Column<decimal>(type: "decimal(10,2)", precision: 10, scale: 2, nullable: true),
+                    change_amount = table.Column<decimal>(type: "decimal(10,2)", precision: 10, scale: 2, nullable: true),
+                    totals_search_version = table.Column<long>(type: "bigint", nullable: true)
                 },
                 constraints: table =>
                 {

@@ -50,4 +50,31 @@ public sealed class MatrixRun
     /// <see langword="null"/> when the search was run. A skipped search has no lookups.
     /// </summary>
     public string? SkipReason { get; set; }
+
+
+
+    /// <summary>
+    /// The cheapest total among the rooms the run found for the search that pass its digest
+    /// filters, as it was when the search was completed for the run; <see langword="null"/> when
+    /// none passed or the totals were not stored (<see cref="TotalsSearchVersion"/>).
+    /// </summary>
+    public decimal? CheapestTotalAmount { get; set; }
+
+
+
+    /// <summary>
+    /// How much <see cref="CheapestTotalAmount"/> changed against the run before, as it was when the
+    /// search was completed for the run; <see langword="null"/> when either run had no cheapest total
+    /// or the totals were not stored.
+    /// </summary>
+    public decimal? ChangeAmount { get; set; }
+
+
+
+    /// <summary>
+    /// The search's <c>Version</c> the stored totals were worked out under, or
+    /// <see langword="null"/> when no totals are stored. While the search still has this version its
+    /// digest filters are the ones the totals were worked out with (Barefoot#828).
+    /// </summary>
+    public long? TotalsSearchVersion { get; set; }
 }

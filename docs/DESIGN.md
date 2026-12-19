@@ -224,6 +224,7 @@ AppUser (Oid GUID PK, DisplayName, Email, LastSeenUtc, Role, DisclaimerVersionAc
 SearchMatrix (+ OwnerId → AppUser, Name, NormalizedName, Brand, RunOrder, Version)   UNIQUE (OwnerId, NormalizedName); audited
 Run (filtered UNIQUE on Status WHERE Status = InProgress)        the run lock
 MatrixRun (per search per run; Stage Exploded → Downloaded → Aggregated → Emailed)
+          (+ CheapestTotalAmount, ChangeAmount, TotalsSearchVersion: stored when the search is completed)
 SearchRequest (Run, Resort, CheckIn, CheckOut, Adults, Children, Infants,    ← the deduped unit of work
                RunOrder, Status, Tries, LastError, CapturedUtc, LeasedBy, LeaseExpiresUtc,
                Attempt (Guid, minted by claim), ResultSha256, Version)

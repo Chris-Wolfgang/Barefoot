@@ -270,7 +270,7 @@ public sealed class BarefootDbContextTests
             .Where(property => (Nullable.GetUnderlyingType(property.ClrType) ?? property.ClrType) == typeof(decimal))
             .ToList();
 
-        Assert.Equal(4, amounts.Count);
+        Assert.Equal(6, amounts.Count);
         Assert.All
         (
             amounts,
