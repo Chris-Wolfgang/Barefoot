@@ -12,13 +12,20 @@ public sealed class ApiOptionsValidatorTests
 
 
 
-    [Theory]
-    [InlineData("https://api.example.com/")]
-    [InlineData("https://api.example.com/barefoot")]
-    [InlineData("http://api.example.com:8080/")]
-    public void Validate_when_the_address_is_absolute_http_or_https_succeeds(string address)
+    public static TheoryData<Uri> Accepted => new()
     {
-        var result = _validator.Validate(Options.DefaultName, new ApiOptions { BaseUrl = new Uri(address) });
+        new Uri("https://api.example.com/"),
+        new Uri("https://api.example.com/barefoot"),
+        new UriBuilder(Uri.UriSchemeHttp, "api.example.com", 8080).Uri,
+    };
+
+
+
+    [Theory]
+    [MemberData(nameof(Accepted))]
+    public void Validate_when_the_address_is_absolute_http_or_https_succeeds(Uri address)
+    {
+        var result = _validator.Validate(Options.DefaultName, new ApiOptions { BaseUrl = address });
 
         Assert.True(result.Succeeded);
     }

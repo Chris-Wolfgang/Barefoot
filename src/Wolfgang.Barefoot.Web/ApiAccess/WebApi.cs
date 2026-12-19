@@ -5,7 +5,7 @@ using Wolfgang.Barefoot.ApiClient;
 namespace Wolfgang.Barefoot.Web.ApiAccess;
 
 /// <summary>
-/// Registers the way the web host reaches the API: one <see cref="ApiClient.ApiClient"/> per circuit,
+/// Registers the way the web host reaches the API: one <see cref="Wolfgang.Barefoot.ApiClient.ApiClient"/> per circuit,
 /// over a named <see cref="HttpClient"/> on the address of <see cref="ApiOptions"/> (ADR 0002, ADR 0010).
 /// </summary>
 internal static class WebApi

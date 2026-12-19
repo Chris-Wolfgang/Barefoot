@@ -33,6 +33,6 @@ internal sealed class ApiOptions
 
         return address.AbsoluteUri.EndsWith('/')
             ? address
-            : new Uri(address.AbsoluteUri + "/");
+            : new Uri(address.AbsoluteUri + '/');
     }
 }
