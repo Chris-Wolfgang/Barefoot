@@ -211,6 +211,35 @@ database cannot be. The SQLite test path never sees these options.
 Key names other than `Hosting:BehindProxy` and the `Database` options are not fixed by an ADR
 *(open: gap S-4)*.
 
+### The web host's sign-in
+
+The web host reads `Auth:Mode` too, with the API's names, and checks it when it starts (ADR 0005):
+
+- `None` (the default) and `Local` sign nobody in and send the API no token; `Local` only in a Development
+  environment. Any other value stops the web host with the key named.
+- `Entra` signs each person in with OIDC (`Microsoft.Identity.Web`) and keeps a server-side session cookie
+  (HTTP-only, secure). Every page needs a signed-in person; only the health probe does not. The API token is
+  acquired on the server for the API's delegated scope `Api:Scope` and sent by the API client; it never
+  reaches browser script. Tokens are cached **in memory**, so the free database is never woken for them;
+  after a restart (scale to zero) the session cookie is dropped and Entra signs the person in again
+  without a prompt while their Entra session lasts. The web host refuses to start, naming the keys, when
+  `AzureAd:Instance`, `AzureAd:TenantId`, `AzureAd:ClientId` or `Api:Scope` is missing.
+
+The web host proves itself to Entra with no secret in Azure. `appsettings.json` names its **managed
+identity** as the credential (`AzureAd:ClientCredentials:0:SourceType` = `SignedAssertionFromManagedIdentity`),
+which needs a federated identity credential for that identity on the web host's app registration. For a
+user-assigned identity set `AzureAd__ClientCredentials__0__ManagedIdentityClientId` on the Container App.
+On a developer's machine `appsettings.Development.json` switches the source to `ClientSecret`, and the
+secret lives in user-secrets:
+
+```
+dotnet user-secrets --project src/Wolfgang.Barefoot.Web set "AzureAd:ClientCredentials:0:ClientSecret" "<secret>"
+```
+
+The sign-in endpoints (`/signin-oidc`, `/signout-callback-oidc` and the header's
+`/authentication/sign-out`) are never response-compressed (BREACH): the web host enables no response
+compression at all.
+
 ### Unknown keys warn at start-up
 
 An unknown key under the application's configuration section produces a start-up warning. A value typed

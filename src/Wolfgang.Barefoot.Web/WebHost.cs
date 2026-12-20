@@ -1,4 +1,5 @@
 using Microsoft.FluentUI.AspNetCore.Components;
+using Wolfgang.Barefoot.Web.Access;
 using Wolfgang.Barefoot.Web.ApiAccess;
 using Wolfgang.Barefoot.Web.Components;
 
@@ -38,6 +39,8 @@ internal static class WebHost
             .AddSingleton(TimeProvider.System);
 #pragma warning restore RS0030
 
+        builder.AddWebSignIn();
+
         // The API's address is checked when the host starts, by key (docs/SETTINGS.md).
         builder
             .Services
@@ -55,6 +58,8 @@ internal static class WebHost
             app.UseHsts();
         }
 
+        app.UseWebSignIn();
+
         // The component endpoints carry anti-forgery metadata, so a form post without a valid token is refused.
         app.UseAntiforgery();
 
@@ -64,7 +69,9 @@ internal static class WebHost
             .MapRazorComponents<App>()
             .AddInteractiveServerRenderMode();
 
-        app.MapHealthChecks(HealthPath);
+        app
+            .MapHealthChecks(HealthPath)
+            .AllowAnonymous();
 
         return app;
     }
