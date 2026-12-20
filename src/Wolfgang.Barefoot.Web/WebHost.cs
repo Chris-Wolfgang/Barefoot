@@ -2,6 +2,7 @@ using Microsoft.FluentUI.AspNetCore.Components;
 using Wolfgang.Barefoot.Web.Access;
 using Wolfgang.Barefoot.Web.ApiAccess;
 using Wolfgang.Barefoot.Web.Components;
+using Wolfgang.Barefoot.Web.Hardening;
 
 namespace Wolfgang.Barefoot.Web;
 
@@ -51,7 +52,13 @@ internal static class WebHost
             .Services
             .AddHealthChecks();
 
+        // Session lifetimes are checked when the host starts, by key (docs/SETTINGS.md); ADR 0005 Hardening.
+        builder.AddWebHardening();
+
         var app = builder.Build();
+
+        // First: forwarded headers behind a proxy, then the security headers on every answer.
+        app.UseWebHardening();
 
         if (!app.Environment.IsDevelopment())
         {
