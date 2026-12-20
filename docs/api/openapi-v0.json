@@ -8527,7 +8527,7 @@
           },
           "secondsPerLookup": {
             "type": "number",
-            "description": "How long one lookup is taken to last: the most recent run's average, or the pause between two\nlookups when no run has one yet.",
+            "description": "How long one lookup is taken to last, to a tenth of a second: the worked seconds of the latest\ntimed runs (setting `run.seconds_per_lookup_runs`, 5 by default) over their lookups, or the\npause between two lookups when no run is timed yet. A run is timed when it is over, has a finish\nand did some work.",
             "format": "double"
           },
           "estimatedMinutes": {

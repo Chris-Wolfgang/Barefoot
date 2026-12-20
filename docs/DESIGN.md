@@ -434,7 +434,8 @@ vocabularies (stale values greyed, "not seen in N runs" under the name), Max tot
 to resort, Max flight time incl. layovers and Max stops (flights only). *Run order* is its own
 section. *Recipients* last: a pick-list from the owner's address book, changed by an Admin and
 read-only for the owner. The footer shows resorts × dates → room lookups, airports → flight
-lookups, minutes per run, and holds Cancel / Save.
+lookups, minutes per run, and holds Cancel / Save. The minutes use the seconds per lookup of the
+latest timed runs, `run.seconds_per_lookup_runs` of them (Barefoot#812; [settings](SETTINGS.md)).
 
 **Results (locked 2026-11-06, mockup v37).** One search, one run. Pickers: Search name, Run (capture
 date + outcome), Find; scope *Matching my digest filters* / *Everything found*; sort defaults to

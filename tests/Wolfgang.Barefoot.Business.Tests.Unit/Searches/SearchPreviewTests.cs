@@ -94,20 +94,6 @@ public sealed class SearchPreviewTests
 
 
     [Fact]
-    public async Task PreviewAsync_when_a_finished_run_has_an_average_uses_the_most_recent_one()
-    {
-        _runs.Hold(Run(finishedAfter: null, done: 10));
-        _runs.Hold(Run(TimeSpan.FromSeconds(600), done: 10));
-        _runs.Hold(Run(TimeSpan.FromSeconds(10), done: 10));
-
-        var preview = await Preview(Winter);
-
-        Assert.Equal((60m, 3), (preview.SecondsPerLookup, preview.EstimatedMinutes));
-    }
-
-
-
-    [Fact]
     public async Task PreviewAsync_when_flights_are_on_counts_the_airports_of_the_resorts_with_a_gateway()
     {
         var preview = await Preview(Winter with { ResortIds = [Flown.ResortId, NoGateway.ResortId], IncludeFlights = true, Cabin = Cabin.Economy, DepartureAirportIds = [Home1, Home2] });
@@ -233,27 +219,6 @@ public sealed class SearchPreviewTests
         Assert.Throws<ArgumentNullException>("runs", () => new SearchPreview(_store, null!, _settings, clock));
         Assert.Throws<ArgumentNullException>("settings", () => new SearchPreview(_store, _runs, null!, clock));
         Assert.Throws<ArgumentNullException>("clock", () => new SearchPreview(_store, _runs, _settings, null!));
-    }
-
-
-
-    private static PastRun Run(TimeSpan? finishedAfter, int done)
-    {
-        return new PastRun
-        (
-            Guid.NewGuid(),
-            "schedule",
-            RunStatus.Complete,
-            Now,
-            ResumedUtc: null,
-            Now + finishedAfter,
-            WorkedSecondsBeforeResume: 0,
-            AbortReason: null,
-            new WorkProgress(done, done, 0),
-            new WorkProgress(0, 0, 0),
-            SentDigestCount: 0,
-            FailedDigestCount: 0
-        );
     }
 
 
