@@ -1,0 +1,18 @@
+/* The shell's own styles; everything else comes from the Fluent UI theme (ADR 0008 §2). */
+.shell-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.5rem;
+    padding: 0.5rem 1rem;
+}
+
+.shell-product {
+    font-weight: 600;
+    font-size: 1.25rem;
+}
+
+.shell-footer,
+.shell-error {
+    padding: 0.5rem 1rem;
+}

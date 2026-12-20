@@ -8,7 +8,7 @@ Barefoot is distributed with the NuGet packages below: the full transitive closu
 every project under `src/`. Each package is distributed under its own license.
 Build-time-only packages (analyzers, SourceLink) are not distributed and are not listed.
 
-Projects covered: `Wolfgang.Barefoot.Admin`, `Wolfgang.Barefoot.Api`, `Wolfgang.Barefoot.ApiClient`, `Wolfgang.Barefoot.Business`, `Wolfgang.Barefoot.Contracts`, `Wolfgang.Barefoot.Core`, `Wolfgang.Barefoot.Data`, `Wolfgang.Barefoot.Hosting`, `Wolfgang.Barefoot.Maintenance`, `Wolfgang.Barefoot.Obe`.
+Projects covered: `Wolfgang.Barefoot.Admin`, `Wolfgang.Barefoot.Api`, `Wolfgang.Barefoot.ApiClient`, `Wolfgang.Barefoot.Business`, `Wolfgang.Barefoot.Contracts`, `Wolfgang.Barefoot.Core`, `Wolfgang.Barefoot.Data`, `Wolfgang.Barefoot.Hosting`, `Wolfgang.Barefoot.Maintenance`, `Wolfgang.Barefoot.Obe`, `Wolfgang.Barefoot.Web`.
 
 | Package | Version(s) | License | Copyright | Project URL | Used by |
 |---|---|---|---|---|---|
@@ -16,6 +16,7 @@ Projects covered: `Wolfgang.Barefoot.Admin`, `Wolfgang.Barefoot.Api`, `Wolfgang.
 | Azure.Identity | 1.17.1 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/Azure/azure-sdk-for-net/blob/Azure.Identity_1.17.1/sdk/identity/Azure.Identity/README.md> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | Humanizer.Core | 2.14.1 | MIT | Copyright (c) .NET Foundation and Contributors | <https://github.com/Humanizr/Humanizer> | Wolfgang.Barefoot.Data |
 | MailKit | 5.1.1 | MIT | .NET Foundation and Contributors | <http://www.mimekit.net/> | Wolfgang.Barefoot.Api |
+| Microsoft.AspNetCore.App.Internal.Assets | 10.0.16 | MIT | © Microsoft Corporation. All rights reserved. | <https://asp.net/> | Wolfgang.Barefoot.Web |
 | Microsoft.AspNetCore.OpenApi | 10.0.15 | MIT | © Microsoft Corporation. All rights reserved. | <https://asp.net/> | Wolfgang.Barefoot.Api |
 | Microsoft.Bcl.AsyncInterfaces | 8.0.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | Microsoft.Build.Framework | 18.0.2 | MIT | © Microsoft Corporation. All rights reserved. | <http://go.microsoft.com/fwlink/?LinkId=624683> | Wolfgang.Barefoot.Data |
@@ -50,6 +51,7 @@ Projects covered: `Wolfgang.Barefoot.Admin`, `Wolfgang.Barefoot.Api`, `Wolfgang.
 | Microsoft.Extensions.Logging | 10.0.15 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Admin, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Hosting, Wolfgang.Barefoot.Maintenance |
 | Microsoft.Extensions.Options | 10.0.15 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Admin, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Hosting, Wolfgang.Barefoot.Maintenance |
 | Microsoft.Extensions.Primitives | 10.0.15 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Admin, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Hosting, Wolfgang.Barefoot.Maintenance |
+| Microsoft.FluentUI.AspNetCore.Components | 5.1.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/microsoft/fluentui-blazor> | Wolfgang.Barefoot.Web |
 | Microsoft.Identity.Client.Broker | 4.84.2 | MIT | © Microsoft Corporation. All rights reserved. | <https://go.microsoft.com/fwlink/?linkid=844761> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | Microsoft.Identity.Client.Extensions.Msal | 4.78.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://go.microsoft.com/fwlink/?linkid=844761> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | Microsoft.Identity.Client.NativeInterop | 0.20.6 | MS-Identity-Client-NativeInterop | © Microsoft Corporation. All rights reserved. | <https://office.visualstudio.com/_git/OneAuth> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
@@ -82,11 +84,11 @@ Projects covered: `Wolfgang.Barefoot.Admin`, `Wolfgang.Barefoot.Api`, `Wolfgang.
 | System.Configuration.ConfigurationManager | 9.0.11 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | System.Diagnostics.EventLog | 9.0.11 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | System.IdentityModel.Tokens.Jwt | 7.7.1 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
-| System.IO.Hashing | 10.0.12 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Admin, Wolfgang.Barefoot.Api, Wolfgang.Barefoot.ApiClient, Wolfgang.Barefoot.Business, Wolfgang.Barefoot.Contracts, Wolfgang.Barefoot.Core, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Hosting, Wolfgang.Barefoot.Maintenance, Wolfgang.Barefoot.Obe |
+| System.IO.Hashing | 10.0.12 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Admin, Wolfgang.Barefoot.Api, Wolfgang.Barefoot.ApiClient, Wolfgang.Barefoot.Business, Wolfgang.Barefoot.Contracts, Wolfgang.Barefoot.Core, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Hosting, Wolfgang.Barefoot.Maintenance, Wolfgang.Barefoot.Obe, Wolfgang.Barefoot.Web |
 | System.Memory.Data | 8.0.1 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | System.Security.Cryptography.Pkcs | 10.0.13 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | System.Security.Cryptography.ProtectedData | 9.0.11 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
-| Wolfgang.AuditTrail.Abstractions | 0.4.1 | MIT | Copyright (c) Chris Wolfgang | <https://github.com/Chris-Wolfgang/AuditTrail> | Wolfgang.Barefoot.Admin, Wolfgang.Barefoot.Api, Wolfgang.Barefoot.ApiClient, Wolfgang.Barefoot.Business, Wolfgang.Barefoot.Core, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
+| Wolfgang.AuditTrail.Abstractions | 0.4.1 | MIT | Copyright (c) Chris Wolfgang | <https://github.com/Chris-Wolfgang/AuditTrail> | Wolfgang.Barefoot.Admin, Wolfgang.Barefoot.Api, Wolfgang.Barefoot.ApiClient, Wolfgang.Barefoot.Business, Wolfgang.Barefoot.Core, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance, Wolfgang.Barefoot.Web |
 | Wolfgang.AuditTrail.EntityFrameworkCore | 0.4.1 | MIT | Copyright (c) Chris Wolfgang | <https://github.com/Chris-Wolfgang/AuditTrail> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
-| Wolfgang.Extensions.IComparable | 1.1.2 | MIT | Copyright (c) Chris Wolfgang | <https://github.com/Chris-Wolfgang/IComparable-Extensions> | Wolfgang.Barefoot.Admin, Wolfgang.Barefoot.Api, Wolfgang.Barefoot.ApiClient, Wolfgang.Barefoot.Business, Wolfgang.Barefoot.Core, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
+| Wolfgang.Extensions.IComparable | 1.1.2 | MIT | Copyright (c) Chris Wolfgang | <https://github.com/Chris-Wolfgang/IComparable-Extensions> | Wolfgang.Barefoot.Admin, Wolfgang.Barefoot.Api, Wolfgang.Barefoot.ApiClient, Wolfgang.Barefoot.Business, Wolfgang.Barefoot.Core, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance, Wolfgang.Barefoot.Web |
 | Wolfgang.Extensions.String | 0.2.0 | MIT | Copyright (c) 2025-2026 Chris Wolfgang | <https://github.com/Chris-Wolfgang/String-Extensions> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |

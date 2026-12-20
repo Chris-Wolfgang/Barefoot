@@ -1,0 +1,31 @@
+@inherits LayoutComponentBase
+
+@* The shell every page renders in: the name, the navigation, the page and the footer (DESIGN §12). *@
+<FluentLayout>
+    <FluentLayoutItem Area="LayoutArea.Header">
+        <div class="shell-name">
+            <span class="shell-product">@ProductText.Name</span>
+            <span class="shell-tagline">@ProductText.Tagline</span>
+        </div>
+    </FluentLayoutItem>
+    <FluentLayoutItem Area="LayoutArea.Navigation">
+        <NavMenu />
+    </FluentLayoutItem>
+    <FluentLayoutItem Area="LayoutArea.Content">
+        @* A screen's own failures render in its Failed state; this keeps the shell alive for the rest (ADR 0008 §13). *@
+        <ErrorBoundary>
+            <ChildContent>
+                @Body
+            </ChildContent>
+            <ErrorContent>
+                <p role="alert" class="shell-error">Something went wrong on this page. The rest of the site still works; reload the page to try again.</p>
+            </ErrorContent>
+        </ErrorBoundary>
+    </FluentLayoutItem>
+    <FluentLayoutItem Area="LayoutArea.Footer">
+        <p class="shell-footer">@ProductText.NotAffiliated</p>
+    </FluentLayoutItem>
+</FluentLayout>
+
+<AccentTheme />
+<FluentProviders />
