@@ -2,6 +2,7 @@ using Wolfgang.Barefoot.Contracts.Dashboard;
 using Wolfgang.Barefoot.Contracts.Results;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Core.Dashboard;
+using Wolfgang.Barefoot.Core.Digests;
 
 namespace Wolfgang.Barefoot.Business.Dashboard;
 
@@ -30,6 +31,30 @@ public static class RecentResults
     {
         ArgumentNullException.ThrowIfNull(facts);
 
+        return RowOf(facts, summary?.CheapestTotal?.TotalAmount, summary?.ChangeAmount);
+    }
+
+
+
+    /// <summary>
+    /// The row of a search on a run, from the totals stored for its part of the run
+    /// (Barefoot#828), read as <see cref="RowOf(SearchRunFacts, ResultSummaryResponse?)"/> reads a
+    /// summary: no change while the run is in progress.
+    /// </summary>
+    /// <param name="facts">The search on the run, as stored.</param>
+    /// <param name="totals">The totals stored for the search's part of the run.</param>
+    public static RecentResultResponse RowOfStored(SearchRunFacts facts, PartTotals totals)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        ArgumentNullException.ThrowIfNull(totals);
+
+        return RowOf(facts, totals.CheapestTotalAmount, totals.ChangeAmount);
+    }
+
+
+
+    private static RecentResultResponse RowOf(SearchRunFacts facts, decimal? cheapestTotalAmount, decimal? changeAmount)
+    {
         var skipped = facts.SkipReason is not null;
         var over = facts.Outcome != RunStatus.InProgress;
 
@@ -50,8 +75,8 @@ public static class RecentResults
             facts.LookupCount,
             facts.FailedLookupCount,
             facts.SkipReason ?? NoteOfFailure(facts),
-            summary?.CheapestTotal?.TotalAmount,
-            over ? summary?.ChangeAmount : null,
+            cheapestTotalAmount,
+            over ? changeAmount : null,
             facts.DigestSentUtc
         );
     }

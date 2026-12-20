@@ -31,6 +31,8 @@ public sealed class DashboardService : IDashboardService
 
     private readonly SearchRunResults _results;
 
+    private readonly RecentRows _rows;
+
     private readonly ICaller _caller;
 
 
@@ -57,6 +59,7 @@ public sealed class DashboardService : IDashboardService
         _store = store;
         // SearchRunResults refuses a missing source under the same parameter name.
         _results = new SearchRunResults(results, source);
+        _rows = new RecentRows(_results);
         _caller = caller;
     }
 
@@ -109,11 +112,7 @@ public sealed class DashboardService : IDashboardService
 
         foreach (var facts in recent)
         {
-            var summary = facts.SkipReason is null
-                ? await _results.ReadSummaryAsync(facts.SearchRunId, Visibility.OnlyOf(person), cancellationToken).ConfigureAwait(false)
-                : null;
-
-            rows.Add(RecentResults.RowOf(facts, summary));
+            rows.Add(await _rows.RowOfAsync(facts, Visibility.OnlyOf(person), cancellationToken).ConfigureAwait(false));
         }
 
         return rows;
