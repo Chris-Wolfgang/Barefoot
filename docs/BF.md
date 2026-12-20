@@ -28,10 +28,11 @@ When one changes, change the other in the same pull request.
 
 ### Sign-in
 
-There is none today. `bf` sends no token. The API signs requests in only in its `Auth:Mode` `Local`, which
-signs every request in as the seeded "Unassigned" user with the Admin role. `Local` is for development only.
-With `Auth:Mode` `None`, every verb that needs a caller gets `401` and exits `Failed` (1). Entra sign-in
-arrives later (ADR 0005; see [Not yet](#not-yet)).
+There is none today. `bf` sends no token. The API signs requests in without a token only in its `Auth:Mode`
+`Local`, which signs every request in as the seeded "Unassigned" user with the Admin role. `Local` is for
+development only. With `Auth:Mode` `None`, or `Entra` (which needs an Entra token `bf` cannot get yet), every
+verb that needs a caller gets `401` and exits `Failed` (1). Entra sign-in for `bf` arrives later (ADR 0005;
+see [Not yet](#not-yet)).
 
 ## The contract check
 
