@@ -49,13 +49,13 @@ public sealed class SignInTests
 
     [Theory]
     [InlineData("local")]
-    [InlineData("Entra")]
+    [InlineData("entra")]
     [InlineData("1")]
     public void ModeOf_when_the_value_names_no_mode_throws_naming_the_key_and_the_value(string value)
     {
         var thrown = Assert.Throws<InvalidOperationException>(() => SignIn.ModeOf(Configuration(value), Environment(Environments.Development)));
 
-        Assert.Equal($"Auth:Mode is '{value}', which is not a sign-in mode. Use None or Local.", thrown.Message);
+        Assert.Equal($"Auth:Mode is '{value}', which is not a sign-in mode. Use None, Local or Entra.", thrown.Message);
     }
 
 
