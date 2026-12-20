@@ -140,8 +140,8 @@ about *the site* are the scraper's.
 | advance stages; aggregate; store digests; derive run status; resume semantics | — |
 
 ```
-POST /runs                      {trigger}              → run + worker {politenessDelayMs, politenessJitterMs}; 409 if one is in progress
-POST /runs/resume                                      → the incomplete run + worker {…}, or 404
+POST /runs                      {trigger}              → run + worker {politenessDelayMs, politenessJitterMs}; 409 while a worker is on the last run (ADR 0019 §6, ADR 0020)
+POST /runs/resume                                      → the incomplete run + worker {…}, or 404; 409 as above
 POST /runs/{id}/requests/claim  {worker}               → next Pending request (run-order) + attempt + leaseExpiresUtc, or "none left"
 POST /runs/{id}/requests/{r}/result {attempt, rooms[] | error}   → idempotent on attempt (ADR 0012)
 POST /runs/{id}/flight-sets/claim   {worker}           → next Pending flight set + attempt + leaseExpiresUtc, or "none left"

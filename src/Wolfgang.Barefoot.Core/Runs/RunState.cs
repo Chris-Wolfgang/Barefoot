@@ -11,4 +11,14 @@ namespace Wolfgang.Barefoot.Core.Runs;
 /// When the last of the leases on its room lookups and flight sets runs out, or
 /// <see langword="null"/> when nobody holds one.
 /// </param>
-public sealed record RunState(Guid Id, RunStatus Status, DateTimeOffset? LatestLeaseExpiresUtc);
+/// <param name="LastClaimUtc">
+/// When a worker last claimed a room lookup or a flight set of the run, or <see langword="null"/>
+/// when none was ever claimed (ADR 0020).
+/// </param>
+public sealed record RunState
+(
+    Guid Id,
+    RunStatus Status,
+    DateTimeOffset? LatestLeaseExpiresUtc,
+    DateTimeOffset? LastClaimUtc = null
+);

@@ -9,20 +9,40 @@ public static class RunStart
 {
     /// <summary>
     /// What a request for a new run leads to. A new run always starts, unless a worker is working
-    /// on the run before it at this moment (ADR 0019 §3 and §6).
+    /// on the run before it at this moment (ADR 0019 §3 and §6; ADR 0020).
     /// </summary>
     /// <param name="last">The run that was started last, or <see langword="null"/> when there is none.</param>
     /// <param name="now">The present instant.</param>
-    public static RunStartDecision Decide(LastRun? last, DateTimeOffset now)
+    /// <param name="leaseLength">
+    /// How long a lease lasts (<c>run.lease_seconds</c>): a run claimed less than this long ago
+    /// still has a worker. When it is not given, the window is empty.
+    /// </param>
+    public static RunStartDecision Decide(LastRun? last, DateTimeOffset now, TimeSpan leaseLength = default)
     {
         if (last is not { Status: RunStatus.InProgress } earlier)
         {
             return RunStartDecision.Start;
         }
 
-        return IsLeaseLive(earlier.LatestLeaseExpiresUtc, now)
+        return HasWorker(earlier, now, leaseLength)
             ? RunStartDecision.Refuse
             : RunStartDecision.CloseEarlierAndStart;
+    }
+
+
+
+    /// <summary>
+    /// Whether a worker is on the run at this moment: it holds a lease that has not run out, or it
+    /// claimed work less than one lease length ago (ADR 0019 §6; ADR 0020). Storing a result gives
+    /// the lease back, so between a result and the next claim only the claim tells.
+    /// </summary>
+    /// <param name="last">The run.</param>
+    /// <param name="now">The present instant.</param>
+    /// <param name="leaseLength">How long a lease lasts (<c>run.lease_seconds</c>).</param>
+    public static bool HasWorker(LastRun last, DateTimeOffset now, TimeSpan leaseLength)
+    {
+        return IsLeaseLive(last.LatestLeaseExpiresUtc, now)
+            || (last.LastClaimUtc is { } claimed && IsLeaseLive(claimed + leaseLength, now));
     }
 
 
@@ -34,8 +54,8 @@ public static class RunStart
     /// <remarks>
     /// A run that is still <see cref="RunStatus.InProgress"/> counts as one that did not succeed (§4):
     /// its worker crashed and nothing closed it. This does not ask whether a worker is on that run
-    /// at this moment. The caller asks <see cref="IsLeaseLive"/> for that, and refuses the resume
-    /// while a lease is held.
+    /// at this moment. The caller asks <see cref="HasWorker"/> for that, and refuses the resume
+    /// while one is.
     /// </remarks>
     /// <param name="lastStatus">
     /// Where the run that was started last stands, or <see langword="null"/> when there is no run.
