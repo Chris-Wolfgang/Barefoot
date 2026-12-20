@@ -334,7 +334,9 @@ Resort, ResortSpan, Airport, RoomCategory, vocabularies (+ Version)   audited
   `db_datawriter`; maintenance → DDL via the operator's Entra user locally or the job's managed
   identity in the pipeline (`bf-maint grant-roles` is idempotent and part of `migrate`).
 - Security headers on the web host (CSP `default-src 'self'`, `frame-ancestors 'none'`, nosniff,
-  referrer policy) with an integration test; the CORS allow-list and the session lifetimes are
+  referrer policy, permissions policy) with a test (`SecurityHeadersTests`): scripts only from the site
+  plus the import map, admitted by a per-request nonce; inline styles allowed (Blazor and Fluent UI
+  write `style` attributes); `data:` images; the CORS allow-list and the session lifetimes are
   bootstrap configuration on the API and the web host, not registry settings (ADR 0011 §6).
 
 ## 11. Database (ADR 0001)

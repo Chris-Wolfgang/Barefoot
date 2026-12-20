@@ -108,7 +108,9 @@ an operation returns and is reviewed with the PR (phase 4).
 
 ## Authentication and authorization (401 / 403 / 404)
 
-- The API validates Entra JWTs itself. It is the one gate for the web host, `bf-scraper` and `bf`.
+- The API validates Entra JWTs itself (`Auth:Mode` `Entra`, docs/SETTINGS.md). It is the one gate for the
+  web host, `bf-scraper` and `bf`. Claims keep the names the token gives them: the caller is `oid`, parsed
+  once into a `Guid`, and their roles are `roles`.
 - `401 auth.not_signed_in`: no valid token. A token issued before the caller's *sessions valid after*
   instant (`AppUser.SessionsValidAfterUtc`) is also `401`.
 - `403 auth.forbidden`: the caller lacks the permission the endpoint declares. The decision is made before
@@ -266,7 +268,10 @@ ending in the id, and the index cites this query" (pr-gate skill, phase 0;
 ## Compression, time, naming
 
 - Data responses are compressed with Brotli or gzip. Authentication endpoints are **never** compressed
-  (BREACH).
+  (BREACH): an API endpoint opts out with `WithoutResponseCompression()`. The web host adds no response
+  compression at all, so its sign-in endpoints are never compressed either; only its static assets are
+  served precompressed from the build. A change that adds compression to the web host must exclude the
+  authentication paths first (`SecurityHeadersTests` checks that no compression is registered).
 - Every instant is a `DateTimeOffset` in UTC, written as ISO 8601. The client renders it in the user's zone.
 - JSON is camelCase.
 - DTOs are records in `Contracts`, shared by `Api` and `ApiClient`.

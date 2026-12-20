@@ -1,6 +1,8 @@
 using Microsoft.FluentUI.AspNetCore.Components;
+using Wolfgang.Barefoot.Web.Access;
 using Wolfgang.Barefoot.Web.ApiAccess;
 using Wolfgang.Barefoot.Web.Components;
+using Wolfgang.Barefoot.Web.Hardening;
 
 namespace Wolfgang.Barefoot.Web;
 
@@ -38,6 +40,8 @@ internal static class WebHost
             .AddSingleton(TimeProvider.System);
 #pragma warning restore RS0030
 
+        builder.AddWebSignIn();
+
         // The API's address is checked when the host starts, by key (docs/SETTINGS.md).
         builder
             .Services
@@ -48,12 +52,20 @@ internal static class WebHost
             .Services
             .AddHealthChecks();
 
+        // Session lifetimes are checked when the host starts, by key (docs/SETTINGS.md); ADR 0005 Hardening.
+        builder.AddWebHardening();
+
         var app = builder.Build();
+
+        // First: forwarded headers behind a proxy, then the security headers on every answer.
+        app.UseWebHardening();
 
         if (!app.Environment.IsDevelopment())
         {
             app.UseHsts();
         }
+
+        app.UseWebSignIn();
 
         // The component endpoints carry anti-forgery metadata, so a form post without a valid token is refused.
         app.UseAntiforgery();
@@ -64,7 +76,9 @@ internal static class WebHost
             .MapRazorComponents<App>()
             .AddInteractiveServerRenderMode();
 
-        app.MapHealthChecks(HealthPath);
+        app
+            .MapHealthChecks(HealthPath)
+            .AllowAnonymous();
 
         return app;
     }

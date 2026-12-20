@@ -178,14 +178,14 @@ by definition.**
 |---|---|---|
 | the connection string (`ConnectionStrings:Barefoot` for the API) | API, `bf-maint` | needed to reach the database at all. The API refuses to start, with the key named, when it is missing, is not a SQL Server connection string or carries a password (`Password` or `PWD`, in any case; the value is never shown: there is no SQL password anywhere, Barefoot#138). `bf-maint` refuses a password too, with exit code 4, except for a SQL Server on this machine (docs/MIGRATE.md), and when a `Database` option below is out of range. Development reads a LocalDB string from `appsettings.Development.json` |
 | the `Database` options (table below) | API, `bf-maint` | they govern connecting and retrying |
-| Entra tenant and client ids | API, web host, `bf`, `bf-scraper` | needed to validate or acquire a token |
-| the sign-in mode (`Auth:Mode`: `None`, the default, or `Local`) | API | read at start-up, before anyone is signed in. `Local` signs every request in as the seeded Unassigned user, an Admin, until Entra is connected; only a Development environment may use it, and any other value stops the API with the key named |
-| hosting flags (`Hosting:BehindProxy`) | API, web host | applied at start-up |
+| Entra tenant and client ids | API, web host, `bf`, `bf-scraper` | needed to validate or acquire a token. The API reads them from the `AzureAd` section in `Auth:Mode` `Entra`: `AzureAd:Instance` (the sign-in authority, `https://login.microsoftonline.com/`), `AzureAd:TenantId`, `AzureAd:ClientId` (the API's app registration) and `AzureAd:Audience` (the audience a token must be issued for, the app registration's application id URI); a missing one stops the API with every missing key named. None is a secret |
+| the sign-in mode (`Auth:Mode`: `None`, the default, `Local` or `Entra`) | API | read at start-up, before anyone is signed in. `Local` signs every request in as the seeded Unassigned user, an Admin, until Entra is connected; only a Development environment may use it. `Entra` signs a request in by the Entra token it carries (ADR 0005): the person is its `oid`, their roles its `roles`, and a request without a valid token is `401`. Any other value stops the API with the key named |
+| hosting flags (`Hosting:BehindProxy`, `false` by default) | API, web host | applied at start-up. On the web host, when it is `true`, `X-Forwarded-For` and `X-Forwarded-Proto` from the proxy (Container Apps ingress) are honoured; otherwise they are ignored. The API does not read it yet |
 | the web UI address (`Barefoot:WebUiBaseUrl`) and the product name (`Barefoot:ProductName`, "Barefoot Vacation" by default) | API | every digest link starts with the address, and the name heads every digest (ADR 0009). The API refuses to start, with the key named, when the address is set but is not an absolute http or https address, or when the name is blank. An address that is not set is refused only when a digest is made, with the key named |
 | logging | every host | applied at start-up |
 | the CORS allow-list (`Cors:AllowedOrigins`, empty by default) | API | applied at start-up, whether or not the database is awake. The browser never calls the API; the web host does. Each entry is an origin (an http or https scheme, a host and an optional port, nothing after them); the API refuses to start on any other, naming the key and the entry |
 | the API address (`Api:BaseUrl`) | web host | every screen reads through the API (ADR 0002). The web host refuses to start, with the key named, when it is missing or is not an absolute http or https address with no query and no fragment. Development reads a placeholder (`https://api.example.com/`) from `appsettings.Development.json`. Until Entra is connected it sends no token, as `bf` does |
-| session lifetimes, absolute and idle | web host | applied before any user is signed in; the registry is readable only by a signed-in Admin |
+| session lifetimes (`Session:AbsoluteHours`, 8 by default, and `Session:IdleMinutes`, 30 by default) | web host | applied before any user is signed in; the registry is readable only by a signed-in Admin. The web host refuses to start, with the key named, when either is below 1 or the idle lifetime is longer than the absolute one |
 | the mail pickup folder (`Mail:PickupFolder`) | API | for local runs: each message is written there as an `.eml` file instead of being mailed (DESIGN §9). At start-up the API refuses a blank one, or one holding a character no path may hold, naming the key. One that is not set is checked only when a message is handed over, which fails with the key named. It is used only when no mail server (`Smtp:Host`) is set |
 | the sender address (`Mail:FromAddress`) | API | the dedicated mailbox every message is from (Barefoot#111); the name shown with it is `digest.sender_display_name`. At start-up the API refuses one that is set but is not one bare e-mail address, naming the key. One that is not set leaves the pickup folder's messages with no `From` line |
 | secrets (the e-mail sender's credential) | API | a Key Vault reference; no secret is a setting |
@@ -210,6 +210,35 @@ database cannot be. The SQLite test path never sees these options.
 
 Key names other than `Hosting:BehindProxy` and the `Database` options are not fixed by an ADR
 *(open: gap S-4)*.
+
+### The web host's sign-in
+
+The web host reads `Auth:Mode` too, with the API's names, and checks it when it starts (ADR 0005):
+
+- `None` (the default) and `Local` sign nobody in and send the API no token; `Local` only in a Development
+  environment. Any other value stops the web host with the key named.
+- `Entra` signs each person in with OIDC (`Microsoft.Identity.Web`) and keeps a server-side session cookie
+  (HTTP-only, secure). Every page needs a signed-in person; only the health probe does not. The API token is
+  acquired on the server for the API's delegated scope `Api:Scope` and sent by the API client; it never
+  reaches browser script. Tokens are cached **in memory**, so the free database is never woken for them;
+  after a restart (scale to zero) the session cookie is dropped and Entra signs the person in again
+  without a prompt while their Entra session lasts. The web host refuses to start, naming the keys, when
+  `AzureAd:Instance`, `AzureAd:TenantId`, `AzureAd:ClientId` or `Api:Scope` is missing.
+
+The web host proves itself to Entra with no secret in Azure. `appsettings.json` names its **managed
+identity** as the credential (`AzureAd:ClientCredentials:0:SourceType` = `SignedAssertionFromManagedIdentity`),
+which needs a federated identity credential for that identity on the web host's app registration. For a
+user-assigned identity set `AzureAd__ClientCredentials__0__ManagedIdentityClientId` on the Container App.
+On a developer's machine `appsettings.Development.json` switches the source to `ClientSecret`, and the
+secret lives in user-secrets:
+
+```
+dotnet user-secrets --project src/Wolfgang.Barefoot.Web set "AzureAd:ClientCredentials:0:ClientSecret" "<secret>"
+```
+
+The sign-in endpoints (`/signin-oidc`, `/signout-callback-oidc` and the header's
+`/authentication/sign-out`) are never response-compressed (BREACH): the web host enables no response
+compression at all.
 
 ### Unknown keys warn at start-up
 

@@ -1,0 +1,42 @@
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+@using Wolfgang.Barefoot.Web.Access
+
+@* Who is signed in, and Sign out, in the header (Barefoot#58). Nothing when nobody is signed in. *@
+@if (_name is not null)
+{
+    <div class="shell-user">
+        <span class="shell-user-name">@_name</span>
+        <form method="post" action="@WebSignIn.SignOutPath.TrimStart('/')">
+            <AntiforgeryToken />
+            <button type="submit" class="shell-sign-out">Sign out</button>
+        </form>
+    </div>
+}
+
+@code {
+    /// <summary>The claim an Entra token carries the person's display name in.</summary>
+    internal const string NameClaim = "name";
+
+    private string? _name;
+
+    /// <summary>Who is signed in; not given where no sign-in is set up, as in a component test.</summary>
+    [CascadingParameter]
+    private Task<AuthenticationState>? Authentication { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        _name = Authentication is null
+            ? null
+            : NameOf((await Authentication).User);
+    }
+
+    private static string? NameOf(ClaimsPrincipal user)
+    {
+        return user.Identity?.IsAuthenticated == true
+            ? user.FindFirst(NameClaim)?.Value ?? user.Identity.Name ?? string.Empty
+            : null;
+    }
+}
