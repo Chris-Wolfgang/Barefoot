@@ -1,3 +1,5 @@
+@using Wolfgang.Barefoot.Web.Hardening
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -8,7 +10,8 @@
     <title>@ProductText.Name</title>
     <link rel="stylesheet" href="@Assets["_content/Microsoft.FluentUI.AspNetCore.Components/Microsoft.FluentUI.AspNetCore.Components.bundle.scp.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
-    <ImportMap />
+    @* The page's one inline script; the content security policy admits it by the nonce of the request. *@
+    <ImportMap nonce="@SecurityHeaders.NonceOf(HttpContext)" />
     <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 
@@ -19,3 +22,8 @@
 </body>
 
 </html>
+
+@code {
+    [CascadingParameter]
+    private HttpContext? HttpContext { get; set; }
+}

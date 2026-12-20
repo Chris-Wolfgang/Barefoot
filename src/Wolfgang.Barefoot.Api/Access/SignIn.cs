@@ -18,8 +18,9 @@ internal static class SignIn
     /// Adds the sign-in by the mode the configuration names.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// <see cref="ModeKey"/> names no mode, or names <see cref="SignInMode.Local"/> outside a
-    /// Development environment. The API does not start.
+    /// <see cref="ModeKey"/> names no mode, names <see cref="SignInMode.Local"/> outside a
+    /// Development environment, or names <see cref="SignInMode.Entra"/> without a key Entra needs
+    /// (<see cref="EntraSignIn"/>). The API does not start.
     /// </exception>
     public static void AddSignIn(this WebApplicationBuilder builder)
     {
@@ -27,10 +28,18 @@ internal static class SignIn
 
         var mode = ModeOf(builder.Configuration, builder.Environment);
 
-        builder
+        var authentication = builder
             .Services
-            .AddAuthentication(SignInHandler.SchemeName)
-            .AddScheme<SignInOptions, SignInHandler>(SignInHandler.SchemeName, options => options.Mode = mode);
+            .AddAuthentication(SignInHandler.SchemeName);
+
+        if (mode == SignInMode.Entra)
+        {
+            authentication.AddEntraSignIn(builder.Configuration);
+        }
+        else
+        {
+            authentication.AddScheme<SignInOptions, SignInHandler>(SignInHandler.SchemeName, options => options.Mode = mode);
+        }
 
         builder
             .Services
@@ -63,7 +72,7 @@ internal static class SignIn
 
         if (!Enum.GetNames<SignInMode>().Contains(value, StringComparer.Ordinal))
         {
-            throw new InvalidOperationException($"{ModeKey} is '{value}', which is not a sign-in mode. Use None or Local.");
+            throw new InvalidOperationException($"{ModeKey} is '{value}', which is not a sign-in mode. Use None, Local or Entra.");
         }
 
         var mode = Enum.Parse<SignInMode>(value);
