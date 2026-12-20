@@ -13,6 +13,14 @@ public sealed record DigestSearch
 
 
 
+    /// <summary>
+    /// The search's <c>Version</c> when it was read. Its digest filters are read as the search has
+    /// them now, so they are the ones of this version or of a later one.
+    /// </summary>
+    public long SearchVersion { get; init; }
+
+
+
     /// <summary>The search's name.</summary>
     public required string Name { get; init; }
 

@@ -640,6 +640,16 @@ namespace Wolfgang.Barefoot.Data.Migrations
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("id");
 
+                    b.Property<decimal?>("ChangeAmount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)")
+                        .HasColumnName("change_amount");
+
+                    b.Property<decimal?>("CheapestTotalAmount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)")
+                        .HasColumnName("cheapest_total_amount");
+
                     b.Property<DateOnly>("FirstCheckIn")
                         .HasColumnType("date")
                         .HasColumnName("first_check_in");
@@ -668,6 +678,10 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     b.Property<int>("Stage")
                         .HasColumnType("int")
                         .HasColumnName("stage");
+
+                    b.Property<long?>("TotalsSearchVersion")
+                        .HasColumnType("bigint")
+                        .HasColumnName("totals_search_version");
 
                     b.HasKey("Id")
                         .HasName("pk_matrix_run");
