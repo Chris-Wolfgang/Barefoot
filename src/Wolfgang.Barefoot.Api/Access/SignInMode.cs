@@ -14,4 +14,10 @@ internal enum SignInMode
     /// is connected. Only a Development environment may use it.
     /// </summary>
     Local,
+
+    /// <summary>
+    /// A request is signed in by the Entra token it carries (ADR 0005), validated by
+    /// <see cref="EntraSignIn"/>; one without a token is not signed in.
+    /// </summary>
+    Entra,
 }
