@@ -6,7 +6,7 @@
 # a report. Ratchet the floor UP over time; never down.
 #
 # Triggers:
-# - pull_request touching src/** or test code: gates a PR that would drop the score
+# - pull_request into main touching src/** or test code: gates a PR that would drop the score
 #   below the floor BEFORE merge. A PR run mutates only the files the PR changes
 #   (`--since` the PR's base branch); the floor then applies to those files alone. A
 #   whole-code run takes over an hour here, far too slow to repeat on every push of
@@ -39,9 +39,10 @@ name: Stryker (mutation testing)
 
 on:
   pull_request:
+    # Only the release pull request into main during initial development (owner's decision,
+    # 2026-12-21); develop is covered by the nightly full run below.
     branches:
       - main
-      - develop
     paths:
       - 'src/**'
       - 'tests/**/*.cs'
@@ -84,6 +85,9 @@ jobs:
           persist-credentials: false
           # The nightly run reads the history of main and develop to see what changed.
           fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}
+          # And it looks for the configs in develop: during initial development main has no
+          # src/ project and no stryker-config.json, which would end the night before develop.
+          ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
 
       - name: Pick the branches to run
         id: refs
@@ -129,8 +133,8 @@ jobs:
 
       - name: Find stryker-config.json files and pick the runner
         id: detect
-        # Reads the tree checked out above: on a nightly run that is the default branch,
-        # so the runner is picked from its projects. The run step looks for the configs
+        # Reads the tree checked out above: on a nightly run that is develop, so the runner
+        # is picked from its projects. The run step looks for the configs
         # again in the branch it mutates.
         if: steps.refs.outputs.refs != '[]'
         env:
