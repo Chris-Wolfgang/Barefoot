@@ -6,15 +6,29 @@ name: Third-Party Notices
 # src/ projects distribute, so a dependency change that leaves it stale is a
 # licence gap in the next release.
 #
-# No `paths:` filter, on purpose: a filtered workflow that does not start never
-# reports, and a required check that never reports blocks the pull request
-# forever (docs/DELIVERY-PROCESS.md). The script is fast when nothing changed and
-# does no restore at all while src/ holds no project.
+# On a pull request it runs only when the package references or the notices can
+# have changed (owner's decision, 2026-12-21), and after every merge into main or
+# develop. A filtered workflow that does not start never reports, so this check must
+# not be made required (docs/DELIVERY-PROCESS.md). The script is fast when nothing
+# changed and does no restore at all while src/ holds no project.
 
 on:
   pull_request:
+    # Only when the packages can have changed: the one thing this checks. It is not a required check,
+    # so a pull request that skips it is not left waiting.
+    paths:
+      - '**/*.csproj'
+      - '**/Directory.Packages.props'
+      - '**/Directory.Build.props'
+      - '**/Directory.Build.targets'
+      - '**/packages.lock.json'
+      - '.config/dotnet-tools.json'
+      - '.github/license-audit/**'
+      - 'THIRD-PARTY-NOTICES.md'
+      - 'scripts/Generate-ThirdPartyNotices.ps1'
+      - '.github/workflows/third-party-notices.yaml'
   push:
-    branches: [main]
+    branches: [main, develop]
   workflow_dispatch:
 
 permissions:
