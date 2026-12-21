@@ -11,7 +11,7 @@
 @* A database that is not ready is shown by ApiLoad, in place of the page (ADR 0001 §2–§3). An editor is
    never empty, so the states here are Loading, Failed and Loaded (ADR 0008 §13). *@
 <ApiLoad @ref="_load" Load="LoadAsync" ShowsPageWhileLoading="true">
-    <nav aria-label="Breadcrumb"><a href="/searches">Searches</a></nav>
+    <nav aria-label="Breadcrumb"><NavLink href="/searches" Match="NavLinkMatch.All">Searches</NavLink></nav>
     <h1>@Heading</h1>
 
     @if (_failure is not null)
@@ -93,7 +93,7 @@
             <p role="status">@_notice</p>
 
             <div class="editor-choices">
-                <a href="/searches">Back to searches</a>
+                <NavLink href="/searches" Match="NavLinkMatch.All">Back to searches</NavLink>
                 <FluentButton Disabled="_isBusy" OnClick="SaveAsync">@(Status == SearchStatus.Draft ? "Save as draft" : "Save")</FluentButton>
                 @if (Status != SearchStatus.Active)
                 {
