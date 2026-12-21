@@ -1,0 +1,61 @@
+@using Microsoft.AspNetCore.Http.Extensions
+@using Wolfgang.Barefoot.Web.Access
+
+@* What a person sees before they sign in (Barefoot#58, DESIGN §12): a whole document of its own, outside the
+   shell. It has no script and no route: SignInPages maps it, and opens nothing to them but it and its stylesheet. *@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Sign in | @ProductText.Name</title>
+    <link rel="stylesheet" href="/@SignInPages.Stylesheet" />
+</head>
+
+<body>
+    <main class="signin-card">
+        <div class="signin-brand">
+            <span class="signin-mark" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 18 18" fill="currentColor">
+                    <rect x="1" y="1" width="7" height="7" rx="1.5" />
+                    <rect x="10" y="1" width="7" height="7" rx="1.5" opacity=".55" />
+                    <rect x="1" y="10" width="7" height="7" rx="1.5" opacity=".55" />
+                    <rect x="10" y="10" width="7" height="7" rx="1.5" />
+                </svg>
+            </span>
+            <div>
+                <h1>@ProductText.Name</h1>
+                <p class="signin-tagline">@ProductText.Tagline</p>
+            </div>
+        </div>
+        <p class="signin-lead">Search every date, resort and departure airport you'd consider — once — and get a digest twice a week when prices move.</p>
+        @* Links, not forms: they only lead to Entra. Entra documents no way to send a guest straight to Google,
+           so the second one has it ask for the account instead of using whichever is signed in already. *@
+        <a class="signin-button signin-primary" href="@Start(chooseAccount: false)">Sign in with Microsoft</a>
+        <a class="signin-button" href="@Start(chooseAccount: true)" aria-describedby="signin-google">Sign in with Google</a>
+        <p class="signin-small" id="signin-google">Both open Microsoft's sign-in page. For Google, enter your Google address there.</p>
+        <p class="signin-small">By invitation only. Ask the person who runs this site for access.</p>
+        <p class="signin-small signin-legal">@ProductText.NotAffiliated</p>
+    </main>
+</body>
+
+</html>
+
+@code {
+    /// <summary>The page of this site the person lands on after signing in, already checked.</summary>
+    [Parameter]
+    public string ReturnUrl { get; set; } = ReturnAddress.HomePath;
+
+    private string Start(bool chooseAccount)
+    {
+        var query = new QueryBuilder { { ReturnAddress.Parameter, ReturnUrl } };
+        if (chooseAccount)
+        {
+            query.Add(SignInPages.ChooseAccountParameter, "true");
+        }
+
+        return SignInPages.StartPath + query;
+    }
+}
