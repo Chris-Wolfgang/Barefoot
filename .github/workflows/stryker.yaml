@@ -85,6 +85,9 @@ jobs:
           persist-credentials: false
           # The nightly run reads the history of main and develop to see what changed.
           fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}
+          # And it looks for the configs in develop: during initial development main has no
+          # src/ project and no stryker-config.json, which would end the night before develop.
+          ref: ${{ github.event_name == 'schedule' && 'develop' || '' }}
 
       - name: Pick the branches to run
         id: refs
@@ -130,8 +133,8 @@ jobs:
 
       - name: Find stryker-config.json files and pick the runner
         id: detect
-        # Reads the tree checked out above: on a nightly run that is the default branch,
-        # so the runner is picked from its projects. The run step looks for the configs
+        # Reads the tree checked out above: on a nightly run that is develop, so the runner
+        # is picked from its projects. The run step looks for the configs
         # again in the branch it mutates.
         if: steps.refs.outputs.refs != '[]'
         env:
