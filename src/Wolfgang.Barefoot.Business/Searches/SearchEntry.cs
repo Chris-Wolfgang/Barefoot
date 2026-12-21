@@ -1,7 +1,6 @@
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Searches;
-using Wolfgang.Barefoot.Core.Validation;
 
 namespace Wolfgang.Barefoot.Business.Searches;
 
@@ -11,12 +10,7 @@ namespace Wolfgang.Barefoot.Business.Searches;
 /// complete. Without flights, the values that matter only for flights are dropped, never refused.
 /// </summary>
 /// <remarks>
-/// <para>
-/// Left out means one of: no brand, no resort, no nights, no adults, no kind of check-in window or
-/// a part of one missing, and, with flights, no cabin or no departure airport. A value that is
-/// given and wrong is refused in every status. A name is needed in every status: it is how the
-/// owner tells the search from the others.
-/// </para>
+/// <para>What may be left out is <see cref="SearchCompleteness"/>, which the editor uses too.</para>
 /// <para>
 /// The first broken rule is refused, in the order <see cref="SearchValidator"/> reports them;
 /// the editor shows them all, as it calls the same validator.
@@ -38,13 +32,11 @@ public static class SearchEntry
     public static SearchDefinition Of(SearchDefinition definition, SearchStatus status)
     {
         var stored = FlightFields.DropUnused(definition);
-        var refused = SearchValidator
-            .Validate(stored)
-            .FirstOrDefault(failure => status != SearchStatus.Draft || !IsLeftOut(failure, stored));
+        var refused = SearchCompleteness.RefusalsOf(stored, status);
 
-        if (refused is not null)
+        if (refused.Count > 0)
         {
-            throw ErrorCodeException.Of(refused);
+            throw ErrorCodeException.Of(refused[0]);
         }
 
         return stored with { Name = stored.Name.Trim() };
@@ -61,24 +53,5 @@ public static class SearchEntry
     public static void RequireComplete(SearchDefinition definition)
     {
         Of(definition, SearchStatus.Active);
-    }
-
-
-
-    /// <summary>
-    /// Whether a broken rule says only that something was left out, which a Draft may do.
-    /// </summary>
-    private static bool IsLeftOut(ValidationFailure failure, SearchDefinition definition)
-    {
-        var code = failure.Code;
-
-        return code == SearchErrors.ResortsRequired
-            || code == SearchErrors.WindowIncomplete
-            || code == SearchErrors.AirportsRequired
-            || code == SearchErrors.CabinRequired
-            || (code == SearchErrors.BrandUnknown && definition.Brand == Brand.NotSet)
-            || (code == SearchErrors.WindowKindUnknown && definition.WindowKind == WindowKind.NotSet)
-            || (code == SearchErrors.NightsNotPositive && definition.NightCount == 0)
-            || (code == SearchErrors.AdultsNotPositive && definition.AdultCount == 0);
     }
 }
