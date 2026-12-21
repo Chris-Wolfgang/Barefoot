@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -59,7 +60,8 @@ public sealed partial class SecurityHeadersTests
             .Match(Assert.Single(first.Headers.GetValues("Content-Security-Policy")))
             .Groups["nonce"]
             .Value;
-        var html = await first.Content.ReadAsStringAsync();
+        // The page writes a + in the base64 nonce as &#x2B;, which the browser reads back as +.
+        var html = WebUtility.HtmlDecode(await first.Content.ReadAsStringAsync());
         Assert.Contains($"nonce=\"{nonce}\"", html, StringComparison.Ordinal);
         Assert.DoesNotContain(nonce, Assert.Single(second.Headers.GetValues("Content-Security-Policy")), StringComparison.Ordinal);
     }
@@ -184,6 +186,6 @@ public sealed partial class SecurityHeadersTests
 
 
 
-    [GeneratedRegex("\\Adefault-src 'self'; script-src 'self' 'nonce-(?<nonce>[A-Za-z0-9+/]{22}==)'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'\\z", RegexOptions.None, 1000)]
+    [GeneratedRegex("\\Adefault-src 'self'; script-src 'self' 'nonce-(?<nonce>[A-Za-z0-9+/]{22}==)'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'\\z", RegexOptions.None, 1000)] // DevSkim: ignore DS172412 - a CSP keyword, not C# unsafe code
     private static partial Regex PolicyPattern();
 }
