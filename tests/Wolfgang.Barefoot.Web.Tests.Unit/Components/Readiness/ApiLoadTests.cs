@@ -1,4 +1,5 @@
 using System.Net;
+using System.Threading.Channels;
 using Bunit;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
@@ -74,12 +75,12 @@ public sealed class ApiLoadTests : ShellContext
     [Fact]
     public void Render_when_the_calls_end_while_warming_up_opens_the_page_by_itself()
     {
-        using var calls = new SemaphoreSlim(0);
-        var load = RenderLoad(_ => calls.WaitAsync(CancellationToken.None));
+        var calls = Channel.CreateUnbounded<bool>();
+        var load = RenderLoad(_ => calls.Reader.ReadAsync(CancellationToken.None).AsTask());
         _clock.Advance(ApiLoad.Grace);
         load.WaitForAssertion(() => Assert.NotEmpty(load.FindAll("[role=status]")));
 
-        calls.Release();
+        calls.Writer.TryWrite(true);
 
         load.WaitForAssertion(() => Assert.Equal("The page", load.Find(".page").TextContent));
         Assert.Empty(load.FindAll("[role=status]"));
@@ -90,10 +91,10 @@ public sealed class ApiLoadTests : ShellContext
     [Fact]
     public void Render_when_the_page_is_open_stops_counting_the_time_waited()
     {
-        using var calls = new SemaphoreSlim(0);
-        var load = RenderLoad(_ => calls.WaitAsync(CancellationToken.None));
+        var calls = Channel.CreateUnbounded<bool>();
+        var load = RenderLoad(_ => calls.Reader.ReadAsync(CancellationToken.None).AsTask());
         _clock.Advance(ApiLoad.Grace);
-        calls.Release();
+        calls.Writer.TryWrite(true);
         load.WaitForAssertion(() => Assert.NotEmpty(load.FindAll(".page")));
         var renders = load.RenderCount;
 
