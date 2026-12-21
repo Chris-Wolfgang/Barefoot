@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
+using Wolfgang.Barefoot.ApiClient;
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.TestKit;
@@ -155,6 +156,16 @@ public sealed class SearchesReadinessTests : ShellContext
         _answer = () => throw failure;
 
         Assert.Same(failure, Assert.Throws<InvalidOperationException>(() => Render<Searches>()));
+    }
+
+
+
+    [Fact]
+    public void Render_when_the_sign_in_is_over_leaves_it_to_the_layout()
+    {
+        _answer = () => new HttpResponseMessage(HttpStatusCode.Unauthorized);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, Assert.Throws<ApiCallException>(() => Render<Searches>()).Status);
     }
 
 

@@ -185,7 +185,7 @@ by definition.**
 | logging | every host | applied at start-up |
 | the CORS allow-list (`Cors:AllowedOrigins`, empty by default) | API | applied at start-up, whether or not the database is awake. The browser never calls the API; the web host does. Each entry is an origin (an http or https scheme, a host and an optional port, nothing after them); the API refuses to start on any other, naming the key and the entry |
 | the API address (`Api:BaseUrl`) | web host | every screen reads through the API (ADR 0002). The web host refuses to start, with the key named, when it is missing or is not an absolute http or https address with no query and no fragment. Development reads a placeholder (`https://api.example.com/`) from `appsettings.Development.json`. In `Auth:Mode` `Entra` it sends the signed-in person's token, acquired on the server (see "The web host's sign-in"); otherwise it sends none |
-| session lifetimes (`Session:AbsoluteHours`, 8 by default, and `Session:IdleMinutes`, 30 by default) | web host | applied before any user is signed in; the registry is readable only by a signed-in Admin. The web host refuses to start, with the key named, when either is below 1 or the idle lifetime is longer than the absolute one |
+| session lifetimes (`Session:AbsoluteHours`, 8 by default, and `Session:IdleMinutes`, 30 by default) | web host | applied before any user is signed in; the registry is readable only by a signed-in Admin. The web host refuses to start, with the key named, when either is below 1 or the idle lifetime is longer than the absolute one. They apply in `Auth:Mode` `Entra`: a request extends the session by the idle lifetime, and none extends it past the absolute one, which counts from the sign-in. Clicks in an open page travel over its connection and are not requests |
 | the mail pickup folder (`Mail:PickupFolder`) | API | for local runs: each message is written there as an `.eml` file instead of being mailed (DESIGN §9). At start-up the API refuses a blank one, or one holding a character no path may hold, naming the key. One that is not set is checked only when a message is handed over, which fails with the key named. It is used only when no mail server (`Smtp:Host`) is set |
 | the sender address (`Mail:FromAddress`) | API | the dedicated mailbox every message is from (Barefoot#111); the name shown with it is `digest.sender_display_name`. At start-up the API refuses one that is set but is not one bare e-mail address, naming the key. One that is not set leaves the pickup folder's messages with no `From` line |
 | secrets (the e-mail sender's credential) | API | a Key Vault reference; no secret is a setting |
@@ -218,12 +218,24 @@ The web host reads `Auth:Mode` too, with the API's names, and checks it when it 
 - `None` (the default) and `Local` sign nobody in and send the API no token; `Local` only in a Development
   environment. Any other value stops the web host with the key named.
 - `Entra` signs each person in with OIDC (`Microsoft.Identity.Web`) and keeps a server-side session cookie
-  (HTTP-only, secure). Every page needs a signed-in person; only the health probe does not. The API token is
+  (HTTP-only, secure). Every page needs a signed-in person, except the site's own sign-in page
+  (`/sign-in`, with its stylesheet and `/authentication/sign-in`, which leads to Entra) and the health
+  probe. A person who is not signed in sees that page first, and lands on the page they asked for after
+  signing in. The API token is
   acquired on the server for the API's delegated scope `Api:Scope` and sent by the API client; it never
   reaches browser script. Tokens are cached **in memory**, so the free database is never woken for them;
-  after a restart (scale to zero) the session cookie is dropped and Entra signs the person in again
-  without a prompt while their Entra session lasts. The web host refuses to start, naming the keys, when
+  after a restart (scale to zero) the session cookie is dropped and the person goes straight to Entra, not
+  to the sign-in page; it signs them in again without a prompt while their Entra session lasts. The web
+  host refuses to start, naming the keys, when
   `AzureAd:Instance`, `AzureAd:TenantId`, `AzureAd:ClientId` or `Api:Scope` is missing.
+  Each sign-in is recorded by the API (`POST /users/me/sign-in`), which creates the person's row the first
+  time. The sign-in waits for that for at most 2 seconds, so a sleeping database never holds it up: the call
+  goes on by itself, and when it fails, the person's next request after a minute starts it again.
+  An open page can outlive its session. When the API is next called and the session is past its absolute
+  lifetime, no token can be had without a prompt, or the API answers `401` (as after Sign out everywhere),
+  the web host ends the session and loads the page again, so the person signs in and is back on it
+  (straight through Entra when only the token was lost, otherwise from the sign-in page). A
+  session less than 5 minutes old is not replaced by itself: the page says so and offers Sign in again.
 
 The web host proves itself to Entra with no secret in Azure. `appsettings.json` names its **managed
 identity** as the credential (`AzureAd:ClientCredentials:0:SourceType` = `SignedAssertionFromManagedIdentity`),
@@ -236,7 +248,7 @@ secret lives in user-secrets:
 dotnet user-secrets --project src/Wolfgang.Barefoot.Web set "AzureAd:ClientCredentials:0:ClientSecret" "<secret>"
 ```
 
-The sign-in endpoints (`/signin-oidc`, `/signout-callback-oidc` and the header's
+The sign-in endpoints (`/authentication/sign-in`, `/signin-oidc`, `/signout-callback-oidc` and the header's
 `/authentication/sign-out`) are never response-compressed (BREACH): the web host enables no response
 compression at all.
 
