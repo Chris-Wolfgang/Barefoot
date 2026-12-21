@@ -1,0 +1,16 @@
+@if (_resetsAtUtc is { } resetsAtUtc)
+{
+    <AllowanceUsedUp ResetsAtUtc="resetsAtUtc" OnRetry="LoadAsync" />
+}
+else if (_loaded)
+{
+    @ChildContent
+}
+else if (IsWarmingUp)
+{
+    <div role="status" class="readiness-warming-up">
+        <h1>@WarmingUpText</h1>
+        <p class="readiness-elapsed">Waited @((int)Elapsed.TotalSeconds) seconds. This page opens by itself when the database is ready.</p>
+    </div>
+}
+
