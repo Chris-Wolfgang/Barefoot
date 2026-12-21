@@ -1,0 +1,33 @@
+@using Wolfgang.Barefoot.Contracts.Searches
+
+@* Where a row's search goes and leaves from (DESIGN §12, Searches list): the resorts by the name lists use,
+   then the airport codes on their own line. *@
+@if (Search.Resorts is { Count: > 0 } resorts)
+{
+    <ul aria-label="Resorts">
+        @foreach (var resort in resorts)
+        {
+            <li class="searches-pill @(resort.IsOffline ? "searches-offline" : null)">@resort.Name@(resort.IsOffline ? SearchRowText.Separator + "offline" : null)</li>
+        }
+    </ul>
+}
+else
+{
+    @SearchRowText.None
+}
+@if (Search.DepartureAirportCodes is { Count: > 0 } airports)
+{
+    <ul aria-label="Departure airports">
+        @foreach (var airport in airports)
+        {
+            <li class="searches-pill searches-airport">@airport</li>
+        }
+    </ul>
+}
+
+@code {
+    /// <summary>The search, as the list gives it.</summary>
+    [Parameter]
+    [EditorRequired]
+    public SearchResponse Search { get; set; } = null!;
+}

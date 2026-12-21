@@ -1,0 +1,193 @@
+@using Wolfgang.Barefoot.Contracts.Catalog
+@using Wolfgang.Barefoot.Contracts.Searches
+@using Wolfgang.Barefoot.Core.Searches
+@using Wolfgang.Barefoot.Web.Presentation
+
+@* The first pane of the search editor (DESIGN §12): name, brand, check-in window, party and resorts. What is typed
+   is taken up while it is typed, which asks nothing of the API: taken up on leaving the field, what is shown would
+   move under a click on Save. *@
+<FluentTextInput Label="Name" Immediate="true" Placeholder="Unique among your searches" Width="100%" MaxLength="SearchValidator.MaxNameLength"
+                 Message="@ErrorOf(nameof(SearchDefinition.Name))" MessageState="StateOf(nameof(SearchDefinition.Name))"
+                 Value="@Draft.Name" ValueChanged="@(name => ChangeAsync(() => Draft.Name = name))" />
+
+<fieldset class="editor-group">
+    <legend>Brand</legend>
+    <div class="editor-choices">
+        @foreach (var (brand, text) in Brands)
+        {
+            <FluentButton aria-pressed="@(Draft.Brand == brand ? "true" : "false")"
+                          Appearance="@(Draft.Brand == brand ? ButtonAppearance.Primary : ButtonAppearance.Default)"
+                          OnClick="() => ChangeAsync(() => Draft.ChooseBrand(brand))">@text</FluentButton>
+        }
+    </div>
+    <EditorError Text="@ErrorOf(nameof(SearchDefinition.Brand))" />
+</fieldset>
+
+<fieldset class="editor-group">
+    <legend>Check-in window</legend>
+    <div class="editor-choices">
+        @foreach (var (kind, text) in WindowKinds)
+        {
+            <FluentButton aria-pressed="@(Draft.WindowKind == kind ? "true" : "false")"
+                          Appearance="@(Draft.WindowKind == kind ? ButtonAppearance.Primary : ButtonAppearance.Default)"
+                          OnClick="() => ChangeAsync(() => Draft.WindowKind = kind)">@text</FluentButton>
+        }
+    </div>
+    <EditorError Text="@ErrorOf(nameof(SearchDefinition.WindowKind))" />
+
+    @if (Draft.WindowKind == WindowKind.Recurring)
+    {
+        <div class="editor-row">
+            <MonthDayFields Name="From" Entry="Draft.First" OnChanged="OnChanged"
+                            MonthError="@ErrorOf(nameof(SearchDefinition.RecurringFirstMonth))" DayError="@ErrorOf(nameof(SearchDefinition.RecurringFirstDay))" />
+            <MonthDayFields Name="To" Entry="Draft.Last" OnChanged="OnChanged"
+                            MonthError="@ErrorOf(nameof(SearchDefinition.RecurringLastMonth))" DayError="@ErrorOf(nameof(SearchDefinition.RecurringLastDay))" />
+        </div>
+        <p class="editor-hint">Searched every year. A window across the new year, such as Dec 20 to Jan 10, is fine.</p>
+    }
+    else if (Draft.WindowKind == WindowKind.OneTime)
+    {
+        <div class="editor-row">
+            <FluentDatePicker TValue="DateOnly?" Label="First check-in" RenderStyle="DatePickerRenderStyle.Native"
+                              Message="@ErrorOf(nameof(SearchDefinition.FirstCheckIn))" MessageState="StateOf(nameof(SearchDefinition.FirstCheckIn))"
+                              Value="Draft.FirstCheckIn" ValueChanged="@(date => ChangeAsync(() => Draft.FirstCheckIn = date))" />
+            <FluentDatePicker TValue="DateOnly?" Label="Last check-in" RenderStyle="DatePickerRenderStyle.Native"
+                              Message="@ErrorOf(nameof(SearchDefinition.LastCheckIn))" MessageState="StateOf(nameof(SearchDefinition.LastCheckIn))"
+                              Value="Draft.LastCheckIn" ValueChanged="@(date => ChangeAsync(() => Draft.LastCheckIn = date))" />
+        </div>
+        <p class="editor-hint">Searched until the last check-in date passes; then the search deactivates itself and tells you.</p>
+    }
+</fieldset>
+
+<div class="editor-row">
+    <CountField Label="Nights" Error="@ErrorOf(nameof(SearchDefinition.NightCount))"
+                Value="Draft.NightCount" ValueChanged="@(count => ChangeAsync(() => Draft.NightCount = count))" />
+    <CountField Label="Adults" Error="@ErrorOf(nameof(SearchDefinition.AdultCount))"
+                Value="Draft.AdultCount" ValueChanged="@(count => ChangeAsync(() => Draft.AdultCount = count))" />
+    @if (Draft.Brand == Brand.Beaches)
+    {
+        <CountField Label="Children (2–15)" Error="@ErrorOf(nameof(SearchDefinition.ChildCount))"
+                    Value="Draft.ChildCount" ValueChanged="@(count => ChangeAsync(() => Draft.ChildCount = count))" />
+        <CountField Label="Infants (under 2)" Error="@ErrorOf(nameof(SearchDefinition.InfantCount))"
+                    Value="Draft.InfantCount" ValueChanged="@(count => ChangeAsync(() => Draft.InfantCount = count))" />
+    }
+</div>
+
+<fieldset class="editor-group">
+    <legend>Resorts <span class="editor-note">grouped by island; the gateway is where flights land</span></legend>
+    <EditorError Text="@ErrorOf(nameof(SearchDefinition.ResortIds))" />
+    @{ var islands = Islands(); }
+    @if (islands.Count == 0)
+    {
+        <p class="editor-hint">No resorts of this brand are known yet.</p>
+    }
+    @foreach (var island in islands)
+    {
+        <details @key="island.Island" class="editor-island" open="@_open.Contains(island.Island)">
+            <summary>@island.Island <span class="editor-note">@island.Gateways</span> <span class="editor-count">@island.Chosen</span></summary>
+            @foreach (var resort in island.Resorts)
+            {
+                <div class="editor-option" @key="resort.Id">
+                    <FluentCheckbox Label="@resort.Name" LabelPosition="LabelPosition.After" Value="resort.IsChosen"
+                                    ValueChanged="@(isChosen => ChangeAsync(() => Draft.ChooseResort(resort.Id, isChosen)))" />
+                    <span class="editor-note">@resort.Note</span>
+                </div>
+            }
+        </details>
+    }
+</fieldset>
+
+@code {
+    private static readonly (Brand Brand, string Text)[] Brands =
+    [
+        (Brand.Sandals, "Sandals \u00b7 adults only"),
+        (Brand.Beaches, "Beaches \u00b7 families"),
+    ];
+
+    private static readonly (WindowKind Kind, string Text)[] WindowKinds =
+    [
+        (WindowKind.Recurring, "Recurring every year"),
+        (WindowKind.OneTime, "One-time dates"),
+    ];
+
+    /// <summary>The islands that start open: those with a chosen resort. What the person opens and closes afterwards is theirs.</summary>
+    private readonly HashSet<string> _open = new(StringComparer.Ordinal);
+
+    private SearchDraft? _shown;
+
+
+
+    /// <summary>The search being edited.</summary>
+    [Parameter]
+    [EditorRequired]
+    public SearchDraft Draft { get; set; } = null!;
+
+
+
+    /// <summary>Every resort.</summary>
+    [Parameter]
+    [EditorRequired]
+    public IReadOnlyList<ResortResponse> Resorts { get; set; } = null!;
+
+
+
+    /// <summary>What is wrong, by the name of the field.</summary>
+    [Parameter]
+    [EditorRequired]
+    public IReadOnlyDictionary<string, string> Errors { get; set; } = null!;
+
+
+
+    /// <summary>Raised after a field was changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        if (!ReferenceEquals(_shown, Draft))
+        {
+            _shown = Draft;
+            _open.UnionWith
+            (
+                Islands()
+                    .Where(island => island.ChosenCount > 0)
+                    .Select(island => island.Island)
+            );
+        }
+    }
+
+
+
+    private IReadOnlyList<IslandGroup> Islands()
+    {
+        return IslandGroup.Of(Resorts, Draft.Brand, Draft.ResortIds);
+    }
+
+
+
+    private Task ChangeAsync(Action change)
+    {
+        change();
+
+        return OnChanged.InvokeAsync();
+    }
+
+
+
+    private string? ErrorOf(string field)
+    {
+        return Errors.GetValueOrDefault(field);
+    }
+
+
+
+    private MessageState? StateOf(string field)
+    {
+        return Errors.ContainsKey(field)
+            ? MessageState.Error
+            : null;
+    }
+}

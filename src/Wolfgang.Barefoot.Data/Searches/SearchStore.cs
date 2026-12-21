@@ -54,7 +54,7 @@ public sealed class SearchStore : ISearchStore
             return null;
         }
 
-        var responses = await ResponsesOfAsync([search], cancellationToken).ConfigureAwait(false);
+        var responses = await ResponsesOfAsync([search], isListed: false, cancellationToken).ConfigureAwait(false);
 
         return responses[0];
     }
@@ -92,7 +92,7 @@ public sealed class SearchStore : ISearchStore
         return PageSlice.Of
         (
             query,
-            await ResponsesOfAsync(fetched, cancellationToken).ConfigureAwait(false),
+            await ResponsesOfAsync(fetched, isListed: true, cancellationToken).ConfigureAwait(false),
             total,
             search => (SearchMatrix.NormalizeName(search.Definition.Name), search.Id)
         );
@@ -640,21 +640,35 @@ public sealed class SearchStore : ISearchStore
 
     /// <summary>
     /// The searches as they are given back, in the order of <paramref name="searches"/>, with the
-    /// rows each one names.
+    /// rows each one names. A listed one also names its resorts and departure airports in words.
     /// </summary>
-    private async Task<List<SearchResponse>> ResponsesOfAsync(List<SearchMatrix> searches, CancellationToken cancellationToken)
+    private async Task<List<SearchResponse>> ResponsesOfAsync(List<SearchMatrix> searches, bool isListed, CancellationToken cancellationToken)
     {
         var ids = searches
             .Select(search => search.Id)
             .ToList();
 
         // Serves: everything a page of searches names. Each uses the unique index of its table,
-        // which leads with the search.
+        // which leads with the search. A resort is offline as the list of resorts says it
+        // (ReferenceDataStore): its open span, by the index on resort_span (resort_id, eff_date).
         var resorts = await _context
             .SearchResorts
             .AsNoTracking()
             .Where(link => ids.Contains(link.SearchMatrixId))
-            .Join(_context.Resorts, link => link.ResortId, resort => resort.Id, (link, resort) => new Named(link.SearchMatrixId, resort.Id, resort.Code))
+            .Join
+            (
+                _context.Resorts,
+                link => link.ResortId,
+                resort => resort.Id,
+                (link, resort) => new NamedResort
+                (
+                    link.SearchMatrixId,
+                    resort.Id,
+                    resort.Code,
+                    resort.ShortName ?? resort.Name,
+                    _context.ResortSpans.Any(span => span.ResortId == resort.Id && span.EndDate == ResortSpan.OpenEnd && span.Status == ResortSpanStatus.Offline)
+                )
+            )
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         var airports = await _context
@@ -682,8 +696,26 @@ public sealed class SearchStore : ISearchStore
         var named = new Rows(resorts.ToLookup(row => row.SearchId), airports.ToLookup(row => row.SearchId), filters.ToLookup(row => row.SearchId), recipients.ToLookup(row => row.SearchId));
 
         return searches
-            .Select(search => ResponseOf(search, named))
+            .Select(search => isListed ? RowOf(search, named) : ResponseOf(search, named))
             .ToList();
+    }
+
+
+
+    /// <summary>A search as the list gives it: with the names of its resorts and the codes of its airports.</summary>
+    private static SearchResponse RowOf(SearchMatrix search, Rows named)
+    {
+        return ResponseOf(search, named) with
+        {
+            Resorts = ByCode(named.Resorts[search.Id])
+                .Select(resort => new SearchResortResponse(resort.Name, resort.IsOffline))
+                .ToList(),
+            DepartureAirportCodes = search.IncludeFlights
+                ? InOrder(named.Airports[search.Id])
+                    .Select(airport => airport.Text)
+                    .ToList()
+                : [],
+        };
     }
 
 
@@ -703,7 +735,9 @@ public sealed class SearchStore : ISearchStore
             {
                 Name = search.Name,
                 Brand = search.Brand,
-                ResortIds = IdsOf(named.Resorts[search.Id]),
+                ResortIds = ByCode(named.Resorts[search.Id])
+                    .Select(resort => resort.Id)
+                    .ToList(),
                 NightCount = search.NightCount,
                 AdultCount = search.AdultCount,
                 ChildCount = search.ChildCount,
@@ -737,8 +771,7 @@ public sealed class SearchStore : ISearchStore
     /// <summary>The ids of rows, in the order of what they are known by.</summary>
     private static List<Guid> IdsOf(IEnumerable<Named> rows)
     {
-        return rows
-            .OrderBy(row => row.Text, StringComparer.Ordinal)
+        return InOrder(rows)
             .Select(row => row.Id)
             .ToList();
     }
@@ -757,8 +790,27 @@ public sealed class SearchStore : ISearchStore
 
 
 
+    private static IOrderedEnumerable<Named> InOrder(IEnumerable<Named> rows)
+    {
+        return rows.OrderBy(row => row.Text, StringComparer.Ordinal);
+    }
+
+
+
+    private static IOrderedEnumerable<NamedResort> ByCode(IEnumerable<NamedResort> resorts)
+    {
+        return resorts.OrderBy(resort => resort.Code, StringComparer.Ordinal);
+    }
+
+
+
     /// <summary>A row one search names, with the text it is ordered by: a code or an address.</summary>
     private sealed record Named(Guid SearchId, Guid Id, string Text);
+
+
+
+    /// <summary>A resort one search names, with the name lists use and whether the site has stopped listing it.</summary>
+    private sealed record NamedResort(Guid SearchId, Guid Id, string Code, string Name, bool IsOffline);
 
 
 
@@ -781,7 +833,7 @@ public sealed class SearchStore : ISearchStore
     /// <summary>Everything a page of searches names, by search.</summary>
     private sealed record Rows
     (
-        ILookup<Guid, Named> Resorts,
+        ILookup<Guid, NamedResort> Resorts,
         ILookup<Guid, Named> Airports,
         ILookup<Guid, Filter> Filters,
         ILookup<Guid, Named> Recipients
