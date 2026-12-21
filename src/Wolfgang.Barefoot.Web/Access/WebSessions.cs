@@ -32,6 +32,11 @@ internal sealed class WebSessions(SessionLifetimeOptions lifetimes, TimeProvider
 
 
 
+    /// <summary>The idle rule: when each session was last used, and how long it lasts without that.</summary>
+    internal SessionActivity Activity { get; } = new(lifetimes, clock);
+
+
+
     /// <summary>How many ended sessions are remembered.</summary>
     internal int EndedCount => _ended.Count;
 
@@ -84,11 +89,33 @@ internal sealed class WebSessions(SessionLifetimeOptions lifetimes, TimeProvider
 
 
 
-    /// <summary>Whether the person's session is over: it was ended, or it reached its absolute lifetime.</summary>
+    /// <summary>
+    /// Whether the person's session is over: it was ended, it reached its absolute lifetime, or it was not used
+    /// for the idle one (<see cref="Activity"/>).
+    /// </summary>
     /// <param name="person">The person of the session.</param>
     internal bool IsOver(ClaimsPrincipal person)
     {
-        return HasEnded(person) || !WebSession.IsWithin(person, lifetimes.Absolute, clock.GetUtcNow());
+        return HasEnded(person)
+            || !WebSession.IsWithin(person, lifetimes.Absolute, clock.GetUtcNow())
+            || Activity.LeftOf(person) <= TimeSpan.Zero;
+    }
+
+
+
+    /// <summary>Notes that the person uses the site now, unless their session is over: that is final.</summary>
+    /// <param name="person">The person of the session.</param>
+    /// <returns>Whether the session goes on.</returns>
+    internal bool Touch(ClaimsPrincipal person)
+    {
+        if (IsOver(person))
+        {
+            return false;
+        }
+
+        Activity.Record(person);
+
+        return true;
     }
 
 

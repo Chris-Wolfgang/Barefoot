@@ -133,3 +133,41 @@
 .terms-foot .terms-note {
     margin-inline-end: auto;
 }
+
+/* The warning before a page left idle is signed out, and what takes the page's place (IdleSignOut). */
+.idle-dialog {
+    box-sizing: border-box;
+    width: min(26rem, calc(100vw - 1.5rem));
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--colorNeutralStroke1);
+    border-radius: 0.75rem;
+    background: var(--colorNeutralBackground1);
+    color: var(--colorNeutralForeground1);
+}
+
+/* Over the page also where the script that makes it modal does not run. */
+.idle-dialog[open] {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    margin: auto;
+    height: fit-content;
+}
+
+.idle-dialog::backdrop {
+    background: rgb(10 14 20 / 45%);
+}
+
+.idle-dialog h2 {
+    margin: 0;
+    font-size: 1.0625rem;
+}
+
+.idle-left {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.idle-ended {
+    padding: 1rem;
+}

@@ -185,7 +185,7 @@ by definition.**
 | logging | every host | applied at start-up |
 | the CORS allow-list (`Cors:AllowedOrigins`, empty by default) | API | applied at start-up, whether or not the database is awake. The browser never calls the API; the web host does. Each entry is an origin (an http or https scheme, a host and an optional port, nothing after them); the API refuses to start on any other, naming the key and the entry |
 | the API address (`Api:BaseUrl`) | web host | every screen reads through the API (ADR 0002). The web host refuses to start, with the key named, when it is missing or is not an absolute http or https address with no query and no fragment. Development reads a placeholder (`https://api.example.com/`) from `appsettings.Development.json`. In `Auth:Mode` `Entra` it sends the signed-in person's token, acquired on the server (see "The web host's sign-in"); otherwise it sends none |
-| session lifetimes (`Session:AbsoluteHours`, 8 by default, and `Session:IdleMinutes`, 30 by default) | web host | applied before any user is signed in; the registry is readable only by a signed-in Admin. The web host refuses to start, with the key named, when either is below 1 or the idle lifetime is longer than the absolute one. They apply in `Auth:Mode` `Entra`: a request extends the session by the idle lifetime, and none extends it past the absolute one, which counts from the sign-in. Clicks in an open page travel over its connection and are not requests |
+| session lifetimes (`Session:AbsoluteHours`, 8 by default, and `Session:IdleMinutes`, 30 by default) | web host | applied before any user is signed in; the registry is readable only by a signed-in Admin. The web host refuses to start, with the key named, when either is below 1 or the idle lifetime is longer than the absolute one. They apply in `Auth:Mode` `Entra`: using the site (a page opened, or the pointer, keyboard or touch in an open page) extends the session by the idle lifetime, and nothing extends it past the absolute one, which counts from the sign-in. A page left open is signed out too (see "The web host's sign-in") |
 | the mail pickup folder (`Mail:PickupFolder`) | API | for local runs: each message is written there as an `.eml` file instead of being mailed (DESIGN §9). At start-up the API refuses a blank one, or one holding a character no path may hold, naming the key. One that is not set is checked only when a message is handed over, which fails with the key named. It is used only when no mail server (`Smtp:Host`) is set |
 | the sender address (`Mail:FromAddress`) | API | the dedicated mailbox every message is from (Barefoot#111); the name shown with it is `digest.sender_display_name`. At start-up the API refuses one that is set but is not one bare e-mail address, naming the key. One that is not set leaves the pickup folder's messages with no `From` line |
 | secrets (the e-mail sender's credential) | API | a Key Vault reference; no secret is a setting |
@@ -236,6 +236,12 @@ The web host reads `Auth:Mode` too, with the API's names, and checks it when it 
   the web host ends the session and loads the page again, so the person signs in and is back on it
   (straight through Entra when only the token was lost, otherwise from the sign-in page). A
   session less than 5 minutes old is not replaced by itself: the page says so and offers Sign in again.
+  A page nobody uses for `Session:IdleMinutes` is signed out by the web host, which keeps the time itself: it
+  ends the session, takes the page off the screen and leads to the sign-in page, which brings the person back
+  to that address. What was not saved is lost, so the page warns 2 minutes before (half the lifetime when that
+  is shorter), with a button to stay. All open pages of one session count as one. The browser reports use at
+  most once a minute, which also renews the cookie; a timer, a reconnect and a page that loads itself again
+  are not use. None of this calls the API, so the free database is never woken for it.
 
 The web host proves itself to Entra with no secret in Azure. `appsettings.json` names its **managed
 identity** as the credential (`AzureAd:ClientCredentials:0:SourceType` = `SignedAssertionFromManagedIdentity`),
