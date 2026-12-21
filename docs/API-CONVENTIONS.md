@@ -268,7 +268,10 @@ ending in the id, and the index cites this query" (pr-gate skill, phase 0;
 ## Compression, time, naming
 
 - Data responses are compressed with Brotli or gzip. Authentication endpoints are **never** compressed
-  (BREACH).
+  (BREACH): an API endpoint opts out with `WithoutResponseCompression()`. The web host adds no response
+  compression at all, so its sign-in endpoints are never compressed either; only its static assets are
+  served precompressed from the build. A change that adds compression to the web host must exclude the
+  authentication paths first (`SecurityHeadersTests` checks that no compression is registered).
 - Every instant is a `DateTimeOffset` in UTC, written as ISO 8601. The client renders it in the user's zone.
 - JSON is camelCase.
 - DTOs are records in `Contracts`, shared by `Api` and `ApiClient`.
