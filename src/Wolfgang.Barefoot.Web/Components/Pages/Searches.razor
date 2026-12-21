@@ -3,6 +3,7 @@
 @using Wolfgang.Barefoot.ApiClient
 @using Wolfgang.Barefoot.Contracts
 @using Wolfgang.Barefoot.Contracts.Searches
+@using Wolfgang.Barefoot.Core.Searches
 
 <PageTitle>Searches | @ProductText.Name</PageTitle>
 
@@ -10,6 +11,22 @@
    the four states of a screen (ADR 0008 §13): Loading, Failed, Empty and Loaded. *@
 <ApiLoad @ref="_load" Load="LoadAsync" ShowsPageWhileLoading="true">
     <h1>Searches</h1>
+
+    @* Nothing is asked while a person types: every request keeps the database awake (ADR 0001 §5). *@
+    <form class="searches-toolbar" role="search" aria-label="Searches" @onsubmit="FindAsync">
+        <div class="searches-statuses" role="group" aria-label="Status">
+            @foreach (var (status, text) in Statuses)
+            {
+                <FluentButton aria-pressed="@(_filter.Status == status ? "true" : "false")"
+                              Appearance="@(_filter.Status == status ? ButtonAppearance.Primary : ButtonAppearance.Default)"
+                              OnClick="() => NarrowAsync(status)">@text</FluentButton>
+            }
+        </div>
+        <FluentTextInput Label="Find by name, resort or airport" TextInputType="TextInputType.Search" @bind-Value="_find" />
+        <FluentButton Type="ButtonType.Submit">Find</FluentButton>
+        <FluentSelect TOption="string" TValue="string" Label="Sort" Items="Sorts" OptionText="SortText"
+                      Value="@(_sort ?? SearchLists.Name)" ValueChanged="SortAsync" />
+    </form>
 
     @if (_failure is not null)
     {
@@ -25,6 +42,11 @@
     else if (_page is null)
     {
         <p role="status">Loading your searches…</p>
+    }
+    else if (_page.TotalCount == 0 && _filter != Everything)
+    {
+        <p class="searches-no-match">No searches match this filter.</p>
+        <FluentButton OnClick="ClearAsync">Clear the filter</FluentButton>
     }
     else if (_page.TotalCount == 0)
     {
@@ -48,6 +70,20 @@
 </ApiLoad>
 
 @code {
+    private const string NameDescending = "-" + SearchLists.Name;
+
+    private static readonly SearchFilter Everything = new();
+
+    private static readonly (SearchStatus? Status, string Text)[] Statuses =
+    [
+        (null, "All"),
+        (SearchStatus.Active, "Active"),
+        (SearchStatus.Draft, "Draft"),
+        (SearchStatus.Inactive, "Inactive"),
+    ];
+
+    private static readonly string[] Sorts = [SearchLists.Name, NameDescending];
+
     private ApiLoad _load = null!;
 
     private Page<SearchResponse>? _page;
@@ -55,6 +91,15 @@
     private ApiCallException? _failure;
 
     private PageRequest _request = new();
+
+    /// <summary>What the list is narrowed to.</summary>
+    private SearchFilter _filter = Everything;
+
+    /// <summary>The order asked for, or <see langword="null"/> for the API's own, by name.</summary>
+    private string? _sort;
+
+    /// <summary>The text in the find box, which narrows the list once it is submitted.</summary>
+    private string? _find;
 
 
 
@@ -72,14 +117,64 @@
 
     private Task PreviousAsync()
     {
-        return ShowAsync(new PageRequest(Before: _page!.PreviousCursor));
+        return ShowAsync(new PageRequest(Before: _page!.PreviousCursor, Sort: _sort));
     }
 
 
 
     private Task NextAsync()
     {
-        return ShowAsync(new PageRequest(After: _page!.NextCursor));
+        return ShowAsync(new PageRequest(After: _page!.NextCursor, Sort: _sort));
+    }
+
+
+
+    private Task FindAsync()
+    {
+        return NarrowAsync(_filter.Status);
+    }
+
+
+
+    private Task ClearAsync()
+    {
+        _find = null;
+
+        return NarrowAsync(status: null);
+    }
+
+
+
+    private Task SortAsync(string? sort)
+    {
+        _sort = string.Equals(sort, NameDescending, StringComparison.Ordinal)
+            ? NameDescending
+            : null;
+
+        return NarrowAsync(_filter.Status);
+    }
+
+
+
+    /// <summary>
+    /// Shows the first page of what the toolbar now says, the text in the find box included: a cursor
+    /// belongs to the filter and the sort it was issued under.
+    /// </summary>
+    private Task NarrowAsync(SearchStatus? status)
+    {
+        var find = _find?.Trim();
+        _filter = new SearchFilter(status, string.IsNullOrEmpty(find) ? null : find);
+
+        return ShowAsync(new PageRequest(Sort: _sort));
+    }
+
+
+
+    private static string SortText(string? sort)
+    {
+        return string.Equals(sort, NameDescending, StringComparison.Ordinal)
+            ? "Name, Z to A"
+            : "Name, A to Z";
     }
 
 
@@ -95,21 +190,29 @@
 
     /// <summary>
     /// Asks the API for one page of the caller's own searches. <see cref="ApiLoad"/> runs it, first once
-    /// the circuit is up, so a prerender never queries the API (ADR 0001).
+    /// the circuit is up, so a prerender never queries the API (ADR 0001), and cancels it when a newer
+    /// request starts: the answer to an older one is dropped.
     /// </summary>
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
+        Page<SearchResponse>? page = null;
+        ApiCallException? failure = null;
         _failure = null;
         _page = null;
 
         try
         {
-            _page = await Api.Searches.ListAsync(new SearchFilter(), _request, cancellationToken);
+            page = await Api.Searches.ListAsync(_filter, _request, cancellationToken);
         }
         catch (ApiCallException answer) when (IsShownHere(answer))
         {
-            _failure = answer;
+            failure = answer;
         }
+
+        // The answer may have come in just before a newer request started.
+        cancellationToken.ThrowIfCancellationRequested();
+        _page = page;
+        _failure = failure;
     }
 
 

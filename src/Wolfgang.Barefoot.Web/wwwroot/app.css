@@ -34,3 +34,23 @@
     font: inherit;
     text-decoration: underline;
 }
+
+/* The controls over the list of searches: status, find and sort, wrapping on a narrow window. */
+.searches-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 0.75rem;
+    margin-block-end: 1rem;
+}
+
+.searches-statuses {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+/* A labelled field has a margin of its own, which would lift it off the buttons' line. */
+.searches-toolbar fluent-field {
+    margin-block: 0;
+}
