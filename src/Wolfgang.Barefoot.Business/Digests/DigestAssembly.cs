@@ -41,7 +41,7 @@ public static class DigestAssembly
                     cards.GetValueOrDefault(resort.Id, []),
                     ComparableFrom(cards.GetValueOrDefault(resort.Id, []), previousFrom.GetValueOrDefault(resort.Id)),
                     layout.MaxRoomsPerResort,
-                    links.ForResort(parts.RunId, search.SearchId, resort.Id)
+                    links.ForResort(search.SearchRunId, search.SearchId, resort.Id)
                 )
             )
             .OrderBy(resort => resort.FromAmount is null)
@@ -65,7 +65,7 @@ public static class DigestAssembly
                 .ToList(),
             CriteriaOf(search, parts.Progress),
             resorts,
-            links.ForSearch(parts.RunId, search.SearchId)
+            links.ForSearch(search.SearchRunId, search.SearchId)
         );
     }
 
