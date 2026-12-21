@@ -77,6 +77,22 @@ public sealed class SignInAgainTests : ShellContext
 
 
 
+    [Theory]
+    [MemberData(nameof(Endings), DisableDiscoveryEnumeration = true)]
+    public void Render_when_the_session_has_ended_before_the_page_awaits_anything_loads_the_address_again(Exception failure, bool logged)
+    {
+        var person = SignedIn(WebSessions.ReplaceAfter);
+
+        var layout = Fail(failure, atOnce: true);
+
+        Assert.Equal("Your session has ended. Taking you to sign in again…", layout.Find("[role=status]").TextContent);
+        layout.WaitForAssertion(() => Assert.True(_sessions.HasEnded(person)));
+        Assert.Equal(failure is MicrosoftIdentityWebChallengeUserException, _sessions.HasLostToken(person));
+        Assert.Equal(logged ? 1 : 0, _errors.Logged.Count);
+    }
+
+
+
     [Fact]
     public void Render_when_a_session_that_has_just_begun_is_refused_asks_the_person_instead_of_going_round()
     {
@@ -139,7 +155,7 @@ public sealed class SignInAgainTests : ShellContext
 
 
 
-    private IRenderedComponent<MainLayout> Fail(Exception failure)
+    private IRenderedComponent<MainLayout> Fail(Exception failure, bool atOnce = false)
     {
         var layout = Render<MainLayout>
         (
@@ -150,12 +166,13 @@ public sealed class SignInAgainTests : ShellContext
                 {
                     builder.OpenComponent<PageFailingWith>(0);
                     builder.AddAttribute(1, nameof(PageFailingWith.Failure), failure);
+                    builder.AddAttribute(2, nameof(PageFailingWith.AtOnce), atOnce);
                     builder.CloseComponent();
                 }
             )
         );
 
-        // The page fails after an await, as one that waits for the API does.
+        // Unless it fails at once, the page fails after an await, as one that waits for the API does.
         layout.WaitForElement("[role=status], [role=alert]");
 
         return layout;
@@ -172,12 +189,21 @@ public sealed class SignInAgainTests : ShellContext
 
 
 
+        /// <summary>Whether it fails before it awaits anything.</summary>
+        [Parameter]
+        public bool AtOnce { get; set; }
+
+
+
         /// <inheritdoc />
         protected override async Task OnAfterRenderAsync(bool firstRender)
         {
             if (firstRender)
             {
-                await Task.Yield();
+                if (!AtOnce)
+                {
+                    await Task.Yield();
+                }
 
                 throw Failure;
             }
