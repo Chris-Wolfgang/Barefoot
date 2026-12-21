@@ -6,7 +6,7 @@
 # a report. Ratchet the floor UP over time; never down.
 #
 # Triggers:
-# - pull_request touching src/** or test code: gates a PR that would drop the score
+# - pull_request into main touching src/** or test code: gates a PR that would drop the score
 #   below the floor BEFORE merge. A PR run mutates only the files the PR changes
 #   (`--since` the PR's base branch); the floor then applies to those files alone. A
 #   whole-code run takes over an hour here, far too slow to repeat on every push of
@@ -39,9 +39,10 @@ name: Stryker (mutation testing)
 
 on:
   pull_request:
+    # Only the release pull request into main during initial development (owner's decision,
+    # 2026-12-21); develop is covered by the nightly full run below.
     branches:
       - main
-      - develop
     paths:
       - 'src/**'
       - 'tests/**/*.cs'
