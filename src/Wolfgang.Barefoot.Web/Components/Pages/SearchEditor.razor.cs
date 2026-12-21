@@ -1,11 +1,15 @@
 using System.Net;
+using System.Runtime.ExceptionServices;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Routing;
+using Microsoft.Identity.Client;
 using Wolfgang.Barefoot.ApiClient;
 using Wolfgang.Barefoot.Contracts.Catalog;
 using Wolfgang.Barefoot.Contracts.Searches;
+using Wolfgang.Barefoot.Web.Access;
 using Wolfgang.Barefoot.Web.ApiAccess;
 using Wolfgang.Barefoot.Web.Components.Readiness;
+using Wolfgang.Barefoot.Web.Components.TermsOfUse;
 using Wolfgang.Barefoot.Web.Presentation;
 
 namespace Wolfgang.Barefoot.Web.Components.Pages;
@@ -41,8 +45,19 @@ public sealed partial class SearchEditor
     /// <summary>The status whose rules the fields are checked against, from a save that was refused on.</summary>
     private SearchStatus? _checkedFor;
 
-    /// <summary>What the API refused the last save with, when it is not about one field.</summary>
-    private ApiCallException? _refusal;
+    /// <summary>What the last call failed with, when it is not about one field.</summary>
+    private Exception? _refusal;
+
+    /// <summary>
+    /// Whether a change was sent and no answer to it came, and none has succeeded since: it may have been made.
+    /// </summary>
+    private bool _wasUnanswered;
+
+    /// <summary>What told that the person's session is over; the form is gone with it.</summary>
+    private Exception? _ended;
+
+    /// <summary>What did not happen because the session was over.</summary>
+    private string? _lost;
 
     /// <summary>What the API refused about one field.</summary>
     private (string Field, string Message)? _refusedField;
@@ -103,6 +118,30 @@ public sealed partial class SearchEditor
 
 
 
+    /// <summary>What to say over <see cref="_refusal"/>: what failed is the reload while the search is stale.</summary>
+    private string Failed
+    {
+        get
+        {
+            if (_isStale)
+            {
+                return "The search was not reloaded.";
+            }
+
+            return _wasUnanswered
+                ? "No answer came, so it is not known whether the search was changed. What you entered is still here."
+                : NotDone;
+        }
+    }
+
+
+
+    private string ChangedElsewhere => _wasUnanswered
+        ? "The search was changed since you opened it, perhaps by your last try."
+        : "The search was changed somewhere else since you opened it.";
+
+
+
     /// <inheritdoc />
     protected override Task OnParametersSetAsync()
     {
@@ -159,6 +198,8 @@ public sealed partial class SearchEditor
         _draft = null;
         _failure = null;
         _leavingTo = null;
+        _wasUnanswered = false;
+        _ended = null;
         ClearAnswer();
 
         try
@@ -244,15 +285,23 @@ public sealed partial class SearchEditor
             ? _search!
             : await StoreAsync(draft).ConfigureAwait(true);
 
-        _search = await Api.Searches.ActivateAsync(stored.Id, stored.Version, CancellationToken.None).ConfigureAwait(true);
+        var active = await Api.Searches.ActivateAsync(stored.Id, stored.Version, CancellationToken.None).ConfigureAwait(true);
+
+        if (_shownId != active.Id)
+        {
+            // The page went on to another search meanwhile.
+            return;
+        }
+
+        _search = active;
+        _wasUnanswered = false;
         _notice = "The search is active: the next run looks it up.";
     }
 
 
 
     /// <summary>
-    /// Runs one change at a time, once the fields meet the rules of <paramref name="status"/>, and shows
-    /// what the API refuses. A sign-in that is over goes to the layout.
+    /// Runs a change once the fields meet the rules of <paramref name="status"/>.
     /// </summary>
     private async Task ChangeAsync(SearchStatus status, Func<SearchDraft, Task> change)
     {
@@ -269,21 +318,115 @@ public sealed partial class SearchEditor
             return;
         }
 
+        var failure = await TryAsync(() => change(draft)).ConfigureAwait(true);
+
+        if (failure is null)
+        {
+            _checkedFor = null;
+        }
+        else
+        {
+            _wasUnanswered |= IsUnanswered(failure);
+            Show(failure);
+        }
+    }
+
+
+
+    /// <summary>
+    /// Shows the search as it is now, in place of what was typed: only once it is read, so a failure loses
+    /// nothing.
+    /// </summary>
+    private async Task ReopenAsync()
+    {
+        if (_isBusy || _search is not { } stale)
+        {
+            return;
+        }
+
+        _refusal = null;
+        _refusal = await TryAsync
+        (
+            async () =>
+            {
+                var search = await Api.Searches.GetAsync(stale.Id, CancellationToken.None).ConfigureAwait(true);
+
+                if (_shownId == search.Id)
+                {
+                    _search = search;
+                    _draft = SearchDraft.Of(search.Definition);
+                    _wasUnanswered = false;
+                    ClearAnswer();
+                }
+            }
+        ).ConfigureAwait(true);
+    }
+
+
+
+    /// <summary>
+    /// Runs one call at a time and keeps the form whatever the call fails with, unless the session is over.
+    /// </summary>
+    /// <returns>What it failed with, or <see langword="null"/>.</returns>
+    private async Task<Exception?> TryAsync(Func<Task> call)
+    {
         _isBusy = true;
 
         try
         {
-            await change(draft).ConfigureAwait(true);
-            _checkedFor = null;
+            await call().ConfigureAwait(true);
         }
-        catch (ApiCallException answer) when (answer.Status != HttpStatusCode.Unauthorized)
+        catch (Exception failure) when (SignInNeeded.After(failure))
         {
-            Show(answer);
+            EndWith(failure);
+        }
+        catch (Exception failure) when (failure is MsalException || CallFailure.IsOfTheCall(failure, CancellationToken.None))
+        {
+            return failure;
         }
         finally
         {
             _isBusy = false;
         }
+
+        return null;
+    }
+
+
+
+    /// <summary>
+    /// Whether <paramref name="failure"/> leaves open whether the API made the change: no answer came, or
+    /// something between answered for it.
+    /// </summary>
+    private static bool IsUnanswered(Exception failure)
+    {
+        return failure is not (MsalException or ApiCallException)
+            || failure is ApiCallException { Problem: null, Status: >= HttpStatusCode.InternalServerError };
+    }
+
+
+
+    /// <summary>
+    /// Takes the search off the page. The circuit keeps the person it was opened for, so a sign-in in another
+    /// tab does not bring it back: this page can never save again, and nothing personal stays on it.
+    /// </summary>
+    private void EndWith(Exception failure)
+    {
+        _lost = HasChanges
+            ? "Your changes were not saved and have to be entered again."
+            : NotDone;
+        _ended = failure;
+        _search = null;
+        _draft = null;
+        _leavingTo = null;
+    }
+
+
+
+    /// <summary>Hands the ended session to the layout, which ends it on the server and leads to the sign-in.</summary>
+    private void SignInAgain()
+    {
+        ExceptionDispatchInfo.Throw(_ended!);
     }
 
 
@@ -300,6 +443,7 @@ public sealed partial class SearchEditor
         _search = stored;
         _draft = draft.AfterSaving(sent, stored.Definition);
         _leavingTo = null;
+        _wasUnanswered = false;
 
         if (isNew)
         {
@@ -314,19 +458,19 @@ public sealed partial class SearchEditor
 
 
 
-    private void Show(ApiCallException answer)
+    private void Show(Exception failure)
     {
-        if (answer.Status == HttpStatusCode.PreconditionFailed)
+        if (failure is ApiCallException { Status: HttpStatusCode.PreconditionFailed })
         {
             _isStale = true;
         }
-        else if (answer.Problem is { } problem && SearchFields.Of(problem.Code) is { } field)
+        else if (failure is ApiCallException { Problem: { } problem } && SearchFields.Of(problem.Code) is { } field)
         {
             _refusedField = (field, problem.Detail);
         }
         else
         {
-            _refusal = answer;
+            _refusal = failure;
         }
     }
 
