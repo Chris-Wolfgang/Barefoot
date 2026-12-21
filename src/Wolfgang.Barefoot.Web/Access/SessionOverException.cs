@@ -7,5 +7,5 @@ namespace Wolfgang.Barefoot.Web.Access;
 /// </summary>
 // RCS1194 asks for the three standard constructors; this exception only ever says one thing.
 #pragma warning disable RCS1194
-internal sealed class SessionOverException() : Exception("The session is over; sign in again.");
+public sealed class SessionOverException() : Exception("The session is over; sign in again.");
 #pragma warning restore RCS1194
