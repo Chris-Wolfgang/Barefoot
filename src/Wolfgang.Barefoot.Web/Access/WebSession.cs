@@ -68,6 +68,7 @@ internal static class WebSession
                 return validate(context);
             }
 
+            // Not marked as a lost token: the person sees the site's own sign-in page (SignInPages).
             context.RejectPrincipal();
 
             return Task.CompletedTask;

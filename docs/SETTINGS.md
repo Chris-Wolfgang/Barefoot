@@ -218,11 +218,15 @@ The web host reads `Auth:Mode` too, with the API's names, and checks it when it 
 - `None` (the default) and `Local` sign nobody in and send the API no token; `Local` only in a Development
   environment. Any other value stops the web host with the key named.
 - `Entra` signs each person in with OIDC (`Microsoft.Identity.Web`) and keeps a server-side session cookie
-  (HTTP-only, secure). Every page needs a signed-in person; only the health probe does not. The API token is
+  (HTTP-only, secure). Every page needs a signed-in person, except the site's own sign-in page
+  (`/sign-in`, with its stylesheet and `/authentication/sign-in`, which leads to Entra) and the health
+  probe. A person who is not signed in sees that page first, and lands on the page they asked for after
+  signing in. The API token is
   acquired on the server for the API's delegated scope `Api:Scope` and sent by the API client; it never
   reaches browser script. Tokens are cached **in memory**, so the free database is never woken for them;
-  after a restart (scale to zero) the session cookie is dropped and Entra signs the person in again
-  without a prompt while their Entra session lasts. The web host refuses to start, naming the keys, when
+  after a restart (scale to zero) the session cookie is dropped and the person goes straight to Entra, not
+  to the sign-in page; it signs them in again without a prompt while their Entra session lasts. The web
+  host refuses to start, naming the keys, when
   `AzureAd:Instance`, `AzureAd:TenantId`, `AzureAd:ClientId` or `Api:Scope` is missing.
   Each sign-in is recorded by the API (`POST /users/me/sign-in`), which creates the person's row the first
   time. The sign-in waits for that for at most 2 seconds, so a sleeping database never holds it up: the call
@@ -239,7 +243,7 @@ secret lives in user-secrets:
 dotnet user-secrets --project src/Wolfgang.Barefoot.Web set "AzureAd:ClientCredentials:0:ClientSecret" "<secret>"
 ```
 
-The sign-in endpoints (`/signin-oidc`, `/signout-callback-oidc` and the header's
+The sign-in endpoints (`/authentication/sign-in`, `/signin-oidc`, `/signout-callback-oidc` and the header's
 `/authentication/sign-out`) are never response-compressed (BREACH): the web host enables no response
 compression at all.
 

@@ -89,13 +89,17 @@ internal sealed class EntraSession : IAsyncDisposable
 
 
     /// <summary>
-    /// Asks for a page, follows the challenge to Entra, and comes back with a code, as a browser does.
+    /// Asks for a page, starts the sign-in from the site's own sign-in page, and comes back from Entra with a
+    /// code, as a browser does.
     /// </summary>
     /// <param name="path">The address of the page.</param>
     /// <returns>Where the browser is sent once the person is signed in.</returns>
     internal async Task<Uri?> SignInAsync(string path)
     {
-        using var challenge = await GetAsync(path);
+        using var page = await GetAsync(path);
+        Assert.Equal(SignInPages.PagePath, page.Headers.Location?.AbsolutePath);
+
+        using var challenge = await GetAsync(SignInPages.StartPath + page.Headers.Location!.Query);
         var asked = QueryHelpers.ParseQuery(challenge.Headers.Location!.Query);
         _nonce = asked["nonce"].ToString();
 
