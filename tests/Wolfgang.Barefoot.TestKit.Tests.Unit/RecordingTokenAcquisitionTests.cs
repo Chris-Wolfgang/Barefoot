@@ -51,11 +51,23 @@ public sealed class RecordingTokenAcquisitionTests
 
 
     [Fact]
+    public void Scopes_when_nothing_was_asked_for_is_empty()
+    {
+        var tokens = new RecordingTokenAcquisition("the-token");
+
+        Assert.Empty(tokens.Scopes);
+    }
+
+
+
+    [Fact]
     public async Task GetAccessTokenForUserAsync_when_given_no_scopes_throws()
     {
         var tokens = new RecordingTokenAcquisition("the-token");
 
-        await Assert.ThrowsAsync<ArgumentNullException>(() => tokens.GetAccessTokenForUserAsync(null!, null));
+        var thrown = await Assert.ThrowsAsync<ArgumentNullException>(() => tokens.GetAccessTokenForUserAsync(null!, null));
+
+        Assert.Equal("scopes", thrown.ParamName);
     }
 
 
