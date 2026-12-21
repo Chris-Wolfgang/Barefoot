@@ -5,7 +5,7 @@ name: Report Scheduled Outcome
 # failure reporting"). A red scheduled run that nobody opens is not a report.
 #
 # This workflow starts when one of the workflows below completes, and acts only
-# when that run was started by its schedule. The workflows that come from the
+# when that run was started by its schedule or by a merge into develop. The workflows that come from the
 # repository template are not edited, so they stay identical to it.
 #
 # Why workflow_run is safe here: this workflow never checks out, downloads or
@@ -22,8 +22,11 @@ on:
       - "InspectCode Full Scan"
       - "License Audit"
       - "OSSF Scorecard"
+      - "SBOM"
       - "Security Alert Triage"
+      - "SourceLink"
       - "Stryker (mutation testing)"
+      - "Third-Party Notices"
     types:
       - completed
 
@@ -37,7 +40,11 @@ concurrency:
 jobs:
   report:
     name: Report scheduled outcome
-    if: github.event.workflow_run.event == 'schedule'
+    # A scheduled run, or a run after a merge into develop: SBOM, SourceLink, Third-Party Notices
+    # and License Audit run there instead of on every pull request into develop.
+    if: >-
+      github.event.workflow_run.event == 'schedule'
+      || (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'develop')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
