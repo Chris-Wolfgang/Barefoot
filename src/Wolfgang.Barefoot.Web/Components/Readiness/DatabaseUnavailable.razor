@@ -1,0 +1,7 @@
+@* The Unavailable screen of ADR 0001 §2: what the API said, then Retry. *@
+<div role="alert" class="readiness-unavailable">
+    <h1>Can't reach the database</h1>
+    <p class="readiness-detail">@Problem.Detail</p>
+    <p class="readiness-trace">Trace id: @Problem.TraceId</p>
+    <FluentButton OnClick="OnRetry">Retry</FluentButton>
+</div>
