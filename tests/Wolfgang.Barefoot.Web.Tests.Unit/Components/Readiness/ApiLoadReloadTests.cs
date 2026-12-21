@@ -199,6 +199,7 @@ public sealed class ApiLoadReloadTests : ShellContext
 
 
     /// <summary>Calls that end only once they are cancelled, as if their answer had already arrived: well, or with <paramref name="late"/>.</summary>
+    /// <exception cref="ApiCallException"><paramref name="late"/>, when it is given.</exception>
     private static async Task EndsWhenCancelledAsync(CancellationToken cancellationToken, ApiCallException? late)
     {
         await Task

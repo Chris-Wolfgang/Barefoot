@@ -11,7 +11,6 @@ using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.TestKit;
 using Wolfgang.Barefoot.Web.Components.Pages;
-using Wolfgang.Barefoot.Web.Components.Readiness;
 
 namespace Wolfgang.Barefoot.Web.Tests.Unit.Components;
 
@@ -196,9 +195,11 @@ public sealed class SearchesReadinessTests : ShellContext
     /// <summary>Moves the clock on until the page shows what <paramref name="selector"/> names: the client waits between two sends, on this clock.</summary>
     private async Task UntilAsync(IRenderedComponent<Searches> page, string selector)
     {
-        for (var turn = 0; page.FindAll(selector).Count == 0; turn++)
+        var turn = 0;
+        while (page.FindAll(selector).Count == 0)
         {
-            Assert.True(turn < 1_000, $"The page never showed {selector}.");
+            turn++;
+            Assert.True(turn <= 1_000, $"The page never showed {selector}.");
 
             _clock.Advance(TimeSpan.FromSeconds(1));
             await Task.Delay(TimeSpan.FromMilliseconds(1), CancellationToken.None);
