@@ -1,6 +1,112 @@
 @page "/searches"
+@using Wolfgang.Barefoot.ApiClient
+@using Wolfgang.Barefoot.Contracts
+@using Wolfgang.Barefoot.Contracts.Searches
 
 <PageTitle>Searches | @ProductText.Name</PageTitle>
 
 <h1>Searches</h1>
-<p>Your saved searches will be listed here.</p>
+
+@* The four states of a screen (ADR 0008 §13): Loading, Failed, Empty and Loaded. *@
+@if (_failure is not null)
+{
+    <FluentMessageBar Intent="MessageBarIntent.Error" Title="Your searches could not be loaded.">
+        <span class="searches-failure">@(_failure.Problem?.Detail ?? _failure.Message)</span>
+        @if (_failure.Problem is { } problem)
+        {
+            <span class="searches-trace"> Trace id: @problem.TraceId</span>
+        }
+    </FluentMessageBar>
+    <FluentButton OnClick="RetryAsync">Retry</FluentButton>
+}
+else if (_page is null)
+{
+    <p role="status">Loading your searches…</p>
+}
+else if (_page.TotalCount == 0)
+{
+    <p class="searches-empty">You have no searches yet. Create your first search: it is looked up on every run and its prices come to you in a digest.</p>
+}
+else
+{
+    <FluentDataGrid Items="@_page.Items.AsQueryable()" TGridItem="SearchResponse">
+        <TemplateColumn Title="Name">@context.Definition.Name</TemplateColumn>
+        <TemplateColumn Title="Window">@SearchRowText.Window(context.Definition)</TemplateColumn>
+        <TemplateColumn Title="Last run">@SearchRowText.LastRun(context.LastRun)</TemplateColumn>
+        <TemplateColumn Title="Cheapest">@SearchRowText.Money(context.LastRun?.CheapestTotalAmount)</TemplateColumn>
+        <TemplateColumn Title="Vs last">@SearchRowText.Change(context.LastRun?.ChangeAmount)</TemplateColumn>
+        <TemplateColumn Title="Status">@context.Status</TemplateColumn>
+    </FluentDataGrid>
+
+    <p class="searches-showing">@SearchRowText.Showing(_page)</p>
+    <FluentButton Disabled="@(_page.PreviousCursor is null)" OnClick="PreviousAsync">Previous</FluentButton>
+    <FluentButton Disabled="@(_page.NextCursor is null)" OnClick="NextAsync">Next</FluentButton>
+}
+
+@code {
+    private Page<SearchResponse>? _page;
+
+    private ApiCallException? _failure;
+
+    private PageRequest _request = new();
+
+
+
+    [Inject]
+    private ApiClient Api { get; set; } = null!;
+
+
+
+    /// <summary>
+    /// Loads the first page once the circuit is up, not while the page is prerendered: a prerender
+    /// would query the API once more for a page the circuit loads again (ADR 0001).
+    /// </summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await LoadAsync(new PageRequest());
+            StateHasChanged();
+        }
+    }
+
+
+
+    private Task RetryAsync()
+    {
+        return LoadAsync(_request);
+    }
+
+
+
+    private Task PreviousAsync()
+    {
+        return LoadAsync(new PageRequest(Before: _page!.PreviousCursor));
+    }
+
+
+
+    private Task NextAsync()
+    {
+        return LoadAsync(new PageRequest(After: _page!.NextCursor));
+    }
+
+
+
+    /// <summary>Asks the API for one page of the caller's own searches; an error the API answers with is shown, not thrown.</summary>
+    private async Task LoadAsync(PageRequest request)
+    {
+        _request = request;
+        _failure = null;
+        _page = null;
+
+        try
+        {
+            _page = await Api.Searches.ListAsync(new SearchFilter(), request, CancellationToken.None);
+        }
+        catch (ApiCallException failure)
+        {
+            _failure = failure;
+        }
+    }
+}

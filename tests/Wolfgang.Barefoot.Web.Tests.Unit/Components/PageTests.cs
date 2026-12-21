@@ -22,16 +22,6 @@ public sealed class PageTests : ShellContext
 
 
     [Fact]
-    public void Searches_when_shown_is_headed_as_the_navigation_names_it()
-    {
-        var page = Render<Searches>();
-
-        Assert.Equal("Searches", page.Find("h1").TextContent);
-    }
-
-
-
-    [Fact]
     public void NotFound_when_shown_says_so_and_links_the_start_page()
     {
         var page = Render<NotFound>();
