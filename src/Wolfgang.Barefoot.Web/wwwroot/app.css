@@ -55,6 +55,172 @@
     margin-block: 0;
 }
 
+/* The Results page: its pickers one under the other, then a table that never leaves its box. */
+.results-pickers {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-width: 32rem;
+    margin-block-end: 1rem;
+}
+
+.results-pickers fluent-field,
+.results-pickers p {
+    margin-block: 0;
+}
+
+.results-find {
+    display: flex;
+    align-items: end;
+    gap: 0.75rem;
+}
+
+.results-find fluent-field {
+    flex: 1;
+}
+
+.results-table {
+    overflow-x: auto;
+}
+
+.results-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.results-table th,
+.results-table td {
+    padding: 0.5rem;
+    border-block-end: 1px solid var(--colorNeutralStroke2);
+    text-align: start;
+    vertical-align: top;
+}
+
+.results-table .results-amount {
+    text-align: end;
+}
+
+.results-name {
+    font-weight: 600;
+}
+
+.results-note,
+.results-zone {
+    color: var(--colorNeutralForeground2);
+    font-size: 0.875rem;
+}
+
+/* The search editor (Barefoot#65): its panes side by side, one under the other on a narrow window. */
+.editor-panes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+    gap: 1rem;
+    max-inline-size: 60rem;
+}
+
+.editor-pane,
+.editor-foot {
+    min-inline-size: 0;
+    padding: 1rem;
+    border: 1px solid var(--colorNeutralStroke2);
+    border-radius: 0.5rem;
+}
+
+.editor-pane h2 {
+    margin-block-start: 0;
+    font-size: 1.125rem;
+}
+
+.editor-foot {
+    margin-block-start: 1rem;
+    max-inline-size: 60rem;
+    box-sizing: border-box;
+}
+
+.editor-group {
+    min-inline-size: 0;
+    margin: 1rem 0;
+    padding: 0;
+    border: none;
+}
+
+.editor-group legend {
+    padding: 0;
+    margin-block-end: 0.25rem;
+}
+
+.editor-choices,
+.editor-row,
+.editor-find {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.75rem;
+}
+
+.editor-row {
+    align-items: start;
+}
+
+.editor-row > * {
+    max-inline-size: 10rem;
+}
+
+.editor-find {
+    align-items: end;
+}
+
+.editor-find fluent-field {
+    margin-block: 0;
+}
+
+.editor-note,
+.editor-hint {
+    color: var(--colorNeutralForeground3);
+    font-size: 0.875rem;
+    font-weight: normal;
+}
+
+.editor-error {
+    color: var(--colorPaletteRedForeground1);
+}
+
+.editor-island {
+    margin-block: 0.25rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--colorNeutralStroke2);
+    border-radius: 0.25rem;
+}
+
+.editor-island summary {
+    cursor: pointer;
+}
+
+.editor-option {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 0.75rem;
+}
+
+.editor-airports {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    padding: 0;
+    list-style: none;
+}
+
+.editor-airports li {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding-inline-start: 0.75rem;
+    border: 1px solid var(--colorNeutralStroke2);
+    border-radius: 0.25rem;
+}
+
 /* The terms a person accepts at their first sign-in (TermsDialog). */
 .terms-dialog {
     box-sizing: border-box;
@@ -170,4 +336,221 @@
 
 .idle-ended {
     padding: 1rem;
+}
+
+/* The list of searches (DESIGN §12). Its colours are the theme's, so they follow light and dark; every
+   colour repeats what the words of the cell say. */
+.searches-list {
+    overflow-x: auto;
+}
+
+.searches-list table {
+    width: 100%;
+}
+
+.searches-list .fluent-data-grid td {
+    padding: 8px 12px;
+    vertical-align: top;
+}
+
+.searches-list td.searches-name {
+    min-width: 7rem;
+}
+
+.searches-list td.searches-name a {
+    font-weight: 600;
+}
+
+.searches-list .searches-stay {
+    font-size: 0.8125rem;
+    margin-top: 2px;
+}
+
+.searches-new {
+    background: var(--colorBrandBackground);
+    border-radius: 4px;
+    color: var(--colorNeutralForegroundOnBrand);
+    font-weight: 600;
+    padding: 5px 12px;
+    text-decoration: none;
+}
+
+.searches-new:hover {
+    background: var(--colorBrandBackgroundHover);
+}
+
+.searches-new:focus-visible {
+    outline: 2px solid var(--colorStrokeFocus2);
+    outline-offset: 2px;
+}
+
+.searches-list td.searches-window,
+.searches-list td.searches-last-run,
+.searches-list td.searches-money,
+.searches-list td.searches-status {
+    white-space: nowrap;
+}
+
+.searches-list ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    list-style: none;
+    margin: 0 0 0.25rem;
+    padding: 0;
+}
+
+.searches-pill {
+    border: 1px solid var(--colorNeutralStroke1);
+    border-radius: 999px;
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.35;
+    padding: 2px 8px;
+    white-space: nowrap;
+}
+
+.searches-list li.searches-pill {
+    font-weight: 400;
+    white-space: normal;
+}
+
+.searches-list .searches-offline {
+    border-style: dashed;
+}
+
+.searches-offline,
+.searches-warning {
+    color: var(--colorStatusWarningForeground1);
+}
+
+.searches-ok,
+.searches-cheaper {
+    color: var(--colorStatusSuccessForeground1);
+}
+
+.searches-bad,
+.searches-dearer {
+    color: var(--colorStatusDangerForeground1);
+}
+
+.searches-neutral,
+.searches-unchanged,
+.searches-list .searches-stay {
+    color: var(--colorNeutralForeground2);
+}
+
+.searches-cheaper,
+.searches-dearer {
+    font-weight: 600;
+}
+
+.searches-recurring {
+    display: inline-block;
+    margin-inline-start: 0.25rem;
+    vertical-align: text-bottom;
+}
+
+.searches-last-run .searches-pill,
+.searches-passed {
+    display: block;
+    margin-block-start: 0.25rem;
+    width: fit-content;
+}
+
+.searches-action,
+.searches-edit {
+    align-items: center;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    height: 30px;
+    justify-content: center;
+    padding: 0;
+    width: 30px;
+}
+
+.searches-action:hover,
+.searches-edit:hover {
+    border-color: var(--colorNeutralStroke1);
+}
+
+.searches-action:focus-visible,
+.searches-edit:focus-visible,
+.searches-confirm:focus-visible {
+    outline: 2px solid var(--colorStrokeFocus2);
+    outline-offset: 1px;
+}
+
+.searches-action-delete:hover {
+    color: var(--colorStatusDangerForeground1);
+}
+
+.searches-confirm p {
+    margin: 0 0 0.25rem;
+}
+
+/* The library's buttons are wider than the column is on a phone. */
+.searches-confirm fluent-button {
+    min-width: 0;
+    padding-inline: 6px;
+    white-space: nowrap;
+}
+
+.searches-refused {
+    margin-block-end: 1rem;
+}
+
+/* Read by a screen reader, not shown. */
+.searches-unseen {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: pre;
+    width: 1px;
+}
+
+/* The grid writes table-layout: fixed on the table, which makes every column as wide as the next. A phone
+   keeps that, so the table never outgrows it. */
+@media (min-width: 641px) {
+    .searches-list table {
+        table-layout: auto !important;
+    }
+}
+
+/* A narrow window drops the Last run column, then the Window column (Barefoot#73); a phone keeps what
+   the mockup keeps: the name with its stay, the money and the status. */
+@media (max-width: 1280px) {
+    .searches-list .searches-last-run {
+        display: none;
+    }
+}
+
+@media (max-width: 1040px) {
+    .searches-list .searches-window {
+        display: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .searches-list .searches-places {
+        display: none;
+    }
+
+    .searches-list .fluent-data-grid td {
+        padding: 8px 4px;
+    }
+
+    .searches-list th.searches-name {
+        width: 26%;
+    }
+
+    .searches-list .fluent-data-grid [col-title] {
+        padding-inline: 4px;
+    }
 }

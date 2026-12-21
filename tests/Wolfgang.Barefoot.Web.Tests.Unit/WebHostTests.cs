@@ -2,6 +2,7 @@ using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Wolfgang.Barefoot.Web.ApiAccess;
 
 namespace Wolfgang.Barefoot.Web.Tests.Unit;
@@ -104,11 +105,12 @@ public sealed class WebHostTests
     [Fact]
     public async Task Start_when_the_api_address_is_not_set_refuses_naming_the_key()
     {
-        await using var host = Production(null);
+        // Started directly: the in-memory test host can find a host that refused already disposed.
+        await using var host = WebHost.Create(["--applicationName=Wolfgang.Barefoot.Web", "--environment=Production"]);
 
-        var exception = Assert.ThrowsAny<Exception>(() => host.CreateClient());
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => host.StartAsync(CancellationToken.None));
 
-        Assert.Contains(ApiOptions.BaseUrlKey, exception.ToString(), StringComparison.Ordinal);
+        Assert.Contains(ApiOptions.BaseUrlKey, exception.Message, StringComparison.Ordinal);
     }
 
 

@@ -60,6 +60,7 @@ internal sealed class DigestSearchReader
         return new DigestSearch
         {
             SearchId = search.Id,
+            SearchRunId = part.Id,
             SearchVersion = search.Version,
             Name = search.Name,
             OwnerId = search.OwnerId,

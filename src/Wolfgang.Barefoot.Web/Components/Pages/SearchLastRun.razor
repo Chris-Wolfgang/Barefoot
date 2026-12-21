@@ -1,0 +1,19 @@
+@using Wolfgang.Barefoot.Contracts.Searches
+
+@* A row's last run (DESIGN §12, Searches list): the date, then the outcome under it. The mark between them
+   is read, not seen; the whole reads as SearchRowText.LastRun says it. *@
+@if (Run is null)
+{
+    @SearchRowText.LastRun(null)
+}
+else
+{
+    <span title="@SearchRowText.LastRun(Run)">@SearchRowText.RunDate(Run)<span class="searches-unseen">@SearchRowText.Separator</span><span class="searches-pill @SearchRowText.OutcomeClass(Run.Status)">@SearchRowText.Outcome(Run.Status)</span></span>
+}
+
+@code {
+    /// <summary>The last run, or <see langword="null"/> when the search never ran.</summary>
+    [Parameter]
+    [EditorRequired]
+    public SearchLastRunResponse? Run { get; set; }
+}

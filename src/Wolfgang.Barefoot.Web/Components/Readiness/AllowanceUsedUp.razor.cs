@@ -10,17 +10,16 @@ namespace Wolfgang.Barefoot.Web.Components.Readiness;
 /// (<see cref="FreeAllowance.UsedUp"/>), and a Retry button.
 /// </summary>
 /// <remarks>
-/// The viewer's time zone is the browser's: the server cannot know it, so once the page is shown it
-/// asks the browser (<see cref="Module"/>) for its IANA time-zone name. A name this server does not
-/// know, or a browser that does not answer, gives UTC. The sentence is shown once the zone is known.
+/// The viewer's time zone is the browser's (<see cref="BrowserTimeZone"/>), asked once the page is
+/// shown. The sentence is shown once the zone is known.
 /// </remarks>
 public sealed partial class AllowanceUsedUp
 {
     /// <summary>The script module that names the browser's time zone.</summary>
-    internal const string Module = "./time-zone.js";
+    internal const string Module = BrowserTimeZone.Module;
 
     /// <summary>The function of <see cref="Module"/> that answers the name.</summary>
-    internal const string TimeZoneFunction = "timeZone";
+    internal const string TimeZoneFunction = BrowserTimeZone.Function;
 
     private TimeZoneInfo? _zone;
 
@@ -56,34 +55,8 @@ public sealed partial class AllowanceUsedUp
             return;
         }
 
-        _zone = await BrowserTimeZoneAsync().ConfigureAwait(true);
+        _zone = await BrowserTimeZone.ReadAsync(Browser).ConfigureAwait(true);
         StateHasChanged();
     }
 
-
-
-    private async Task<TimeZoneInfo> BrowserTimeZoneAsync()
-    {
-        try
-        {
-            var module = await Browser
-                .InvokeAsync<IJSObjectReference>("import", Module)
-                .ConfigureAwait(true);
-
-            await using (module.ConfigureAwait(true))
-            {
-                var name = await module
-                    .InvokeAsync<string?>(TimeZoneFunction)
-                    .ConfigureAwait(true);
-
-                return name is not null && TimeZoneInfo.TryFindSystemTimeZoneById(name, out var zone)
-                    ? zone
-                    : TimeZoneInfo.Utc;
-            }
-        }
-        catch (JSException)
-        {
-            return TimeZoneInfo.Utc;
-        }
-    }
 }

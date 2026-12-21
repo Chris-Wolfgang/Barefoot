@@ -1,0 +1,105 @@
+@page "/searches/new"
+@page "/searches/{Id:guid}"
+@using Wolfgang.Barefoot.Contracts.Searches
+@using Wolfgang.Barefoot.Web.Components.Editing
+@using Wolfgang.Barefoot.Web.Presentation
+
+<PageTitle>@Heading | @ProductText.Name</PageTitle>
+
+<NavigationLock ConfirmExternalNavigation="HasChanges" OnBeforeInternalNavigation="KeepChanges" />
+
+@* A database that is not ready is shown by ApiLoad, in place of the page (ADR 0001 §2–§3). An editor is
+   never empty, so the states here are Loading, Failed and Loaded (ADR 0008 §13). *@
+<ApiLoad @ref="_load" Load="LoadAsync" ShowsPageWhileLoading="true">
+    <nav aria-label="Breadcrumb"><a href="/searches">Searches</a></nav>
+    <h1>@Heading</h1>
+
+    @if (_failure is not null)
+    {
+        <FluentMessageBar AllowDismiss="false" Intent="MessageBarIntent.Error" Title="The search could not be opened.">
+            <EditorProblem Failure="_failure" />
+        </FluentMessageBar>
+        <FluentButton OnClick="ReloadAsync">Retry</FluentButton>
+    }
+    else if (_ended is not null)
+    {
+        @* Nothing of the search stays on the page of a session that is over, so what was typed goes with it. *@
+        <div role="alert">
+            <FluentMessageBar AllowDismiss="false" Intent="MessageBarIntent.Warning" Title="Your session has ended.">
+                <span class="editor-ended">@_lost Sign in again to go on.</span>
+            </FluentMessageBar>
+        </div>
+        <FluentButton OnClick="SignInAgain">Sign in again</FluentButton>
+    }
+    else if (_draft is null)
+    {
+        <p role="status">Opening the search…</p>
+    }
+    else
+    {
+        var errors = Errors(_draft);
+
+        <p>Status: <strong class="editor-state">@Status</strong></p>
+
+        <div class="editor-panes">
+            <section class="editor-pane" aria-labelledby="editor-what">
+                <h2 id="editor-what">What to search <span class="editor-note">every combination is downloaded</span></h2>
+                <WhatToSearch Draft="_draft" Resorts="_resorts" Errors="errors" OnChanged="Changed" />
+                <FlightSection Draft="_draft" Airports="_airports" Errors="errors" OnChanged="Changed" />
+            </section>
+            @* The second pane is for the digest filters (Barefoot#68), the run order (#72) and the recipients (#109). *@
+        </div>
+
+        <div class="editor-foot">
+            @* The fan-out, its lookups and minutes, goes first here (Barefoot#69). *@
+            @if (Status == SearchStatus.Draft && _draft.LeftOut() is { Count: > 0 } leftOut)
+            {
+                <p class="editor-left-out">Needed before it can be activated: @SearchFields.Named(leftOut).</p>
+            }
+
+            <div role="alert">
+                @if (_leavingTo is not null)
+                {
+                    <FluentMessageBar AllowDismiss="false" Intent="MessageBarIntent.Warning" Title="You have changes that are not saved.">
+                        @* Left during a save, the page would come back once a new search takes its address. *@
+                        <FluentButton Disabled="_isBusy" OnClick="Leave">Leave without saving</FluentButton>
+                        <FluentButton OnClick="Stay">Stay here</FluentButton>
+                    </FluentMessageBar>
+                }
+
+                @if (_isStale)
+                {
+                    <FluentMessageBar AllowDismiss="false" Intent="MessageBarIntent.Warning" Title="@ChangedElsewhere">
+                        <span>@(_wasUnanswered ? null : "Your changes were not saved. ")Reload shows the search as it is now, in place of what you entered.</span>
+                        <FluentButton Disabled="_isBusy" OnClick="ReopenAsync">Reload</FluentButton>
+                    </FluentMessageBar>
+                }
+
+                @if (_refusal is not null)
+                {
+                    <FluentMessageBar AllowDismiss="false" Intent="MessageBarIntent.Error" Title="@Failed">
+                        <EditorProblem Failure="_refusal" />
+                    </FluentMessageBar>
+                }
+                else if (errors.Count > 0)
+                {
+                    <EditorError Text="@(NotDone + " Correct the fields that are marked.")" />
+                    @if (_refusedField is not null && _wasUnanswered)
+                    {
+                        <p class="editor-maybe-saved">Your last try got no answer and may have saved this search. Look for it under <a href="/searches">Searches</a> before you save it under another name.</p>
+                    }
+                }
+            </div>
+            <p role="status">@_notice</p>
+
+            <div class="editor-choices">
+                <a href="/searches">Back to searches</a>
+                <FluentButton Disabled="_isBusy" OnClick="SaveAsync">@(Status == SearchStatus.Draft ? "Save as draft" : "Save")</FluentButton>
+                @if (Status != SearchStatus.Active)
+                {
+                    <FluentButton Appearance="ButtonAppearance.Primary" Disabled="_isBusy" OnClick="ActivateAsync">@(IsStored ? "Activate" : "Save and activate")</FluentButton>
+                }
+            </div>
+        </div>
+    }
+</ApiLoad>
