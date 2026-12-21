@@ -1,0 +1,39 @@
+@if (_terms is null || _terms.IsAccepted == true)
+{
+    @ChildContent
+}
+else
+{
+    @* What the page's own boundary would do for it: a sign-in that is over leads to signing in again. *@
+    <PageErrorBoundary>
+        <ChildContent>
+            @if (_terms.IsAccepted == false)
+            {
+                <TermsDialog Accept="_terms.AcceptAsync" OnAccepted="OpenPage" />
+            }
+            else
+            {
+                <ApiLoad Load="CheckAsync" ShowsPageWhileLoading="true" @ref="_load">
+                    @if (_failure is not null)
+                    {
+                        <FluentMessageBar Intent="MessageBarIntent.Error" Title="Your account could not be read.">
+                            <span class="terms-failure">@CallFailure.DetailOf(_failure)</span>
+                            @if (CallFailure.TraceIdOf(_failure) is { } traceId)
+                            {
+                                <span class="terms-trace"> Trace id: @traceId</span>
+                            }
+                        </FluentMessageBar>
+                        <FluentButton OnClick="() => _load.ReloadAsync()">Retry</FluentButton>
+                    }
+                    else
+                    {
+                        <p role="status">Loading…</p>
+                    }
+                </ApiLoad>
+            }
+        </ChildContent>
+        <ErrorContent Context="failure">
+            <PageFailure Failure="failure" />
+        </ErrorContent>
+    </PageErrorBoundary>
+}

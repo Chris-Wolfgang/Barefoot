@@ -1,0 +1,56 @@
+@using System.Globalization
+
+@* A whole number, or nothing yet. The library's own number input loads a script from a public CDN, which the
+   content security policy refuses (Barefoot#140), so this is its text input with the browser's number type. *@
+<FluentTextInput Label="@Label" TextInputType="TextInputType.Number" InputMode="TextInputMode.Numeric"
+                 Immediate="true"
+                 Message="@Message" MessageState="@(Message is null ? null : MessageState.Error)"
+                 Value="@Value?.ToString(CultureInfo.InvariantCulture)" ValueChanged="EnterAsync" />
+
+@code {
+    internal const string NotWhole = "Enter a whole number.";
+
+    private bool _isNotWhole;
+
+
+
+    /// <summary>What it counts.</summary>
+    [Parameter]
+    [EditorRequired]
+    public string Label { get; set; } = null!;
+
+
+
+    /// <summary>The number, or <see langword="null"/> while none is entered.</summary>
+    [Parameter]
+    [EditorRequired]
+    public int? Value { get; set; }
+
+
+
+    /// <summary>Raised with the number entered, or <see langword="null"/> when what was entered is not a whole number.</summary>
+    [Parameter]
+    public EventCallback<int?> ValueChanged { get; set; }
+
+
+
+    /// <summary>What is wrong with it, or <see langword="null"/>.</summary>
+    [Parameter]
+    public string? Error { get; set; }
+
+
+
+    private string? Message => _isNotWhole
+        ? NotWhole
+        : Error;
+
+
+
+    private Task EnterAsync(string? text)
+    {
+        var isWhole = int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number);
+        _isNotWhole = !isWhole && !string.IsNullOrEmpty(text);
+
+        return ValueChanged.InvokeAsync(isWhole ? number : null);
+    }
+}

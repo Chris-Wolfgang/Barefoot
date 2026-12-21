@@ -28,4 +28,24 @@ public sealed record SearchResponse
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public SearchLastRunResponse? LastRun { get; init; }
+
+
+
+    /// <summary>
+    /// The resorts the search looks up, by the names lists use, in the order of the definition's
+    /// <c>resortIds</c>. Only the list of searches fills it (Barefoot#73); it
+    /// is left out of every other response.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<SearchResortResponse>? Resorts { get; init; }
+
+
+
+    /// <summary>
+    /// The codes of the departure airports, in the order of the definition's
+    /// <c>departureAirportIds</c>: none when flights are off. Only the list of
+    /// searches fills it (Barefoot#73); it is left out of every other response.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IReadOnlyList<string>? DepartureAirportCodes { get; init; }
 }
