@@ -8585,6 +8585,24 @@
         },
         "description": "One search of the run in flight: a row of the Admin's Runs page (DESIGN §12)."
       },
+      "SearchResortResponse": {
+        "required": [
+          "name",
+          "isOffline"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The resort's short name, or its full name when no Admin has given it a short one."
+          },
+          "isOffline": {
+            "type": "boolean",
+            "description": "Whether the latest catalog snapshot no longer lists the resort, so that runs leave it out."
+          }
+        },
+        "description": "One resort of a search, as a row of the searches list shows it (DESIGN §12; Barefoot#73)."
+      },
       "SearchResponse": {
         "required": [
           "id",
@@ -8628,6 +8646,26 @@
                 "$ref": "#/components/schemas/SearchLastRunResponse"
               }
             ]
+          },
+          "resorts": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SearchResortResponse"
+            },
+            "description": "The resorts the search looks up, by the names lists use, in the order of the definition's\n`resortIds`. Only the list of searches fills it (Barefoot#73); it\nis left out of every other response."
+          },
+          "departureAirportCodes": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The codes of the departure airports, in the order of the definition's\n`departureAirportIds`: none when flights are off. Only the list of\nsearches fills it (Barefoot#73); it is left out of every other response."
           }
         },
         "description": "A stored search, as the API returns it."
