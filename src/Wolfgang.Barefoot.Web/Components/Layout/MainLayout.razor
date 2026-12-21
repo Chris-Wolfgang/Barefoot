@@ -13,15 +13,18 @@
         <NavMenu />
     </FluentLayoutItem>
     <FluentLayoutItem Area="LayoutArea.Content">
-        @* A screen's own failures render in its Failed state; this keeps the shell alive for the rest (ADR 0008 §13). *@
-        <PageErrorBoundary>
-            <ChildContent>
-                @Body
-            </ChildContent>
-            <ErrorContent Context="failure">
-                <PageFailure Failure="failure" />
-            </ErrorContent>
-        </PageErrorBoundary>
+        @* No page before its person has accepted the terms (ADR 0008 §6). *@
+        <TermsGate>
+            @* A screen's own failures render in its Failed state; this keeps the shell alive for the rest (ADR 0008 §13). *@
+            <PageErrorBoundary>
+                <ChildContent>
+                    @Body
+                </ChildContent>
+                <ErrorContent Context="failure">
+                    <PageFailure Failure="failure" />
+                </ErrorContent>
+            </PageErrorBoundary>
+        </TermsGate>
     </FluentLayoutItem>
     <FluentLayoutItem Area="LayoutArea.Footer">
         <p class="shell-footer">@ProductText.NotAffiliated</p>
