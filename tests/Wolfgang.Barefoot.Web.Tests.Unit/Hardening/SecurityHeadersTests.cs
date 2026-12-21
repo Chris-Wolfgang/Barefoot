@@ -139,11 +139,20 @@ public sealed partial class SecurityHeadersTests
     [Fact]
     public async Task Start_when_a_session_lifetime_is_wrong_refuses_naming_the_key()
     {
-        await using var host = Production(builder => builder.UseSetting(SessionLifetimeOptions.IdleMinutesKey, "0"));
+        // Started directly: the in-memory test host can find a host that refused already disposed.
+        await using var host = WebHost.Create
+        (
+            [
+                "--applicationName=Wolfgang.Barefoot.Web",
+                "--environment=Production",
+                "--Api:BaseUrl=https://api.example.com/",
+                $"--{SessionLifetimeOptions.IdleMinutesKey}=0",
+            ]
+        );
 
-        var exception = Assert.ThrowsAny<Exception>(() => host.CreateClient());
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => host.StartAsync(CancellationToken.None));
 
-        Assert.Contains(SessionLifetimeOptions.IdleMinutesKey, exception.ToString(), StringComparison.Ordinal);
+        Assert.Contains(SessionLifetimeOptions.IdleMinutesKey, exception.Message, StringComparison.Ordinal);
     }
 
 

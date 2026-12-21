@@ -228,6 +228,9 @@ internal static class WebSignIn
 
         services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, options => KeepSessionOnServer(options, scope));
 
+        // The session's lifetimes, and the record of who signed in.
+        services.AddWebSession(scope);
+
         services.AddAuthorization
         (
             options => options.FallbackPolicy = new AuthorizationPolicyBuilder()
