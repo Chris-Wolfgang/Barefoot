@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.AspNetCore.Components;
 using Wolfgang.Barefoot.ApiClient;
+using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.SystemStatus;
 
@@ -22,7 +23,18 @@ namespace Wolfgang.Barefoot.Web.Components.Readiness;
 /// <para>
 /// When the API answers <c>database.quota_exhausted</c>, it shows <see cref="AllowanceUsedUp"/> at the
 /// instant of the answer's <c>Retry-After</c> header, or, when the answer named none, the first of the
-/// next month. Any other failure is the page's own and reaches the layout's error boundary.
+/// next month. When it answers <c>database.unavailable</c>, it shows <see cref="DatabaseUnavailable"/>
+/// with what the API said. Any other failure is the page's own (<see cref="Handles"/>): one the page
+/// does not catch reaches the layout's error boundary.
+/// </para>
+/// <para>
+/// The calls run once the page is interactive, never while it is prerendered: a prerender would query
+/// the API once more for a page the circuit loads again, and every query keeps the database awake
+/// (ADR 0001).
+/// </para>
+/// <para>
+/// A page that loads again, for another page of a list or to retry, calls <see cref="ReloadAsync"/>.
+/// The newest run wins: it cancels the one before it, whose answer no longer decides what is shown.
 /// </para>
 /// </remarks>
 /// <example>
@@ -45,19 +57,25 @@ public sealed partial class ApiLoad : IDisposable
 
     private static readonly TimeSpan Tick = TimeSpan.FromSeconds(1);
 
-    private readonly CancellationTokenSource _stop = new();
+    private CancellationTokenSource _run = new();
 
     private ITimer? _ticker;
 
-    private DateTimeOffset _startedAt;
+    /// <summary>When the calls started, or <see langword="null"/> before they have.</summary>
+    private DateTimeOffset? _startedAt;
 
     private bool _loaded;
 
     private DateTimeOffset? _resetsAtUtc;
 
+    private ProblemResponse? _unavailable;
 
 
-    /// <summary>The page's calls to the API. It is run again until it ends without a readiness <c>503</c>.</summary>
+
+    /// <summary>
+    /// The page's calls to the API. It is run again while the API answers <c>database.waking</c>. Its
+    /// token is cancelled when a newer run starts or the page is left.
+    /// </summary>
     [Parameter]
     [EditorRequired]
     public Func<CancellationToken, Task> Load { get; set; } = null!;
@@ -70,58 +88,122 @@ public sealed partial class ApiLoad : IDisposable
 
 
 
+    /// <summary>
+    /// Whether the page is shown from the start, until <see cref="Grace"/> has passed: for a page that
+    /// says itself that it is loading. Otherwise nothing is shown until then.
+    /// </summary>
+    [Parameter]
+    public bool ShowsPageWhileLoading { get; set; }
+
+
+
     [Inject]
     private TimeProvider Clock { get; set; } = null!;
 
 
 
-    private TimeSpan Elapsed => Clock.GetUtcNow() - _startedAt;
+    private TimeSpan Elapsed => Clock.GetUtcNow() - _startedAt.GetValueOrDefault();
 
 
 
-    /// <summary>Whether the calls have run for <see cref="Grace"/>; asked only while they run.</summary>
-    private bool IsWarmingUp => Elapsed >= Grace;
+    /// <summary>Whether the calls have run for <see cref="Grace"/>; asked only until they end.</summary>
+    private bool IsWarmingUp => _startedAt is not null && Elapsed >= Grace;
+
+
+
+    /// <summary>
+    /// Whether an answer is a readiness state shown here in place of the page. A page that shows the
+    /// API's other answers itself leaves these alone.
+    /// </summary>
+    /// <param name="answer">What a call threw.</param>
+    public static bool Handles(ApiCallException answer)
+    {
+        ArgumentNullException.ThrowIfNull(answer);
+
+        return Is(answer, DatabaseErrors.Waking)
+            || Is(answer, DatabaseErrors.QuotaExhausted)
+            || Is(answer, DatabaseErrors.Unavailable);
+    }
+
+
+
+    /// <summary>
+    /// Runs <see cref="Load"/> again, with the same readiness states as the first time. A run that has
+    /// not ended is cancelled and its outcome dropped.
+    /// </summary>
+    public async Task ReloadAsync()
+    {
+        var run = LoadAsync();
+        StateHasChanged();
+
+        await run.ConfigureAwait(true);
+        StateHasChanged();
+    }
 
 
 
     /// <summary>Stops the waits and the timer, so nothing runs after the page is left.</summary>
     public void Dispose()
     {
-        _stop.Cancel();
+        _run.Cancel();
 
         // Stryker disable once Statement : the renderer drops what the timer of a disposed component asks for; disposing it only frees it sooner, which no test can see.
         _ticker?.Dispose();
 
         // Stryker disable once Statement : a source with no timer holds nothing to free, so disposing it changes nothing a test can see.
-        _stop.Dispose();
+        _run.Dispose();
     }
 
 
 
     /// <inheritdoc />
-    protected override Task OnInitializedAsync()
+    protected override Task OnAfterRenderAsync(bool firstRender)
     {
-        return LoadAsync();
+        return firstRender
+            ? ReloadAsync()
+            : Task.CompletedTask;
     }
 
 
 
     private async Task LoadAsync()
     {
+        var token = Supersede();
+
         _loaded = false;
         _resetsAtUtc = null;
+        _unavailable = null;
         _startedAt = Clock.GetUtcNow();
-        _ticker = Clock.CreateTimer(Refresh, state: null, Grace, Tick);
+
+        var ticker = Clock.CreateTimer(Refresh, state: null, Grace, Tick);
+        _ticker = ticker;
 
         try
         {
-            _resetsAtUtc = await LoadUntilReadyAsync(_stop.Token).ConfigureAwait(true);
-            _loaded = _resetsAtUtc is null;
+            await LoadUntilReadyAsync(token).ConfigureAwait(true);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            // A newer run decides what is shown, or the page was left.
         }
         finally
         {
-            _ticker.Dispose();
+            ticker.Dispose();
         }
+    }
+
+
+
+    /// <summary>Cancels the run before this one; the token of the new one.</summary>
+    private CancellationToken Supersede()
+    {
+        _run.Cancel();
+
+        // Stryker disable once Statement : a source with no timer holds nothing to free, so disposing it changes nothing a test can see.
+        _run.Dispose();
+        _run = new CancellationTokenSource();
+
+        return _run.Token;
     }
 
 
@@ -135,27 +217,51 @@ public sealed partial class ApiLoad : IDisposable
 
 
 
-    /// <summary>Runs <see cref="Load"/> until it ends; the reset instant when the allowance is used up, otherwise <see langword="null"/>.</summary>
-    private async Task<DateTimeOffset?> LoadUntilReadyAsync(CancellationToken cancellationToken)
+    /// <summary>
+    /// Runs <see cref="Load"/> until it ends or the API answers with a readiness state that does not
+    /// pass by itself, and keeps what to show for it.
+    /// </summary>
+    private async Task LoadUntilReadyAsync(CancellationToken cancellationToken)
     {
         while (true)
         {
             try
             {
                 await Load(cancellationToken).ConfigureAwait(true);
+                cancellationToken.ThrowIfCancellationRequested();
+                _loaded = true;
 
-                return null;
+                return;
             }
-            catch (ApiCallException answer) when (Is(answer, DatabaseErrors.Waking))
+            catch (ApiCallException answer) when (Handles(answer))
             {
-                await Task
-                    .Delay(RetryInterval, Clock, cancellationToken)
-                    .ConfigureAwait(true);
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (!Is(answer, DatabaseErrors.Waking))
+                {
+                    ShowInPlaceOfThePage(answer);
+
+                    return;
+                }
             }
-            catch (ApiCallException answer) when (Is(answer, DatabaseErrors.QuotaExhausted))
-            {
-                return answer.RetryAt ?? FreeAllowance.ResetsAtUtc(Clock.GetUtcNow());
-            }
+
+            await Task
+                .Delay(RetryInterval, Clock, cancellationToken)
+                .ConfigureAwait(true);
+        }
+    }
+
+
+
+    private void ShowInPlaceOfThePage(ApiCallException answer)
+    {
+        if (Is(answer, DatabaseErrors.QuotaExhausted))
+        {
+            _resetsAtUtc = answer.RetryAt ?? FreeAllowance.ResetsAtUtc(Clock.GetUtcNow());
+        }
+        else
+        {
+            _unavailable = answer.Problem;
         }
     }
 

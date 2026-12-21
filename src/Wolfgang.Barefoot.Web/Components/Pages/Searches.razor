@@ -1,49 +1,55 @@
 @page "/searches"
+@using System.Net
 @using Wolfgang.Barefoot.ApiClient
 @using Wolfgang.Barefoot.Contracts
 @using Wolfgang.Barefoot.Contracts.Searches
 
 <PageTitle>Searches | @ProductText.Name</PageTitle>
 
-<h1>Searches</h1>
+@* A database that is not ready is shown by ApiLoad, in place of the page (ADR 0001 §2–§3). The rest are
+   the four states of a screen (ADR 0008 §13): Loading, Failed, Empty and Loaded. *@
+<ApiLoad @ref="_load" Load="LoadAsync" ShowsPageWhileLoading="true">
+    <h1>Searches</h1>
 
-@* The four states of a screen (ADR 0008 §13): Loading, Failed, Empty and Loaded. *@
-@if (_failure is not null)
-{
-    <FluentMessageBar Intent="MessageBarIntent.Error" Title="Your searches could not be loaded.">
-        <span class="searches-failure">@(_failure.Problem?.Detail ?? _failure.Message)</span>
-        @if (_failure.Problem is { } problem)
-        {
-            <span class="searches-trace"> Trace id: @problem.TraceId</span>
-        }
-    </FluentMessageBar>
-    <FluentButton OnClick="RetryAsync">Retry</FluentButton>
-}
-else if (_page is null)
-{
-    <p role="status">Loading your searches…</p>
-}
-else if (_page.TotalCount == 0)
-{
-    <p class="searches-empty">You have no searches yet. Create your first search: it is looked up on every run and its prices come to you in a digest.</p>
-}
-else
-{
-    <FluentDataGrid Items="@_page.Items.AsQueryable()" TGridItem="SearchResponse">
-        <TemplateColumn Title="Name">@context.Definition.Name</TemplateColumn>
-        <TemplateColumn Title="Window">@SearchRowText.Window(context.Definition)</TemplateColumn>
-        <TemplateColumn Title="Last run">@SearchRowText.LastRun(context.LastRun)</TemplateColumn>
-        <TemplateColumn Title="Cheapest">@SearchRowText.Money(context.LastRun?.CheapestTotalAmount)</TemplateColumn>
-        <TemplateColumn Title="Vs last">@SearchRowText.Change(context.LastRun?.ChangeAmount)</TemplateColumn>
-        <TemplateColumn Title="Status">@context.Status</TemplateColumn>
-    </FluentDataGrid>
+    @if (_failure is not null)
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Error" Title="Your searches could not be loaded.">
+            <span class="searches-failure">@(_failure.Problem?.Detail ?? _failure.Message)</span>
+            @if (_failure.Problem is { } problem)
+            {
+                <span class="searches-trace"> Trace id: @problem.TraceId</span>
+            }
+        </FluentMessageBar>
+        <FluentButton OnClick="RetryAsync">Retry</FluentButton>
+    }
+    else if (_page is null)
+    {
+        <p role="status">Loading your searches…</p>
+    }
+    else if (_page.TotalCount == 0)
+    {
+        <p class="searches-empty">You have no searches yet. Create your first search: it is looked up on every run and its prices come to you in a digest.</p>
+    }
+    else
+    {
+        <FluentDataGrid Items="@_page.Items.AsQueryable()" TGridItem="SearchResponse">
+            <TemplateColumn Title="Name">@context.Definition.Name</TemplateColumn>
+            <TemplateColumn Title="Window">@SearchRowText.Window(context.Definition)</TemplateColumn>
+            <TemplateColumn Title="Last run">@SearchRowText.LastRun(context.LastRun)</TemplateColumn>
+            <TemplateColumn Title="Cheapest">@SearchRowText.Money(context.LastRun?.CheapestTotalAmount)</TemplateColumn>
+            <TemplateColumn Title="Vs last">@SearchRowText.Change(context.LastRun?.ChangeAmount)</TemplateColumn>
+            <TemplateColumn Title="Status">@context.Status</TemplateColumn>
+        </FluentDataGrid>
 
-    <p class="searches-showing">@SearchRowText.Showing(_page)</p>
-    <FluentButton Disabled="@(_page.PreviousCursor is null)" OnClick="PreviousAsync">Previous</FluentButton>
-    <FluentButton Disabled="@(_page.NextCursor is null)" OnClick="NextAsync">Next</FluentButton>
-}
+        <p class="searches-showing">@SearchRowText.Showing(_page)</p>
+        <FluentButton Disabled="@(_page.PreviousCursor is null)" OnClick="PreviousAsync">Previous</FluentButton>
+        <FluentButton Disabled="@(_page.NextCursor is null)" OnClick="NextAsync">Next</FluentButton>
+    }
+</ApiLoad>
 
 @code {
+    private ApiLoad _load = null!;
+
     private Page<SearchResponse>? _page;
 
     private ApiCallException? _failure;
@@ -57,56 +63,64 @@ else
 
 
 
-    /// <summary>
-    /// Loads the first page once the circuit is up, not while the page is prerendered: a prerender
-    /// would query the API once more for a page the circuit loads again (ADR 0001).
-    /// </summary>
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (firstRender)
-        {
-            await LoadAsync(new PageRequest());
-            StateHasChanged();
-        }
-    }
-
-
-
     private Task RetryAsync()
     {
-        return LoadAsync(_request);
+        return ShowAsync(_request);
     }
 
 
 
     private Task PreviousAsync()
     {
-        return LoadAsync(new PageRequest(Before: _page!.PreviousCursor));
+        return ShowAsync(new PageRequest(Before: _page!.PreviousCursor));
     }
 
 
 
     private Task NextAsync()
     {
-        return LoadAsync(new PageRequest(After: _page!.NextCursor));
+        return ShowAsync(new PageRequest(After: _page!.NextCursor));
     }
 
 
 
-    /// <summary>Asks the API for one page of the caller's own searches; an error the API answers with is shown, not thrown.</summary>
-    private async Task LoadAsync(PageRequest request)
+    private Task ShowAsync(PageRequest request)
     {
         _request = request;
+
+        return _load.ReloadAsync();
+    }
+
+
+
+    /// <summary>
+    /// Asks the API for one page of the caller's own searches. <see cref="ApiLoad"/> runs it, first once
+    /// the circuit is up, so a prerender never queries the API (ADR 0001).
+    /// </summary>
+    private async Task LoadAsync(CancellationToken cancellationToken)
+    {
         _failure = null;
         _page = null;
 
         try
         {
-            _page = await Api.Searches.ListAsync(new SearchFilter(), request, CancellationToken.None);
+            _page = await Api.Searches.ListAsync(new SearchFilter(), _request, cancellationToken);
         }
-        catch (ApiCallException failure)
+        catch (ApiCallException answer) when (IsShownHere(answer))
         {
-            _failure = failure;
+            _failure = answer;
         }
+    }
+
+
+
+    /// <summary>
+    /// Whether an answer is shown in the page's Failed state. One that is not goes on: a database that
+    /// is not ready to <see cref="ApiLoad"/>, anything else to the layout's error boundary.
+    /// </summary>
+    private static bool IsShownHere(ApiCallException answer)
+    {
+        // A 401 means the sign-in is over: the layout sends the person to sign in again.
+        return answer.Status != HttpStatusCode.Unauthorized && !ApiLoad.Handles(answer);
     }
 }

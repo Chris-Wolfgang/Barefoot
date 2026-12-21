@@ -27,6 +27,7 @@ public sealed class SearchesPageTests : ShellContext
     {
         _handler = new RecordingHttpHandler(_ => _answers.Dequeue());
 
+        Services.AddSingleton<TimeProvider>(TestClock.Create());
         Services.AddScoped
         (
             _ => ApiClient.ApiClient.Create

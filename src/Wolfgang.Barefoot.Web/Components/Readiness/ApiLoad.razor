@@ -1,8 +1,12 @@
 @if (_resetsAtUtc is { } resetsAtUtc)
 {
-    <AllowanceUsedUp ResetsAtUtc="resetsAtUtc" OnRetry="LoadAsync" />
+    <AllowanceUsedUp ResetsAtUtc="resetsAtUtc" OnRetry="ReloadAsync" />
 }
-else if (_loaded)
+else if (_unavailable is { } unavailable)
+{
+    <DatabaseUnavailable Problem="unavailable" OnRetry="ReloadAsync" />
+}
+else if (_loaded || (ShowsPageWhileLoading && !IsWarmingUp))
 {
     @ChildContent
 }
@@ -13,4 +17,3 @@ else if (IsWarmingUp)
         <p class="readiness-elapsed">Waited @((int)Elapsed.TotalSeconds) seconds. This page opens by itself when the database is ready.</p>
     </div>
 }
-
