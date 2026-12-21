@@ -15,7 +15,7 @@ internal static class SignInNeeded
     /// <param name="failure">What a page failed with.</param>
     internal static bool After(Exception failure)
     {
-        return IsOfTheSession(failure) || failure is ApiCallException { Status: HttpStatusCode.Unauthorized };
+        return IsOfTheSession(failure) || Cause(failure) is ApiCallException { Status: HttpStatusCode.Unauthorized };
     }
 
 
@@ -27,7 +27,7 @@ internal static class SignInNeeded
     /// <param name="failure">What a page failed with.</param>
     internal static bool IsOfTheSession(Exception failure)
     {
-        return failure is SessionOverException || IsLostToken(failure);
+        return Cause(failure) is SessionOverException || IsLostToken(failure);
     }
 
 
@@ -36,6 +36,14 @@ internal static class SignInNeeded
     /// <param name="failure">What a page failed with.</param>
     internal static bool IsLostToken(Exception failure)
     {
-        return failure is MicrosoftIdentityWebChallengeUserException;
+        return Cause(failure) is MicrosoftIdentityWebChallengeUserException;
+    }
+
+
+
+    // Blazor hands over a load that failed before it awaited anything wrapped in an AggregateException.
+    private static Exception Cause(Exception failure)
+    {
+        return failure is AggregateException { InnerExceptions: [var only] } ? Cause(only) : failure;
     }
 }
