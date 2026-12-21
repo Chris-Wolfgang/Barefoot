@@ -54,14 +54,20 @@
     }
     else
     {
-        <FluentDataGrid Items="@_page.Items.AsQueryable()" TGridItem="SearchResponse">
-            <TemplateColumn Title="Name">@context.Definition.Name</TemplateColumn>
-            <TemplateColumn Title="Window">@SearchRowText.Window(context.Definition)</TemplateColumn>
-            <TemplateColumn Title="Last run">@SearchRowText.LastRun(context.LastRun)</TemplateColumn>
-            <TemplateColumn Title="Cheapest">@SearchRowText.Money(context.LastRun?.CheapestTotalAmount)</TemplateColumn>
-            <TemplateColumn Title="Vs last">@SearchRowText.Change(context.LastRun?.ChangeAmount)</TemplateColumn>
-            <TemplateColumn Title="Status">@context.Status</TemplateColumn>
-        </FluentDataGrid>
+        @* On a narrow window app.css drops Last run, then Window: a table keeps the other columns in place. *@
+        <div class="searches-list">
+            <FluentDataGrid Items="@_page.Items.AsQueryable()" TGridItem="SearchResponse" ItemKey="search => search.Id"
+                            DisplayMode="DataGridDisplayMode.Table" MultiLine="true">
+                <TemplateColumn Title="Name" Class="searches-name">@context.Definition.Name</TemplateColumn>
+                <TemplateColumn Title="Stay" Class="searches-stay">@SearchRowText.Stay(context.Definition)</TemplateColumn>
+                <TemplateColumn Title="Window" Class="searches-window"><SearchWindow Definition="context.Definition" /></TemplateColumn>
+                <TemplateColumn Title="Resorts &#183; from" Class="searches-places"><SearchPlaces Search="context" /></TemplateColumn>
+                <TemplateColumn Title="Last run" Class="searches-last-run"><SearchLastRun Run="context.LastRun" /></TemplateColumn>
+                <TemplateColumn Title="Cheapest" Class="searches-money" Align="DataGridCellAlignment.End">@SearchRowText.Money(context.LastRun?.CheapestTotalAmount)</TemplateColumn>
+                <TemplateColumn Title="Vs last" Class="searches-money" Align="DataGridCellAlignment.End"><span class="@SearchRowText.ChangeClass(context.LastRun?.ChangeAmount)">@SearchRowText.Change(context.LastRun?.ChangeAmount)</span></TemplateColumn>
+                <TemplateColumn Title="Status" Class="searches-status"><span class="searches-pill @SearchRowText.StatusClass(context.Status)">@context.Status</span></TemplateColumn>
+            </FluentDataGrid>
+        </div>
 
         <p class="searches-showing">@SearchRowText.Showing(_page)</p>
         <FluentButton Disabled="@(_page.PreviousCursor is null)" OnClick="PreviousAsync">Previous</FluentButton>
