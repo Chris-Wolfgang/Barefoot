@@ -15,6 +15,11 @@
     <ProjectReference Include="..\Wolfgang.Barefoot.Contracts\Wolfgang.Barefoot.Contracts.csproj" />
   </ItemGroup>
 
+  <!-- Drives the booking site in Chromium (DESIGN §3). -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Playwright" Version="1.66.0" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Wolfgang.Barefoot.Obe.Tests.Unit" />
   </ItemGroup>
