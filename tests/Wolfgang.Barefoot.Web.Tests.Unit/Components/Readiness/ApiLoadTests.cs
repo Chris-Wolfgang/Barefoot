@@ -76,7 +76,7 @@ public sealed class ApiLoadTests : ShellContext
     public void Render_when_the_calls_end_while_warming_up_opens_the_page_by_itself()
     {
         var calls = Channel.CreateUnbounded<bool>();
-        var load = RenderLoad(_ => calls.Reader.ReadAsync(CancellationToken.None).AsTask());
+        var load = RenderLoad(_ => ReadOneAsync(calls.Reader));
         _clock.Advance(ApiLoad.Grace);
         load.WaitForAssertion(() => Assert.NotEmpty(load.FindAll("[role=status]")));
 
@@ -92,7 +92,7 @@ public sealed class ApiLoadTests : ShellContext
     public void Render_when_the_page_is_open_stops_counting_the_time_waited()
     {
         var calls = Channel.CreateUnbounded<bool>();
-        var load = RenderLoad(_ => calls.Reader.ReadAsync(CancellationToken.None).AsTask());
+        var load = RenderLoad(_ => ReadOneAsync(calls.Reader));
         _clock.Advance(ApiLoad.Grace);
         calls.Writer.TryWrite(true);
         load.WaitForAssertion(() => Assert.NotEmpty(load.FindAll(".page")));
@@ -214,6 +214,13 @@ public sealed class ApiLoadTests : ShellContext
     private static ApiCallException Answer(HttpStatusCode status, string code, DateTimeOffset? retryAt = null)
     {
         return new ApiCallException(status, new ProblemResponse("t", (int)status, "d", code, "Warning", "x"), retryAt);
+    }
+
+
+
+    private static async Task ReadOneAsync(ChannelReader<bool> reader)
+    {
+        _ = await reader.ReadAsync(CancellationToken.None).ConfigureAwait(false);
     }
 
 
