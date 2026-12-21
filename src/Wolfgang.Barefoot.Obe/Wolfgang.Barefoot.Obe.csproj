@@ -15,6 +15,11 @@
     <ProjectReference Include="..\Wolfgang.Barefoot.Contracts\Wolfgang.Barefoot.Contracts.csproj" />
   </ItemGroup>
 
+  <!-- Chromium is driven through Playwright (DESIGN §3); the browser itself is installed beside the build (docs/API-NOTES.md). -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Playwright" Version="1.65.2" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Wolfgang.Barefoot.Obe.Tests.Unit" />
   </ItemGroup>

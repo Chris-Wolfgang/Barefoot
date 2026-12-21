@@ -22,7 +22,7 @@ Projects covered: `Wolfgang.Barefoot.Admin`, `Wolfgang.Barefoot.Api`, `Wolfgang.
 | Microsoft.AspNetCore.Authentication.JwtBearer | 10.0.13 | MIT | © Microsoft Corporation. All rights reserved. | <https://asp.net/> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Web |
 | Microsoft.AspNetCore.Authentication.OpenIdConnect | 10.0.13 | MIT | © Microsoft Corporation. All rights reserved. | <https://asp.net/> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Web |
 | Microsoft.AspNetCore.OpenApi | 10.0.15 | MIT | © Microsoft Corporation. All rights reserved. | <https://asp.net/> | Wolfgang.Barefoot.Api |
-| Microsoft.Bcl.AsyncInterfaces | 8.0.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance, Wolfgang.Barefoot.Web |
+| Microsoft.Bcl.AsyncInterfaces | 6.0.0, 8.0.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance, Wolfgang.Barefoot.Obe, Wolfgang.Barefoot.Web |
 | Microsoft.Bcl.Cryptography | 10.0.16 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Web |
 | Microsoft.Build.Framework | 18.0.2 | MIT | © Microsoft Corporation. All rights reserved. | <http://go.microsoft.com/fwlink/?LinkId=624683> | Wolfgang.Barefoot.Data |
 | Microsoft.CodeAnalysis.Analyzers | 3.11.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/dotnet/roslyn-analyzers> | Wolfgang.Barefoot.Data |
@@ -77,6 +77,7 @@ Projects covered: `Wolfgang.Barefoot.Admin`, `Wolfgang.Barefoot.Api`, `Wolfgang.
 | Microsoft.IdentityModel.Tokens | 7.7.1, 8.23.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance, Wolfgang.Barefoot.Web |
 | Microsoft.IdentityModel.Validators | 8.23.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/AzureAD/azure-activedirectory-identitymodel-extensions-for-dotnet> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Web |
 | Microsoft.OpenApi | 2.13.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/Microsoft/OpenAPI.NET> | Wolfgang.Barefoot.Api |
+| Microsoft.Playwright | 1.65.2 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/microsoft/playwright-dotnet> | Wolfgang.Barefoot.Obe |
 | Microsoft.SqlServer.Server | 1.0.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://aka.ms/sqlclientproject> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance |
 | Microsoft.VisualStudio.SolutionPersistence | 1.0.52 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/microsoft/vs-solutionpersistence> | Wolfgang.Barefoot.Data |
 | MimeKit.Core | 5.1.1 | MIT | .NET Foundation and Contributors | <https://www.mimekit.net/> | Wolfgang.Barefoot.Api |
@@ -89,6 +90,7 @@ Projects covered: `Wolfgang.Barefoot.Admin`, `Wolfgang.Barefoot.Api`, `Wolfgang.
 | System.ClientModel | 1.8.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/Azure/azure-sdk-for-net/blob/System.ClientModel_1.8.0/sdk/core/System.ClientModel/README.md> | Wolfgang.Barefoot.Api, Wolfgang.Barefoot.Data, Wolfgang.Barefoot.Maintenance, Wolfgang.Barefoot.Web |
 | System.CodeDom | 6.0.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Data |
 | System.CommandLine | 3.0.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/dotnet/command-line-api> | Wolfgang.Barefoot.Admin, Wolfgang.Barefoot.Maintenance |
+| System.ComponentModel.Annotations | 5.0.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://github.com/dotnet/runtime> | Wolfgang.Barefoot.Obe |
 | System.Composition.AttributedModel | 9.0.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Data |
 | System.Composition.Convention | 9.0.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Data |
 | System.Composition.Hosting | 9.0.0 | MIT | © Microsoft Corporation. All rights reserved. | <https://dot.net/> | Wolfgang.Barefoot.Data |
