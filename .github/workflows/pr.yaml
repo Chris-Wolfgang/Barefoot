@@ -1,6 +1,6 @@
 # Sequential PR validation workflow with coverage gating
 # Stage 1: Linux tests with the coverage gate (CODECOV_MINIMUM for src/, CODECOV_TEST_MINIMUM for tests/)
-# Stage 2: Windows .NET (5.0-10.0) and .NET Framework (4.6.2-4.8.1) tests (only if Linux passes)
+# Stage 2: Windows .NET (5.0-10.0) and .NET Framework (4.6.2-4.8.1) tests, side by side with Stage 1
 # Stage 3: macOS tests (only if Stage 2 passes)
 #
 # SECURITY NOTE:
@@ -1154,7 +1154,9 @@ jobs:
   test-windows:
     name: "Stage 2: Windows Tests"
     runs-on: windows-latest
-    needs: [detect-projects, test-linux-core]
+    # Not after Stage 1: side by side, a pull request waits for the slower of the two, not for both
+    # in turn (owner's decision, 2026-12-21).
+    needs: detect-projects
     # PR_PLATFORMS (repository variable, optional): the platforms Stage 2/3 run on, e.g.
     # "linux,windows". Unset or empty means all three. Linux (Stage 1) always runs. A
     # platform that is switched off skips its job, which still satisfies a ruleset that
