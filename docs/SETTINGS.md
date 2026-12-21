@@ -231,6 +231,11 @@ The web host reads `Auth:Mode` too, with the API's names, and checks it when it 
   Each sign-in is recorded by the API (`POST /users/me/sign-in`), which creates the person's row the first
   time. The sign-in waits for that for at most 2 seconds, so a sleeping database never holds it up: the call
   goes on by itself, and when it fails, the person's next request after a minute starts it again.
+  An open page can outlive its session. When the API is next called and the session is past its absolute
+  lifetime, no token can be had without a prompt, or the API answers `401` (as after Sign out everywhere),
+  the web host ends the session and loads the page again, so the person signs in and is back on it
+  (straight through Entra when only the token was lost, otherwise from the sign-in page). A
+  session less than 5 minutes old is not replaced by itself: the page says so and offers Sign in again.
 
 The web host proves itself to Entra with no secret in Azure. `appsettings.json` names its **managed
 identity** as the credential (`AzureAd:ClientCredentials:0:SourceType` = `SignedAssertionFromManagedIdentity`),

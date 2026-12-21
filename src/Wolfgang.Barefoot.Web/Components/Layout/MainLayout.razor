@@ -14,14 +14,14 @@
     </FluentLayoutItem>
     <FluentLayoutItem Area="LayoutArea.Content">
         @* A screen's own failures render in its Failed state; this keeps the shell alive for the rest (ADR 0008 §13). *@
-        <ErrorBoundary>
+        <PageErrorBoundary>
             <ChildContent>
                 @Body
             </ChildContent>
-            <ErrorContent>
-                <p role="alert" class="shell-error">Something went wrong on this page. The rest of the site still works; reload the page to try again.</p>
+            <ErrorContent Context="failure">
+                <PageFailure Failure="failure" />
             </ErrorContent>
-        </ErrorBoundary>
+        </PageErrorBoundary>
     </FluentLayoutItem>
     <FluentLayoutItem Area="LayoutArea.Footer">
         <p class="shell-footer">@ProductText.NotAffiliated</p>

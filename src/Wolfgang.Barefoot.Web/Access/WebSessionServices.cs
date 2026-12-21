@@ -9,13 +9,13 @@ namespace Wolfgang.Barefoot.Web.Access;
 
 /// <summary>
 /// Adds what the session of <see cref="WebSignInMode.Entra"/> does beyond signing in: it ends by the
-/// configured lifetimes (<see cref="WebSession"/>), and the API records who signed in
+/// configured lifetimes (<see cref="WebSession"/>) or when it is ended (<see cref="WebSessions"/>), and the API records who signed in
 /// (<see cref="SignInRecorder"/>).
 /// </summary>
 internal static class WebSessionServices
 {
     /// <summary>
-    /// Adds the lifetimes and the recording to the cookie and OIDC schemes. Call it once both schemes and
+    /// Adds the lifetimes, the ended sessions and the recording to the cookie and OIDC schemes. Call it once both schemes and
     /// the cookie's own handlers (<see cref="WebSignIn.KeepSessionOnServer"/>) are configured: it runs
     /// around the handlers that are there and replaces none.
     /// </summary>
@@ -38,14 +38,29 @@ internal static class WebSessionServices
             )
         );
 
+        services.AddSingleton
+        (
+            provider => new WebSessions
+            (
+                provider
+                    .GetRequiredService<IOptions<SessionLifetimeOptions>>()
+                    .Value,
+                provider.GetRequiredService<TimeProvider>(),
+                provider
+                    .GetRequiredService<ILoggerFactory>()
+                    .CreateLogger<WebSessions>()
+            )
+        );
+
         services
             .AddOptions<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme)
-            .PostConfigure<IOptions<SessionLifetimeOptions>, TimeProvider, SignInRecorder>
+            .PostConfigure<IOptions<SessionLifetimeOptions>, TimeProvider, SignInRecorder, WebSessions>
             (
-                (options, lifetimes, clock, recorder) =>
+                (options, lifetimes, clock, recorder, sessions) =>
                 {
                     RecordWhenDue(options, recorder, scope);
                     WebSession.ApplyLifetimes(options, lifetimes.Value, clock);
+                    RefuseEnded(options, sessions);
                 }
             );
 
@@ -107,6 +122,38 @@ internal static class WebSessionServices
                     .RecordIfDueAsync(person, TokensOf(context.HttpContext), scope)
                     .ConfigureAwait(false);
             }
+        };
+    }
+
+
+
+    /// <summary>
+    /// Refuses the cookie of a session that was ended, before any other check: the token cache may still
+    /// hold the person, so that check alone would let the cookie through. The person is shown the sign-in page,
+    /// or is sent straight to Entra when only the session's token was lost (<see cref="SignInPages.MarkLostToken"/>).
+    /// </summary>
+    /// <param name="options">The options of the cookie scheme.</param>
+    /// <param name="sessions">The ended sessions.</param>
+    internal static void RefuseEnded(CookieAuthenticationOptions options, WebSessions sessions)
+    {
+        var validate = options.Events.OnValidatePrincipal;
+
+        options.Events.OnValidatePrincipal = context =>
+        {
+            var person = context.Principal!;
+            if (!sessions.HasEnded(person))
+            {
+                return validate(context);
+            }
+
+            if (sessions.HasLostToken(person))
+            {
+                SignInPages.MarkLostToken(context.HttpContext);
+            }
+
+            context.RejectPrincipal();
+
+            return Task.CompletedTask;
         };
     }
 

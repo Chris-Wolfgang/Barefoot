@@ -19,6 +19,9 @@ internal static class WebSession
     /// <summary>The claim that holds when the session began, in seconds since 1970 (UTC).</summary>
     internal const string SignedInAtClaim = "barefoot_signed_in_at";
 
+    /// <summary>The claim that holds the session's random id, so it can be ended alone (<see cref="WebSessions"/>).</summary>
+    internal const string IdClaim = "barefoot_session";
+
     /// <summary>
     /// How old a cookie is when a request renews it. The framework waits for half its lifetime, after which
     /// a session could end at half of <see cref="SessionLifetimeOptions.Idle"/> without a request.
@@ -77,19 +80,20 @@ internal static class WebSession
 
 
 
-    /// <summary>Writes into the person's identity that their session begins now, replacing any earlier instant.</summary>
+    /// <summary>Writes into the person's identity that a session of their own begins now, replacing any earlier one.</summary>
     /// <param name="person">The person signing in.</param>
     /// <param name="now">The instant of the sign-in.</param>
     internal static void Begin(ClaimsPrincipal person, DateTimeOffset now)
     {
         var identity = (ClaimsIdentity)person.Identity!;
 
-        foreach (var earlier in person.FindAll(SignedInAtClaim).ToList())
+        foreach (var earlier in person.FindAll(claim => claim.Type is SignedInAtClaim or IdClaim).ToList())
         {
             earlier.Subject?.RemoveClaim(earlier);
         }
 
         identity.AddClaim(new Claim(SignedInAtClaim, now.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture), ClaimValueTypes.Integer64));
+        identity.AddClaim(new Claim(IdClaim, Guid.NewGuid().ToString()));
     }
 
 

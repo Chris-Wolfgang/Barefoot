@@ -15,14 +15,24 @@ namespace Wolfgang.Barefoot.Web.Access;
 /// <param name="authentication">Who is signed in to this circuit.</param>
 /// <param name="tokens">Acquires the token from the cache, refreshing it when it has expired.</param>
 /// <param name="scope">The API's delegated scope (<see cref="WebSignIn.ScopeKey"/>).</param>
-internal sealed class SignedInUserToken(AuthenticationStateProvider authentication, ITokenAcquisition tokens, string scope) : ITokenProvider
+/// <param name="sessions">
+/// Says when the circuit's session is over, as the circuit outlives its cookie; <see langword="null"/> asks nothing.
+/// </param>
+internal sealed class SignedInUserToken(AuthenticationStateProvider authentication, ITokenAcquisition tokens, string scope, WebSessions? sessions = null) : ITokenProvider
 {
     /// <inheritdoc />
+    /// <exception cref="SessionOverException">The session was ended or reached its absolute lifetime.</exception>
+    /// <exception cref="MicrosoftIdentityWebChallengeUserException">No token can be had without a prompt.</exception>
     public async ValueTask<string> GetTokenAsync(CancellationToken cancellationToken)
     {
         var state = await authentication
             .GetAuthenticationStateAsync()
             .ConfigureAwait(false);
+
+        if (sessions?.IsOver(state.User) == true)
+        {
+            throw new SessionOverException();
+        }
 
         return await tokens
             .GetAccessTokenForUserAsync

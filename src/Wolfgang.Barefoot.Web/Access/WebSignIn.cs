@@ -248,7 +248,8 @@ internal static class WebSignIn
             (
                 provider.GetRequiredService<AuthenticationStateProvider>(),
                 provider.GetRequiredService<ITokenAcquisition>(),
-                scope
+                scope,
+                provider.GetRequiredService<WebSessions>()
             )
         );
     }
