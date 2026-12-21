@@ -30,7 +30,7 @@ public sealed record SearchChange
             $"Activating {name}\u2026",
             $"{name} is active.",
             $"{name} was not activated.",
-            (searches, cancellationToken) => searches.ActivateAsync(search.Id, search.Version, cancellationToken)
+            async (searches, cancellationToken) => _ = await searches.ActivateAsync(search.Id, search.Version, cancellationToken).ConfigureAwait(false)
         );
     }
 
@@ -47,7 +47,7 @@ public sealed record SearchChange
             $"Deactivating {name}\u2026",
             $"{name} is inactive. Its results are kept.",
             $"{name} was not deactivated.",
-            (searches, cancellationToken) => searches.DeactivateAsync(search.Id, search.Version, cancellationToken)
+            async (searches, cancellationToken) => _ = await searches.DeactivateAsync(search.Id, search.Version, cancellationToken).ConfigureAwait(false)
         );
     }
 
