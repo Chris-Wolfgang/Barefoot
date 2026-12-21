@@ -15,6 +15,8 @@ public sealed class SignInNeededTests
         { new SessionOverException(), true, true, false },
         { new MicrosoftIdentityWebChallengeUserException(new MsalUiRequiredException("user_null", "No account in the cache."), ["scope"]), true, true, true },
         { new ApiCallException(HttpStatusCode.Unauthorized, null), true, false, false },
+        { new AggregateException(new SessionOverException()), true, true, false },
+        { new AggregateException(new SessionOverException(), new InvalidOperationException("The page failed too.")), false, false, false },
         { new ApiCallException(HttpStatusCode.Forbidden, null), false, false, false },
         { new InvalidOperationException("The page failed."), false, false, false },
     };
