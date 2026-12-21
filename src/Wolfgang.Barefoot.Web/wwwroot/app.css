@@ -55,6 +55,62 @@
     margin-block: 0;
 }
 
+/* The Results page: its pickers one under the other, then a table that never leaves its box. */
+.results-pickers {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-width: 32rem;
+    margin-block-end: 1rem;
+}
+
+.results-pickers fluent-field,
+.results-pickers p {
+    margin-block: 0;
+}
+
+.results-find {
+    display: flex;
+    align-items: end;
+    gap: 0.75rem;
+}
+
+.results-find fluent-field {
+    flex: 1;
+}
+
+.results-table {
+    overflow-x: auto;
+}
+
+.results-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.results-table th,
+.results-table td {
+    padding: 0.5rem;
+    border-block-end: 1px solid var(--colorNeutralStroke2);
+    text-align: start;
+    vertical-align: top;
+}
+
+.results-table .results-amount {
+    text-align: end;
+}
+
+.results-name {
+    font-weight: 600;
+}
+
+.results-note,
+.results-zone {
+    color: var(--colorNeutralForeground2);
+    font-size: 0.875rem;
+}
+
 /* The search editor (Barefoot#65): its panes side by side, one under the other on a narrow window. */
 .editor-panes {
     display: grid;
