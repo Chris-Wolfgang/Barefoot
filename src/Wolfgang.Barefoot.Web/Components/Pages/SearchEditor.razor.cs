@@ -450,7 +450,7 @@ public sealed partial class SearchEditor
             // The page takes the search's own address and keeps what it shows: nothing is read again.
             _shownId = stored.Id;
             _mayLeave = true;
-            Navigation.NavigateTo("/searches/" + stored.Id.ToString(), replace: true);
+            Navigation.NavigateTo(SearchRowText.AddressOf(stored), replace: true);
         }
 
         return stored;

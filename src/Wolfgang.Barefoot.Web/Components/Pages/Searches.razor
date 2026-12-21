@@ -27,6 +27,7 @@
         <FluentButton Type="ButtonType.Submit">Find</FluentButton>
         <FluentSelect TOption="string" TValue="string" Label="Sort" Items="Sorts" OptionText="SortText"
                       Value="@(_sort ?? SearchLists.Name)" ValueChanged="SortAsync" />
+        <a class="searches-new" href="/searches/new">New search</a>
     </form>
 
     @* What came of a change asked for from a row: never a dialog (ADR 0008 §13). *@
@@ -73,7 +74,7 @@
     }
     else if (_page.TotalCount == 0)
     {
-        <p class="searches-empty">You have no searches yet. Create your first search: it is looked up on every run and its prices come to you in a digest.</p>
+        <p class="searches-empty">You have no searches yet. <a href="/searches/new">Create your first search</a>: it is looked up on every run and its prices come to you in a digest.</p>
     }
     else
     {
@@ -81,7 +82,7 @@
         <div class="searches-list">
             <FluentDataGrid Items="@_page.Items.AsQueryable()" TGridItem="SearchResponse" ItemKey="search => search.Id"
                             DisplayMode="DataGridDisplayMode.Table" MultiLine="true">
-                <TemplateColumn Title="Name" Class="searches-name">@context.Definition.Name</TemplateColumn>
+                <TemplateColumn Title="Name" Class="searches-name"><a href="@SearchRowText.AddressOf(context)">@context.Definition.Name</a></TemplateColumn>
                 <TemplateColumn Title="Stay" Class="searches-stay">@SearchRowText.Stay(context.Definition)</TemplateColumn>
                 <TemplateColumn Title="Window" Class="searches-window"><SearchWindow Definition="context.Definition" /></TemplateColumn>
                 <TemplateColumn Title="Resorts &#183; from" Class="searches-places"><SearchPlaces Search="context" /></TemplateColumn>
