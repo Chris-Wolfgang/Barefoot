@@ -1,0 +1,81 @@
+@using System.Globalization
+@using Wolfgang.Barefoot.Web.Presentation
+
+@* One end of a recurring window: a month and a day of it. *@
+<FluentSelect TOption="int?" TValue="int?" Label="@(Name + " month")" Placeholder="Month" Items="Months" OptionText="MonthText"
+              Message="@MonthError" MessageState="StateOf(MonthError)" Value="Entry.Month" ValueChanged="ChooseMonthAsync" />
+<FluentSelect TOption="int?" TValue="int?" Label="@(Name + " day")" Placeholder="Day" Items="@Entry.Days.Select(day => (int?)day)"
+              Message="@DayError" MessageState="StateOf(DayError)" Value="Entry.Day" ValueChanged="ChooseDayAsync" />
+
+@code {
+    private static readonly int?[] Months = Enumerable
+        .Range(1, 12)
+        .Select(month => (int?)month)
+        .ToArray();
+
+
+
+    /// <summary>What the two are labelled with: "From" or "To".</summary>
+    [Parameter]
+    [EditorRequired]
+    public string Name { get; set; } = null!;
+
+
+
+    /// <summary>The month and the day.</summary>
+    [Parameter]
+    [EditorRequired]
+    public MonthDayEntry Entry { get; set; } = null!;
+
+
+
+    /// <summary>What is wrong with the month, or <see langword="null"/>.</summary>
+    [Parameter]
+    public string? MonthError { get; set; }
+
+
+
+    /// <summary>What is wrong with the day, or <see langword="null"/>.</summary>
+    [Parameter]
+    public string? DayError { get; set; }
+
+
+
+    /// <summary>Raised after either was changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+
+
+    private Task ChooseMonthAsync(int? month)
+    {
+        Entry.ChooseMonth(month);
+
+        return OnChanged.InvokeAsync();
+    }
+
+
+
+    private Task ChooseDayAsync(int? day)
+    {
+        Entry.Day = day;
+
+        return OnChanged.InvokeAsync();
+    }
+
+
+
+    private static string MonthText(int? month)
+    {
+        return CultureInfo.InvariantCulture.DateTimeFormat.GetAbbreviatedMonthName(month.GetValueOrDefault(1));
+    }
+
+
+
+    private static MessageState? StateOf(string? error)
+    {
+        return error is null
+            ? null
+            : MessageState.Error;
+    }
+}

@@ -1,0 +1,180 @@
+@using Wolfgang.Barefoot.Contracts.Catalog
+@using Wolfgang.Barefoot.Contracts.Searches
+@using Wolfgang.Barefoot.Web.Presentation
+
+@* The flight section of the search editor (DESIGN §12): only the switch while flights are off. *@
+<FluentSwitch Label="Include flights" LabelPosition="LabelPosition.After" Value="Draft.IncludesFlights"
+              ValueChanged="@(isIncluded => ChangeAsync(() => Draft.IncludeFlights(isIncluded)))" />
+<p class="editor-hint">Airfare is priced once per island gateway, departure airport and date, and shared by every search that wants it.</p>
+
+@if (Draft.IncludesFlights)
+{
+    <FluentSelect TOption="Cabin?" TValue="Cabin?" Label="Cabin" Placeholder="Choose a cabin" Items="Cabins" OptionText="CabinText"
+                  Message="@ErrorOf(nameof(SearchDefinition.Cabin))" MessageState="StateOf(nameof(SearchDefinition.Cabin))"
+                  Value="Draft.Cabin" ValueChanged="@(cabin => ChangeAsync(() => Draft.Cabin = cabin))" />
+
+    @* Nothing is asked of the API here: the airports are read with the page. *@
+    <div class="editor-find">
+        <FluentTextInput Label="Departure airports" Placeholder="e.g. PHL or Philadelphia"
+                         Message="@ErrorOf(nameof(SearchDefinition.DepartureAirportIds))" MessageState="StateOf(nameof(SearchDefinition.DepartureAirportIds))"
+                         Value="@_find" ValueChanged="FindAsync" />
+        <FluentButton OnClick="() => FindAsync(_find)">Add airport</FluentButton>
+    </div>
+    <div role="status" class="editor-choices editor-matches">
+        @if (_matches.Count > 0)
+        {
+            <span>Which one?</span>
+            @foreach (var airport in _matches)
+            {
+                <FluentButton @key="airport.Id" OnClick="() => AddAsync(airport)">@TextOf(airport)</FluentButton>
+            }
+        }
+        else if (_unknown is not null)
+        {
+            <span>No other departure airport matches “@_unknown”.</span>
+        }
+    </div>
+
+    @if (Chosen() is { Count: > 0 } chosen)
+    {
+        <ul class="editor-airports" aria-label="Chosen departure airports">
+            @foreach (var airport in chosen)
+            {
+                <li @key="airport.Id">
+                    <span>@TextOf(airport)</span>
+                    <FluentButton aria-label="@("Remove " + airport.Code)" Appearance="ButtonAppearance.Subtle"
+                                  OnClick="() => ChangeAsync(() => Draft.ChooseAirport(airport.Id, isChosen: false))">Remove</FluentButton>
+                </li>
+            }
+        </ul>
+    }
+}
+
+@code {
+    private static readonly Cabin?[] Cabins =
+    [
+        Cabin.Economy,
+        Cabin.PremiumEconomy,
+        Cabin.Business,
+        Cabin.First,
+    ];
+
+    /// <summary>What is typed to find an airport with.</summary>
+    private string? _find;
+
+    /// <summary>The airports the text can mean, when it can mean more than one.</summary>
+    private IReadOnlyList<AirportResponse> _matches = [];
+
+    /// <summary>The text that means no airport, when that is what was typed last.</summary>
+    private string? _unknown;
+
+
+
+    /// <summary>The search being edited.</summary>
+    [Parameter]
+    [EditorRequired]
+    public SearchDraft Draft { get; set; } = null!;
+
+
+
+    /// <summary>Every airport.</summary>
+    [Parameter]
+    [EditorRequired]
+    public IReadOnlyList<AirportResponse> Airports { get; set; } = null!;
+
+
+
+    /// <summary>What is wrong, by the name of the field.</summary>
+    [Parameter]
+    [EditorRequired]
+    public IReadOnlyDictionary<string, string> Errors { get; set; } = null!;
+
+
+
+    /// <summary>Raised after a field was changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+
+
+    /// <summary>Adds the airport the text means, or offers those it can mean.</summary>
+    private async Task FindAsync(string? text)
+    {
+        _find = text;
+        _matches = AirportPicker.Find(Airports, text, Draft.DepartureAirportIds);
+        _unknown = _matches.Count == 0 && !string.IsNullOrWhiteSpace(text)
+            ? text
+            : null;
+
+        if (_matches is [var only])
+        {
+            await AddAsync(only);
+        }
+    }
+
+
+
+    /// <summary>
+    /// Adds an airport and empties the field. The field is rendered with what was typed before it is emptied:
+    /// going from nothing to nothing is no change to Blazor, and the browser would go on showing the text.
+    /// </summary>
+    private async Task AddAsync(AirportResponse airport)
+    {
+        _matches = [];
+        await ChangeAsync(() => Draft.ChooseAirport(airport.Id, isChosen: true));
+        await Task.Yield();
+
+        _find = null;
+        _unknown = null;
+    }
+
+
+
+    private List<AirportResponse> Chosen()
+    {
+        return Airports
+            .Where(airport => Draft.DepartureAirportIds.Contains(airport.Id))
+            .ToList();
+    }
+
+
+
+    private Task ChangeAsync(Action change)
+    {
+        change();
+
+        return OnChanged.InvokeAsync();
+    }
+
+
+
+    private static string TextOf(AirportResponse airport)
+    {
+        return airport.Code + " \u00b7 " + airport.City;
+    }
+
+
+
+    private static string CabinText(Cabin? cabin)
+    {
+        return cabin == Cabin.PremiumEconomy
+            ? "Premium economy"
+            : cabin.ToString()!;
+    }
+
+
+
+    private string? ErrorOf(string field)
+    {
+        return Errors.GetValueOrDefault(field);
+    }
+
+
+
+    private MessageState? StateOf(string field)
+    {
+        return Errors.ContainsKey(field)
+            ? MessageState.Error
+            : null;
+    }
+}

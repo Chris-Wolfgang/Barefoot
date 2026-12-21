@@ -31,7 +31,9 @@ public interface ISearchStore
 
 
     /// <summary>
-    /// One page of the searches that are seen and match the filter.
+    /// One page of the searches that are seen and match the filter. Each stored search is given with
+    /// <see cref="SearchResponse.Resorts"/> and <see cref="SearchResponse.DepartureAirportCodes"/>,
+    /// which no other call fills.
     /// </summary>
     /// <param name="visibility">Whose searches may be seen.</param>
     /// <param name="filter">What to narrow the list to.</param>

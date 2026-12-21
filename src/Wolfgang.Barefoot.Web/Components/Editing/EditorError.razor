@@ -1,0 +1,12 @@
+@* What is wrong with a group of controls, which has no field of its own to carry the message. *@
+@if (Text is not null)
+{
+    <p class="editor-error"><span aria-hidden="true">⚠</span> @Text</p>
+}
+
+@code {
+    /// <summary>The message, or <see langword="null"/> when nothing is wrong.</summary>
+    [Parameter]
+    [EditorRequired]
+    public string? Text { get; set; }
+}

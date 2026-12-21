@@ -1,0 +1,15 @@
+@using Wolfgang.Barefoot.ApiClient
+
+@* What the API answered: its own words, and the id its log carries (ADR 0008 §13). *@
+<span class="editor-problem">@(Failure.Problem?.Detail ?? Failure.Message)</span>
+@if (Failure.Problem is { } problem)
+{
+    <span class="editor-trace"> Trace id: @problem.TraceId</span>
+}
+
+@code {
+    /// <summary>The answer.</summary>
+    [Parameter]
+    [EditorRequired]
+    public ApiCallException Failure { get; set; } = null!;
+}
