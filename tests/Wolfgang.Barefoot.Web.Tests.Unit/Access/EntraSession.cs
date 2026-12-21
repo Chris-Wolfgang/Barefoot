@@ -1,7 +1,9 @@
 using System.Net;
+using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
@@ -30,7 +32,7 @@ internal sealed class EntraSession : IAsyncDisposable
 
     private const string Tenant = "11111111-1111-1111-1111-111111111111";
 
-    private const string Person = "22222222-2222-2222-2222-222222222222";
+    private const string ObjectId = "22222222-2222-2222-2222-222222222222";
 
     private const string Issuer = "https://login.microsoftonline.com/" + Tenant + "/v2.0";
 
@@ -73,6 +75,12 @@ internal sealed class EntraSession : IAsyncDisposable
 
     /// <summary>The network between the web host and the API.</summary>
     internal RecordingHttpHandler Api { get; }
+
+    /// <summary>The person of the last sign-in, as a page's circuit sees them.</summary>
+    internal ClaimsPrincipal? Person { get; private set; }
+
+    /// <summary>The services of the host.</summary>
+    internal IServiceProvider Services => _host.Services;
 
     /// <summary>The clock of the host.</summary>
     internal FakeTimeProvider Clock { get; } = TestClock.At(Start);
@@ -133,6 +141,17 @@ internal sealed class EntraSession : IAsyncDisposable
     {
         services.AddSingleton<TimeProvider>(Clock);
 
+        services.Configure<CookieAuthenticationOptions>
+        (
+            CookieAuthenticationDefaults.AuthenticationScheme,
+            options => options.Events.OnSignedIn = context =>
+            {
+                Person = context.Principal;
+
+                return Task.CompletedTask;
+            }
+        );
+
         // MSAL sends with the unnamed client.
         services
             .AddHttpClient(string.Empty)
@@ -176,7 +195,7 @@ internal sealed class EntraSession : IAsyncDisposable
                         ["access_token"] = ApiToken,
                         ["refresh_token"] = "the-refresh-token",
                         ["id_token"] = IdToken(),
-                        ["client_info"] = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes($$"""{"uid":"{{Person}}","utid":"{{Tenant}}"}""")),
+                        ["client_info"] = WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes($$"""{"uid":"{{ObjectId}}","utid":"{{Tenant}}"}""")),
                     }
                 )
             )
@@ -199,7 +218,7 @@ internal sealed class EntraSession : IAsyncDisposable
                 SigningCredentials = new SigningCredentials(new RsaSecurityKey(_key), SecurityAlgorithms.RsaSha256),
                 Claims = new Dictionary<string, object>(StringComparer.Ordinal)
                 {
-                    ["oid"] = Person,
+                    ["oid"] = ObjectId,
                     ["tid"] = Tenant,
                     ["sub"] = "subject",
                     ["name"] = "Ada Lovelace",

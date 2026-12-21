@@ -1,0 +1,37 @@
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Components.Authorization
+@using Wolfgang.Barefoot.Web.Access
+
+@* What stands in a failed page's place: the way back in when the session has ended, otherwise that it failed. *@
+@if (_person is not null)
+{
+    <SignInAgain Person="_person" LostToken="SignInNeeded.IsLostToken(Failure)" />
+}
+else
+{
+    <p role="alert" class="shell-error">Something went wrong on this page. The rest of the site still works; reload the page to try again.</p>
+}
+
+@code {
+    // Whoever has to sign in again; nobody when that would not mend the failure or nobody was signed in.
+    private ClaimsPrincipal? _person;
+
+    /// <summary>What the page failed with. It is never shown.</summary>
+    [Parameter]
+    [EditorRequired]
+    public Exception Failure { get; set; } = null!;
+
+    /// <summary>Who is signed in; not given where no sign-in is set up, as in a component test.</summary>
+    [CascadingParameter]
+    private Task<AuthenticationState>? Authentication { get; set; }
+
+    /// <inheritdoc />
+    protected override async Task OnParametersSetAsync()
+    {
+        _person = Authentication is not null
+            && SignInNeeded.After(Failure)
+            && (await Authentication).User is { Identity.IsAuthenticated: true } person
+            ? person
+            : null;
+    }
+}
