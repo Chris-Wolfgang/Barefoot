@@ -27,7 +27,7 @@ public sealed class ReturnAddressTests
     [InlineData("/\\example.com")]
     [InlineData("\\\\example.com")]
     [InlineData("/\t/example.com")]
-    [InlineData("/searches\r\nSet-Cookie: a=b")]
+    [InlineData("/searches\r\nX-Other: a")]
     [InlineData(" /searches")]
     [InlineData("https://example.com/searches")]
     [InlineData("https:example.com")]
