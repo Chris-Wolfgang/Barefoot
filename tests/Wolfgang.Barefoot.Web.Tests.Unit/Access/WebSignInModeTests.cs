@@ -135,7 +135,7 @@ public sealed class WebSignInModeTests : IDisposable
     [Fact]
     public async Task KeepSessionOnServer_when_no_token_can_be_had_without_a_prompt_drops_the_cookie()
     {
-        var refusal = new MicrosoftIdentityWebChallengeUserException(new MsalUiRequiredException("user_null", "No account in the cache."), [Scope], null);
+        var refusal = new MicrosoftIdentityWebChallengeUserException(new MsalUiRequiredException("user_null", "No account in the cache."), [Scope]);
         var context = Validating(new RecordingTokenAcquisition("the-token") { Refusal = refusal }, out var options);
 
         await options.Events.OnValidatePrincipal(context);

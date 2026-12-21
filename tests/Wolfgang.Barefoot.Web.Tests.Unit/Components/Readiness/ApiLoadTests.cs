@@ -45,7 +45,7 @@ public sealed class ApiLoadTests : ShellContext
     [Fact]
     public void Render_when_the_calls_take_less_than_the_grace_shows_nothing_yet()
     {
-        var load = RenderLoad(_ => new TaskCompletionSource().Task);
+        var load = RenderLoad(_ => Task.Delay(Timeout.InfiniteTimeSpan, CancellationToken.None));
 
         _clock.Advance(ApiLoad.Grace - OneTick);
 
@@ -57,7 +57,7 @@ public sealed class ApiLoadTests : ShellContext
     [Fact]
     public void Render_when_the_calls_take_the_grace_shows_warming_up_with_the_time_waited()
     {
-        var load = RenderLoad(_ => new TaskCompletionSource().Task);
+        var load = RenderLoad(_ => Task.Delay(Timeout.InfiniteTimeSpan, CancellationToken.None));
 
         _clock.Advance(ApiLoad.Grace);
 
@@ -74,12 +74,12 @@ public sealed class ApiLoadTests : ShellContext
     [Fact]
     public void Render_when_the_calls_end_while_warming_up_opens_the_page_by_itself()
     {
-        var calls = new TaskCompletionSource();
-        var load = RenderLoad(_ => calls.Task);
+        using var calls = new SemaphoreSlim(0);
+        var load = RenderLoad(_ => calls.WaitAsync(CancellationToken.None));
         _clock.Advance(ApiLoad.Grace);
         load.WaitForAssertion(() => Assert.NotEmpty(load.FindAll("[role=status]")));
 
-        calls.SetResult();
+        calls.Release();
 
         load.WaitForAssertion(() => Assert.Equal("The page", load.Find(".page").TextContent));
         Assert.Empty(load.FindAll("[role=status]"));
@@ -90,10 +90,10 @@ public sealed class ApiLoadTests : ShellContext
     [Fact]
     public void Render_when_the_page_is_open_stops_counting_the_time_waited()
     {
-        var calls = new TaskCompletionSource();
-        var load = RenderLoad(_ => calls.Task);
+        using var calls = new SemaphoreSlim(0);
+        var load = RenderLoad(_ => calls.WaitAsync(CancellationToken.None));
         _clock.Advance(ApiLoad.Grace);
-        calls.SetResult();
+        calls.Release();
         load.WaitForAssertion(() => Assert.NotEmpty(load.FindAll(".page")));
         var renders = load.RenderCount;
 
@@ -129,7 +129,7 @@ public sealed class ApiLoadTests : ShellContext
             cancellationToken =>
             {
                 token = cancellationToken;
-                return new TaskCompletionSource().Task;
+                return Task.Delay(Timeout.InfiniteTimeSpan, CancellationToken.None);
             }
         );
 
