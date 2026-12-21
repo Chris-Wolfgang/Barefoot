@@ -14,6 +14,8 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\Wolfgang.Barefoot.ApiClient\Wolfgang.Barefoot.ApiClient.csproj" />
     <ProjectReference Include="..\..\src\Wolfgang.Barefoot.Core\Wolfgang.Barefoot.Core.csproj" />
+    <!-- Obe's page port (IBookingPage), so its lookups are tested without a browser. -->
+    <ProjectReference Include="..\..\src\Wolfgang.Barefoot.Obe\Wolfgang.Barefoot.Obe.csproj" />
   </ItemGroup>
 
   <ItemGroup>

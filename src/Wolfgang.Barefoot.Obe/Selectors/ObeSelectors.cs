@@ -17,6 +17,18 @@ public static class ObeSelectors
     /// <summary>The resort list on the Vacation form.</summary>
     public const string ResortSelect = "select[name='rstCode']";
 
+    /// <summary>The Check-In Date field: clicked, then <c>Enter</c>, it opens the calendar.</summary>
+    public const string CheckInField = "text=Check-In Date";
+
+    /// <summary>The flights choice that goes without flights.</summary>
+    public const string NoFlightsChoice = "text=No, thank you";
+
+    /// <summary>The form's Continue button.</summary>
+    public const string ContinueButton = "role=button[name='CONTINUE']";
+
+    /// <summary>Text the Room step shows once its room list has loaded.</summary>
+    public const string RoomListReady = "text=Category Code";
+
     /// <summary>The form that shows the chosen dates once the calendar has closed.</summary>
     public const string DatesForm = "#datesForm";
 
@@ -59,6 +71,9 @@ public static class ObeSelectors
     /// <summary>A leg's arrival and operating carrier.</summary>
     public const string LegArriving = "[data-testid='arriving-ui']";
 
+    /// <summary>The address of the Vacation form, where every lookup starts (docs/API-NOTES.md, "The steps of the site").</summary>
+    public static readonly Uri VacationPage = new("https://obe.sandals.com/room/");
+
     private static readonly ExactPattern ResortCodePattern = new(@"\A[A-Z0-9]{1,32}\z");
 
     private static readonly ExactPattern AirportCodePattern = new(@"\A[A-Z]{3}\z");
@@ -76,6 +91,25 @@ public static class ObeSelectors
             CultureInfo.InvariantCulture,
             $"div[role=button][data-testid='calendar-cell-ui'][data-date='{day:yyyy-MM-dd}']"
         );
+
+
+
+    /// <summary>
+    /// The calendar's cell for a day, only when it is shown: the calendar is open on that day.
+    /// </summary>
+    /// <param name="day">The day.</param>
+    /// <returns>The selector.</returns>
+    public static string VisibleCalendarCell(DateOnly day) => CalendarCell(day) + " >> visible=true";
+
+
+
+    /// <summary>
+    /// The option of the resort list for a resort.
+    /// </summary>
+    /// <param name="resortCode">The resort code.</param>
+    /// <returns>The selector, for example <c>select[name='rstCode'] option[value='SLU']</c>.</returns>
+    /// <exception cref="ArgumentException"><paramref name="resortCode"/> is not a resort code (<see cref="ResortOptionValue"/>).</exception>
+    public static string ResortOption(string resortCode) => $"{ResortSelect} option[value='{ResortOptionValue(resortCode)}']";
 
 
 
