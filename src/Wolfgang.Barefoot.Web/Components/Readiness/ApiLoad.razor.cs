@@ -111,7 +111,7 @@ public sealed partial class ApiLoad : IDisposable
         _loaded = false;
         _resetsAtUtc = null;
         _startedAt = Clock.GetUtcNow();
-        _ticker = Clock.CreateTimer(_ => _ = InvokeAsync(StateHasChanged), state: null, Grace, Tick);
+        _ticker = Clock.CreateTimer(Refresh, state: null, Grace, Tick);
 
         try
         {
@@ -122,6 +122,15 @@ public sealed partial class ApiLoad : IDisposable
         {
             _ticker.Dispose();
         }
+    }
+
+
+
+    /// <summary>Redraws the page on the timer's tick, so the time waited counts up.</summary>
+    /// <param name="state">Unused: the timer is made with none.</param>
+    private void Refresh(object? state)
+    {
+        _ = InvokeAsync(StateHasChanged);
     }
 
 
