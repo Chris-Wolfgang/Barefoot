@@ -235,6 +235,9 @@ internal static class WebSignIn
         // The session's lifetimes, and the record of who signed in.
         services.AddWebSession(scope);
 
+        // Whether the person of a circuit has accepted the terms (ADR 0008 §6).
+        services.AddScoped<TermsAcceptance>();
+
         services.AddAuthorization
         (
             options => options.FallbackPolicy = new AuthorizationPolicyBuilder()
