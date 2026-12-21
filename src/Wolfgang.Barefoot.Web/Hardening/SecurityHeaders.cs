@@ -66,7 +66,7 @@ internal static class SecurityHeaders
     {
         return "default-src 'self'; "
             + $"script-src 'self' 'nonce-{nonce}'; "
-            + "style-src 'self' 'unsafe-inline'; "
+            + "style-src 'self' 'unsafe-inline'; " // DevSkim: ignore DS172412 - a CSP keyword, not C# unsafe code
             + "img-src 'self' data:; "
             + "object-src 'none'; "
             + "base-uri 'self'; "
