@@ -10,6 +10,16 @@ public sealed class MonthDayEntry(int? month, int? day)
 {
     private const int LongestMonth = 31;
 
+    private const int ShortestMonth = 28;
+
+    /// <summary>The days of a month of each length from 28 to 31, made once.</summary>
+    private static readonly int[][] DayLists =
+    [
+        .. Enumerable
+            .Range(ShortestMonth, LongestMonth - ShortestMonth + 1)
+            .Select(last => Enumerable.Range(1, last).ToArray()),
+    ];
+
     /// <summary>A leap year: 29 February is a day a recurring window may name.</summary>
     private const int LeapYear = 2024;
 
@@ -26,14 +36,12 @@ public sealed class MonthDayEntry(int? month, int? day)
 
 
     /// <summary>The days the month can have; every day a month can have while none is chosen.</summary>
-    public IReadOnlyList<int> Days => Enumerable
-        .Range(1, LastDay)
-        .ToList();
+    public IReadOnlyList<int> Days => DayLists[LastDay - ShortestMonth];
 
 
 
-    private int LastDay => Month is { } month
-        ? DateTime.DaysInMonth(LeapYear, month)
+    private int LastDay => Month is { } chosenMonth
+        ? DateTime.DaysInMonth(LeapYear, chosenMonth)
         : LongestMonth;
 
 
@@ -45,8 +53,8 @@ public sealed class MonthDayEntry(int? month, int? day)
     public void ChooseMonth(int? chosen)
     {
         Month = chosen;
-        Day = Day is { } day
-            ? Math.Min(day, LastDay)
+        Day = Day is { } chosenDay
+            ? Math.Min(chosenDay, LastDay)
             : null;
     }
 }

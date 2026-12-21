@@ -73,12 +73,12 @@ public sealed class TermsDialogTests : ShellContext
                 .Add
                 (
                     terms => terms.Accept,
-                    token =>
+                    async token =>
                     {
                         _calls.Value++;
                         _token.Value = token;
 
-                        return _saved.Task;
+                        await _saved.Task.WaitAsync(token);
                     }
                 )
                 .Add(terms => terms.OnAccepted, accepted)
