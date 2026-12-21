@@ -1,0 +1,47 @@
+@using Microsoft.AspNetCore.Components.Forms
+@using Wolfgang.Barefoot.Web.Access
+
+@* The first sign-in (docs/mockups/v2). It is open from the start, so it shows even if the script that makes it
+   modal does not load; closedby="none" and that script keep Escape and a click outside from closing it. *@
+<dialog open closedby="none" class="terms-dialog" aria-labelledby="terms-title" @ref="_dialog">
+    <div class="terms-head">
+        <span class="terms-mark" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 18 18" fill="currentColor">
+                <rect x="1" y="1" width="7" height="7" rx="1.5" />
+                <rect x="10" y="1" width="7" height="7" rx="1.5" opacity=".55" />
+                <rect x="1" y="10" width="7" height="7" rx="1.5" opacity=".55" />
+                <rect x="10" y="10" width="7" height="7" rx="1.5" />
+            </svg>
+        </span>
+        <div>
+            <h2 id="terms-title" tabindex="-1" autofocus>Before you start</h2>
+            <p class="terms-note">Shown once. You'll see it again only if this text changes.</p>
+        </div>
+    </div>
+    <div class="terms-text">
+        <TermsText />
+        <FluentCheckbox Label="I have read and understood the above." @bind-Value="_understood" />
+    </div>
+    <div class="terms-outcome">
+        @if (_saving)
+        {
+            <p role="status">Saving your answer… This can take a minute if the site has been idle.</p>
+        }
+        @if (_failure is not null)
+        {
+            <p role="alert" class="terms-failure">Your answer could not be saved. @CallFailure.DetailOf(_failure)</p>
+            @if (CallFailure.TraceIdOf(_failure) is { } traceId)
+            {
+                <p class="terms-trace">Trace id: @traceId</p>
+            }
+        }
+    </div>
+    <div class="terms-foot">
+        <span class="terms-note">@TermsText.Edition</span>
+        <form method="post" action="@WebSignIn.SignOutPath.TrimStart('/')">
+            <AntiforgeryToken />
+            <FluentButton Type="ButtonType.Submit" Appearance="ButtonAppearance.Subtle">Decline and sign out</FluentButton>
+        </form>
+        <FluentButton Appearance="ButtonAppearance.Primary" Disabled="!_understood" OnClick="ContinueAsync">Continue</FluentButton>
+    </div>
+</dialog>
