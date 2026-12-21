@@ -1,4 +1,5 @@
 @page "/searches"
+@using System.Net
 @using Wolfgang.Barefoot.ApiClient
 @using Wolfgang.Barefoot.Contracts
 @using Wolfgang.Barefoot.Contracts.Searches
@@ -119,6 +120,7 @@
     /// </summary>
     private static bool IsShownHere(ApiCallException answer)
     {
-        return !ApiLoad.Handles(answer);
+        // A 401 means the sign-in is over: the layout sends the person to sign in again.
+        return answer.Status != HttpStatusCode.Unauthorized && !ApiLoad.Handles(answer);
     }
 }
