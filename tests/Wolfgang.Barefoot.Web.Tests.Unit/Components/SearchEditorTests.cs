@@ -5,6 +5,7 @@ using Bunit;
 using Microsoft.FluentUI.AspNetCore.Components;
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Searches;
+using Wolfgang.Barefoot.Web.Components.Pages;
 using Wolfgang.Barefoot.Web.Tests.Unit.Components.Editing;
 
 namespace Wolfgang.Barefoot.Web.Tests.Unit.Components;
