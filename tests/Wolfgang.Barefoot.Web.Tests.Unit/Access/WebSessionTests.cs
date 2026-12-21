@@ -40,7 +40,12 @@ public sealed class WebSessionTests
     {
         var checks = 0;
         var options = new CookieAuthenticationOptions();
-        options.Events.OnValidatePrincipal = _ => Task.FromResult(checks++);
+        options.Events.OnValidatePrincipal = _ =>
+        {
+            checks++;
+
+            return Task.CompletedTask;
+        };
         WebSession.ApplyLifetimes(options, Lifetimes, _clock);
         var person = await SignInAsync(options, new ClaimsIdentity("test"));
 
@@ -78,7 +83,12 @@ public sealed class WebSessionTests
     {
         var signedIn = 0;
         var options = new CookieAuthenticationOptions();
-        options.Events.OnSigningIn = _ => Task.FromResult(signedIn++);
+        options.Events.OnSigningIn = _ =>
+        {
+            signedIn++;
+
+            return Task.CompletedTask;
+        };
         WebSession.ApplyLifetimes(options, Lifetimes, _clock);
 
         var person = await SignInAsync(options, new ClaimsIdentity([new Claim(WebSession.SignedInAtClaim, "4000000000")], "test"));
@@ -97,7 +107,12 @@ public sealed class WebSessionTests
     {
         var checks = 0;
         var options = new CookieAuthenticationOptions();
-        options.Events.OnCheckSlidingExpiration = _ => Task.FromResult(checks++);
+        options.Events.OnCheckSlidingExpiration = _ =>
+        {
+            checks++;
+
+            return Task.CompletedTask;
+        };
         WebSession.ApplyLifetimes(options, Lifetimes, _clock);
         var ticket = new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity("test")), Scheme.Name);
         var context = new CookieSlidingExpirationContext(new DefaultHttpContext(), Scheme, options, ticket, TimeSpan.FromSeconds(ageSeconds), TimeSpan.FromMinutes(19)) { ShouldRenew = already };

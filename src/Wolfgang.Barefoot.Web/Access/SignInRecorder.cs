@@ -64,14 +64,12 @@ internal sealed class SignInRecorder(IHttpClientFactory http, TimeProvider clock
 
         var call = await StartAsync(id, person, tokens, scope).ConfigureAwait(false);
 
-        try
-        {
-            // The call ends by itself when the host stops, so the wait needs no token.
-            await call
-                .WaitAsync(Grace, clock, CancellationToken.None)
-                .ConfigureAwait(false);
-        }
-        catch (TimeoutException)
+        // The call never fails and ends by itself when the host stops: the wait needs no token, and only the grace cuts it short.
+        await call
+            .WaitAsync(Grace, clock, CancellationToken.None)
+            .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+
+        if (!call.IsCompleted)
         {
             log.LogInformation("The API has not recorded a sign-in after {Grace}; the person goes on and the call continues.", Grace);
         }

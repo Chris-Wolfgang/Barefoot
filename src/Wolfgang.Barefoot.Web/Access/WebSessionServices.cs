@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
 using Microsoft.Extensions.Options;
@@ -89,7 +90,7 @@ internal static class WebSessionServices
             await received(context).ConfigureAwait(false);
 
             // A handler before this one may have refused the sign-in or answered it itself.
-            if (context.Result is null && context.Principal is { } person)
+            if (IsUnanswered(context.Result) && context.Principal is { } person)
             {
                 await recorder
                     .RecordAsync(person, TokensOf(context.HttpContext), scope)
@@ -154,6 +155,15 @@ internal static class WebSessionServices
 
             return Task.CompletedTask;
         };
+    }
+
+
+
+    /// <summary>Whether no handler has answered yet. The framework declares the result never null, but it is until one has.</summary>
+    /// <param name="result">The result of the event.</param>
+    private static bool IsUnanswered(HandleRequestResult? result)
+    {
+        return result is null;
     }
 
 
