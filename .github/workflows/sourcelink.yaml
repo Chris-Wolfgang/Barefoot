@@ -20,10 +20,14 @@ name: SourceLink
 # Runs on PRs so a SourceLink regression is caught before it can ship, using the
 # PR's pushed commit (whose raw URLs resolve on GitHub).
 
+# During initial development (owner's decision, 2026-12-21) this runs on pull requests into main,
+# that is the release pull request, and after every merge into develop, not on every pull request
+# into develop.
 on:
   pull_request:
-  push:
     branches: [main]
+  push:
+    branches: [main, develop]
   workflow_dispatch:
 
 permissions:
