@@ -1,0 +1,56 @@
+@using System.Security.Claims
+@using Wolfgang.Barefoot.Web.Access
+
+@* Ends the session on the server and loads the page's own address again: the host refuses the ended session's
+   cookie, sends the person to sign in and brings them back to that address. No address is passed on here. *@
+@if (_automatic)
+{
+    <p role="status" class="shell-signing-in">Your session has ended. Taking you to sign in again…</p>
+}
+else
+{
+    <p role="alert" class="shell-error">You have been signed out. Sign in again to go on; if that does not help, wait a few minutes and try once more.</p>
+    <FluentButton OnClick="Restart">Sign in again</FluentButton>
+}
+
+@code {
+    private bool _automatic;
+
+    /// <summary>The person whose session has ended.</summary>
+    [Parameter]
+    [EditorRequired]
+    public ClaimsPrincipal Person { get; set; } = null!;
+
+    /// <summary>Whether it ended only because no API token can be had for it without a prompt.</summary>
+    [Parameter]
+    public bool LostToken { get; set; }
+
+    [Inject]
+    private WebSessions Sessions { get; set; } = null!;
+
+    [Inject]
+    private NavigationManager Navigation { get; set; } = null!;
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        // A session that began a moment ago is not replaced by itself, or the person could go round for ever.
+        _automatic = Sessions.CanBeReplaced(Person);
+    }
+
+    /// <inheritdoc />
+    protected override void OnAfterRender(bool firstRender)
+    {
+        // Only once the circuit is up: a prerendered page has no browser to send anywhere yet.
+        if (firstRender && _automatic)
+        {
+            Restart();
+        }
+    }
+
+    private void Restart()
+    {
+        Sessions.End(Person, LostToken);
+        Navigation.Refresh(forceReload: true);
+    }
+}
