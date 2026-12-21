@@ -19,7 +19,7 @@ namespace Wolfgang.Barefoot.Web.Tests.Unit.Components;
 
 /// <summary>
 /// The <see cref="Results"/> page over an API that answers each address with what a test gives it: two
-/// searches, each with two runs.
+/// searches, each with two runs, and a page of room options.
 /// </summary>
 public abstract class ResultsContext : ShellContext
 {
@@ -72,6 +72,16 @@ public abstract class ResultsContext : ShellContext
 
 
 
+    /// <summary>The resorts that were offline on every run.</summary>
+    protected List<string> OfflineResorts { get; } = [];
+
+
+
+    /// <summary>The page of rows every run answers with.</summary>
+    protected Page<ResultRowResponse> Rows { get; set; } = new([Option("Beachfront Room", 4918m)], NextCursor: null, PreviousCursor: null, 0, 1);
+
+
+
     /// <summary>The path and query of every request so far, in order.</summary>
     protected IReadOnlyList<string> Asked => _handler.Requests.Select(request => Path(request.Uri)).ToList();
 
@@ -84,7 +94,9 @@ public abstract class ResultsContext : ShellContext
         {
             "users/me" => ApiAnswers.Recorded(),
             _ when path.StartsWith("searches?", StringComparison.Ordinal) => Json(Whole(Searches), ContractsJson.Default.PageSearchResponse),
-            _ => Json(Whole(Runs), ContractsJson.Default.PageResultRunResponse),
+            _ when path.Contains("/runs?", StringComparison.Ordinal) => Json(Whole(Runs), ContractsJson.Default.PageResultRunResponse),
+            _ when path.EndsWith("/summary", StringComparison.Ordinal) => Json(new ResultSummaryResponse(1, 1, null, null, null, null, OfflineResorts), ContractsJson.Default.ResultSummaryResponse),
+            _ => Json(Rows, ContractsJson.Default.PageResultRowResponse),
         };
     }
 
@@ -140,6 +152,43 @@ public abstract class ResultsContext : ShellContext
 
 
 
+    /// <summary>The text of each cell of each row, one space between its parts.</summary>
+    protected static List<string> RowTexts(IRenderedComponent<Results> page)
+    {
+        return page
+            .FindAll("tbody tr")
+            .Select(row => string.Join(" | ", row.Children.Select(TextOf)))
+            .ToList();
+    }
+
+
+
+    protected static ResultRowResponse Option(string roomName, decimal roomAmount)
+    {
+        return new ResultRowResponse
+        (
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "Grande St. Lucian",
+            new DateOnly(2027, 2, 24),
+            7,
+            "BF",
+            roomName,
+            "Club",
+            "Beachfront",
+            roomAmount,
+            RegularAmount: null,
+            Promotion: null,
+            Flights: [],
+            roomAmount,
+            ChangeAmount: null,
+            IsNew: false,
+            MatchesFilters: true
+        );
+    }
+
+
+
     protected static HttpResponseMessage Problem(HttpStatusCode status, string code, string detail)
     {
         var problem = new ProblemResponse("about:blank", (int)status, detail, code, "warning", "trace-1");
@@ -161,6 +210,18 @@ public abstract class ResultsContext : ShellContext
     protected static HttpResponseMessage Json<T>(T record, JsonTypeInfo<T> type, HttpStatusCode status = HttpStatusCode.OK)
     {
         return RecordingHttpHandler.Json(status, JsonSerializer.Serialize(record, type));
+    }
+
+
+
+    private static string TextOf(IElement cell)
+    {
+        var parts = cell
+            .Descendants<IText>()
+            .Select(text => text.Data.Trim())
+            .Where(text => text.Length > 0);
+
+        return string.Join(' ', parts);
     }
 
 

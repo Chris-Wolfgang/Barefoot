@@ -55,7 +55,7 @@
     margin-block: 0;
 }
 
-/* The Results page: its pickers one under the other. */
+/* The Results page: its pickers one under the other, then a table that never leaves its box. */
 .results-pickers {
     display: flex;
     flex-direction: column;
@@ -69,6 +69,33 @@
     margin-block: 0;
 }
 
+.results-table {
+    overflow-x: auto;
+}
+
+.results-table table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+
+.results-table th,
+.results-table td {
+    padding: 0.5rem;
+    border-block-end: 1px solid var(--colorNeutralStroke2);
+    text-align: start;
+    vertical-align: top;
+}
+
+.results-table .results-amount {
+    text-align: end;
+}
+
+.results-name {
+    font-weight: 600;
+}
+
+.results-note,
 .results-zone {
     color: var(--colorNeutralForeground2);
     font-size: 0.875rem;
