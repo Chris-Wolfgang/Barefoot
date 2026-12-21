@@ -70,7 +70,7 @@ internal static class WebHost
         // The component endpoints carry anti-forgery metadata, so a form post without a valid token is refused.
         app.UseAntiforgery();
 
-        app.MapStaticAssets();
+        app.MapSiteAssets();
 
         app
             .MapRazorComponents<App>()

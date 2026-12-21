@@ -29,7 +29,7 @@ public sealed class WebSignInHostTests
         using var answer = await client.GetAsync(new Uri("/searches", UriKind.Relative));
 
         Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
-        Assert.StartsWith(Authorize.AbsoluteUri, answer.Headers.Location?.AbsoluteUri, StringComparison.Ordinal);
+        Assert.Equal("/sign-in?returnUrl=%2Fsearches", answer.Headers.Location?.PathAndQuery);
     }
 
 

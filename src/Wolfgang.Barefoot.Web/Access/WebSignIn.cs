@@ -80,8 +80,8 @@ internal static class WebSignIn
 
 
     /// <summary>
-    /// Maps <see cref="SignOutPath"/> in <see cref="WebSignInMode.Entra"/>. The host signs each request in
-    /// from its session cookie and applies the mode's policy by itself: it adds the authentication and
+    /// Maps <see cref="SignOutPath"/> and the sign-in page (<see cref="SignInPages"/>) in
+    /// <see cref="WebSignInMode.Entra"/>. The host signs each request in from its session cookie and applies the mode's policy by itself: it adds the authentication and
     /// authorization middleware first in the pipeline, as the services <see cref="AddWebSignIn"/> adds
     /// are registered.
     /// </summary>
@@ -95,6 +95,8 @@ internal static class WebSignIn
             app
                 .MapPost(SignOutPath, SignOut)
                 .WithMetadata(new RequireAntiforgeryTokenAttribute());
+
+            app.MapSignInPages();
         }
     }
 
@@ -198,6 +200,7 @@ internal static class WebSignIn
         catch (MicrosoftIdentityWebChallengeUserException)
         {
             context.RejectPrincipal();
+            SignInPages.MarkLostToken(context.HttpContext);
         }
     }
 
@@ -227,6 +230,7 @@ internal static class WebSignIn
             .AddInMemoryTokenCaches();
 
         services.Configure<CookieAuthenticationOptions>(CookieAuthenticationDefaults.AuthenticationScheme, options => KeepSessionOnServer(options, scope));
+        services.AddSignInPages();
 
         services.AddAuthorization
         (
