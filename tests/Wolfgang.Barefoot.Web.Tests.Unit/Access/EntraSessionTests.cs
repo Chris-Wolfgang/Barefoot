@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
@@ -35,14 +36,14 @@ public sealed class EntraSessionTests
     [Fact]
     public async Task SignIn_when_the_api_fails_lets_the_person_in_and_a_later_request_records_them()
     {
-        var up = false;
-        await using var session = new EntraSession(_ => up ? ApiAnswers.Recorded() : RecordingHttpHandler.Json(HttpStatusCode.InternalServerError, "{}"));
+        var up = new StrongBox<bool>();
+        await using var session = new EntraSession(_ => up.Value ? ApiAnswers.Recorded() : RecordingHttpHandler.Json(HttpStatusCode.InternalServerError, "{}"));
         await session.SignInAsync("/");
 
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(session));
         Assert.Single(session.Api.Requests);
 
-        up = true;
+        up.Value = true;
         session.Clock.Advance(SignInRecorder.RetryInterval);
         Assert.Equal(HttpStatusCode.OK, await StatusAsync(session));
         Assert.Equal(2, session.Api.Requests.Count);

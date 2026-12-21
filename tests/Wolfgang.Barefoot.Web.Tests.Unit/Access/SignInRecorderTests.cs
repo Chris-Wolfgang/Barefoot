@@ -1,4 +1,5 @@
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -34,7 +35,7 @@ public sealed class SignInRecorderTests
     {
         using var api = new RecordingHttpHandler(_ => ApiAnswers.Recorded());
 
-        await Recorder(api).RecordAsync(Person, _tokens, Scope);
+        await Recorder(api, CancellationToken.None).RecordAsync(Person, _tokens, Scope);
 
         Assert.Equal(new RecordedRequest(HttpMethod.Post, new Uri("https://api.example.com/api/v0/users/me/sign-in"), "Bearer " + Token), Assert.Single(api.Requests));
         Assert.Same(Person, _tokens.User);
@@ -47,9 +48,9 @@ public sealed class SignInRecorderTests
     [Fact]
     public async Task RecordAsync_when_the_database_sleeps_waits_for_the_grace_and_records_once_it_is_awake()
     {
-        var awake = false;
-        using var api = new RecordingHttpHandler(_ => awake ? ApiAnswers.Recorded() : ApiAnswers.Waking());
-        var signIn = Recorder(api).RecordAsync(Person, _tokens, Scope);
+        var awake = new StrongBox<bool>();
+        using var api = new RecordingHttpHandler(_ => awake.Value ? ApiAnswers.Recorded() : ApiAnswers.Waking());
+        var signIn = Recorder(api, CancellationToken.None).RecordAsync(Person, _tokens, Scope);
 
         _clock.Advance(SignInRecorder.Grace - TimeSpan.FromTicks(1));
         Assert.False(signIn.IsCompleted);
@@ -59,7 +60,7 @@ public sealed class SignInRecorderTests
         Assert.Contains(_log.Entries, entry => entry == new LogEntry(LogLevel.Information, "The API has not recorded a sign-in after 00:00:02; the person goes on and the call continues.", null));
         Assert.DoesNotContain(_log.Entries, entry => string.Equals(entry.Message, "The API recorded a sign-in.", StringComparison.Ordinal));
 
-        awake = true;
+        awake.Value = true;
         await UntilLoggedAsync("The API recorded a sign-in.");
     }
 
@@ -70,7 +71,7 @@ public sealed class SignInRecorderTests
     {
         using var api = new RecordingHttpHandler(_ => RecordingHttpHandler.Json(HttpStatusCode.Forbidden, "{}"));
 
-        await Recorder(api).RecordAsync(Person, _tokens, Scope);
+        await Recorder(api, CancellationToken.None).RecordAsync(Person, _tokens, Scope);
 
         Assert.Equal
         (
@@ -86,7 +87,7 @@ public sealed class SignInRecorderTests
     {
         using var api = new RecordingHttpHandler(_ => ApiAnswers.Recorded());
 
-        await Recorder(api).RecordAsync(Person, new RecordingTokenAcquisition(Token) { Refusal = new InvalidOperationException("ada@example.com") }, Scope);
+        await Recorder(api, CancellationToken.None).RecordAsync(Person, new RecordingTokenAcquisition(Token) { Refusal = new InvalidOperationException("ada@example.com") }, Scope);
 
         Assert.Empty(api.Requests);
         Assert.Equal
@@ -103,7 +104,7 @@ public sealed class SignInRecorderTests
     {
         using var api = new RecordingHttpHandler(_ => ApiAnswers.Recorded());
 
-        await Recorder(api).RecordAsync(new ClaimsPrincipal(new ClaimsIdentity()), _tokens, Scope);
+        await Recorder(api, CancellationToken.None).RecordAsync(new ClaimsPrincipal(new ClaimsIdentity()), _tokens, Scope);
 
         Assert.Empty(api.Requests);
         Assert.Equal(new LogEntry(LogLevel.Warning, "A sign-in cannot be recorded: it carries no object id.", null), Assert.Single(_log.Entries));
@@ -114,11 +115,11 @@ public sealed class SignInRecorderTests
     [Fact]
     public async Task RecordIfDueAsync_when_the_first_call_failed_calls_again_after_the_interval_until_recorded()
     {
-        var up = false;
-        using var api = new RecordingHttpHandler(_ => up ? ApiAnswers.Recorded() : RecordingHttpHandler.Json(HttpStatusCode.InternalServerError, "{}"));
-        var recorder = Recorder(api);
+        var up = new StrongBox<bool>();
+        using var api = new RecordingHttpHandler(_ => up.Value ? ApiAnswers.Recorded() : RecordingHttpHandler.Json(HttpStatusCode.InternalServerError, "{}"));
+        var recorder = Recorder(api, CancellationToken.None);
         await recorder.RecordAsync(Person, _tokens, Scope);
-        up = true;
+        up.Value = true;
 
         _clock.Advance(SignInRecorder.RetryInterval - TimeSpan.FromTicks(1));
         await recorder.RecordIfDueAsync(Person, _tokens, Scope);
@@ -144,7 +145,7 @@ public sealed class SignInRecorderTests
     public async Task RecordIfDueAsync_when_a_call_is_under_way_starts_no_second_one_and_does_not_wait()
     {
         using var api = new RecordingHttpHandler(_ => ApiAnswers.Waking());
-        var recorder = Recorder(api);
+        var recorder = Recorder(api, CancellationToken.None);
         var signIn = recorder.RecordAsync(Person, _tokens, Scope);
         _clock.Advance(SignInRecorder.Grace);
         await signIn;
@@ -179,7 +180,7 @@ public sealed class SignInRecorderTests
 
 
 
-    private SignInRecorder Recorder(RecordingHttpHandler api, CancellationToken stopping = default)
+    private SignInRecorder Recorder(RecordingHttpHandler api, CancellationToken stopping)
     {
         var services = new ServiceCollection();
         services
