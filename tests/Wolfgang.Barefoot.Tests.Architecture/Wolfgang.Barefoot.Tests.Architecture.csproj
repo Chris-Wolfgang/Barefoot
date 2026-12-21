@@ -51,6 +51,7 @@
     <ProjectReference Include="..\..\src\Wolfgang.Barefoot.Hosting\Wolfgang.Barefoot.Hosting.csproj" />
     <ProjectReference Include="..\..\src\Wolfgang.Barefoot.Maintenance\Wolfgang.Barefoot.Maintenance.csproj" />
     <ProjectReference Include="..\..\src\Wolfgang.Barefoot.Obe\Wolfgang.Barefoot.Obe.csproj" />
+    <ProjectReference Include="..\..\src\Wolfgang.Barefoot.Scraper\Wolfgang.Barefoot.Scraper.csproj" />
     <ProjectReference Include="..\..\src\Wolfgang.Barefoot.Web\Wolfgang.Barefoot.Web.csproj" />
   </ItemGroup>
 
