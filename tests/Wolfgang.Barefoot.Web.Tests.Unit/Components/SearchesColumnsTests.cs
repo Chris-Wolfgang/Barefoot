@@ -51,7 +51,7 @@ public sealed class SearchesColumnsTests : ShellContext
 
         Assert.Equal
         (
-            ["Name", "Stay", "Window", "Resorts \u00b7 from", "Last run", "Cheapest", "Vs last", "Status"],
+            ["Name", "Stay", "Window", "Resorts \u00b7 from", "Last run", "Cheapest", "Vs last", "Status", "Actions"],
             page.FindAll("th").Select(Text)
         );
     }
