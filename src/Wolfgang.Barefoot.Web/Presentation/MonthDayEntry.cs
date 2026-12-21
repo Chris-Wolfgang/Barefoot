@@ -6,7 +6,7 @@ namespace Wolfgang.Barefoot.Web.Presentation;
 /// </summary>
 /// <param name="month">The month, or <see langword="null"/>.</param>
 /// <param name="day">The day of the month, or <see langword="null"/>.</param>
-internal sealed class MonthDayEntry(int? month, int? day)
+public sealed class MonthDayEntry(int? month, int? day)
 {
     private const int LongestMonth = 31;
 

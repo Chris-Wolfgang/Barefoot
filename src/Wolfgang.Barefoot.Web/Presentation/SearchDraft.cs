@@ -22,7 +22,7 @@ namespace Wolfgang.Barefoot.Web.Presentation;
 /// was read, so saving a search never loses it.
 /// </para>
 /// </remarks>
-internal sealed class SearchDraft
+public sealed class SearchDraft
 {
     /// <summary>What was read, for the values the form has no field for.</summary>
     private readonly SearchDefinition _read;
@@ -154,7 +154,7 @@ internal sealed class SearchDraft
     /// search and a window that recurs every year.
     /// </summary>
     /// <param name="owner">The person the search is for.</param>
-    public static SearchDraft New(UserResponse owner)
+    internal static SearchDraft New(UserResponse owner)
     {
         return new SearchDraft
         (
@@ -178,7 +178,7 @@ internal sealed class SearchDraft
 
     /// <summary>The draft of a stored search.</summary>
     /// <param name="definition">The search's definition as it was read.</param>
-    public static SearchDraft Of(SearchDefinition definition)
+    internal static SearchDraft Of(SearchDefinition definition)
     {
         return new SearchDraft(definition);
     }
