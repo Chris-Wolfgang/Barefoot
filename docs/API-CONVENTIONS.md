@@ -108,7 +108,9 @@ an operation returns and is reviewed with the PR (phase 4).
 
 ## Authentication and authorization (401 / 403 / 404)
 
-- The API validates Entra JWTs itself. It is the one gate for the web host, `bf-scraper` and `bf`.
+- The API validates Entra JWTs itself (`Auth:Mode` `Entra`, docs/SETTINGS.md). It is the one gate for the
+  web host, `bf-scraper` and `bf`. Claims keep the names the token gives them: the caller is `oid`, parsed
+  once into a `Guid`, and their roles are `roles`.
 - `401 auth.not_signed_in`: no valid token. A token issued before the caller's *sessions valid after*
   instant (`AppUser.SessionsValidAfterUtc`) is also `401`.
 - `403 auth.forbidden`: the caller lacks the permission the endpoint declares. The decision is made before
