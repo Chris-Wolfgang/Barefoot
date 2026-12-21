@@ -32,6 +32,23 @@ public static class ObeSelectors
     /// <summary>The form that shows the chosen dates once the calendar has closed.</summary>
     public const string DatesForm = "#datesForm";
 
+
+
+    /// <summary>The choice to include flights on the Vacation form.</summary>
+    public const string YesFlightsChoice = "text=Yes, please";
+
+    /// <summary>The Room Details button <see cref="ObeScripts.MarkRoomDetails"/> has marked.</summary>
+    public const string MarkedRoomDetails = "[data-barefoot-pick='room-details']";
+
+    /// <summary>The button on the room details that goes on to the Flights step.</summary>
+    public const string SelectRoomAndContinue = "text=SELECT ROOM & CONTINUE";
+
+    /// <summary>The address of the room details, as a glob.</summary>
+    public const string RoomDetailsAddress = "**/room-details/**";
+
+    /// <summary>The address of the Flights step, as a glob.</summary>
+    public const string FlightsAddress = "**/itineraries/**";
+
     /// <summary>The two radio buttons that choose flights or no flights.</summary>
     public const string FlightsChoice = "input[name='flightsForm.airIncluded']";
 

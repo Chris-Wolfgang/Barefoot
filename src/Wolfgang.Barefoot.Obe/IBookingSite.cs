@@ -13,7 +13,7 @@ namespace Wolfgang.Barefoot.Obe;
 /// Every lookup ends in exactly one of these ways:
 /// </para>
 /// <list type="bullet">
-/// <item><description>read: the result holds the rooms, in page order;</description></item>
+/// <item><description>read: the result holds the rooms, or the round trips, in page order;</description></item>
 /// <item><description>
 /// not available: the result's <c>NotAvailable</c> says what the site does not offer, such as a
 /// resort it no longer lists (an offline resort). The lookup is done and has not failed
@@ -68,4 +68,24 @@ public interface IBookingSite : IAsyncDisposable
     /// <exception cref="InvalidOperationException">The breaker has tripped.</exception>
     /// <exception cref="OperationCanceledException">The operator stopped the scraper.</exception>
     Task<RoomsResult> LookUpRoomsAsync(ClaimedLookup lookup, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// Looks up every round trip the site offers from a departure airport to a resort's gateway,
+    /// reached through the cheapest available room (docs/API-NOTES.md, "Reaching the Flights step").
+    /// </summary>
+    /// <param name="flightSet">The claimed flight set.</param>
+    /// <param name="cancellationToken">The token the operator cancels to stop the scraper.</param>
+    /// <returns>
+    /// The result to post. It is not available when the site does not list the resort or every
+    /// room is sold out, since no room then leads to the flights. A claim the site cannot be asked
+    /// yet fails before the page is touched: a code or date that does not check out, guests other
+    /// than two adults, or a cabin other than economy, because where the site's form chooses a cabin
+    /// has not been captured (docs/API-NOTES.md, open point 4).
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="flightSet"/> is <see langword="null"/>.</exception>
+    /// <exception cref="InvalidOperationException">The breaker has tripped.</exception>
+    /// <exception cref="OperationCanceledException">The operator stopped the scraper.</exception>
+    Task<FlightsResult> LookUpFlightsAsync(ClaimedFlightSet flightSet, CancellationToken cancellationToken);
 }

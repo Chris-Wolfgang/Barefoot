@@ -1,3 +1,5 @@
+using Wolfgang.Barefoot.Contracts.Searches;
+
 namespace Wolfgang.Barefoot.Obe.Lookups;
 
 /// <summary>
@@ -33,4 +35,26 @@ internal static class SiteLimits
     /// <returns>The sentence.</returns>
     public static string NotListed(string resortCode) =>
         $"The booking site does not list the resort {resortCode}.";
+
+
+
+    /// <summary>
+    /// Why a cabin cannot be looked up yet.
+    /// </summary>
+    /// <param name="cabin">The cabin asked for.</param>
+    /// <returns>The sentence, or <see langword="null"/> for economy, the only cabin captured.</returns>
+    public static string? CabinError(Cabin cabin) =>
+        cabin == Cabin.Economy
+            ? null
+            : "Only economy can be looked up yet: where the site's form chooses a cabin has not been captured (docs/API-NOTES.md, open point 4).";
+
+
+
+    /// <summary>
+    /// What the site says when every room is sold out, so that no room leads to the Flights step.
+    /// </summary>
+    /// <param name="resortCode">The resort's code.</param>
+    /// <returns>The sentence.</returns>
+    public static string NoRoomToReachFlights(string resortCode) =>
+        $"Every room at the resort {resortCode} is sold out for these dates, so no room leads to the flights.";
 }

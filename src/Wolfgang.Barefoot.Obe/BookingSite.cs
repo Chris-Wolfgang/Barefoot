@@ -4,6 +4,7 @@ using Wolfgang.Barefoot.Contracts.Scraping;
 using Wolfgang.Barefoot.Obe.Browser;
 using Wolfgang.Barefoot.Obe.Lookups;
 using Wolfgang.Barefoot.Obe.Pacing;
+using Wolfgang.Barefoot.Obe.Rooms;
 using Wolfgang.Barefoot.Obe.Selectors;
 
 namespace Wolfgang.Barefoot.Obe;
@@ -114,6 +115,36 @@ public sealed class BookingSite : IBookingSite
 
 
 
+    /// <inheritdoc/>
+    public Task<FlightsResult> LookUpFlightsAsync(ClaimedFlightSet flightSet, CancellationToken cancellationToken)
+    {
+        // Stryker disable once Statement : FlightLookupResults.Refused throws the same ArgumentNullException for flightSet, so removing the check changes nothing a test can see.
+        ArgumentNullException.ThrowIfNull(flightSet);
+        ThrowIfTripped();
+
+        if (FlightLookupResults.Refused(flightSet) is { } refused)
+        {
+            return Task.FromResult(refused);
+        }
+
+        var limit = SiteLimits.Guests(flightSet.AdultCount, flightSet.ChildCount, flightSet.InfantCount)
+            ?? SiteLimits.CabinError(flightSet.Cabin);
+
+        if (limit is not null)
+        {
+            return Task.FromResult(new FlightsResult(flightSet.Attempt, Options: null, limit));
+        }
+
+        return RunAsync
+        (
+            (page, token) => ReadFlightsAsync(page, flightSet, token),
+            error => new FlightsResult(flightSet.Attempt, Options: null, error),
+            cancellationToken
+        );
+    }
+
+
+
     /// <summary>
     /// Closes the browser.
     /// </summary>
@@ -188,22 +219,93 @@ public sealed class BookingSite : IBookingSite
     private async Task<RoomsResult> ReadRoomsAsync(IBookingPage page, ClaimedLookup lookup, CancellationToken cancellationToken)
     {
         // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
-        await VacationForm.OpenAsync(page, _vacationPage, cancellationToken).ConfigureAwait(false);
+        var rooms = await ReachRoomsAsync(page, lookup.ResortCode, lookup.CheckIn, lookup.CheckOut, departureCode: null, cancellationToken).ConfigureAwait(false);
 
+        return rooms is null
+            ? new RoomsResult(lookup.Attempt, Rooms: null, Error: null, SiteLimits.NotListed(lookup.ResortCode))
+            : new RoomsResult(lookup.Attempt, rooms, Error: null);
+    }
+
+
+
+    private async Task<FlightsResult> ReadFlightsAsync(IBookingPage page, ClaimedFlightSet flightSet, CancellationToken cancellationToken)
+    {
         // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
-        if (!await VacationForm.ChooseResortAsync(page, lookup.ResortCode, cancellationToken).ConfigureAwait(false))
+        var rooms = await ReachRoomsAsync
+            (
+                page,
+                flightSet.ResortCode,
+                flightSet.DepartDate,
+                flightSet.ReturnDate,
+                flightSet.DepartureAirportCode,
+                cancellationToken
+            )
+            .ConfigureAwait(false);
+
+        if (rooms is null)
         {
-            return new RoomsResult(lookup.Attempt, Rooms: null, Error: null, SiteLimits.NotListed(lookup.ResortCode));
+            return new FlightsResult(flightSet.Attempt, Options: null, Error: null, SiteLimits.NotListed(flightSet.ResortCode));
+        }
+
+        if (RoomListReader.RoomToReachFlights(rooms) is not { } room)
+        {
+            return new FlightsResult(flightSet.Attempt, Options: null, Error: null, SiteLimits.NoRoomToReachFlights(flightSet.ResortCode));
         }
 
         // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
-        await VacationForm.ChooseDatesAsync(page, lookup.CheckIn, lookup.CheckOut, cancellationToken).ConfigureAwait(false);
+        await FlightStep.ReachAsync(page, room.CategoryCode, cancellationToken).ConfigureAwait(false);
+
         // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
-        await VacationForm.DeclineFlightsAsync(page, cancellationToken).ConfigureAwait(false);
+        var options = await FlightStep
+            .ReadAsync(page, flightSet.DepartureAirportCode, flightSet.GatewayAirportCode, room.CategoryCode, cancellationToken)
+            .ConfigureAwait(false);
+
+        return new FlightsResult(flightSet.Attempt, options, Error: null);
+    }
+
+
+
+    /// <summary>
+    /// Fills in the Vacation form and reads the Room step, or answers <see langword="null"/> when
+    /// the form does not list the resort.
+    /// </summary>
+    private async Task<IReadOnlyList<ScrapedRoom>?> ReachRoomsAsync
+    (
+        IBookingPage page,
+        string resortCode,
+        DateOnly checkIn,
+        DateOnly checkOut,
+        string? departureCode,
+        CancellationToken cancellationToken
+    )
+    {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
+        await VacationForm.OpenAsync(page, _vacationPage, cancellationToken).ConfigureAwait(false);
+
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
+        if (!await VacationForm.ChooseResortAsync(page, resortCode, cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
+
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
+        await VacationForm.ChooseDatesAsync(page, checkIn, checkOut, cancellationToken).ConfigureAwait(false);
+
+        if (departureCode is null)
+        {
+            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
+            await VacationForm.DeclineFlightsAsync(page, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
+            await FlightStep.ChooseFlightsFromAsync(page, departureCode, cancellationToken).ConfigureAwait(false);
+        }
+
         // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         await VacationForm.ContinueAsync(page, cancellationToken).ConfigureAwait(false);
 
         // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
-        return new RoomsResult(lookup.Attempt, await RoomStep.ReadAsync(page, cancellationToken).ConfigureAwait(false), Error: null);
+        return await RoomStep.ReadAsync(page, cancellationToken).ConfigureAwait(false);
     }
 }
