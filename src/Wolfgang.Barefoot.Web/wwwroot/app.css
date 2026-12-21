@@ -54,3 +54,22 @@
 .searches-toolbar fluent-field {
     margin-block: 0;
 }
+
+/* The Results page: its pickers one under the other. */
+.results-pickers {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    max-width: 32rem;
+    margin-block-end: 1rem;
+}
+
+.results-pickers fluent-field,
+.results-pickers p {
+    margin-block: 0;
+}
+
+.results-zone {
+    color: var(--colorNeutralForeground2);
+    font-size: 0.875rem;
+}

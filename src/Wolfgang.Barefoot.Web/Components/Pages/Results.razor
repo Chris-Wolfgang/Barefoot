@@ -1,0 +1,256 @@
+@page "/results"
+@page "/searches/{SearchId:guid}/results"
+@using System.Net
+@using Microsoft.JSInterop
+@using Wolfgang.Barefoot.ApiClient
+@using Wolfgang.Barefoot.Contracts.Results
+@using Wolfgang.Barefoot.Contracts.Searches
+@using Wolfgang.Barefoot.Web.ApiAccess
+
+<PageTitle>Results | @ProductText.Name</PageTitle>
+
+@* One search, one run (DESIGN §12, Results). The address says which: the search in its path, the run in its
+   query, as a digest links them. Without a run it shows the search's latest. *@
+<ApiLoad @ref="_load" Load="LoadAsync" ShowsPageWhileLoading="true">
+    <h1>Results</h1>
+    <p class="results-about">What one run found for one of your searches.</p>
+
+    <div class="results-pickers">
+        @if (_searches is { Count: > 0 })
+        {
+            <FluentSelect TOption="SearchResponse" TValue="string" Label="Search name" Placeholder="Choose a search" Width="100%"
+                          Items="_searches" OptionText="ResultText.Search" OptionValue="@(search => search?.Id.ToString())"
+                          Value="@(SearchId?.ToString())" ValueChanged="ChooseSearch" />
+        }
+        @if (_runs is { Count: > 0 } runs)
+        {
+            <FluentSelect TOption="ResultRunResponse" TValue="string" Label="Run" Placeholder="Choose a run" Width="100%"
+                          Items="runs" OptionText="@(run => ResultText.Run(run, _zone!, ReferenceEquals(run, runs[0])))"
+                          OptionValue="@(run => run?.SearchRunId.ToString())"
+                          Value="@(_run?.SearchRunId.ToString())" ValueChanged="ChooseRun" />
+            <p class="results-zone">Run times are in the time zone @_zone!.Id.</p>
+        }
+    </div>
+
+    @if (_failure is not null)
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Error" Title="The results could not be loaded.">
+            <span class="results-failure">@(_failure.Problem?.Detail ?? _failure.Message)</span>
+            @if (_failure.Problem is { } problem)
+            {
+                <span class="results-trace"> Trace id: @problem.TraceId</span>
+            }
+        </FluentMessageBar>
+        <FluentButton OnClick="RetryAsync">Retry</FluentButton>
+    }
+    else if (_searches is { Count: 0 } && SearchId is null)
+    {
+        <p class="results-empty">You have no searches yet. What a run finds for a search of yours is shown here.</p>
+    }
+    else if (_searches is not null && SearchId is null)
+    {
+        <p class="results-empty">Choose a search to see what its runs found.</p>
+    }
+    else if (_runs is { Count: 0 })
+    {
+        <p class="results-empty">This search has not run yet.</p>
+    }
+    else if (_runs is not null && _run is null)
+    {
+        <p role="alert" class="results-no-run">This search has no run with the id in the address. Choose one of its runs above.</p>
+    }
+    else if (_run is null)
+    {
+        <p role="status">Loading the results…</p>
+    }
+</ApiLoad>
+
+@code {
+    private ApiLoad? _load;
+
+    private (Guid? SearchId, string? Run) _shown;
+
+    private IReadOnlyList<SearchResponse>? _searches;
+
+    private TimeZoneInfo? _zone;
+
+    /// <summary>The runs of the search in the address, the latest first.</summary>
+    private IReadOnlyList<ResultRunResponse>? _runs;
+
+    private ResultRunResponse? _run;
+
+    private ApiCallException? _failure;
+
+
+
+    /// <summary>The search whose results are shown, or <see langword="null"/> to ask for one.</summary>
+    [Parameter]
+    public Guid? SearchId { get; set; }
+
+
+
+    /// <summary>
+    /// The search's part of the run to show, or <see langword="null"/> for the latest run. It is read as
+    /// text, so an address that holds no id gets the page's own answer rather than an error.
+    /// </summary>
+    [SupplyParameterFromQuery(Name = "run")]
+    public string? Run { get; set; }
+
+
+
+    [Inject]
+    private ApiClient Api { get; set; } = null!;
+
+
+
+    [Inject]
+    private IJSRuntime Browser { get; set; } = null!;
+
+
+
+    [Inject]
+    private NavigationManager Navigation { get; set; } = null!;
+
+
+
+    /// <inheritdoc />
+    protected override Task OnParametersSetAsync()
+    {
+        if (_shown == (SearchId, Run))
+        {
+            return Task.CompletedTask;
+        }
+
+        if (_shown.SearchId != SearchId)
+        {
+            _runs = null;
+        }
+
+        _shown = (SearchId, Run);
+        _run = _runs is null
+            ? null
+            : ChosenOf(_runs);
+
+        // The first load is ApiLoad's own, once the page is interactive.
+        return _load is null
+            ? Task.CompletedTask
+            : _load.ReloadAsync();
+    }
+
+
+
+    private void ChooseSearch(string? id)
+    {
+        if (Guid.TryParse(id, out var searchId) && searchId != SearchId)
+        {
+            Navigation.NavigateTo(ResultText.Address(searchId, searchRunId: null));
+        }
+    }
+
+
+
+    private void ChooseRun(string? id)
+    {
+        if (Guid.TryParse(id, out var searchRunId) && searchRunId != _run?.SearchRunId)
+        {
+            Navigation.NavigateTo(ResultText.Address(SearchId!.Value, searchRunId));
+        }
+    }
+
+
+
+    private Task RetryAsync()
+    {
+        return _load!.ReloadAsync();
+    }
+
+
+
+    /// <summary>
+    /// Asks the API for what the address names. <see cref="ApiLoad"/> runs it, first once the circuit is
+    /// up, so a prerender never queries the API (ADR 0001), and cancels it when a newer one starts.
+    /// </summary>
+    private async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        _failure = null;
+
+        try
+        {
+            await ReadAsync(cancellationToken);
+        }
+        catch (ApiCallException answer) when (IsShownHere(answer))
+        {
+            // The answer may have come in just before a newer request started.
+            cancellationToken.ThrowIfCancellationRequested();
+            _failure = answer;
+        }
+    }
+
+
+
+    /// <summary>
+    /// Reads what is not known yet: the pickers' entries, which are kept while the person
+    /// goes from one run to another.
+    /// </summary>
+    private async Task ReadAsync(CancellationToken cancellationToken)
+    {
+        _searches ??= await AllPages.ReadAsync(page => Api.Searches.ListAsync(new SearchFilter(), page, cancellationToken));
+
+        if (SearchId is not { } searchId)
+        {
+            return;
+        }
+
+        _zone ??= await ReadZoneAsync(cancellationToken);
+
+        var runs = _runs ?? await AllPages.ReadAsync(page => Api.Results.ListRunsAsync(searchId, page, cancellationToken));
+        cancellationToken.ThrowIfCancellationRequested();
+        _runs = runs;
+        _run = ChosenOf(runs);
+    }
+
+
+
+    /// <summary>
+    /// The run the address names, looked up among the search's own, so the page never shows one search's
+    /// prices under the name of another. Without one in the address it is the latest.
+    /// </summary>
+    private ResultRunResponse? ChosenOf(IReadOnlyList<ResultRunResponse> runs)
+    {
+        if (string.IsNullOrEmpty(Run))
+        {
+            return runs.FirstOrDefault();
+        }
+
+        return Guid.TryParse(Run, out var id)
+            ? runs.FirstOrDefault(run => run.SearchRunId == id)
+            : null;
+    }
+
+
+
+    /// <summary>
+    /// The time zone the person chose on Profile, or, without one this server knows, the zone of the
+    /// device they are on (<see cref="Contracts.Users.UserResponse.TimeZoneId"/>).
+    /// </summary>
+    private async Task<TimeZoneInfo> ReadZoneAsync(CancellationToken cancellationToken)
+    {
+        var person = await Api.Users.GetCurrentAsync(cancellationToken);
+
+        return person.TimeZoneId is { } id && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone)
+            ? zone
+            : await BrowserTimeZone.ReadAsync(Browser);
+    }
+
+
+
+    /// <summary>
+    /// Whether an answer is shown in the page's Failed state. One that is not goes on: a database that
+    /// is not ready to <see cref="ApiLoad"/>, anything else to the layout's error boundary.
+    /// </summary>
+    private static bool IsShownHere(ApiCallException answer)
+    {
+        // A 401 means the sign-in is over: the layout sends the person to sign in again.
+        return answer.Status != HttpStatusCode.Unauthorized && !ApiLoad.Handles(answer);
+    }
+}
