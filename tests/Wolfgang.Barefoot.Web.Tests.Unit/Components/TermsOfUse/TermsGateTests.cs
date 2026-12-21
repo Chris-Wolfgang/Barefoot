@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Time.Testing;
 using Microsoft.JSInterop;
-using Wolfgang.Barefoot.ApiClient;
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Users;
 using Wolfgang.Barefoot.Core.Users;
