@@ -3,6 +3,7 @@ using Wolfgang.Barefoot.Api.CrossOrigin;
 using Wolfgang.Barefoot.Api.Data;
 using Wolfgang.Barefoot.Api.Digests;
 using Wolfgang.Barefoot.Api.Mail;
+using Wolfgang.Barefoot.Api.Platform;
 using Wolfgang.Barefoot.Api.Readiness;
 using Wolfgang.Barefoot.Business.Catalog;
 using Wolfgang.Barefoot.Business.Dashboard;
@@ -60,6 +61,7 @@ internal static class ApiServices
 
         return services
             .AddReadiness()
+            .AddDatabaseStatus()
             .AddDigests()
             .AddMail()
             .AddCrossOrigin()

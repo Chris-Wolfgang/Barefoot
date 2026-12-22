@@ -36,4 +36,13 @@ public sealed class SystemStatusClient : ISystemStatusService
     {
         return _transport.GetAsync("system/running", ContractsJson.Default.RunningResponse, signedIn: true, cancellationToken);
     }
+
+
+
+    /// <inheritdoc />
+    [Operation("getDatabaseStatus")]
+    public Task<DatabaseStatusResponse> GetDatabaseStatusAsync(CancellationToken cancellationToken)
+    {
+        return _transport.GetAsync("system/database", ContractsJson.Default.DatabaseStatusResponse, signedIn: true, cancellationToken);
+    }
 }

@@ -3,6 +3,7 @@ using Wolfgang.Barefoot.Api.CrossOrigin;
 using Wolfgang.Barefoot.Api.Data;
 using Wolfgang.Barefoot.Api.Digests;
 using Wolfgang.Barefoot.Api.Mail;
+using Wolfgang.Barefoot.Api.Platform;
 
 namespace Wolfgang.Barefoot.Api.Configuration;
 
@@ -21,6 +22,7 @@ internal static class UnknownConfigurationKeys
         (MailOptions.SectionName, typeof(MailOptions)),
         (SmtpOptions.SectionName, typeof(SmtpOptions)),
         (CrossOriginOptions.SectionName, typeof(CrossOriginOptions)),
+        (DatabaseStatusOptions.SectionName, typeof(DatabaseStatusOptions)),
     ];
 
 

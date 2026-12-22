@@ -115,6 +115,8 @@ internal static class ApiHost
         open.MapVersion();
         open.MapReadiness();
         open.MapSystemSchema();
+        // From Azure, never the database: asking must not wake a paused one (ADR 0001 §5).
+        open.MapSystemDatabase();
 
         // Every data endpoint maps on this group: until the database is ready it answers the readiness 503.
         var api = ReadinessGate.MapGated(open);

@@ -143,10 +143,13 @@ readiness state of ADR 0001 and answers `503` with one of these codes until the 
 - `Retry-After` is set when it is known *(open: gap A-3)*. Today that is `database.quota_exhausted` alone,
   at the instant the allowance resets.
 - Data endpoints map on the gated group of `ApiHost` (made by `ReadinessGate.MapGated`). Only
-  `GET /version`, `GET /readiness`, `GET /system/schema` and the OpenAPI document map outside it.
+  `GET /version`, `GET /readiness`, `GET /system/schema`, `GET /system/database` and the OpenAPI document
+  map outside it.
 - A connection that cannot be opened sends a `Ready` host back to `Unknown`, so the next request probes again.
 - `Unavailable` is re-probed only when a request arrives, at most once every 30 seconds, never from a timer.
 - `GET /system/schema` answers `{current, expected, upToDate}` from the same code path `bf-maint` uses.
+- `GET /system/database` answers `{status}` (`Online`, `Paused` or `NotSet`) from Azure Resource Manager, never
+  from the database, so asking does not wake a paused one; it starts no probe (Barefoot#130).
 - `ApiClient` retries a readiness `503` inside the retry budget of ADR 0001 §1. A headless host that runs out
   of budget exits with a code from the shared `ExitCode` enum ([MIGRATE.md](MIGRATE.md) has the table).
 

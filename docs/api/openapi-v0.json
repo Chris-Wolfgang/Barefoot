@@ -77,6 +77,47 @@
         }
       }
     },
+    "/api/v0/system/database": {
+      "get": {
+        "tags": [
+          "System"
+        ],
+        "summary": "Says whether the database is online or paused, as Azure reports it. Asking does not wake the database.",
+        "operationId": "getDatabaseStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v0/recipients": {
       "get": {
         "tags": [
@@ -5984,6 +6025,19 @@
           "Paused"
         ],
         "description": "Whether the serverless database is awake, as the Admin's System page shows it (DESIGN §12, Budget\nand health). A database that is online at an odd hour has a session holding it awake."
+      },
+      "DatabaseStatusResponse": {
+        "required": [
+          "status"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "description": "Whether the database is online or paused; DatabaseStatus.NotSet when the API is not set\nup to ask the platform, or the platform did not say.",
+            "$ref": "#/components/schemas/DatabaseStatus"
+          }
+        },
+        "description": "What `GET /system/database` returns: whether the serverless database is awake, as the hosting\nplatform reports it (ADR 0001 §5, DESIGN §12). The API asks the platform, never the database, so a\npaused database stays paused."
       },
       "DeliveryStatus": {
         "enum": [

@@ -25,4 +25,13 @@ public interface ISystemStatusService
     /// </summary>
     /// <param name="cancellationToken">Stops the call.</param>
     Task<RunningResponse> GetRunningAsync(CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// Whether the database is online or paused, as the hosting platform reports it. Asking does not
+    /// wake a paused database (ADR 0001 §5).
+    /// </summary>
+    /// <param name="cancellationToken">Stops the call.</param>
+    Task<DatabaseStatusResponse> GetDatabaseStatusAsync(CancellationToken cancellationToken);
 }
