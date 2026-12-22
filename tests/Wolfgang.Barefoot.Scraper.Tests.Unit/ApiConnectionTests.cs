@@ -1,6 +1,7 @@
 using System.CommandLine;
 using System.Globalization;
 using System.Net;
+using System.Runtime.CompilerServices;
 using Wolfgang.Barefoot.ApiClient;
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Core.Hosting;
@@ -23,21 +24,21 @@ public sealed class ApiConnectionTests
     {
         using var handler = new RecordingHttpHandler(_ => Version(ContractVersion.Revision));
         using var streams = new Streams();
-        var verbRan = false;
+        var verbRan = new StrongBox<bool>(false);
 
         var exitCode = await Connection(handler).RunAsync
         (
             streams.Invocation,
             (_, _) =>
             {
-                verbRan = true;
+                verbRan.Value = true;
                 return Task.FromResult((int)ExitCode.Partial);
             },
             CancellationToken.None
         );
 
         Assert.Equal((int)ExitCode.Partial, exitCode);
-        Assert.True(verbRan);
+        Assert.True(verbRan.Value);
         Assert.Equal(new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/version"), null), Assert.Single(handler.Requests));
         Assert.Empty(streams.Error.ToString());
     }

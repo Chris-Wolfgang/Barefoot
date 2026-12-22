@@ -129,7 +129,7 @@ internal sealed class RunWorker(IRunService runs, ILookupSite site, string worke
             }
             catch (ApiCallException failure) when (Is(failure, RunErrors.NotInProgress))
             {
-                log.LogWarning("The run {Run} was ended elsewhere: {Reason}", shift.RunId, failure.Message);
+                log.LogWarning(failure, "The run {Run} was ended elsewhere: {Reason}", shift.RunId, failure.Message);
 
                 return RunEnd.EndedByApi;
             }
@@ -211,11 +211,11 @@ internal sealed class RunWorker(IRunService runs, ILookupSite site, string worke
         }
         catch (ApiCallException failure) when (Is(failure, RunErrors.AttemptSuperseded))
         {
-            log.LogWarning("A {Kind} was not stored: {Reason}", kind.Name, failure.Message);
+            log.LogWarning(failure, "A {Kind} was not stored: {Reason}", kind.Name, failure.Message);
         }
         catch (ApiCallException failure) when (Is(failure, RunErrors.NotInProgress))
         {
-            log.LogWarning("The run {Run} was ended elsewhere: {Reason}", shift.RunId, failure.Message);
+            log.LogWarning(failure, "The run {Run} was ended elsewhere: {Reason}", shift.RunId, failure.Message);
 
             return false;
         }
@@ -312,7 +312,7 @@ internal sealed class RunWorker(IRunService runs, ILookupSite site, string worke
             }
             catch (ApiCallException failure) when (Is(failure, RunErrors.SearchNotSettled))
             {
-                log.LogWarning("The search {Search} was not completed: {Reason}", searchId, failure.Message);
+                log.LogWarning(failure, "The search {Search} was not completed: {Reason}", searchId, failure.Message);
             }
         }
     }
