@@ -208,6 +208,26 @@ jobs:
           Get-ChildItem "docfx_project/_site/api"
         shell: pwsh
 
+      - name: Install Chromium for the Playwright tests
+        # The browser tests drive a real headless Chromium through Microsoft.Playwright. Every
+        # build that references Playwright puts its install script beside the output, so the
+        # browser installed here matches the Playwright version that was built. --with-deps
+        # adds the system libraries Chromium needs on Linux; Windows and macOS have them.
+        # Nothing built references Playwright: nothing to install.
+        shell: bash
+        run: |
+          script=$(find ./src ./tests -path '*/bin/Release/*/playwright.ps1' -type f -print -quit 2>/dev/null || true)
+          if [ -z "$script" ]; then
+            echo "No build references Microsoft.Playwright - no browser to install."
+            exit 0
+          fi
+          echo "Installing Chromium with $script"
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            pwsh -NoProfile -File "$script" install --with-deps chromium
+          else
+            pwsh -NoProfile -File "$script" install chromium
+          fi
+
       - name: Generate code-coverage report into docs site (T1)
         # Initiative T1 — publish coverage report to gh-pages alongside docs.
         # Runs the test suite with Cobertura coverage collection, then uses

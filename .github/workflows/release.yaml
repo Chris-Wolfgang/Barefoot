@@ -109,6 +109,26 @@ jobs:
       - name: Build Solution (Release)
         run: dotnet build --no-restore --configuration Release
 
+      - name: Install Chromium for the Playwright tests
+        # The browser tests drive a real headless Chromium through Microsoft.Playwright. Every
+        # build that references Playwright puts its install script beside the output, so the
+        # browser installed here matches the Playwright version that was built. --with-deps
+        # adds the system libraries Chromium needs on Linux; Windows and macOS have them.
+        # Nothing built references Playwright: nothing to install.
+        shell: bash
+        run: |
+          script=$(find ./src ./tests -path '*/bin/Release/*/playwright.ps1' -type f -print -quit 2>/dev/null || true)
+          if [ -z "$script" ]; then
+            echo "No build references Microsoft.Playwright - no browser to install."
+            exit 0
+          fi
+          echo "Installing Chromium with $script"
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            pwsh -NoProfile -File "$script" install --with-deps chromium
+          else
+            pwsh -NoProfile -File "$script" install chromium
+          fi
+
       - name: Run multi-framework tests with coverage
         shell: pwsh
         run: |

@@ -258,6 +258,34 @@ jobs:
         shell: bash
         run: dotnet restore
 
+      - name: Install Chromium for the Playwright tests
+        # Some test projects drive a real headless Chromium through Microsoft.Playwright, and
+        # Stryker runs them for every mutant. The src projects that reference Playwright are
+        # built once so that Playwright's install script lands beside their output, and the
+        # browser installed matches the Playwright version they reference. --with-deps adds
+        # the system libraries Chromium needs on Linux. No project references it: nothing to do.
+        shell: bash
+        run: |
+          projects=$(grep -rl --include='*.csproj' 'Include="Microsoft.Playwright"' src 2>/dev/null || true)
+          if [ -z "$projects" ]; then
+            echo "No src project references Microsoft.Playwright - no browser to install."
+            exit 0
+          fi
+          for proj in $projects; do
+            dotnet build "$proj" --no-restore --configuration Release
+          done
+          script=$(find ./src -path '*/bin/Release/*/playwright.ps1' -type f -print -quit)
+          if [ -z "$script" ]; then
+            echo "::error::A project references Microsoft.Playwright, but its build left no playwright.ps1."
+            exit 1
+          fi
+          echo "Installing Chromium with $script"
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            pwsh -NoProfile -File "$script" install --with-deps chromium
+          else
+            pwsh -NoProfile -File "$script" install chromium
+          fi
+
       - name: Run Stryker
         id: run
         env:

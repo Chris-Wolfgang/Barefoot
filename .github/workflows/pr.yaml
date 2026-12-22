@@ -794,6 +794,26 @@ jobs:
           echo ""
           echo "✅ All compatible projects built successfully"
 
+      - name: Install Chromium for the Playwright tests
+        # The browser tests drive a real headless Chromium through Microsoft.Playwright. Every
+        # build that references Playwright puts its install script beside the output, so the
+        # browser installed here matches the Playwright version that was built. --with-deps
+        # adds the system libraries Chromium needs on Linux; Windows and macOS have them.
+        # Nothing built references Playwright: nothing to install.
+        shell: bash
+        run: |
+          script=$(find ./src ./tests -path '*/bin/Release/*/playwright.ps1' -type f -print -quit 2>/dev/null || true)
+          if [ -z "$script" ]; then
+            echo "No build references Microsoft.Playwright - no browser to install."
+            exit 0
+          fi
+          echo "Installing Chromium with $script"
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            pwsh -NoProfile -File "$script" install --with-deps chromium
+          else
+            pwsh -NoProfile -File "$script" install chromium
+          fi
+
       - name: Run tests with coverage (.NET Core 5.0 - 10.0)
         # Explicit bash: GitHub's implicit default is `bash -e` WITHOUT
         # pipefail; the explicit form is `bash -eo pipefail`, which the
@@ -1219,6 +1239,26 @@ jobs:
 
       - name: Build solution
         run: dotnet build --no-restore --configuration Release
+
+      - name: Install Chromium for the Playwright tests
+        # The browser tests drive a real headless Chromium through Microsoft.Playwright. Every
+        # build that references Playwright puts its install script beside the output, so the
+        # browser installed here matches the Playwright version that was built. --with-deps
+        # adds the system libraries Chromium needs on Linux; Windows and macOS have them.
+        # Nothing built references Playwright: nothing to install.
+        shell: bash
+        run: |
+          script=$(find ./src ./tests -path '*/bin/Release/*/playwright.ps1' -type f -print -quit 2>/dev/null || true)
+          if [ -z "$script" ]; then
+            echo "No build references Microsoft.Playwright - no browser to install."
+            exit 0
+          fi
+          echo "Installing Chromium with $script"
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            pwsh -NoProfile -File "$script" install --with-deps chromium
+          else
+            pwsh -NoProfile -File "$script" install chromium
+          fi
 
       - name: Run all .NET tests (.NET 5.0-10.0 and Framework 4.6.2-4.8.1)
         shell: pwsh
@@ -1774,6 +1814,26 @@ jobs:
           
           echo ""
           echo "✅ All compatible projects built successfully"
+
+      - name: Install Chromium for the Playwright tests
+        # The browser tests drive a real headless Chromium through Microsoft.Playwright. Every
+        # build that references Playwright puts its install script beside the output, so the
+        # browser installed here matches the Playwright version that was built. --with-deps
+        # adds the system libraries Chromium needs on Linux; Windows and macOS have them.
+        # Nothing built references Playwright: nothing to install.
+        shell: bash
+        run: |
+          script=$(find ./src ./tests -path '*/bin/Release/*/playwright.ps1' -type f -print -quit 2>/dev/null || true)
+          if [ -z "$script" ]; then
+            echo "No build references Microsoft.Playwright - no browser to install."
+            exit 0
+          fi
+          echo "Installing Chromium with $script"
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            pwsh -NoProfile -File "$script" install --with-deps chromium
+          else
+            pwsh -NoProfile -File "$script" install chromium
+          fi
 
       - name:  Run tests (.NET 6.0 - 10.0 only - ARM64 compatible)
         # Explicit bash for pipefail — see Stage 1.
