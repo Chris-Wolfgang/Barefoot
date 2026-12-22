@@ -11,7 +11,8 @@ namespace Wolfgang.Barefoot.Obe.Tests.Unit.Selectors;
 /// The in-page scripts and selectors of the way to the Flights step, run in a headless Chromium
 /// against hand-made pages shaped as docs/API-NOTES.md describes the site (Barefoot#85).
 /// </summary>
-public sealed class ObeFlightScriptsTests : IClassFixture<LocalPages>
+[Collection(ChromiumCollection.Name)]
+public sealed class ObeFlightScriptsTests
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(5);
 
