@@ -48,3 +48,6 @@ From the shared table ([EXIT-CODES.md](EXIT-CODES.md)):
 - Either: 4 bad arguments or `Api:BaseUrl` not set or not valid; 5, 7, 8, 9 and 11 as the API answered.
 
 When Chromium will not start, the verb says so in one line that ends with the install command above.
+
+The scheduled job runs `refresh-catalog`, then `run`, and acts on these codes as
+[SCHEDULED-JOB.md](SCHEDULED-JOB.md) says.
