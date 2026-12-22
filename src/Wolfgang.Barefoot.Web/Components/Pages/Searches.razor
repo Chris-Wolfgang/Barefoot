@@ -27,7 +27,7 @@
         <FluentButton Type="ButtonType.Submit">Find</FluentButton>
         <FluentSelect TOption="string" TValue="string" Label="Sort" Items="Sorts" OptionText="SortText"
                       Value="@(_sort ?? SearchLists.Name)" ValueChanged="SortAsync" />
-        <a class="searches-new" href="/searches/new">New search</a>
+        <NavLink class="searches-new" href="/searches/new" Match="NavLinkMatch.All">New search</NavLink>
     </form>
 
     @* What came of a change asked for from a row: never a dialog (ADR 0008 §13). *@
@@ -74,7 +74,7 @@
     }
     else if (_page.TotalCount == 0)
     {
-        <p class="searches-empty">You have no searches yet. <a href="/searches/new">Create your first search</a>: it is looked up on every run and its prices come to you in a digest.</p>
+        <p class="searches-empty">You have no searches yet. <NavLink href="/searches/new" Match="NavLinkMatch.All">Create your first search</NavLink>: it is looked up on every run and its prices come to you in a digest.</p>
     }
     else
     {
