@@ -27,7 +27,7 @@ public sealed class RunAbortKindTests
         var site = new ScriptedLookupSite
         (
             (_, _) => throw new BookingSiteException(AbortKind.SiteChanged, "The cards did not read."),
-            (_, _) => throw new InvalidOperationException("No flight set was expected.")
+            ScriptedLookupSite.NoFlightSetExpected
         );
 
         var run = await ScraperRun.StartAsync(["run"], Configured, network: api.Network, site: site);
@@ -57,7 +57,7 @@ public sealed class RunAbortKindTests
                     ? throw new TimeoutException("The room list did not load.")
                     : Task.FromResult(new RoomsResult(lookup.Attempt, Rooms: null, "The cards did not read."));
             },
-            (_, _) => throw new InvalidOperationException("No flight set was expected.")
+            ScriptedLookupSite.NoFlightSetExpected
         );
 
         var run = await ScraperRun.StartAsync(["run"], Configured, network: api.Network, site: site);
