@@ -1,5 +1,4 @@
 @using Wolfgang.Barefoot.ApiClient
-@using Wolfgang.Barefoot.Web.Components.TermsOfUse
 
 @* What the API answered: its own words, and the id its log carries (ADR 0008 §13); or that no answer came. *@
 <span class="editor-problem">@(Answer is null ? CallFailure.NoAnswer : Answer.Problem?.Detail ?? Answer.Message)</span>

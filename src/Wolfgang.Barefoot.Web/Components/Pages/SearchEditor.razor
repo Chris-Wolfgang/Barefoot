@@ -86,7 +86,7 @@
                     <EditorError Text="@(NotDone + " Correct the fields that are marked.")" />
                     @if (_refusedField is not null && _wasUnanswered)
                     {
-                        <p class="editor-maybe-saved">Your last try got no answer and may have saved this search. Look for it under <a href="/searches">Searches</a> before you save it under another name.</p>
+                        <p class="editor-maybe-saved">Your last try got no answer and may have saved this search. Look for it under <NavLink href="/searches" Match="NavLinkMatch.All">Searches</NavLink> before you save it under another name.</p>
                     }
                 }
             </div>
