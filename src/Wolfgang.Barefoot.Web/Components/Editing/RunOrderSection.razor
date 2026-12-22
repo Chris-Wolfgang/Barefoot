@@ -1,0 +1,29 @@
+@using Wolfgang.Barefoot.Core.Searches
+@using Wolfgang.Barefoot.Web.Presentation
+
+@* The run order of the search editor (DESIGN §4 and §12; Barefoot#72): five steps, stored as 1 to 99. *@
+<FluentSelect TOption="RunPriority" TValue="RunPriority" Label="Run order" Items="RunPriorityText.Steps" OptionText="RunPriorityText.Of"
+              Value="Draft.Priority" ValueChanged="ChangeAsync" />
+<p class="editor-hint">Searches with the same run order run one after the other. Most are Normal; High is for the one you're about to book.</p>
+
+@code {
+    /// <summary>The search being edited.</summary>
+    [Parameter]
+    [EditorRequired]
+    public SearchDraft Draft { get; set; } = null!;
+
+
+
+    /// <summary>Raised after the run order was changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+
+
+    private Task ChangeAsync(RunPriority priority)
+    {
+        Draft.Priority = priority;
+
+        return OnChanged.InvokeAsync();
+    }
+}

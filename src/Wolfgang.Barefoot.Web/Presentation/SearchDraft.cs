@@ -18,8 +18,9 @@ namespace Wolfgang.Barefoot.Web.Presentation;
 /// changes their mind, and are left out of <see cref="ToDefinition"/> as long as they do not apply.
 /// </para>
 /// <para>
-/// What the form has no field for (the digest filters, the run order, the recipients) is given back as it
-/// was read, so saving a search never loses it.
+/// What the form has no field for (the digest filters, the recipients) is given back as it was read, so
+/// saving a search never loses it. So is a stored run order that is not one of the five steps, until the
+/// person picks another step.
 /// </para>
 /// </remarks>
 public sealed class SearchDraft
@@ -58,6 +59,7 @@ public sealed class SearchDraft
         InfantCount = definition.InfantCount;
         IncludesFlights = definition.IncludeFlights;
         Cabin = definition.Cabin;
+        Priority = RunPriorities.PriorityOf(definition.RunOrder);
 
         _stored = TextOf(ToDefinition());
     }
@@ -136,6 +138,14 @@ public sealed class SearchDraft
 
     /// <summary>The cabin, or <see langword="null"/> while not chosen.</summary>
     public Cabin? Cabin { get; set; }
+
+
+
+    /// <summary>
+    /// The run order as it is edited (DESIGN §4; Barefoot#72): Low, Below normal, Normal, Above normal or
+    /// High, stored as 1, 25, 50, 75 or 99.
+    /// </summary>
+    public RunPriority Priority { get; set; }
 
 
 
@@ -263,6 +273,9 @@ public sealed class SearchDraft
                 IncludeFlights = IncludesFlights,
                 Cabin = Cabin,
                 DepartureAirportIds = [.. _airportIds],
+                RunOrder = Priority == RunPriorities.PriorityOf(_read.RunOrder)
+                    ? _read.RunOrder
+                    : RunPriorities.OrderOf(Priority),
             }
         );
     }

@@ -47,7 +47,11 @@
                 <WhatToSearch Draft="_draft" Resorts="_resorts" Errors="errors" OnChanged="Changed" />
                 <FlightSection Draft="_draft" Airports="_airports" Errors="errors" OnChanged="Changed" />
             </section>
-            @* The second pane is for the digest filters (Barefoot#68), the run order (#72) and the recipients (#109). *@
+            @* The digest filters (Barefoot#68) go above the run order in this pane, and the recipients (#109) below it. *@
+            <section class="editor-pane" aria-labelledby="editor-run-order">
+                <h2 id="editor-run-order">Run order <span class="editor-note">when a run is long, which of your searches are looked up first</span></h2>
+                <RunOrderSection Draft="_draft" OnChanged="Changed" />
+            </section>
         </div>
 
         <div class="editor-foot">
