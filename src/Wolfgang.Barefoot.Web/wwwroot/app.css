@@ -54,3 +54,145 @@
 .searches-toolbar fluent-field {
     margin-block: 0;
 }
+
+/* The list of searches (DESIGN §12). Its colours are the theme's, so they follow light and dark; every
+   colour repeats what the words of the cell say. */
+.searches-list {
+    overflow-x: auto;
+}
+
+.searches-list table {
+    width: 100%;
+}
+
+.searches-list .fluent-data-grid td {
+    padding: 8px 12px;
+    vertical-align: top;
+}
+
+.searches-list td.searches-name {
+    font-weight: 600;
+    min-width: 7rem;
+}
+
+.searches-list td.searches-window,
+.searches-list td.searches-last-run,
+.searches-list td.searches-money,
+.searches-list td.searches-status {
+    white-space: nowrap;
+}
+
+.searches-list ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    list-style: none;
+    margin: 0 0 0.25rem;
+    padding: 0;
+}
+
+.searches-pill {
+    border: 1px solid var(--colorNeutralStroke1);
+    border-radius: 999px;
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.35;
+    padding: 2px 8px;
+    white-space: nowrap;
+}
+
+.searches-list li.searches-pill {
+    font-weight: 400;
+    white-space: normal;
+}
+
+.searches-list .searches-offline {
+    border-style: dashed;
+}
+
+.searches-offline,
+.searches-warning {
+    color: var(--colorStatusWarningForeground1);
+}
+
+.searches-ok,
+.searches-cheaper {
+    color: var(--colorStatusSuccessForeground1);
+}
+
+.searches-bad,
+.searches-dearer {
+    color: var(--colorStatusDangerForeground1);
+}
+
+.searches-neutral,
+.searches-unchanged,
+.searches-list td.searches-stay {
+    color: var(--colorNeutralForeground2);
+}
+
+.searches-cheaper,
+.searches-dearer {
+    font-weight: 600;
+}
+
+.searches-recurring {
+    display: inline-block;
+    margin-inline-start: 0.25rem;
+    vertical-align: text-bottom;
+}
+
+.searches-last-run .searches-pill,
+.searches-passed {
+    display: block;
+    margin-block-start: 0.25rem;
+    width: fit-content;
+}
+
+/* Read by a screen reader, not shown. */
+.searches-unseen {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: pre;
+    width: 1px;
+}
+
+/* The grid writes table-layout: fixed on the table, which makes every column as wide as the next. A phone
+   keeps that, so the table never outgrows it. */
+@media (min-width: 641px) {
+    .searches-list table {
+        table-layout: auto !important;
+    }
+}
+
+/* A narrow window drops the Last run column, then the Window column (Barefoot#73); a phone keeps what
+   the mockup keeps: the name, the money and the status. */
+@media (max-width: 1280px) {
+    .searches-list .searches-last-run {
+        display: none;
+    }
+}
+
+@media (max-width: 1040px) {
+    .searches-list .searches-window {
+        display: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .searches-list .searches-stay,
+    .searches-list .searches-places {
+        display: none;
+    }
+
+    .searches-list .fluent-data-grid td {
+        padding: 8px 4px;
+    }
+
+    .searches-list th.searches-name {
+        width: 26%;
+    }
+}
