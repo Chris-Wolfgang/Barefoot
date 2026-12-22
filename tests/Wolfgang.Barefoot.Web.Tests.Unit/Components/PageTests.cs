@@ -11,17 +11,6 @@ namespace Wolfgang.Barefoot.Web.Tests.Unit.Components;
 public sealed class PageTests : ShellContext
 {
     [Fact]
-    public void Home_when_shown_names_the_product_and_links_the_searches()
-    {
-        var page = Render<Home>();
-
-        Assert.Equal("Barefoot Vacation", page.Find("h1").TextContent);
-        Assert.Equal("/searches", page.Find("a").GetAttribute("href"));
-    }
-
-
-
-    [Fact]
     public void NotFound_when_shown_says_so_and_links_the_start_page()
     {
         var page = Render<NotFound>();

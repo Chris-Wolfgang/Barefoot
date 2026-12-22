@@ -21,7 +21,7 @@ public sealed class TermsHostTests
         var html = await answer.Content.ReadAsStringAsync(CancellationToken.None);
 
         Assert.Equal(HttpStatusCode.OK, answer.StatusCode);
-        Assert.DoesNotContain("Go to your searches", html, StringComparison.Ordinal);
+        Assert.DoesNotContain("Loading\u2026", html, StringComparison.Ordinal);
         Assert.DoesNotContain("<dialog", html, StringComparison.Ordinal);
 
         // Only the record of the sign-in itself.
@@ -52,6 +52,6 @@ public sealed class TermsHostTests
         await using var host = new WebApplicationFactory<Program>();
         using var browser = host.CreateClient();
 
-        Assert.Contains("Go to your searches", await browser.GetStringAsync(new Uri("/", UriKind.Relative), CancellationToken.None), StringComparison.Ordinal);
+        Assert.Contains("Loading\u2026", await browser.GetStringAsync(new Uri("/", UriKind.Relative), CancellationToken.None), StringComparison.Ordinal);
     }
 }
