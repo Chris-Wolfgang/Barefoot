@@ -21,8 +21,10 @@ public sealed class RunPriorityTextTests
 
 
     [Fact]
-    public void Of_when_the_priority_is_not_one_of_the_five_throws()
+    public void Of_when_the_priority_is_not_one_of_the_five_says_what_it_may_be()
     {
-        Assert.Throws<ArgumentOutOfRangeException>("priority", () => RunPriorityText.Of((RunPriority)5));
+        var thrown = Assert.Throws<ArgumentOutOfRangeException>("priority", () => RunPriorityText.Of((RunPriority)5));
+
+        Assert.StartsWith("A run priority is one of the five steps from Low to High.", thrown.Message, StringComparison.Ordinal);
     }
 }
