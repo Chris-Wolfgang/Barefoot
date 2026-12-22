@@ -6,7 +6,8 @@ namespace Wolfgang.Barefoot.Obe.Tests.Unit.Browser;
 /// Every gesture and read of the Playwright page, in a headless Chromium against pages served by
 /// <see cref="LocalPages"/>. Each test opens its own path, so the tests share one browser.
 /// </summary>
-public sealed class PlaywrightBookingPageTests : IClassFixture<LocalPages>
+[Collection(ChromiumCollection.Name)]
+public sealed class PlaywrightBookingPageTests
 {
     private static readonly TimeSpan Short = TimeSpan.FromMilliseconds(300);
 
@@ -345,11 +346,11 @@ public sealed class PlaywrightBookingPageTests : IClassFixture<LocalPages>
     [Fact]
     public async Task ClickAsync_when_not_forced_on_a_control_that_never_stands_still_throws_a_timeout()
     {
-        var page = await OpenAsync("/wiggle-wait/", Wiggling);
+        var page = WithShortGestures(await OpenAsync("/wiggle-wait/", Wiggling));
 
         var thrown = await Assert.ThrowsAsync<TimeoutException>(() => page.ClickAsync("#moving", force: false, CancellationToken.None));
 
-        Assert.Equal("Waited 2 s for #moving.", thrown.Message);
+        Assert.Equal("Waited 0.3 s for #moving.", thrown.Message);
     }
 
 
@@ -357,11 +358,11 @@ public sealed class PlaywrightBookingPageTests : IClassFixture<LocalPages>
     [Fact]
     public async Task ReadAsync_when_the_script_never_answers_throws_a_timeout()
     {
-        var page = await OpenAsync("/silent/", "<p>silent</p>");
+        var page = WithShortGestures(await OpenAsync("/silent/", "<p>silent</p>"));
 
         var thrown = await Assert.ThrowsAsync<TimeoutException>(() => page.ReadAsync("() => new Promise(() => {})", CancellationToken.None));
 
-        Assert.Equal("Waited 2 s for a script.", thrown.Message);
+        Assert.Equal("Waited 0.3 s for a script.", thrown.Message);
     }
 
 
@@ -376,6 +377,15 @@ public sealed class PlaywrightBookingPageTests : IClassFixture<LocalPages>
 
         Assert.Null(await page.ReadAsync("() => window.seen ?? null", CancellationToken.None));
     }
+
+
+
+    /// <summary>
+    /// The same page with a short limit on each gesture, for a test of a gesture that cannot finish:
+    /// the shared browser's limit is long, so that a busy machine does not fail the other tests.
+    /// </summary>
+    private static PlaywrightBookingPage WithShortGestures(IBookingPage page) =>
+        new(((PlaywrightBookingPage)page).Page, Short);
 
 
 
