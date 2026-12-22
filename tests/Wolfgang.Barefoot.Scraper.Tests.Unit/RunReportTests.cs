@@ -47,14 +47,6 @@ public sealed class RunReportTests
 
 
     [Fact]
-    public void OpenSite_when_no_adapter_is_wired_in_gives_none()
-    {
-        Assert.Null(Program.OpenSite());
-    }
-
-
-
-    [Fact]
     public void WorkerOn_when_given_a_machine_names_the_tool_and_the_machine()
     {
         Assert.Equal("bf-scraper on HOME-PC", Program.WorkerOn("HOME-PC"));

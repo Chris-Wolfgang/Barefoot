@@ -1,7 +1,8 @@
 using Microsoft.Extensions.Configuration;
 using Wolfgang.Barefoot.Core.Hosting;
-using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Hosting;
+using Wolfgang.Barefoot.Obe;
+using Wolfgang.Barefoot.Obe.Browser;
 
 namespace Wolfgang.Barefoot.Scraper;
 
@@ -68,14 +69,26 @@ internal static class Program
 
 
     /// <summary>
-    /// The booking site the verb <c>run</c> does its lookups on. This is where the Playwright adapter
-    /// of <c>Obe</c> is wired in; until it is, there is none, and <c>run</c> stops before it starts
-    /// a run.
+    /// How Chromium is started: headless unless <paramref name="headed"/>.
     /// </summary>
-    // Stryker disable once Block : without the block the method returns default, which is the null it returns.
-    internal static ILookupSite? OpenSite()
+    /// <param name="headed">Whether Chromium shows its window.</param>
+    internal static BrowserOptions BrowserFor(bool headed)
     {
-        return null;
+        return new BrowserOptions(Headless: !headed);
+    }
+
+
+
+    /// <summary>
+    /// Opens the booking site in Chromium through <c>Obe</c>'s <see cref="BookingSite"/>, kept in
+    /// <paramref name="opened"/> so that the browser is closed when the verb is done.
+    /// </summary>
+    /// <param name="opened">Where what is opened is kept until the process closes it.</param>
+    internal static SiteOpener OpenSite(OpenedSites opened)
+    {
+        return async (headed, cancellationToken) => await opened
+            .OpenAsync(token => BookingSite.OpenAsync(BrowserFor(headed), token), cancellationToken)
+            .ConfigureAwait(false);
     }
 
 
@@ -107,6 +120,11 @@ internal static class Program
 
         // The first Ctrl+C stops after the lookup in hand; the second ends the process (Barefoot#87).
         using var stop = new StopSignal();
+
+        // The browser a verb opened closes before the log does, whatever the verb did.
+        var opened = new OpenedSites();
+        await using var closing = opened.ConfigureAwait(false);
+
         ConsoleCancelEventHandler pressed = (_, press) => press.Cancel = stop.Request();
         // Stryker disable once Assignment : the console's Ctrl+C cannot be pressed from a test; StopSignal's own tests cover what a press does.
         Console.CancelKeyPress += pressed;
@@ -125,7 +143,7 @@ internal static class Program
                     TimeProvider.System,
                     configuration,
                     Connect,
-                    OpenSite(),
+                    OpenSite(opened),
                     WorkerOn(Environment.MachineName),
                     stop.Token
                 )

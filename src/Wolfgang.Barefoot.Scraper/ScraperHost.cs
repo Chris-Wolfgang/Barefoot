@@ -2,7 +2,6 @@ using System.CommandLine;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using Wolfgang.Barefoot.Core.Hosting;
-using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Hosting;
 
 namespace Wolfgang.Barefoot.Scraper;
@@ -34,7 +33,7 @@ internal static class ScraperHost
     /// <param name="clock">Times the waits before a failed call to the API is sent again.</param>
     /// <param name="configuration">Holds the <c>Api</c> section.</param>
     /// <param name="connect">Makes the HTTP client whose base address is the API's address.</param>
-    /// <param name="site">Does the lookups of <c>run</c>, or <see langword="null"/> when this build has no way to the site.</param>
+    /// <param name="openSite">Opens the site the lookups of <c>run</c> are done on, or <see langword="null"/> when this build has no way to the site.</param>
     /// <param name="worker">The name the claims of <c>run</c> are made under.</param>
     /// <param name="cancellationToken">
     /// The operator's stop: <c>run</c> ends after the lookup in hand and still reports it (Barefoot#87).
@@ -48,7 +47,7 @@ internal static class ScraperHost
         TimeProvider clock,
         IConfiguration configuration,
         Func<Uri, HttpClient> connect,
-        ILookupSite? site,
+        SiteOpener? openSite,
         string worker,
         CancellationToken cancellationToken = default
     )
@@ -86,7 +85,7 @@ internal static class ScraperHost
                     ProcessTerminationTimeout = null,
                 },
                 log,
-                Root(api, site, worker, clock, log),
+                Root(api, openSite, worker, clock, log),
                 cancellationToken
             )
             .ConfigureAwait(false);
@@ -114,14 +113,14 @@ internal static class ScraperHost
     /// <summary>
     /// Every verb of <c>bf-scraper</c>.
     /// </summary>
-    private static RootCommand Root(ApiConnection api, ILookupSite? site, string worker, TimeProvider clock, ILogger log)
+    private static RootCommand Root(ApiConnection api, SiteOpener? openSite, string worker, TimeProvider clock, ILogger log)
     {
         // The verbs that read the site's catalog, refresh-airports and refresh-resorts (ADR 0007),
         // join these when their Obe readers exist.
         return new RootCommand("Barefoot's worker: does the lookups of a run on the booking site and reports them to the API.")
         {
             VersionCommand.Create(),
-            RunCommand.Create(api, site, worker, clock, log),
+            RunCommand.Create(api, openSite, worker, clock, log),
         };
     }
 

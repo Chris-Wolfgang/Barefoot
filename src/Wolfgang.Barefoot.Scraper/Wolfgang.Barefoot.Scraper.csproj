@@ -19,7 +19,7 @@
   <!-- The scraper reaches the API through ApiClient and never references Data (DESIGN §2). -->
   <ItemGroup>
     <ProjectReference Include="..\Wolfgang.Barefoot.ApiClient\Wolfgang.Barefoot.ApiClient.csproj" />
-    <!-- The pacing, the retries, the breaker and the results of a lookup (DESIGN §3, §5); later the Playwright adapter. -->
+    <!-- The pacing, the retries and the breaker (DESIGN §3, §5), and BookingSite, the Playwright adapter run opens. -->
     <ProjectReference Include="..\Wolfgang.Barefoot.Obe\Wolfgang.Barefoot.Obe.csproj" />
     <!-- The log to stderr and to the daily file, and the stop on Ctrl+C (ADR 0007, Consequences; Barefoot#87). -->
     <ProjectReference Include="..\Wolfgang.Barefoot.Hosting\Wolfgang.Barefoot.Hosting.csproj" />
