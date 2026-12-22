@@ -23,7 +23,8 @@ public sealed class RunStopTests
     [Fact]
     public async Task RunAsync_when_stopped_during_a_lookup_reports_nothing_for_it_finishes_without_completing_and_exits_Partial()
     {
-        using var api = new RunApi { Finished = Contracts.Runs.RunStatus.Incomplete };
+        using var api = new RunApi();
+        api.Finished = Contracts.Runs.RunStatus.Incomplete;
         api.Lookups.Enqueue(RunApi.Lookup(1));
         api.Lookups.Enqueue(RunApi.Lookup(2));
         using var stop = new CancellationTokenSource();
@@ -52,7 +53,8 @@ public sealed class RunStopTests
     [Fact]
     public async Task RunAsync_when_stopped_while_a_lookup_ends_reports_it_and_claims_nothing_more()
     {
-        using var api = new RunApi { Finished = Contracts.Runs.RunStatus.Incomplete };
+        using var api = new RunApi();
+        api.Finished = Contracts.Runs.RunStatus.Incomplete;
         api.Lookups.Enqueue(RunApi.Lookup(1));
         api.Lookups.Enqueue(RunApi.Lookup(2));
         api.FlightSets.Enqueue(RunApi.FlightSet(1));

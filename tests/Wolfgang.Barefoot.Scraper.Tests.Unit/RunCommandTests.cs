@@ -108,7 +108,8 @@ public sealed class RunCommandTests
     [Fact]
     public async Task RunAsync_when_asked_to_resume_and_no_run_is_unfinished_says_so_and_exits_Ok()
     {
-        using var api = new RunApi { CanResume = false };
+        using var api = new RunApi();
+        api.CanResume = false;
 
         var run = await ScraperRun.StartAsync(["run", "--resume"], Configured, network: api.Network, site: ScriptedLookupSite.FindingNothing());
 
@@ -125,7 +126,8 @@ public sealed class RunCommandTests
     [InlineData(RunStatus.InProgress, ExitCode.Partial)]
     public async Task RunAsync_when_the_API_finishes_the_run_short_of_complete_exits_with_its_code(RunStatus finished, ExitCode expected)
     {
-        using var api = new RunApi { Finished = finished };
+        using var api = new RunApi();
+        api.Finished = finished;
 
         var run = await ScraperRun.StartAsync(["run"], Configured, network: api.Network, site: ScriptedLookupSite.FindingNothing());
 
