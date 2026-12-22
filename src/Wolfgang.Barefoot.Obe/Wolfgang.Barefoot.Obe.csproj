@@ -15,6 +15,11 @@
     <ProjectReference Include="..\Wolfgang.Barefoot.Contracts\Wolfgang.Barefoot.Contracts.csproj" />
   </ItemGroup>
 
+  <!-- BookingSite implements Core's ILookupSite, the one port bf-scraper's run loop calls (ADR 0003). -->
+  <ItemGroup>
+    <ProjectReference Include="..\Wolfgang.Barefoot.Core\Wolfgang.Barefoot.Core.csproj" />
+  </ItemGroup>
+
   <!-- Chromium is driven through Playwright (DESIGN §3); the browser itself is installed beside the build (docs/API-NOTES.md). -->
   <ItemGroup>
     <PackageReference Include="Microsoft.Playwright" Version="1.65.2" />

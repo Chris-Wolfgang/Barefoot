@@ -2,7 +2,6 @@ using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Obe.Browser;
 using Wolfgang.Barefoot.Obe.Lookups;
-using Wolfgang.Barefoot.Obe.Pacing;
 using Wolfgang.Barefoot.Obe.Selectors;
 using Wolfgang.Barefoot.Obe.Tests.Unit.Lookups;
 using Wolfgang.Barefoot.TestKit;
@@ -116,21 +115,19 @@ public sealed class BookingSiteFlightTests
 
 
     [Fact]
-    public async Task LookUpFlightsAsync_when_the_flights_step_does_not_read_fails_as_page_changed()
+    public async Task LookUpFlightsAsync_when_the_flights_step_does_not_read_throws_as_page_changed_after_one_try()
     {
         var page = FlightStepTests.FlightPage();
         await using var site = Site(page);
 
-        var result = await site.LookUpFlightsAsync(FlightSet() with { GatewayAirportCode = "MBJ" }, CancellationToken.None);
-
-        Assert.Equal
+        var failure = await Assert.ThrowsAsync<BookingSiteException>
         (
-            "BookingSiteException: The Flights step does not read. The Flights step is for PHL to UVF, not PHL to MBJ.",
-            result.Error
+            () => site.LookUpFlightsAsync(FlightSet() with { GatewayAirportCode = "MBJ" }, CancellationToken.None)
         );
-        Assert.Null(result.Options);
-        Assert.Equal(AbortKind.SiteChanged, site.LastFailureKind);
-        Assert.Equal(BookingSite.Retries + 1, page.Gestures.Count(gesture => gesture.StartsWith("go ", StringComparison.Ordinal)));
+
+        Assert.Equal("The Flights step does not read. The Flights step is for PHL to UVF, not PHL to MBJ.", failure.Message);
+        Assert.Equal(AbortKind.SiteChanged, FailureKinds.Of(failure));
+        Assert.Equal(1, page.Gestures.Count(gesture => gesture.StartsWith("go ", StringComparison.Ordinal)));
     }
 
 
@@ -145,31 +142,12 @@ public sealed class BookingSiteFlightTests
 
 
 
-    [Fact]
-    public async Task LookUpFlightsAsync_when_the_breaker_has_tripped_throws()
-    {
-        var page = FlightStepTests.FlightPage();
-        page.GoToFailure = new InvalidOperationException("broken");
-        await using var site = Site(page);
-
-        for (var lookup = 0; lookup < BookingSite.FailuresToTrip; lookup++)
-        {
-            await site.LookUpFlightsAsync(FlightSet(), CancellationToken.None);
-        }
-
-        Assert.True(site.IsBreakerTripped);
-        await Assert.ThrowsAsync<InvalidOperationException>(() => site.LookUpFlightsAsync(FlightSet(), CancellationToken.None));
-    }
-
-
-
     private static BookingSite Site(ScriptedBookingPage page) =>
         new
         (
             _ => Task.FromResult<IBookingPage>(page),
             owned: null,
-            Form,
-            new LookupPacer(new WorkerSettings(0, 0), TestClock.Create())
+            Form
         );
 
 

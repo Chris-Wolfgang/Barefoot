@@ -70,7 +70,7 @@ internal sealed class RunWorker(IRunService runs, ILookupSite site, string worke
             ending = await WorkAsync(shift, Flights, flights).ConfigureAwait(false);
         }
 
-        var status = await EndAsync(run, ending, shift.LastError).ConfigureAwait(false);
+        var status = await EndAsync(run, ending, shift).ConfigureAwait(false);
 
         return new RunReport(run.Id, ending, status, rooms, flights);
     }
@@ -139,7 +139,7 @@ internal sealed class RunWorker(IRunService runs, ILookupSite site, string worke
                 return RunEnd.Done;
             }
 
-            var (result, onSite) = await LookUpAsync(shift, kind, claimed).ConfigureAwait(false);
+            var (result, onSite, failureKind) = await LookUpAsync(shift, kind, claimed).ConfigureAwait(false);
             if (result is null)
             {
                 return RunEnd.Stopped;
@@ -150,7 +150,7 @@ internal sealed class RunWorker(IRunService runs, ILookupSite site, string worke
                 return RunEnd.EndedByApi;
             }
 
-            if (Count(shift, tally, kind.ErrorOf(result), onSite))
+            if (Count(shift, tally, kind.ErrorOf(result), onSite, failureKind))
             {
                 return RunEnd.Tripped;
             }
@@ -166,14 +166,17 @@ internal sealed class RunWorker(IRunService runs, ILookupSite site, string worke
     /// site with its retries. <see langword="null"/> when the operator stopped the lookup; nothing is
     /// reported for it.
     /// </summary>
-    /// <returns>The result, and whether the site was asked, so that its error counts for the breaker.</returns>
-    private static async Task<(TResult? Result, bool OnSite)> LookUpAsync<TClaim, TResult>(Shift shift, WorkKind<TClaim, TResult> kind, TClaim claimed)
+    /// <returns>
+    /// The result; whether the site was asked, so that its error counts for the breaker; and the kind
+    /// of trouble the last try met when the lookup threw, which an abort names.
+    /// </returns>
+    private static async Task<(TResult? Result, bool OnSite, AbortKind? FailureKind)> LookUpAsync<TClaim, TResult>(Shift shift, WorkKind<TClaim, TResult> kind, TClaim claimed)
         where TClaim : class
         where TResult : class
     {
         if (kind.Refused(claimed) is { } refused)
         {
-            return (refused, false);
+            return (refused, false, null);
         }
 
         try
@@ -182,13 +185,13 @@ internal sealed class RunWorker(IRunService runs, ILookupSite site, string worke
                 .RunAsync(token => kind.LookUp(claimed, token), Retries, shift.Pacer, shift.Stop)
                 .ConfigureAwait(false);
 
-            return (found, true);
+            return (found, true, null);
         }
 #pragma warning disable CA1031 // Whatever the site threw is the lookup's error, reported to the API (Barefoot#87).
         catch (Exception exception)
 #pragma warning restore CA1031
         {
-            return (kind.Failed(claimed, exception, shift.Stop), true);
+            return (kind.Failed(claimed, exception, shift.Stop), true, FailureKinds.Of(exception));
         }
     }
 
@@ -230,7 +233,7 @@ internal sealed class RunWorker(IRunService runs, ILookupSite site, string worke
     /// the site was asked says nothing about the site.
     /// </summary>
     /// <returns>Whether the breaker has tripped.</returns>
-    private static bool Count(Shift shift, WorkTally tally, string? error, bool onSite)
+    private static bool Count(Shift shift, WorkTally tally, string? error, bool onSite, AbortKind? failureKind)
     {
         tally.Reported++;
         if (error is not null)
@@ -252,6 +255,7 @@ internal sealed class RunWorker(IRunService runs, ILookupSite site, string worke
 
         shift.Breaker.LookupFailed();
         shift.LastError = error;
+        shift.LastKind = failureKind;
 
         return shift.Breaker.IsTripped;
     }
@@ -263,7 +267,7 @@ internal sealed class RunWorker(IRunService runs, ILookupSite site, string worke
     /// and finishes it when the work is done, and finishes it when the operator stopped.
     /// </summary>
     /// <returns>The status the API derived, or <see langword="null"/> when it was not finished here.</returns>
-    private async Task<RunStatus?> EndAsync(RunResponse run, RunEnd ending, string? lastError)
+    private async Task<RunStatus?> EndAsync(RunResponse run, RunEnd ending, Shift shift)
     {
         if (ending == RunEnd.EndedByApi)
         {
@@ -272,11 +276,11 @@ internal sealed class RunWorker(IRunService runs, ILookupSite site, string worke
 
         if (ending == RunEnd.Tripped)
         {
-            var reason = $"{FailuresToTrip} lookups in a row failed on the site. The last: {lastError}";
+            var reason = $"{FailuresToTrip} lookups in a row failed on the site. The last: {shift.LastError}";
             log.LogWarning("The breaker tripped: {Reason}", reason);
 
             await runs
-                .AbortAsync(run.Id, new AbortRunRequest(reason), CancellationToken.None)
+                .AbortAsync(run.Id, new AbortRunRequest(reason, shift.LastKind), CancellationToken.None)
                 .ConfigureAwait(false);
 
             return null;
@@ -340,6 +344,11 @@ internal sealed class RunWorker(IRunService runs, ILookupSite site, string worke
 
         /// <summary>The error of the last lookup that failed on the site, which an abort names.</summary>
         public string? LastError { get; set; }
+
+
+
+        /// <summary>The kind of trouble the last lookup that failed on the site met, when it threw and the kind can be told.</summary>
+        public AbortKind? LastKind { get; set; }
     }
 
 

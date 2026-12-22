@@ -1,9 +1,8 @@
-using Microsoft.Playwright;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Scraping;
+using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Obe.Browser;
 using Wolfgang.Barefoot.Obe.Lookups;
-using Wolfgang.Barefoot.Obe.Pacing;
 using Wolfgang.Barefoot.Obe.Rooms;
 using Wolfgang.Barefoot.Obe.Selectors;
 
@@ -11,24 +10,29 @@ namespace Wolfgang.Barefoot.Obe;
 
 /// <summary>
 /// The booking site in Chromium (DESIGN §3): each lookup walks the site's form on the run's one
-/// page and reads what it shows with Obe's readers, paced, retried and counted by one breaker
-/// across room and flight lookups (Barefoot#86). See <see cref="IBookingSite"/> for how a lookup
-/// ends.
+/// page and reads what it shows with Obe's readers.
 /// </summary>
-/// <remarks>It is not safe for two lookups at once, which the scraper never runs.</remarks>
-public sealed class BookingSite : IBookingSite
+/// <remarks>
+/// <para>
+/// Each call is one attempt. The pacing, the retries and the breaker belong to the run loop of
+/// <c>bf-scraper</c>, which takes their values from the run (ADR 0003, ADR 0011), so they happen in
+/// one layer only.
+/// </para>
+/// <para>
+/// A lookup ends in one of four ways: read (the rooms, or the round trips, in page order); not
+/// available, when the site does not offer what was asked, such as a resort it no longer lists
+/// (ADR 0017 §9); a result with an error, for a claim the site cannot be asked yet, before the page
+/// is touched; or an exception, when the page did not load or does not look as expected
+/// (Barefoot#85). An exception is the run loop's to retry and to report; use
+/// <see cref="FailureKinds.Of"/> to tell its kind.
+/// </para>
+/// <para>It is not safe for two lookups at once, which the scraper never runs.</para>
+/// </remarks>
+public sealed class BookingSite : ILookupSite, IAsyncDisposable
 {
-    /// <summary>How many times a failed lookup is tried again.</summary>
-    public const int Retries = 2;
-
-    /// <summary>How many lookups must fail in a row to trip the breaker.</summary>
-    public const int FailuresToTrip = 5;
-
     private readonly Func<CancellationToken, Task<IBookingPage>> _page;
     private readonly IAsyncDisposable? _owned;
     private readonly Uri _vacationPage;
-    private readonly LookupPacer _pacer;
-    private readonly LookupBreaker _breaker = new(FailuresToTrip);
 
 
 
@@ -38,24 +42,12 @@ public sealed class BookingSite : IBookingSite
     /// <param name="page">Hands out the page each lookup runs on.</param>
     /// <param name="owned">What closes with the site, such as the browser, or <see langword="null"/>.</param>
     /// <param name="vacationPage">The address of the Vacation form.</param>
-    /// <param name="pacer">The run's pacer.</param>
-    internal BookingSite(Func<CancellationToken, Task<IBookingPage>> page, IAsyncDisposable? owned, Uri vacationPage, LookupPacer pacer)
+    internal BookingSite(Func<CancellationToken, Task<IBookingPage>> page, IAsyncDisposable? owned, Uri vacationPage)
     {
         _page = page;
         _owned = owned;
         _vacationPage = vacationPage;
-        _pacer = pacer;
     }
-
-
-
-    /// <inheritdoc/>
-    public bool IsBreakerTripped => _breaker.IsTripped;
-
-
-
-    /// <inheritdoc/>
-    public AbortKind? LastFailureKind { get; private set; }
 
 
 
@@ -63,68 +55,89 @@ public sealed class BookingSite : IBookingSite
     /// Starts Chromium for a run.
     /// </summary>
     /// <param name="browser">How to start the browser.</param>
-    /// <param name="settings">The politeness values the run came with.</param>
-    /// <param name="clock">The clock the pauses between lookups are measured on.</param>
     /// <param name="cancellationToken">The token the operator cancels to stop the scraper.</param>
     /// <returns>The site, which closes the browser when disposed.</returns>
-    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The delay or the jitter is negative, or the action timeout is not positive.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="browser"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The action timeout is not positive.</exception>
     /// <exception cref="OperationCanceledException">The operator stopped the scraper.</exception>
-    /// <exception cref="PlaywrightException">Chromium could not be started, for example because it is not installed.</exception>
-    public static async Task<BookingSite> OpenAsync
-    (
-        BrowserOptions browser,
-        WorkerSettings settings,
-        TimeProvider clock,
-        CancellationToken cancellationToken
-    )
+    /// <exception cref="Microsoft.Playwright.PlaywrightException">Chromium could not be started, for example because it is not installed.</exception>
+    public static async Task<BookingSite> OpenAsync(BrowserOptions browser, CancellationToken cancellationToken)
     {
-        var pacer = new LookupPacer(settings, clock);
         // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         var opened = await BookingBrowser.LaunchAsync(browser, cancellationToken).ConfigureAwait(false);
 
-        return new BookingSite(opened.PageAsync, opened, ObeSelectors.VacationPage, pacer);
+        return new BookingSite(opened.PageAsync, opened, ObeSelectors.VacationPage);
     }
 
 
 
-    /// <inheritdoc/>
-    public Task<RoomsResult> LookUpRoomsAsync(ClaimedLookup lookup, CancellationToken cancellationToken)
+    /// <summary>
+    /// Looks up every room the site offers for a stay, in one attempt.
+    /// </summary>
+    /// <param name="lookup">The claimed lookup.</param>
+    /// <param name="cancellationToken">The token the operator cancels to stop the scraper.</param>
+    /// <returns>
+    /// The result to post. A claim the site cannot be asked yet fails before the page is touched:
+    /// a code or date that does not check out (Barefoot#85), or guests other than two adults,
+    /// because how the site's form chooses guests has not been captured (docs/API-NOTES.md, open
+    /// point 3).
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="lookup"/> is <see langword="null"/>.</exception>
+    /// <exception cref="OperationCanceledException">The operator stopped the scraper.</exception>
+    /// <exception cref="BookingSiteException">The page does not look as expected; the run loop retries and reports it.</exception>
+    /// <exception cref="TimeoutException">A wait on the page ran out of time; the run loop retries and reports it.</exception>
+    /// <exception cref="Microsoft.Playwright.PlaywrightException">The browser failed, for example a page that did not load; the run loop retries and reports it.</exception>
+    public async Task<RoomsResult> LookUpRoomsAsync(ClaimedLookup lookup, CancellationToken cancellationToken)
     {
         // Stryker disable once Statement : RoomLookupResults.Refused throws the same ArgumentNullException for lookup, so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(lookup);
-        ThrowIfTripped();
 
         if (RoomLookupResults.Refused(lookup) is { } refused)
         {
-            return Task.FromResult(refused);
+            return refused;
         }
 
         if (SiteLimits.Guests(lookup.AdultCount, lookup.ChildCount, lookup.InfantCount) is { } guests)
         {
-            return Task.FromResult(new RoomsResult(lookup.Attempt, Rooms: null, guests));
+            return new RoomsResult(lookup.Attempt, Rooms: null, guests);
         }
 
-        return RunAsync
-        (
-            (page, token) => ReadRoomsAsync(page, lookup, token),
-            error => new RoomsResult(lookup.Attempt, Rooms: null, error),
-            cancellationToken
-        );
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
+        var page = await _page(cancellationToken).ConfigureAwait(false);
+
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
+        return await ReadRoomsAsync(page, lookup, cancellationToken).ConfigureAwait(false);
     }
 
 
 
-    /// <inheritdoc/>
-    public Task<FlightsResult> LookUpFlightsAsync(ClaimedFlightSet flightSet, CancellationToken cancellationToken)
+    /// <summary>
+    /// Looks up every round trip the site offers from a departure airport to a resort's gateway,
+    /// reached through the cheapest available room (docs/API-NOTES.md, "Reaching the Flights step"),
+    /// in one attempt.
+    /// </summary>
+    /// <param name="flightSet">The claimed flight set.</param>
+    /// <param name="cancellationToken">The token the operator cancels to stop the scraper.</param>
+    /// <returns>
+    /// The result to post. It is not available when the site does not list the resort or every
+    /// room is sold out, since no room then leads to the flights. A claim the site cannot be asked
+    /// yet fails before the page is touched: a code or date that does not check out, guests other
+    /// than two adults, or a cabin other than economy, because where the site's form chooses a cabin
+    /// has not been captured (docs/API-NOTES.md, open point 4).
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="flightSet"/> is <see langword="null"/>.</exception>
+    /// <exception cref="OperationCanceledException">The operator stopped the scraper.</exception>
+    /// <exception cref="BookingSiteException">The page does not look as expected; the run loop retries and reports it.</exception>
+    /// <exception cref="TimeoutException">A wait on the page ran out of time; the run loop retries and reports it.</exception>
+    /// <exception cref="Microsoft.Playwright.PlaywrightException">The browser failed, for example a page that did not load; the run loop retries and reports it.</exception>
+    public async Task<FlightsResult> LookUpFlightsAsync(ClaimedFlightSet flightSet, CancellationToken cancellationToken)
     {
         // Stryker disable once Statement : FlightLookupResults.Refused throws the same ArgumentNullException for flightSet, so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(flightSet);
-        ThrowIfTripped();
 
         if (FlightLookupResults.Refused(flightSet) is { } refused)
         {
-            return Task.FromResult(refused);
+            return refused;
         }
 
         var limit = SiteLimits.Guests(flightSet.AdultCount, flightSet.ChildCount, flightSet.InfantCount)
@@ -132,15 +145,14 @@ public sealed class BookingSite : IBookingSite
 
         if (limit is not null)
         {
-            return Task.FromResult(new FlightsResult(flightSet.Attempt, Options: null, limit));
+            return new FlightsResult(flightSet.Attempt, Options: null, limit);
         }
 
-        return RunAsync
-        (
-            (page, token) => ReadFlightsAsync(page, flightSet, token),
-            error => new FlightsResult(flightSet.Attempt, Options: null, error),
-            cancellationToken
-        );
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
+        var page = await _page(cancellationToken).ConfigureAwait(false);
+
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
+        return await ReadFlightsAsync(page, flightSet, cancellationToken).ConfigureAwait(false);
     }
 
 
@@ -151,68 +163,6 @@ public sealed class BookingSite : IBookingSite
     /// <returns>A task that completes when the browser has closed.</returns>
     // Stryker disable once NullCoalescing : a browser left open is not something a test can see.
     public ValueTask DisposeAsync() => _owned?.DisposeAsync() ?? ValueTask.CompletedTask;
-
-
-
-    /// <summary>
-    /// The kind of trouble a failed lookup met.
-    /// </summary>
-    /// <param name="exception">What the lookup threw.</param>
-    /// <returns>The kind, or <see langword="null"/> when it cannot be told.</returns>
-    internal static AbortKind? KindOf(Exception exception) =>
-        exception switch
-        {
-            BookingSiteException site => site.Kind,
-            TimeoutException or PlaywrightException => AbortKind.SiteNotResponding,
-            _ => null,
-        };
-
-
-
-    private void ThrowIfTripped()
-    {
-        if (_breaker.IsTripped)
-        {
-            throw new InvalidOperationException("The breaker has tripped: the run must stop and wait for a resume.");
-        }
-    }
-
-
-
-#pragma warning disable CA1031 // Every failure but the operator's cancellation ends as a failed lookup, which is posted.
-    private async Task<T> RunAsync<T>
-    (
-        Func<IBookingPage, CancellationToken, Task<T>> lookup,
-        Func<string, T> failed,
-        CancellationToken cancellationToken
-    )
-    {
-        try
-        {
-            // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
-            var result = await LookupRetries
-                .RunAsync
-                (
-                    async token => await lookup(await _page(token).ConfigureAwait(false), token).ConfigureAwait(false),
-                    Retries,
-                    _pacer,
-                    cancellationToken
-                )
-                .ConfigureAwait(false);
-
-            _breaker.LookupSucceeded();
-
-            return result;
-        }
-        catch (Exception exception) when (LookupEndings.Of(exception, cancellationToken) == LookupEnding.Failed)
-        {
-            _breaker.LookupFailed();
-            LastFailureKind = KindOf(exception);
-
-            return failed(LookupEndings.Describe(exception));
-        }
-    }
-#pragma warning restore CA1031
 
 
 
