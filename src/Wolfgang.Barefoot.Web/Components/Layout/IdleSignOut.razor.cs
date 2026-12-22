@@ -77,7 +77,7 @@ public sealed partial class IdleSignOut : IDisposable
         if (firstRender && Authentication is not null && Services.GetService<WebSessions>() is { } sessions)
         {
             var token = _gone.Token;
-            _person = (await Authentication.ConfigureAwait(true)).User;
+            _person = (await Authentication.WaitAsync(token).ConfigureAwait(true)).User;
 
             // Nobody signed in has no session to end.
             if (_person.FindFirst(WebSession.IdClaim) is not null)

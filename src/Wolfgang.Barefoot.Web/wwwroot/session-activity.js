@@ -66,7 +66,7 @@ function onUse(event) {
     }
 
     // The last use within an interval is reported at its end, unless the computer slept until long after it.
-    waiting = setTimeout(() => {
+    waiting = setTimeout(() => { // DevSkim: ignore DS172411 - the argument is a function, not a string to evaluate
         waiting = undefined;
         if (Date.now() - usedAt <= 2 * interval) {
             report();
