@@ -33,6 +33,22 @@ public sealed class ScriptedLookupSite
 
 
     /// <summary>
+    /// The room answer of a test that expects no room lookup: asked for one, it throws.
+    /// </summary>
+    public static Func<ClaimedLookup, CancellationToken, Task<RoomsResult>> NoRoomLookupExpected { get; } =
+        (lookup, _) => throw new InvalidOperationException($"No room lookup was expected, but request {lookup.RequestId} was asked for.");
+
+
+
+    /// <summary>
+    /// The flight answer of a test that expects no flight set: asked for one, it throws.
+    /// </summary>
+    public static Func<ClaimedFlightSet, CancellationToken, Task<FlightsResult>> NoFlightSetExpected { get; } =
+        (flightSet, _) => throw new InvalidOperationException($"No flight set was expected, but flight set {flightSet.FlightSetId} was asked for.");
+
+
+
+    /// <summary>
     /// A site that finds no room and no round trip for every lookup: an empty list of each.
     /// </summary>
     public static ScriptedLookupSite FindingNothing()
