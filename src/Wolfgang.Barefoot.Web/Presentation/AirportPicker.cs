@@ -44,6 +44,22 @@ internal static class AirportPicker
 
 
 
+    /// <summary>
+    /// The airports offered as a person types, before anything is asked of the server: every airport the site
+    /// offers to fly from, by code. The browser filters them by code and by the text shown with each.
+    /// </summary>
+    /// <param name="airports">Every airport.</param>
+    /// <returns>The departure airports, by code.</returns>
+    public static IReadOnlyList<AirportResponse> Offered(IEnumerable<AirportResponse> airports)
+    {
+        return airports
+            .Where(airport => airport.IsDeparture)
+            .OrderBy(airport => airport.Code, StringComparer.Ordinal)
+            .ToList();
+    }
+
+
+
     private static bool Mentions(AirportResponse airport, string find)
     {
         return Holds(airport.Code, find)

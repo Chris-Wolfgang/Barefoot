@@ -13,9 +13,16 @@
                   Message="@ErrorOf(nameof(SearchDefinition.Cabin))" MessageState="StateOf(nameof(SearchDefinition.Cabin))"
                   Value="Draft.Cabin" ValueChanged="@(cabin => ChangeAsync(() => Draft.Cabin = cabin))" />
 
-    @* Nothing is asked of the API here: the airports are read with the page. *@
+    @* Nothing is asked of the API here: the airports are read with the page, and the browser offers them as
+       a person types (the list is copied into the field once it is shown). *@
+    <datalist id="@AirportListId">
+        @foreach (var airport in AirportPicker.Offered(Airports))
+        {
+            <option @key="airport.Id" value="@airport.Code" label="@TextOf(airport)"></option>
+        }
+    </datalist>
     <div class="editor-find">
-        <FluentTextInput Label="Departure airports" Placeholder="e.g. PHL or Philadelphia"
+        <FluentTextInput Label="Departure airports" Placeholder="e.g. PHL or Philadelphia" DataList="@AirportListId"
                          Message="@ErrorOf(nameof(SearchDefinition.DepartureAirportIds))" MessageState="StateOf(nameof(SearchDefinition.DepartureAirportIds))"
                          Value="@_find" ValueChanged="FindAsync" />
         <FluentButton OnClick="() => FindAsync(_find)">Add airport</FluentButton>
@@ -51,6 +58,9 @@
 }
 
 @code {
+    /// <summary>The id of the airports the browser offers as a person types.</summary>
+    internal const string AirportListId = "departure-airport-list";
+
     private static readonly Cabin?[] Cabins =
     [
         Cabin.Economy,
