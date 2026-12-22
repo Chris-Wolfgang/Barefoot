@@ -1,0 +1,31 @@
+@page "/system/database"
+
+<PageTitle>Database | @ProductText.Name</PageTitle>
+
+@* The four states of a screen (ADR 0008 §13): Loading, Failed, Empty (not known) and Loaded. The status
+   comes from Azure, not the database, so asking never wakes a paused one (ADR 0001 §5, Barefoot#130).
+   Nothing asks again by itself: every question is the Admin's, from Check again. *@
+<ApiLoad @ref="_load" Load="LoadAsync" ShowsPageWhileLoading="true">
+    <h1>Database</h1>
+
+    @if (_failure is not null)
+    {
+        <FluentMessageBar Intent="MessageBarIntent.Error" Title="@FailureTitle(_failure)">
+            <span class="database-state-failure">@(_failure.Problem?.Detail ?? _failure.Message)</span>
+        </FluentMessageBar>
+        <FluentButton OnClick="CheckAgainAsync">Retry</FluentButton>
+    }
+    else if (_status is not { } status)
+    {
+        <p role="status">Asking Azure whether the database is awake…</p>
+    }
+    else
+    {
+        <section class="database-state" aria-labelledby="database-state-heading">
+            <h2 id="database-state-heading" class="database-state-label">Status</h2>
+            <p class="database-state-value database-state-@StateClass(status)" role="status">@StateText(status)</p>
+            <p class="database-state-detail">@StateDetail(status)</p>
+        </section>
+        <FluentButton OnClick="CheckAgainAsync">Check again</FluentButton>
+    }
+</ApiLoad>
