@@ -31,6 +31,9 @@ public sealed partial class SearchEditor
 
     private IReadOnlyList<AirportResponse> _airports = [];
 
+    /// <summary>Every value of every room vocabulary, for the digest filters.</summary>
+    private IReadOnlyList<VocabularyValueResponse> _vocabulary = [];
+
     /// <summary>The search as last read or saved; <see langword="null"/> for one not saved yet.</summary>
     private SearchResponse? _search;
 
@@ -189,8 +192,8 @@ public sealed partial class SearchEditor
 
 
     /// <summary>
-    /// Reads what the editor needs: the resorts, the airports, and the search or, for a new one, the
-    /// person's Profile. <see cref="ApiLoad"/> runs it, never while the page is prerendered.
+    /// Reads what the editor needs: the resorts, the airports, the room values, and the search or, for a new
+    /// one, the person's Profile. <see cref="ApiLoad"/> runs it, never while the page is prerendered.
     /// </summary>
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
@@ -206,13 +209,15 @@ public sealed partial class SearchEditor
         {
             var resorts = WholeList.ReadAsync(page => Api.ReferenceData.ListResortsAsync(find: null, page, cancellationToken));
             var airports = WholeList.ReadAsync(page => Api.ReferenceData.ListAirportsAsync(find: null, page, cancellationToken));
+            var vocabulary = WholeList.ReadAsync(page => Api.ReferenceData.ListVocabularyAsync(kind: null, find: null, page, cancellationToken));
             var opened = OpenAsync(cancellationToken);
-            await Task.WhenAll(resorts, airports, opened).ConfigureAwait(true);
+            await Task.WhenAll(resorts, airports, vocabulary, opened).ConfigureAwait(true);
 
             // The answers may have come in just before a newer load started.
             cancellationToken.ThrowIfCancellationRequested();
             _resorts = await resorts.ConfigureAwait(true);
             _airports = await airports.ConfigureAwait(true);
+            _vocabulary = await vocabulary.ConfigureAwait(true);
             (_search, _draft) = await opened.ConfigureAwait(true);
         }
         catch (ApiCallException answer) when (answer.Status != HttpStatusCode.Unauthorized && !ApiLoad.Handles(answer))

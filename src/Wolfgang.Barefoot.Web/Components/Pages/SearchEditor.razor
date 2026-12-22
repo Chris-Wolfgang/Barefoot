@@ -47,7 +47,11 @@
                 <WhatToSearch Draft="_draft" Resorts="_resorts" Errors="errors" OnChanged="Changed" />
                 <FlightSection Draft="_draft" Airports="_airports" Errors="errors" OnChanged="Changed" />
             </section>
-            @* The second pane is for the digest filters (Barefoot#68), the run order (#72) and the recipients (#109). *@
+            <section class="editor-pane" aria-labelledby="editor-filters">
+                <h2 id="editor-filters">Digest filters <span class="editor-note">what the digest shows; everything is still downloaded</span></h2>
+                <DigestFilters Draft="_draft" Vocabulary="_vocabulary" Errors="errors" OnChanged="Changed" />
+                @* The run order (Barefoot#72) and the recipients (#109) follow in this pane. *@
+            </section>
         </div>
 
         <div class="editor-foot">
