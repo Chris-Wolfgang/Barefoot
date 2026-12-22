@@ -3,8 +3,10 @@
 @using System.Net
 @using Microsoft.JSInterop
 @using Wolfgang.Barefoot.ApiClient
+@using Wolfgang.Barefoot.Contracts
 @using Wolfgang.Barefoot.Contracts.Results
 @using Wolfgang.Barefoot.Contracts.Searches
+@using Wolfgang.Barefoot.Core.Results
 @using Wolfgang.Barefoot.Web.ApiAccess
 
 <PageTitle>Results | @ProductText.Name</PageTitle>
@@ -13,7 +15,7 @@
    query, as a digest links them. Without a run it shows the search's latest. *@
 <ApiLoad @ref="_load" Load="LoadAsync" ShowsPageWhileLoading="true">
     <h1>Results</h1>
-    <p class="results-about">What one run found for one of your searches.</p>
+    <p class="results-about">What one run found for one of your searches. Every room option it found is listed, whatever your digest filters say.</p>
 
     <div class="results-pickers">
         @if (_searches is { Count: > 0 })
@@ -29,6 +31,11 @@
                           OptionValue="@(run => run?.SearchRunId.ToString())"
                           Value="@(_run?.SearchRunId.ToString())" ValueChanged="ChooseRun" />
             <p class="results-zone">Run times are in the time zone @_zone!.Id.</p>
+        }
+        @if (_run is not null)
+        {
+            <FluentSelect TOption="string" TValue="string" Label="Sort" Width="100%" Items="ResultText.Sorts" OptionText="ResultText.Sort"
+                          Value="@_sort" ValueChanged="SortAsync" />
         }
     </div>
 
@@ -59,13 +66,102 @@
     {
         <p role="alert" class="results-no-run">This search has no run with the id in the address. Choose one of its runs above.</p>
     }
-    else if (_run is null)
+    else if (_page is null)
     {
         <p role="status">Loading the results…</p>
+    }
+    else if (_page.TotalCount == 0 && _offlineResorts.Count == 0)
+    {
+        <p class="results-empty">This run found no rooms.</p>
+    }
+    else
+    {
+        @* A table wider than the window scrolls inside its own box, which the keyboard can reach. *@
+        <div class="results-table" role="region" aria-label="Room options" tabindex="0">
+            <table>
+                <thead>
+                    <tr>
+                        <th scope="col">Resort and check-in</th>
+                        <th scope="col">Room</th>
+                        <th scope="col" class="results-amount">Room price</th>
+                        <th scope="col">Flights</th>
+                        <th scope="col" class="results-amount">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var option in _page.Items)
+                    {
+                        <tr @key="option.Id">
+                            <td>
+                                <div class="results-name">@option.ResortName</div>
+                                <div class="results-note">@ResultText.Stay(option)</div>
+                            </td>
+                            <td>
+                                <div class="results-name">@option.RoomName</div>
+                                <div class="results-note">@ResultText.LevelAndView(option)</div>
+                            </td>
+                            <td class="results-amount">
+                                @if (option.RegularAmount is { } regular && regular != option.RoomAmount)
+                                {
+                                    <div class="results-note">Regular <s>@SearchRowText.Money(regular)</s></div>
+                                }
+                                <div class="results-name">@SearchRowText.Money(option.RoomAmount)</div>
+                                <div class="results-note">@option.Promotion</div>
+                            </td>
+                            <td>
+                                @foreach (var flights in option.Flights)
+                                {
+                                    <div><span class="results-name">@flights.AirportCode</span> @ResultText.Fares(flights)</div>
+                                }
+                                @if (option.Flights.Count == 0)
+                                {
+                                    @SearchRowText.None
+                                }
+                            </td>
+                            <td class="results-amount">
+                                <div class="results-name">@SearchRowText.Money(option.TotalAmount)</div>
+                                @if (option.Flights.Count == 0)
+                                {
+                                    <div class="results-note">room only</div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                    @* An offline resort has no price to sort by, so it follows the last room option. *@
+                    @if (_page.NextCursor is null)
+                    {
+                        @foreach (var resort in _offlineResorts)
+                        {
+                            <tr class="results-offline">
+                                <td>
+                                    <div class="results-name">@resort</div>
+                                    <div class="results-note">Resort offline</div>
+                                </td>
+                                <td colspan="4">No rooms looked up this run</td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (_page.TotalCount > 0)
+        {
+            <p class="results-showing">@SearchRowText.Showing(_page)</p>
+            <FluentButton Disabled="@(_page.PreviousCursor is null)" OnClick="PreviousAsync">Previous</FluentButton>
+            <FluentButton Disabled="@(_page.NextCursor is null)" OnClick="NextAsync">Next</FluentButton>
+        }
+        <p class="results-note">Prices are what the public booking site showed at the time of the run; they may have changed since. The total is the room with the cheapest flight.</p>
     }
 </ApiLoad>
 
 @code {
+    /// <summary>
+    /// Until the page has the switch between the digest filters' matches and everything (Barefoot#96) it
+    /// asks for everything: it promises every room option, and has no way to say what was left out.
+    /// </summary>
+    private const ResultScope Scope = ResultScope.Everything;
+
     private ApiLoad? _load;
 
     private (Guid? SearchId, string? Run) _shown;
@@ -79,7 +175,18 @@
 
     private ResultRunResponse? _run;
 
+    /// <summary>The run <see cref="_offlineResorts"/> was read for.</summary>
+    private Guid? _offlineOf;
+
+    private IReadOnlyList<string> _offlineResorts = [];
+
+    private Page<ResultRowResponse>? _page;
+
     private ApiCallException? _failure;
+
+    private string _sort = ResultLists.TotalAmount;
+
+    private PageRequest _request = new(Sort: ResultLists.TotalAmount);
 
 
 
@@ -134,7 +241,7 @@
         // The first load is ApiLoad's own, once the page is interactive.
         return _load is null
             ? Task.CompletedTask
-            : _load.ReloadAsync();
+            : ShowAsync(new PageRequest(Sort: _sort));
     }
 
 
@@ -161,6 +268,39 @@
 
     private Task RetryAsync()
     {
+        return ShowAsync(_request);
+    }
+
+
+
+    private Task PreviousAsync()
+    {
+        return ShowAsync(new PageRequest(Before: _page!.PreviousCursor, Sort: _sort));
+    }
+
+
+
+    private Task NextAsync()
+    {
+        return ShowAsync(new PageRequest(After: _page!.NextCursor, Sort: _sort));
+    }
+
+
+
+    /// <summary>Shows the first page in another order: a cursor belongs to the sort it was issued under.</summary>
+    private Task SortAsync(string? sort)
+    {
+        _sort = sort ?? ResultLists.TotalAmount;
+
+        return ShowAsync(new PageRequest(Sort: _sort));
+    }
+
+
+
+    private Task ShowAsync(PageRequest request)
+    {
+        _request = request;
+
         return _load!.ReloadAsync();
     }
 
@@ -173,6 +313,7 @@
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         _failure = null;
+        _page = null;
 
         try
         {
@@ -189,8 +330,8 @@
 
 
     /// <summary>
-    /// Reads what is not known yet: the pickers' entries, which are kept while the person
-    /// goes from one run to another.
+    /// Reads what is not known yet: the pickers' entries once, then one page of rows. The pickers and the
+    /// offline resorts are kept while the person pages and sorts, so each of those is one request.
     /// </summary>
     private async Task ReadAsync(CancellationToken cancellationToken)
     {
@@ -207,6 +348,20 @@
         cancellationToken.ThrowIfCancellationRequested();
         _runs = runs;
         _run = ChosenOf(runs);
+
+        if (_run is not { SearchRunId: var searchRunId })
+        {
+            return;
+        }
+
+        var offlineResorts = _offlineOf == searchRunId
+            ? _offlineResorts
+            : (await Api.Results.GetSummaryAsync(searchRunId, cancellationToken)).OfflineResorts;
+        var page = await Api.Results.ListAsync(searchRunId, Scope, find: null, _request, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        _offlineOf = searchRunId;
+        _offlineResorts = offlineResorts;
+        _page = page;
     }
 
 
