@@ -150,6 +150,49 @@
     width: fit-content;
 }
 
+.searches-action {
+    align-items: center;
+    background: none;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: inherit;
+    cursor: pointer;
+    display: inline-flex;
+    height: 30px;
+    justify-content: center;
+    padding: 0;
+    width: 30px;
+}
+
+.searches-action:hover {
+    border-color: var(--colorNeutralStroke1);
+}
+
+.searches-action:focus-visible,
+.searches-confirm:focus-visible {
+    outline: 2px solid var(--colorStrokeFocus2);
+    outline-offset: 1px;
+}
+
+.searches-action-delete:hover {
+    color: var(--colorStatusDangerForeground1);
+}
+
+.searches-confirm p {
+    margin: 0 0 0.25rem;
+}
+
+/* The library's buttons are wider than the column is on a phone. */
+.searches-confirm fluent-button {
+    min-width: 0;
+    padding-inline: 6px;
+    white-space: nowrap;
+}
+
+.searches-refused {
+    margin-block-end: 1rem;
+}
+
 /* Read by a screen reader, not shown. */
 .searches-unseen {
     clip-path: inset(50%);
@@ -194,5 +237,9 @@
 
     .searches-list th.searches-name {
         width: 26%;
+    }
+
+    .searches-list .fluent-data-grid [col-title] {
+        padding-inline: 4px;
     }
 }

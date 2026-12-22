@@ -1,4 +1,5 @@
 @page "/searches"
+@implements IDisposable
 @using System.Net
 @using Wolfgang.Barefoot.ApiClient
 @using Wolfgang.Barefoot.Contracts
@@ -27,6 +28,28 @@
         <FluentSelect TOption="string" TValue="string" Label="Sort" Items="Sorts" OptionText="SortText"
                       Value="@(_sort ?? SearchLists.Name)" ValueChanged="SortAsync" />
     </form>
+
+    @* What came of a change asked for from a row: never a dialog (ADR 0008 §13). *@
+    @if ((_changing?.Doing ?? _done) is { } said)
+    {
+        <p role="status" class="searches-said">@said</p>
+    }
+    @if (_refusal is var (refused, answer))
+    {
+        <div role="alert" class="searches-refused">
+            <FluentMessageBar Intent="MessageBarIntent.Warning" Title="@refused">
+                <span class="searches-refusal">@(answer.Problem?.Detail ?? answer.Message)</span>
+                @if (answer.Problem is { } problem)
+                {
+                    <span class="searches-trace"> Trace id: @problem.TraceId</span>
+                }
+            </FluentMessageBar>
+            @if (answer.Status is HttpStatusCode.PreconditionFailed or HttpStatusCode.NotFound)
+            {
+                <FluentButton OnClick="RetryAsync">Reload</FluentButton>
+            }
+        </div>
+    }
 
     @if (_failure is not null)
     {
@@ -66,6 +89,7 @@
                 <TemplateColumn Title="Cheapest" Class="searches-money" Align="DataGridCellAlignment.End">@SearchRowText.Money(context.LastRun?.CheapestTotalAmount)</TemplateColumn>
                 <TemplateColumn Title="Vs last" Class="searches-money" Align="DataGridCellAlignment.End"><span class="@SearchRowText.ChangeClass(context.LastRun?.ChangeAmount)">@SearchRowText.Change(context.LastRun?.ChangeAmount)</span></TemplateColumn>
                 <TemplateColumn Title="Status" Class="searches-status"><span class="searches-pill @SearchRowText.StatusClass(context.Status)">@context.Status</span></TemplateColumn>
+                <TemplateColumn Title="Actions" Class="searches-actions"><SearchRowActions Search="context" OnChange="ChangeAsync" /></TemplateColumn>
             </FluentDataGrid>
         </div>
 
@@ -107,10 +131,29 @@
     /// <summary>The text in the find box, which narrows the list once it is submitted.</summary>
     private string? _find;
 
+    /// <summary>The change being made, one at a time.</summary>
+    private SearchChange? _changing;
+
+    /// <summary>What the last change did, until the person asks for something else.</summary>
+    private string? _done;
+
+    /// <summary>What was not done, and the API's answer that says why.</summary>
+    private (string Refused, ApiCallException Answer)? _refusal;
+
+    private bool _isLeft;
+
 
 
     [Inject]
     private ApiClient Api { get; set; } = null!;
+
+
+
+    /// <summary>A change that is still being made goes on; it just no longer refreshes the list.</summary>
+    public void Dispose()
+    {
+        _isLeft = true;
+    }
 
 
 
@@ -188,6 +231,10 @@
     private Task ShowAsync(PageRequest request)
     {
         _request = request;
+        _page = null;
+        _failure = null;
+        _done = null;
+        _refusal = null;
 
         return _load.ReloadAsync();
     }
@@ -195,20 +242,66 @@
 
 
     /// <summary>
+    /// Makes a change and asks for the list again as it is shown: the same filter, text, sort and page.
+    /// The rows stay while it does, so the button that was pressed keeps the focus. A refused change
+    /// leaves the list alone, unless the database is not ready, which the load shows for the page.
+    /// </summary>
+    private async Task ChangeAsync(SearchChange change)
+    {
+        if (_changing is not null)
+        {
+            return;
+        }
+
+        _changing = change;
+        _done = null;
+        _refusal = null;
+
+        try
+        {
+            // It is not cancelled when the list is asked for again: the search would be changed or not, unsaid.
+            await change.SendAsync(Api.Searches, CancellationToken.None);
+            _done = change.Done;
+        }
+        catch (ApiCallException answer) when (answer.Status != HttpStatusCode.Unauthorized)
+        {
+            _refusal = (change.Refused, answer);
+        }
+        finally
+        {
+            _changing = null;
+        }
+
+        if (!_isLeft && (_refusal is not var (_, refusal) || ApiLoad.Handles(refusal)))
+        {
+            await _load.ReloadAsync();
+        }
+    }
+
+
+
+    /// <summary>
     /// Asks the API for one page of the caller's own searches. <see cref="ApiLoad"/> runs it, first once
     /// the circuit is up, so a prerender never queries the API (ADR 0001), and cancels it when a newer
-    /// request starts: the answer to an older one is dropped.
+    /// request starts: the answer to an older one is dropped. A later page whose last row a change took
+    /// away gives way to the first.
     /// </summary>
     private async Task LoadAsync(CancellationToken cancellationToken)
     {
         Page<SearchResponse>? page = null;
         ApiCallException? failure = null;
-        _failure = null;
-        _page = null;
 
         try
         {
             page = await Api.Searches.ListAsync(_filter, _request, cancellationToken);
+
+            if (page.Items.Count == 0 && (_request.After ?? _request.Before) is not null)
+            {
+                // A newer request may have started, and what is asked for is its own to say.
+                cancellationToken.ThrowIfCancellationRequested();
+                _request = new PageRequest(Sort: _sort);
+                page = await Api.Searches.ListAsync(_filter, _request, cancellationToken);
+            }
         }
         catch (ApiCallException answer) when (IsShownHere(answer))
         {
