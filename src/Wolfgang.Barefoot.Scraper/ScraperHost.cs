@@ -34,6 +34,7 @@ internal static class ScraperHost
     /// <param name="configuration">Holds the <c>Api</c> section.</param>
     /// <param name="connect">Makes the HTTP client whose base address is the API's address.</param>
     /// <param name="openSite">Opens the site the lookups of <c>run</c> are done on, or <see langword="null"/> when this build has no way to the site.</param>
+    /// <param name="readCatalog">Reads the airport and resort lists of <c>refresh-catalog</c>, or <see langword="null"/> when this build has no way to the site.</param>
     /// <param name="worker">The name the claims of <c>run</c> are made under.</param>
     /// <param name="cancellationToken">
     /// The operator's stop: <c>run</c> ends after the lookup in hand and still reports it (Barefoot#87).
@@ -48,6 +49,7 @@ internal static class ScraperHost
         IConfiguration configuration,
         Func<Uri, HttpClient> connect,
         SiteOpener? openSite,
+        CatalogReader? readCatalog,
         string worker,
         CancellationToken cancellationToken = default
     )
@@ -85,7 +87,7 @@ internal static class ScraperHost
                     ProcessTerminationTimeout = null,
                 },
                 log,
-                Root(api, openSite, worker, clock, log),
+                Root(api, openSite, readCatalog, worker, clock, log),
                 cancellationToken
             )
             .ConfigureAwait(false);
@@ -113,14 +115,13 @@ internal static class ScraperHost
     /// <summary>
     /// Every verb of <c>bf-scraper</c>.
     /// </summary>
-    private static RootCommand Root(ApiConnection api, SiteOpener? openSite, string worker, TimeProvider clock, ILogger log)
+    private static RootCommand Root(ApiConnection api, SiteOpener? openSite, CatalogReader? readCatalog, string worker, TimeProvider clock, ILogger log)
     {
-        // The verbs that read the site's catalog, refresh-airports and refresh-resorts (ADR 0007),
-        // join these when their Obe readers exist.
-        return new RootCommand("Barefoot's worker: does the lookups of a run on the booking site and reports them to the API.")
+        return new RootCommand("Barefoot's worker: reads the booking site's catalog and does the lookups of a run, and reports both to the API.")
         {
             VersionCommand.Create(),
             RunCommand.Create(api, openSite, worker, clock, log),
+            RefreshCatalogCommand.Create(api, readCatalog, log),
         };
     }
 

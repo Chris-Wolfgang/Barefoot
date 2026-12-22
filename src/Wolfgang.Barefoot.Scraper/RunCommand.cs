@@ -22,13 +22,6 @@ internal static class RunCommand
 
 
     /// <summary>
-    /// The script, beside <c>bf-scraper</c>, that installs the Chromium its Playwright version drives.
-    /// </summary>
-    internal static string InstallScript => Path.Combine(AppContext.BaseDirectory, "playwright.ps1");
-
-
-
-    /// <summary>
     /// Makes the verb.
     /// </summary>
     /// <param name="api">How the verb reaches the API.</param>
@@ -94,11 +87,7 @@ internal static class RunCommand
     /// <param name="reason">Playwright's message.</param>
     internal static string ChromiumNotStarted(string reason)
     {
-        var firstLine = reason
-            .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-            .FirstOrDefault();
-
-        return $"Chromium could not be started, so no run was started: {firstLine} If Chromium is not installed, install it once with: pwsh \"{InstallScript}\" install chromium";
+        return Chromium.Failed("Chromium could not be started, so no run was started", reason);
     }
 
 

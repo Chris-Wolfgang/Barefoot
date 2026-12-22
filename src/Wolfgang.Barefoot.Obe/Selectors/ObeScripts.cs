@@ -33,6 +33,14 @@ public static class ObeScripts
 
 
     /// <summary>
+    /// The whole markup of the page, from which the catalog readers take the airport and resort
+    /// lists the page carries in its data (docs/API-NOTES.md, "Catalogs").
+    /// </summary>
+    public const string PageMarkup = "() => document.documentElement.outerHTML";
+
+
+
+    /// <summary>
     /// True once the resort list on the Vacation form has its options (more than the empty first one).
     /// </summary>
     public const string ResortListReady =

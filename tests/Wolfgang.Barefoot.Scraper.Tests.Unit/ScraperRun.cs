@@ -29,6 +29,7 @@ internal sealed record ScraperRun(ExitCode ExitCode, string Output, string Error
     /// <param name="network">Answers the calls to the API; when not given, a call fails the test.</param>
     /// <param name="site">Does the lookups of <c>run</c>; when not given, the build has no site.</param>
     /// <param name="openSite">Opens the site of <c>run</c>, in place of <paramref name="site"/>.</param>
+    /// <param name="readCatalog">Reads the lists of <c>refresh-catalog</c>; when not given, the build has no site.</param>
     /// <param name="stop">The operator's stop; never cancelled when not given.</param>
     public static async Task<ScraperRun> StartAsync
     (
@@ -38,7 +39,8 @@ internal sealed record ScraperRun(ExitCode ExitCode, string Output, string Error
         RecordingHttpHandler? network = null,
         ILookupSite? site = null,
         CancellationToken stop = default,
-        SiteOpener? openSite = null
+        SiteOpener? openSite = null,
+        CatalogReader? readCatalog = null
     )
     {
         using var ownOutput = new StringWriter(CultureInfo.InvariantCulture);
@@ -57,6 +59,7 @@ internal sealed record ScraperRun(ExitCode ExitCode, string Output, string Error
             configuration,
             (network ?? unused).Client,
             openSite ?? (site is null ? null : (_, _) => Task.FromResult(site)),
+            readCatalog,
             Worker,
             stop
         );

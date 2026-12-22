@@ -167,8 +167,7 @@ list at creation, so progress is countable and the UI can show a run in flight.
 ADR 0007 — stop on 5, 7, 8, 9, 10 or 11; continue past 2 and 3). `bf-scraper` runs as the `Scraper`
 service principal and `bf send-digests` as `DigestSender` (ADR 0005):
 ```
-bf-scraper refresh-airports
-bf-scraper refresh-resorts
+bf-scraper refresh-catalog  # the airports, then the resorts, from one load of the site's page
 bf-scraper run            # or: bf-scraper run --resume
 bf   send-digests
 ```

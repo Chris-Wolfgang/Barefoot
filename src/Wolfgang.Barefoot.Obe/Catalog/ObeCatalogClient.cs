@@ -6,12 +6,12 @@ namespace Wolfgang.Barefoot.Obe.Catalog;
 /// </summary>
 /// <remarks>
 /// Loading the page is handed to a function, so that the reading can be tested without a browser;
-/// <see cref="PlaywrightCatalogPage.ReadMarkupAsync"/> is the one that drives Chromium.
+/// <see cref="BookingSite.ReadCatalogAsync"/> loads it on the run's one page in Chromium, the same
+/// way a lookup opens the Vacation form.
 /// </remarks>
 /// <example>
 /// <code>
-/// var catalog = await new ObeCatalogClient(new PlaywrightCatalogPage(browser).ReadMarkupAsync)
-///     .ReadAsync(vacationPage, cancellationToken);
+/// var catalog = await site.ReadCatalogAsync(cancellationToken);
 /// await api.RefreshAirportsAsync(catalog.Airports, cancellationToken);
 /// await api.RefreshResortsAsync(catalog.Resorts, cancellationToken);
 /// </code>

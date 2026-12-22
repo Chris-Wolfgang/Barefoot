@@ -3,6 +3,7 @@ using Wolfgang.Barefoot.Core.Hosting;
 using Wolfgang.Barefoot.Hosting;
 using Wolfgang.Barefoot.Obe;
 using Wolfgang.Barefoot.Obe.Browser;
+using Wolfgang.Barefoot.Obe.Catalog;
 
 namespace Wolfgang.Barefoot.Scraper;
 
@@ -94,6 +95,27 @@ internal static class Program
 
 
     /// <summary>
+    /// Opens the booking site in Chromium, as <see cref="OpenSite"/> does, and reads the airport and
+    /// resort lists on its page.
+    /// </summary>
+    /// <param name="opened">Where what is opened is kept until the process closes it.</param>
+    internal static CatalogReader ReadCatalog(OpenedSites opened)
+    {
+        return async (headed, cancellationToken) =>
+        {
+            var site = await opened
+                .OpenAsync(token => BookingSite.OpenAsync(BrowserFor(headed), token), cancellationToken)
+                .ConfigureAwait(false);
+
+            return await site
+                .ReadCatalogAsync(cancellationToken)
+                .ConfigureAwait(false);
+        };
+    }
+
+
+
+    /// <summary>
     /// The name the claims are made under, and the trigger of a run this tool starts: the tool and
     /// the machine it runs on.
     /// </summary>
@@ -144,6 +166,7 @@ internal static class Program
                     configuration,
                     Connect,
                     OpenSite(opened),
+                    ReadCatalog(opened),
                     WorkerOn(Environment.MachineName),
                     stop.Token
                 )

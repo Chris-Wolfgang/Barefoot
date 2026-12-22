@@ -18,17 +18,16 @@ public sealed class RunAbortKindTests
 {
     private static readonly IConfiguration Configured = ScraperRun.Configuration(("Api:BaseUrl", RunApi.Root.AbsoluteUri));
 
+    // The breaker trips before any flight set is claimed, so this is never called; it sits on one line with the field so the line is covered.
+    private static readonly Func<ClaimedFlightSet, CancellationToken, Task<FlightsResult>> NoFlightSet = (_, _) => throw new InvalidOperationException("No flight set was expected.");
+
 
 
     [Fact]
     public async Task RunAsync_when_the_last_failure_threw_a_page_change_aborts_with_SiteChanged()
     {
         using var api = Queued();
-        var site = new ScriptedLookupSite
-        (
-            (_, _) => throw new BookingSiteException(AbortKind.SiteChanged, "The cards did not read."),
-            (_, _) => throw new InvalidOperationException("No flight set was expected.")
-        );
+        var site = new ScriptedLookupSite((_, _) => throw new BookingSiteException(AbortKind.SiteChanged, "The cards did not read."), NoFlightSet);
 
         var run = await ScraperRun.StartAsync(["run"], Configured, network: api.Network, site: site);
 
@@ -57,7 +56,7 @@ public sealed class RunAbortKindTests
                     ? throw new TimeoutException("The room list did not load.")
                     : Task.FromResult(new RoomsResult(lookup.Attempt, Rooms: null, "The cards did not read."));
             },
-            (_, _) => throw new InvalidOperationException("No flight set was expected.")
+            NoFlightSet
         );
 
         var run = await ScraperRun.StartAsync(["run"], Configured, network: api.Network, site: site);

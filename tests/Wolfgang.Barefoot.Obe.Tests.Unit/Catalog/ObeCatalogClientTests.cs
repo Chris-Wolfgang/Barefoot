@@ -95,12 +95,4 @@ public sealed class ObeCatalogClientTests
     {
         Assert.Throws<ArgumentNullException>("readMarkup", () => new ObeCatalogClient(null!));
     }
-
-
-
-    [Fact]
-    public void PlaywrightCatalogPage_when_given_no_browser_throws()
-    {
-        Assert.Throws<ArgumentNullException>("browser", () => new PlaywrightCatalogPage(null!));
-    }
 }

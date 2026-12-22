@@ -2,6 +2,7 @@ using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Scraping;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Obe.Browser;
+using Wolfgang.Barefoot.Obe.Catalog;
 using Wolfgang.Barefoot.Obe.Lookups;
 using Wolfgang.Barefoot.Obe.Rooms;
 using Wolfgang.Barefoot.Obe.Selectors;
@@ -153,6 +154,29 @@ public sealed class BookingSite : ILookupSite, IAsyncDisposable
 
         // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
         return await ReadFlightsAsync(page, flightSet, cancellationToken).ConfigureAwait(false);
+    }
+
+
+
+    /// <summary>
+    /// Reads the airport and resort lists from one load of the Vacation page, on the same page the
+    /// lookups use (docs/API-NOTES.md, "Catalogs"; Barefoot#89). Post the airports first.
+    /// </summary>
+    /// <param name="cancellationToken">The token the operator cancels to stop the scraper.</param>
+    /// <returns>The airports and the resorts.</returns>
+    /// <exception cref="BookingSiteException">The site refused the page, did not serve it, or the page gave no markup.</exception>
+    /// <exception cref="TimeoutException">The page or its resort list did not load in time.</exception>
+    /// <exception cref="InvalidDataException">Either list could not be read from the page; nothing should be posted.</exception>
+    /// <exception cref="OperationCanceledException">The operator stopped the scraper.</exception>
+    public async Task<CatalogSnapshots> ReadCatalogAsync(CancellationToken cancellationToken)
+    {
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
+        var page = await _page(cancellationToken).ConfigureAwait(false);
+
+        // Stryker disable once Boolean : which context the rest of the method resumes on (ConfigureAwait) changes nothing a test can see.
+        return await new ObeCatalogClient((address, token) => CatalogPage.ReadMarkupAsync(page, address, token))
+            .ReadAsync(_vacationPage, cancellationToken)
+            .ConfigureAwait(false);
     }
 
 
