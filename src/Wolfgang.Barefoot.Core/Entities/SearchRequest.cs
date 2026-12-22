@@ -57,6 +57,15 @@ public sealed class SearchRequest
 
 
 
+    /// <summary>
+    /// Where the search that gives the lookup its run order came among the searches of the run, 0 for
+    /// the first. Among lookups of the same run order the lower rank is handed out first, so equal run
+    /// orders run in the order the searches were created (DESIGN §4; Barefoot#72).
+    /// </summary>
+    public int SearchRank { get; set; }
+
+
+
     /// <summary>Where the lookup stands.</summary>
     public required WorkStatus Status { get; set; }
 

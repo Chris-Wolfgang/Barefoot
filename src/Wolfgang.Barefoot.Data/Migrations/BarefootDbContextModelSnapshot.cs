@@ -1408,6 +1408,10 @@ namespace Wolfgang.Barefoot.Data.Migrations
                         .HasColumnType("int")
                         .HasColumnName("run_order");
 
+                    b.Property<int>("SearchRank")
+                        .HasColumnType("int")
+                        .HasColumnName("search_rank");
+
                     b.Property<int>("Status")
                         .HasColumnType("int")
                         .HasColumnName("status");

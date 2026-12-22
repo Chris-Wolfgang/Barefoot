@@ -226,7 +226,7 @@ Run (filtered UNIQUE on Status WHERE Status = InProgress)        the run lock
 MatrixRun (per search per run; Stage Exploded → Downloaded → Aggregated → Emailed)
           (+ CheapestTotalAmount, ChangeAmount, TotalsSearchVersion: stored when the search is completed)
 SearchRequest (Run, Resort, CheckIn, CheckOut, Adults, Children, Infants,    ← the deduped unit of work
-               RunOrder, Status, Tries, LastError, CapturedUtc, LeasedBy, LeaseExpiresUtc,
+               RunOrder, SearchRank, Status, Tries, LastError, CapturedUtc, LeasedBy, LeaseExpiresUtc,
                Attempt (Guid, minted by claim), ResultSha256, Version)
                UNIQUE (Run, Resort, CheckIn, CheckOut, Adults, Children, Infants)
 SearchItem (MatrixRun, SearchRequest, Cabin)   UNIQUE (MatrixRun, SearchRequest)   ← one per search wanting it

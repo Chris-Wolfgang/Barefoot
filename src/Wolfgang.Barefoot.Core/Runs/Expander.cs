@@ -17,7 +17,7 @@ public static class Expander
     /// </summary>
     /// <param name="searches">
     /// The active searches, in the order they should be considered: lookups are listed in the order
-    /// they are first wanted.
+    /// they are first wanted. A search given in several parts keeps the place of its first part.
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="searches"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
@@ -28,7 +28,8 @@ public static class Expander
     {
         ArgumentNullException.ThrowIfNull(searches);
 
-        var runOrders = new Dictionary<LookupKey, int>();
+        var places = new Dictionary<LookupKey, PlannedRequest>();
+        var ranks = new Dictionary<Guid, int>();
         var requestOrder = new List<LookupKey>();
         var flightSets = new HashSet<FlightSetKey>();
         var flightSetOrder = new List<FlightSetKey>();
@@ -38,6 +39,10 @@ public static class Expander
         {
             Require(search, nameof(searches));
 
+            // A search given in several parts keeps the rank of its first.
+            ranks.TryAdd(search.SearchId, ranks.Count);
+            var rank = ranks[search.SearchId];
+
             var airports = search
                 .DepartureAirportIds
                 .Distinct()
@@ -45,15 +50,7 @@ public static class Expander
 
             foreach (var key in LookupsOf(search))
             {
-                if (runOrders.TryGetValue(key.Lookup, out var known))
-                {
-                    runOrders[key.Lookup] = Math.Max(known, search.RunOrder);
-                }
-                else
-                {
-                    runOrders[key.Lookup] = search.RunOrder;
-                    requestOrder.Add(key.Lookup);
-                }
+                Want(places, requestOrder, new PlannedRequest(key.Lookup, search.RunOrder) { SearchRank = rank });
 
                 var wanted = airports
                     .Select
@@ -80,7 +77,7 @@ public static class Expander
         return new Expansion
         (
             requestOrder
-                .Select(key => new PlannedRequest(key, runOrders[key]))
+                .Select(key => places[key])
                 .ToList(),
             flightSetOrder,
             items
@@ -120,6 +117,31 @@ public static class Expander
                         )
                     )
             );
+    }
+
+
+
+    /// <summary>
+    /// Records that a search wants a lookup. The first search to want it lists it; a later one that
+    /// wants it at a higher run order gives it its run order and its rank.
+    /// </summary>
+    private static void Want
+    (
+        Dictionary<LookupKey, PlannedRequest> places,
+        List<LookupKey> requestOrder,
+        PlannedRequest wanted
+    )
+    {
+        if (!places.TryGetValue(wanted.Key, out var known))
+        {
+            requestOrder.Add(wanted.Key);
+        }
+        else if (wanted.RunOrder <= known.RunOrder)
+        {
+            return;
+        }
+
+        places[wanted.Key] = wanted;
     }
 
 

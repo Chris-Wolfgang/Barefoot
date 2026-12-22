@@ -390,6 +390,7 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     child_count = table.Column<int>(type: "int", nullable: false),
                     infant_count = table.Column<int>(type: "int", nullable: false),
                     run_order = table.Column<int>(type: "int", nullable: false),
+                    search_rank = table.Column<int>(type: "int", nullable: false),
                     status = table.Column<int>(type: "int", nullable: false),
                     attempt_count = table.Column<int>(type: "int", nullable: false),
                     last_error = table.Column<string>(type: "nvarchar(2000)", maxLength: 2000, nullable: true),

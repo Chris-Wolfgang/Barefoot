@@ -177,7 +177,8 @@ public sealed class RunStore : IRunStore
 
     /// <inheritdoc />
     /// <remarks>
-    /// Among lookups of the same run order the earliest check-in goes first, then the lower id. The
+    /// Among lookups of the same run order those of the search created first go first (Barefoot#72), then
+    /// the earliest check-in, then the lower id. The
     /// lease, the new attempt token and the worker's mark on the run are stored by one
     /// <c>SaveChanges</c>; the row version of the lookup makes a second claim of the same row fail,
     /// and the worker that lost claims the next lookup that waits.
@@ -235,6 +236,7 @@ public sealed class RunStore : IRunStore
             .Where(request => request.RunId == claim.RunId && request.Status == WorkStatus.Pending)
             .Where(request => request.LeaseExpiresUtc == null || request.LeaseExpiresUtc <= claim.NowUtc)
             .OrderByDescending(request => request.RunOrder)
+            .ThenBy(request => request.SearchRank)
             .ThenBy(request => request.CheckIn)
             .ThenBy(request => request.Id)
             .FirstOrDefaultAsync(cancellationToken)
@@ -1068,6 +1070,7 @@ public sealed class RunStore : IRunStore
             ChildCount = request.Key.ChildCount,
             InfantCount = request.Key.InfantCount,
             RunOrder = request.RunOrder,
+            SearchRank = request.SearchRank,
             Status = WorkStatus.Pending,
         };
 
