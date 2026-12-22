@@ -6,8 +6,10 @@ namespace Wolfgang.Barefoot.Obe.Tests.Unit.Browser;
 
 /// <summary>
 /// Starting Chromium, handing out the one page of a run and closing cleanly. Every browser here is
-/// headless and opens no address.
+/// headless and opens no address. They are in the Chromium collection so that the browsers they
+/// start do not run beside the tests that time gestures.
 /// </summary>
+[Collection(ChromiumCollection.Name)]
 public sealed class BookingBrowserTests
 {
     private static readonly BrowserOptions Headless = new(Headless: true);
