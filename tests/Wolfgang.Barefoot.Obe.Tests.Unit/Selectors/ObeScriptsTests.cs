@@ -11,7 +11,8 @@ namespace Wolfgang.Barefoot.Obe.Tests.Unit.Selectors;
 /// hand-made pages shaped as docs/API-NOTES.md describes the site (Barefoot#85). The owner's first
 /// captured pages are meant to replace these (ADR 0017 §14).
 /// </summary>
-public sealed class ObeScriptsTests : IClassFixture<LocalPages>
+[Collection(ChromiumCollection.Name)]
+public sealed class ObeScriptsTests
 {
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(5);
 

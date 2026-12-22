@@ -29,13 +29,14 @@ public sealed class RunStopTests
         using var stop = new CancellationTokenSource();
         var site = new ScriptedLookupSite
         (
-            async (_, token) =>
+            (_, token) =>
             {
-                await stop.CancelAsync();
-                token.ThrowIfCancellationRequested();
-                throw new InvalidOperationException("The token did not reach the site.");
+                stop.Cancel();
+
+                // Throws ArgumentOutOfRangeException instead if the stop did not reach the site.
+                return Task.FromCanceled<RoomsResult>(token);
             },
-            (_, _) => throw new InvalidOperationException("No flight set was expected.")
+            ScriptedLookupSite.NoFlightSetExpected
         );
 
         var run = await ScraperRun.StartAsync(["run"], Configured, network: api.Network, site: site, stop: stop.Token);
@@ -63,7 +64,7 @@ public sealed class RunStopTests
                 await stop.CancelAsync();
                 return new RoomsResult(lookup.Attempt, [], Error: null);
             },
-            (_, _) => throw new InvalidOperationException("No flight set was expected.")
+            ScriptedLookupSite.NoFlightSetExpected
         );
 
         var run = await ScraperRun.StartAsync(["run"], Configured, network: api.Network, site: site, stop: stop.Token);
@@ -87,7 +88,7 @@ public sealed class RunStopTests
         var site = new ScriptedLookupSite
         (
             (_, _) => throw new TimeoutException("The room list did not load."),
-            (_, _) => throw new InvalidOperationException("No flight set was expected.")
+            ScriptedLookupSite.NoFlightSetExpected
         );
 
         var run = await ScraperRun.StartAsync(["run"], Configured, network: api.Network, site: site);
@@ -108,7 +109,7 @@ public sealed class RunStopTests
         var site = new ScriptedLookupSite
         (
             (_, _) => throw new OperationCanceledException("A wait gave up."),
-            (_, _) => throw new InvalidOperationException("No flight set was expected.")
+            ScriptedLookupSite.NoFlightSetExpected
         );
 
         var run = await ScraperRun.StartAsync(["run"], Configured, network: api.Network, site: site);
