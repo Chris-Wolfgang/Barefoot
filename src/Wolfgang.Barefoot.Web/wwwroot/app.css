@@ -554,3 +554,27 @@
         padding-inline: 4px;
     }
 }
+
+/* Home: the one action of a person with no searches (Barefoot#113). */
+.home-first {
+    margin-top: 24px;
+}
+
+.home-first-search {
+    background: var(--colorBrandBackground);
+    border-radius: 4px;
+    color: var(--colorNeutralForegroundOnBrand);
+    display: inline-block;
+    font-weight: 600;
+    padding: 8px 16px;
+    text-decoration: none;
+}
+
+.home-first-search:hover {
+    background: var(--colorBrandBackgroundHover);
+}
+
+.home-first-search:focus-visible {
+    outline: 2px solid var(--colorStrokeFocus2);
+    outline-offset: 2px;
+}
