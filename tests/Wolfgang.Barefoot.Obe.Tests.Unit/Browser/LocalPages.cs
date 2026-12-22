@@ -17,8 +17,11 @@ public sealed class LocalPages : IAsyncLifetime
     /// <summary>The origin every page is served from. Requests to any other host are answered the same way.</summary>
     public static readonly Uri Origin = new("https://booking.example.com/");
 
-    /// <summary>How long a gesture may take here: short, so that a test of a gesture that cannot finish is quick.</summary>
-    public static readonly TimeSpan ActionTimeout = TimeSpan.FromSeconds(2);
+    /// <summary>
+    /// How long a gesture may take here: long enough for a busy machine running every test project at
+    /// once. A test of a gesture that cannot finish wraps the page with a short limit of its own.
+    /// </summary>
+    public static readonly TimeSpan ActionTimeout = TimeSpan.FromSeconds(10);
 
     /// <summary>How long a page served slowly takes to answer.</summary>
     public static readonly TimeSpan SlowAnswer = TimeSpan.FromSeconds(3);

@@ -204,7 +204,7 @@ public sealed class RunCommandTests
         api.FlightSets.Enqueue(RunApi.FlightSet(1));
         var site = new ScriptedLookupSite
         (
-            (lookup, _) => Task.FromResult(new RoomsResult(lookup.Attempt, [], Error: null)),
+            ScriptedLookupSite.NoRoomLookupExpected,
             (flightSet, _) => Task.FromResult(new FlightsResult(flightSet.Attempt, Options: null, "The list did not read."))
         );
 

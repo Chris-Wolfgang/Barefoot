@@ -74,8 +74,11 @@ public sealed class ObeCatalogClientTests
         );
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => client.ReadAsync(VacationPage, new CancellationToken(canceled: true)));
+        var loadsWhenCancelled = loads.Value;
+        await client.ReadAsync(VacationPage, CancellationToken.None);
 
-        Assert.Equal(0, loads.Value);
+        Assert.Equal(0, loadsWhenCancelled);
+        Assert.Equal(1, loads.Value);
     }
 
 

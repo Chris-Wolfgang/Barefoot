@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Scraping;
 using Wolfgang.Barefoot.Contracts.Searches;
@@ -41,21 +42,21 @@ public sealed class ScriptedLookupSiteTests
     public async Task LookUpRoomsAsync_when_asked_records_the_lookup_and_gives_the_scripted_answer_with_the_token()
     {
         using var stop = new CancellationTokenSource();
-        var given = CancellationToken.None;
+        var given = new StrongBox<CancellationToken>(CancellationToken.None);
         var site = new ScriptedLookupSite
         (
             (lookup, token) =>
             {
-                given = token;
+                given.Value = token;
                 return Task.FromResult(new RoomsResult(lookup.Attempt, Rooms: null, "read failed"));
             },
-            (_, _) => throw new InvalidOperationException("No flight set was expected.")
+            ScriptedLookupSite.NoFlightSetExpected
         );
 
         var result = await site.LookUpRoomsAsync(Lookup, stop.Token);
 
         Assert.Equal(new RoomsResult(Lookup.Attempt, Rooms: null, "read failed"), result);
-        Assert.Equal(stop.Token, given);
+        Assert.Equal(stop.Token, given.Value);
         Assert.Equal([Lookup], site.RoomLookups);
         Assert.Empty(site.FlightLookups);
     }
@@ -66,13 +67,13 @@ public sealed class ScriptedLookupSiteTests
     public async Task LookUpFlightsAsync_when_asked_records_the_flight_set_and_gives_the_scripted_answer_with_the_token()
     {
         using var stop = new CancellationTokenSource();
-        var given = CancellationToken.None;
+        var given = new StrongBox<CancellationToken>(CancellationToken.None);
         var site = new ScriptedLookupSite
         (
-            (_, _) => throw new InvalidOperationException("No room lookup was expected."),
+            ScriptedLookupSite.NoRoomLookupExpected,
             (flightSet, token) =>
             {
-                given = token;
+                given.Value = token;
                 return Task.FromResult(new FlightsResult(flightSet.Attempt, Options: null, Error: null, "not offered"));
             }
         );
@@ -80,7 +81,7 @@ public sealed class ScriptedLookupSiteTests
         var result = await site.LookUpFlightsAsync(FlightSet, stop.Token);
 
         Assert.Equal("not offered", result.NotAvailable);
-        Assert.Equal(stop.Token, given);
+        Assert.Equal(stop.Token, given.Value);
         Assert.Equal([FlightSet], site.FlightLookups);
         Assert.Empty(site.RoomLookups);
     }
@@ -118,5 +119,29 @@ public sealed class ScriptedLookupSiteTests
         Assert.Empty(first.FlightLookups);
         Assert.Single(second.RoomLookups);
         Assert.Single(second.FlightLookups);
+    }
+
+
+
+    [Fact]
+    public async Task NoRoomLookupExpected_when_asked_throws_naming_the_request()
+    {
+        var site = new ScriptedLookupSite(ScriptedLookupSite.NoRoomLookupExpected, ScriptedLookupSite.NoFlightSetExpected);
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => site.LookUpRoomsAsync(Lookup, CancellationToken.None));
+
+        Assert.Equal($"No room lookup was expected, but request {Lookup.RequestId} was asked for.", thrown.Message);
+    }
+
+
+
+    [Fact]
+    public async Task NoFlightSetExpected_when_asked_throws_naming_the_flight_set()
+    {
+        var site = new ScriptedLookupSite(ScriptedLookupSite.NoRoomLookupExpected, ScriptedLookupSite.NoFlightSetExpected);
+
+        var thrown = await Assert.ThrowsAsync<InvalidOperationException>(() => site.LookUpFlightsAsync(FlightSet, CancellationToken.None));
+
+        Assert.Equal($"No flight set was expected, but flight set {FlightSet.FlightSetId} was asked for.", thrown.Message);
     }
 }
