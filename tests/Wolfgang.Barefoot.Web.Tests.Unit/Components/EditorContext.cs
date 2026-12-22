@@ -130,6 +130,11 @@ public abstract class EditorContext : ShellContext
             return Json(new Page<AirportResponse>(EditorData.Airports, NextCursor: null, PreviousCursor: null, 0, EditorData.Airports.Count), ContractsJson.Default.PageAirportResponse);
         }
 
+        if (path.EndsWith("/vocabulary", StringComparison.Ordinal))
+        {
+            return Json(new Page<VocabularyValueResponse>([], NextCursor: null, PreviousCursor: null, 0, 0), ContractsJson.Default.PageVocabularyValueResponse);
+        }
+
         if (path.EndsWith("/users/me", StringComparison.Ordinal))
         {
             return Json(Person(), ContractsJson.Default.UserResponse);
