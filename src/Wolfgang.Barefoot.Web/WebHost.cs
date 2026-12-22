@@ -57,7 +57,7 @@ internal static class WebHost
 
         var app = builder.Build();
 
-        // First: forwarded headers behind a proxy, then the security headers on every answer.
+        // First: forwarded headers behind a proxy, then the security headers on every answer, before sign-in.
         app.UseWebHardening();
 
         if (!app.Environment.IsDevelopment())

@@ -81,9 +81,10 @@ internal static class WebSignIn
 
     /// <summary>
     /// Maps <see cref="SignOutPath"/> and the sign-in page (<see cref="SignInPages"/>) in
-    /// <see cref="WebSignInMode.Entra"/>. The host signs each request in from its session cookie and applies the mode's policy by itself: it adds the authentication and
-    /// authorization middleware first in the pipeline, as the services <see cref="AddWebSignIn"/> adds
-    /// are registered.
+    /// <see cref="WebSignInMode.Entra"/>, and adds the authentication and authorization middleware there.
+    /// Called after <c>UseWebHardening</c>: left to itself the host would add that middleware first in the
+    /// pipeline, before the forwarded headers and the security headers, so a sign-in challenge behind the
+    /// proxy would be built with <c>http</c> and its answer would carry no security headers.
     /// </summary>
     public static void UseWebSignIn(this WebApplication app)
     {
@@ -91,6 +92,10 @@ internal static class WebSignIn
 
         if (ModeOf(app.Configuration, app.Environment) == WebSignInMode.Entra)
         {
+            // Named here, so the host does not add them ahead of the forwarded and security headers.
+            app.UseAuthentication();
+            app.UseAuthorization();
+
             // A form post from the header: the anti-forgery token stops another site signing a person out.
             app
                 .MapPost(SignOutPath, SignOut)
