@@ -261,9 +261,11 @@ jobs:
       - name: Install Chromium for the Playwright tests
         # Some test projects drive a real headless Chromium through Microsoft.Playwright, and
         # Stryker runs them for every mutant. The src projects that reference Playwright are
-        # built once so that Playwright's install script lands beside their output, and the
-        # browser installed matches the Playwright version they reference. --with-deps adds
-        # the system libraries Chromium needs on Linux. No project references it: nothing to do.
+        # built once, into a folder of their own and with every package copied beside them,
+        # because Playwright's install script loads Microsoft.Playwright.dll from its own
+        # folder; the browser installed then matches the Playwright version they reference.
+        # --with-deps adds the system libraries Chromium needs on Linux. No project
+        # references Playwright: nothing to do.
         shell: bash
         run: |
           projects=$(grep -rl --include='*.csproj' 'Include="Microsoft.Playwright"' src 2>/dev/null || true)
@@ -271,11 +273,12 @@ jobs:
             echo "No src project references Microsoft.Playwright - no browser to install."
             exit 0
           fi
+          host="$RUNNER_TEMP/playwright-host"
           for proj in $projects; do
-            dotnet build "$proj" --no-restore --configuration Release
+            dotnet build "$proj" --no-restore --configuration Release -p:CopyLocalLockFileAssemblies=true --output "$host"
           done
-          script=$(find ./src -path '*/bin/Release/*/playwright.ps1' -type f -print -quit)
-          if [ -z "$script" ]; then
+          script="$host/playwright.ps1"
+          if [ ! -f "$script" ] || [ ! -f "$host/Microsoft.Playwright.dll" ]; then
             echo "::error::A project references Microsoft.Playwright, but its build left no playwright.ps1."
             exit 1
           fi

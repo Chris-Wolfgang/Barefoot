@@ -117,7 +117,15 @@ jobs:
         # Nothing built references Playwright: nothing to install.
         shell: bash
         run: |
-          script=$(find ./src ./tests -path '*/bin/Release/*/playwright.ps1' -type f -print -quit 2>/dev/null || true)
+          # A library's output has the script but not Microsoft.Playwright.dll, which the script
+          # loads, so only an output with both will do (a test project or an executable).
+          script=""
+          while IFS= read -r candidate; do
+            if [ -f "$(dirname "$candidate")/Microsoft.Playwright.dll" ]; then
+              script="$candidate"
+              break
+            fi
+          done < <(find ./tests ./src -path '*/bin/Release/*/playwright.ps1' -type f 2>/dev/null || true)
           if [ -z "$script" ]; then
             echo "No build references Microsoft.Playwright - no browser to install."
             exit 0
