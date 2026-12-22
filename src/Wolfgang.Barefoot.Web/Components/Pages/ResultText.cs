@@ -132,4 +132,103 @@ internal static class ResultText
 
         return string.Create(CultureInfo.InvariantCulture, $"{fares} \u00b7 {flights.OptionCount} {options}");
     }
+
+
+
+    /// <summary>
+    /// The two choices of the scope switch, the default first, each with the number of rows it lists:
+    /// "Matching my digest filters" and "Everything found".
+    /// </summary>
+    /// <param name="summary">The run's summary.</param>
+    public static IReadOnlyList<(ResultScope Scope, string Text, int Count)> Scopes(ResultSummaryResponse summary)
+    {
+        return
+        [
+            (ResultScope.MatchingFilters, "Matching my digest filters", summary.MatchCount),
+            (ResultScope.Everything, "Everything found", summary.FoundCount),
+        ];
+    }
+
+
+
+    /// <summary>The first part of the summary: "62 of 214 room options match your digest filters".</summary>
+    /// <param name="summary">The run's summary.</param>
+    public static string Matches(ResultSummaryResponse summary)
+    {
+        var options = summary.FoundCount == 1
+            ? "room option"
+            : "room options";
+        var verb = summary.FoundCount == 1
+            ? "matches"
+            : "match";
+
+        return string.Create(CultureInfo.InvariantCulture, $"{summary.MatchCount} of {summary.FoundCount} {options} {verb} your digest filters");
+    }
+
+
+
+    /// <summary>Where the cheapest total is: "(Grande St. Lucian, Wed 24 Feb 2027, from PHL)", or "room only".</summary>
+    /// <param name="cheapest">The cheapest total.</param>
+    public static string Where(CheapestTotalResponse cheapest)
+    {
+        var from = cheapest.AirportCode is { } airport
+            ? "from " + airport
+            : "room only";
+
+        return string.Create(CultureInfo.InvariantCulture, $"({cheapest.ResortName}, {cheapest.CheckIn:ddd d MMM yyyy}, {from})");
+    }
+
+
+
+    /// <summary>
+    /// The change of the cheapest total since the run before, in words as well as by its arrow, so it is
+    /// not told by colour alone: "▼ $486 cheaper vs Sat 1 Nov 2026". It is <see langword="null"/> when there
+    /// is nothing to compare with.
+    /// </summary>
+    /// <param name="summary">The run's summary.</param>
+    /// <param name="zone">The viewer's time zone.</param>
+    public static string? Change(ResultSummaryResponse summary, TimeZoneInfo zone)
+    {
+        if (summary is not { ChangeAmount: { } change, PreviousCapturedUtc: { } previous })
+        {
+            return null;
+        }
+
+        var when = TimeZoneInfo
+            .ConvertTime(previous, zone)
+            .ToString("ddd d MMM yyyy", CultureInfo.InvariantCulture);
+
+        return change switch
+        {
+            < 0 => $"\u25bc {SearchRowText.Money(-change)} cheaper vs {when}",
+            > 0 => $"\u25b2 {SearchRowText.Money(change)} dearer vs {when}",
+            _ => $"unchanged vs {when}",
+        };
+    }
+
+
+
+    /// <summary>The warning about offline resorts: "1 resort offline — Halcyon Beach was not looked up".</summary>
+    /// <param name="resorts">The offline resorts, at least one.</param>
+    public static string Offline(IReadOnlyList<string> resorts)
+    {
+        var (count, verb) = resorts.Count == 1
+            ? ("1 resort", "was")
+            : (string.Create(CultureInfo.InvariantCulture, $"{resorts.Count} resorts"), "were");
+
+        return $"{count} offline \u2014 {string.Join(", ", resorts)} {verb} not looked up";
+    }
+
+
+
+    /// <summary>What the page says when the run found rooms but none pass the digest filters.</summary>
+    /// <param name="summary">The run's summary.</param>
+    public static string NoMatches(ResultSummaryResponse summary)
+    {
+        var options = summary.FoundCount == 1
+            ? "room option"
+            : "room options";
+
+        return string.Create(CultureInfo.InvariantCulture, $"None of the {summary.FoundCount} {options} this run found match your digest filters.");
+    }
 }

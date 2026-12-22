@@ -15,7 +15,7 @@
    query, as a digest links them. Without a run it shows the search's latest. *@
 <ApiLoad @ref="_load" Load="LoadAsync" ShowsPageWhileLoading="true">
     <h1>Results</h1>
-    <p class="results-about">What one run found for one of your searches. Every room option it found is listed, whatever your digest filters say.</p>
+    <p class="results-about">What one run found for one of your searches. Every room option is kept; your digest filters only decide what is shown by default.</p>
 
     <div class="results-pickers">
         @if (_searches is { Count: > 0 })
@@ -39,10 +39,45 @@
                 <FluentTextInput Label="Find by resort or room" TextInputType="TextInputType.Search" Width="100%" @bind-Value="_text" />
                 <FluentButton Type="ButtonType.Submit">Find</FluentButton>
             </form>
+            @if (_summaryOf == _run.SearchRunId && _summary is { } counts)
+            {
+                @* Both counts come from the run's summary, so switching asks for rows alone. *@
+                <div class="results-scope" role="group" aria-label="Show">
+                    @foreach (var (scope, text, count) in ResultText.Scopes(counts))
+                    {
+                        <FluentButton aria-pressed="@(_scope == scope ? "true" : "false")"
+                                      Appearance="@(_scope == scope ? ButtonAppearance.Primary : ButtonAppearance.Default)"
+                                      OnClick="() => ScopeAsync(scope)">@text <span class="results-count">@count</span></FluentButton>
+                    }
+                </div>
+            }
             <FluentSelect TOption="string" TValue="string" Label="Sort" Width="100%" Items="ResultText.Sorts" OptionText="ResultText.Sort"
                           Value="@_sort" ValueChanged="SortAsync" />
         }
     </div>
+
+    @if (_failure is null && _page is not null && _summary is { } summary)
+    {
+        <ul class="results-summary" aria-label="Summary">
+            <li>@ResultText.Matches(summary)</li>
+            @if (summary.CheapestRoomAmount is { } cheapestRoom)
+            {
+                <li>cheapest room <b>@SearchRowText.Money(cheapestRoom)</b></li>
+            }
+            @if (summary.CheapestTotal is { } cheapest)
+            {
+                <li>cheapest incl. flights <b>@SearchRowText.Money(cheapest.TotalAmount)</b> <span class="results-note">@ResultText.Where(cheapest)</span></li>
+            }
+            @if (ResultText.Change(summary, _zone!) is { } change)
+            {
+                <li class="@SearchRowText.ChangeClass(summary.ChangeAmount)">@change</li>
+            }
+            @if (summary.OfflineResorts.Count > 0)
+            {
+                <li class="results-offline-note">@ResultText.Offline(summary.OfflineResorts)</li>
+            }
+        </ul>
+    }
 
     @if (_failure is not null)
     {
@@ -79,6 +114,11 @@
     {
         <p class="results-no-match">Nothing this run found matches “@_find”.</p>
         <FluentButton OnClick="ClearAsync">Clear the text</FluentButton>
+    }
+    else if (_page.TotalCount == 0 && _scope == ResultScope.MatchingFilters && _summary is { MatchCount: 0, FoundCount: > 0 } found && !OfflineFound.Any())
+    {
+        <p class="results-empty">@ResultText.NoMatches(found)</p>
+        <FluentButton OnClick="() => ScopeAsync(ResultScope.Everything)">Show everything found</FluentButton>
     }
     else if (_page.TotalCount == 0 && !OfflineFound.Any())
     {
@@ -166,12 +206,6 @@
 </ApiLoad>
 
 @code {
-    /// <summary>
-    /// Until the page has the switch between the digest filters' matches and everything (Barefoot#96) it
-    /// asks for everything: it promises every room option, and has no way to say what was left out.
-    /// </summary>
-    private const ResultScope Scope = ResultScope.Everything;
-
     private ApiLoad? _load;
 
     private (Guid? SearchId, string? Run) _shown;
@@ -185,10 +219,17 @@
 
     private ResultRunResponse? _run;
 
-    /// <summary>The run <see cref="_offlineResorts"/> was read for.</summary>
-    private Guid? _offlineOf;
+    /// <summary>The run <see cref="_summary"/> was read for.</summary>
+    private Guid? _summaryOf;
 
-    private IReadOnlyList<string> _offlineResorts = [];
+    /// <summary>The run's counts, cheapest prices and offline resorts: the strip above the rows.</summary>
+    private ResultSummaryResponse? _summary;
+
+    /// <summary>
+    /// Which rows are listed: the digest filters' matches by default (DESIGN §12, Results), kept from one
+    /// run to another, as the sort is.
+    /// </summary>
+    private ResultScope _scope = ResultScope.MatchingFilters;
 
     /// <summary>The text in the find box, which narrows the rows once it is submitted.</summary>
     private string? _text;
@@ -237,7 +278,7 @@
 
 
     /// <summary>The offline resorts the text finds, as the API compares it with a room option's resort.</summary>
-    private IEnumerable<string> OfflineFound => _offlineResorts.Where(resort => resort.Contains(_find ?? "", StringComparison.OrdinalIgnoreCase));
+    private IEnumerable<string> OfflineFound => (_summary?.OfflineResorts ?? []).Where(resort => resort.Contains(_find ?? "", StringComparison.OrdinalIgnoreCase));
 
 
 
@@ -343,6 +384,16 @@
 
 
 
+    /// <summary>Shows the first page of the other rows: a cursor belongs to the scope it was issued under.</summary>
+    private Task ScopeAsync(ResultScope scope)
+    {
+        _scope = scope;
+
+        return ShowAsync(new PageRequest(Sort: _sort));
+    }
+
+
+
     private Task ShowAsync(PageRequest request)
     {
         _request = request;
@@ -377,7 +428,7 @@
 
     /// <summary>
     /// Reads what is not known yet: the pickers' entries once, then one page of rows. The pickers and the
-    /// offline resorts are kept while the person pages and sorts, so each of those is one request.
+    /// run's summary are kept while the person pages and sorts, so each of those is one request.
     /// </summary>
     private async Task ReadAsync(CancellationToken cancellationToken)
     {
@@ -400,13 +451,13 @@
             return;
         }
 
-        var offlineResorts = _offlineOf == searchRunId
-            ? _offlineResorts
-            : (await Api.Results.GetSummaryAsync(searchRunId, cancellationToken)).OfflineResorts;
-        var page = await Api.Results.ListAsync(searchRunId, Scope, _find, _request, cancellationToken);
+        var summary = _summaryOf == searchRunId
+            ? _summary!
+            : await Api.Results.GetSummaryAsync(searchRunId, cancellationToken);
+        var page = await Api.Results.ListAsync(searchRunId, _scope, _find, _request, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        _offlineOf = searchRunId;
-        _offlineResorts = offlineResorts;
+        _summaryOf = searchRunId;
+        _summary = summary;
         _page = page;
     }
 

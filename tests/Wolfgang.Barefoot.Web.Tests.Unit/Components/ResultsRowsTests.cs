@@ -15,11 +15,11 @@ namespace Wolfgang.Barefoot.Web.Tests.Unit.Components;
 public sealed class ResultsRowsTests : ResultsContext
 {
     [Fact]
-    public void Rows_when_the_run_is_opened_are_everything_it_found_the_cheapest_total_first()
+    public void Rows_when_the_run_is_opened_are_the_matches_of_the_digest_filters_the_cheapest_total_first()
     {
         var page = Open(Spring);
 
-        Assert.Equal([$"results/{Latest}/summary", $"results/{Latest}?scope=1&sort=totalAmount"], Asked.Skip(3));
+        Assert.Equal([$"results/{Latest}/summary", $"results/{Latest}?scope=0&sort=totalAmount"], Asked.Skip(3));
         Assert.Equal("totalAmount", Picker<string>(page, "Sort").Value);
         Assert.Equal(["totalAmount", "roomAmount", "checkIn", "resortName"], Picker<string>(page, "Sort").Items!);
         Assert.Equal("Showing 1\u20131 of 1", page.Find(".results-showing").TextContent);
@@ -140,20 +140,20 @@ public sealed class ResultsRowsTests : ResultsContext
 
         await ChooseAsync<string>(page, "Sort", "checkIn");
 
-        Assert.Equal($"results/{Latest}?scope=1&sort=checkIn", Asked[^1]);
+        Assert.Equal($"results/{Latest}?scope=0&sort=checkIn", Asked[^1]);
         Assert.Equal("checkIn", Picker<string>(page, "Sort").Value);
 
         Rows = new Page<ResultRowResponse>([Option("Second", 2m)], null, "p1", 1, 2);
         Button(page, "Next").Click();
 
-        Assert.Equal($"results/{Latest}?scope=1&after=n1&sort=checkIn", Asked[^1]);
+        Assert.Equal($"results/{Latest}?scope=0&after=n1&sort=checkIn", Asked[^1]);
         Assert.Equal(7, Asked.Count);
         Assert.Equal(2, RowTexts(page).Count);
         Assert.True(Button(page, "Next").HasAttribute("disabled"));
 
         Button(page, "Previous").Click();
 
-        Assert.Equal($"results/{Latest}?scope=1&before=p1&sort=checkIn", Asked[^1]);
+        Assert.Equal($"results/{Latest}?scope=0&before=p1&sort=checkIn", Asked[^1]);
     }
 
 
@@ -166,7 +166,7 @@ public sealed class ResultsRowsTests : ResultsContext
 
         await ChooseAsync<string>(page, "Sort", value: null);
 
-        Assert.Equal($"results/{Latest}?scope=1&sort=totalAmount", Asked[^1]);
+        Assert.Equal($"results/{Latest}?scope=0&sort=totalAmount", Asked[^1]);
     }
 
 
@@ -182,7 +182,7 @@ public sealed class ResultsRowsTests : ResultsContext
 
         await ChooseAsync<ResultRunResponse>(page, "Run", Earlier.ToString());
 
-        Assert.Equal([$"results/{Earlier}/summary", $"results/{Earlier}?scope=1&sort=roomAmount"], Asked.Skip(asked));
+        Assert.Equal([$"results/{Earlier}/summary", $"results/{Earlier}?scope=0&sort=roomAmount"], Asked.Skip(asked));
     }
 
 

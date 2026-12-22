@@ -22,7 +22,7 @@ public sealed class ResultsFindTests : ResultsContext
 
         page.Find("form").Submit();
 
-        Assert.Equal([$"results/{Latest}?scope=1&find=Swim%20up&sort=totalAmount"], Asked.Skip(asked));
+        Assert.Equal([$"results/{Latest}?scope=0&find=Swim%20up&sort=totalAmount"], Asked.Skip(asked));
         Assert.Equal("submit", Button(page, "Find").GetAttribute("type"));
         Assert.Equal("Find by resort or room", page.FindComponent<FluentTextInput>().Instance.Label);
     }
@@ -37,16 +37,16 @@ public sealed class ResultsFindTests : ResultsContext
         Find(page, "club");
 
         await ChooseAsync<string>(page, "Sort", "checkIn");
-        Assert.Equal($"results/{Latest}?scope=1&find=club&sort=checkIn", Asked[^1]);
+        Assert.Equal($"results/{Latest}?scope=0&find=club&sort=checkIn", Asked[^1]);
 
         Button(page, "Next").Click();
-        Assert.Equal($"results/{Latest}?scope=1&find=club&after=n1&sort=checkIn", Asked[^1]);
+        Assert.Equal($"results/{Latest}?scope=0&find=club&after=n1&sort=checkIn", Asked[^1]);
 
         Find(page, "suite");
-        Assert.Equal($"results/{Latest}?scope=1&find=suite&sort=checkIn", Asked[^1]);
+        Assert.Equal($"results/{Latest}?scope=0&find=suite&sort=checkIn", Asked[^1]);
 
         await ChooseAsync<ResultRunResponse>(page, "Run", Earlier.ToString());
-        Assert.Equal($"results/{Earlier}?scope=1&find=suite&sort=checkIn", Asked[^1]);
+        Assert.Equal($"results/{Earlier}?scope=0&find=suite&sort=checkIn", Asked[^1]);
     }
 
 
@@ -59,7 +59,7 @@ public sealed class ResultsFindTests : ResultsContext
 
         page.Render(parameters => parameters.Add(results => results.SearchId, Autumn));
 
-        Assert.Equal($"results/{Latest}?scope=1&sort=totalAmount", Asked[^1]);
+        Assert.Equal($"results/{Latest}?scope=0&sort=totalAmount", Asked[^1]);
         Assert.True(string.IsNullOrEmpty(page.FindComponent<FluentTextInput>().Instance.Value));
         Assert.Equal(Autumn.ToString(), Picker<SearchResponse>(page, "Search name").Value);
     }
@@ -82,7 +82,7 @@ public sealed class ResultsFindTests : ResultsContext
         Rows = every;
         Button(page, "Clear the text").Click();
 
-        Assert.Equal($"results/{Latest}?scope=1&sort=totalAmount", Asked[^1]);
+        Assert.Equal($"results/{Latest}?scope=0&sort=totalAmount", Asked[^1]);
         Assert.Equal(2, RowTexts(page).Count);
         Assert.True(string.IsNullOrEmpty(page.FindComponent<FluentTextInput>().Instance.Value));
     }
@@ -96,7 +96,7 @@ public sealed class ResultsFindTests : ResultsContext
 
         Find(page, "  ");
 
-        Assert.Equal($"results/{Latest}?scope=1&sort=totalAmount", Asked[^1]);
+        Assert.Equal($"results/{Latest}?scope=0&sort=totalAmount", Asked[^1]);
     }
 
 

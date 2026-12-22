@@ -554,3 +554,32 @@
         padding-inline: 4px;
     }
 }
+
+/* The Results page's scope switch and the summary above its rows (Barefoot#96). The summary wraps on a
+   narrow window; the switch's buttons stay side by side until they cannot. */
+.results-scope {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+}
+
+.results-count {
+    margin-inline-start: 0.375rem;
+    font-variant-numeric: tabular-nums;
+}
+
+.results-summary {
+    display: flex;
+    margin: 0 0 1rem;
+    padding: 0;
+    list-style: none;
+    flex-wrap: wrap;
+    gap: 0.25rem 1.125rem;
+    align-items: baseline;
+    font-variant-numeric: tabular-nums;
+}
+
+.results-offline-note {
+    color: var(--colorStatusWarningForeground1);
+    font-weight: 600;
+}
