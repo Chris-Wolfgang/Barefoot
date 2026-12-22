@@ -554,3 +554,68 @@
         padding-inline: 4px;
     }
 }
+
+/* The Runs page's history (DESIGN §12, Runs; Barefoot#118). A note about a run sits on a line under its
+   row; a narrow window drops Duration, then Flight sets, as the mockup does. */
+.past-runs-table {
+    overflow-x: auto;
+}
+
+.past-runs-table:focus-visible {
+    outline: 2px solid var(--colorStrokeFocus2);
+    outline-offset: 2px;
+}
+
+.past-runs-table table {
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+    width: 100%;
+}
+
+.past-runs-table th,
+.past-runs-table td {
+    padding: 0.5rem;
+    text-align: start;
+    vertical-align: top;
+}
+
+.past-runs-table tbody {
+    border-block-end: 1px solid var(--colorNeutralStroke2);
+}
+
+.past-runs-table .past-runs-number {
+    text-align: end;
+}
+
+.past-runs-table .past-runs-note-row td {
+    padding-block-start: 0;
+}
+
+.past-runs-started {
+    font-weight: 600;
+}
+
+.past-runs-meta,
+.past-runs-about,
+.past-runs-zone {
+    color: var(--colorNeutralForeground2);
+    font-size: 0.875rem;
+}
+
+.past-runs-note {
+    color: var(--colorStatusDangerForeground1);
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 1280px) {
+    .past-runs-table .past-runs-duration {
+        display: none;
+    }
+}
+
+@media (max-width: 1040px) {
+    .past-runs-table .past-runs-flights {
+        display: none;
+    }
+}

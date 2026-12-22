@@ -1,0 +1,207 @@
+@page "/runs"
+@using System.Net
+@using Microsoft.JSInterop
+@using Wolfgang.Barefoot.ApiClient
+@using Wolfgang.Barefoot.Contracts
+@using Wolfgang.Barefoot.Contracts.Runs
+
+<PageTitle>Runs | @ProductText.Name</PageTitle>
+
+@* The Admin's Runs page (DESIGN §12, Runs): the runs that are over, a page at a time, the latest first, with
+   why a run stopped early on a line under its row. The API lets only an Admin read them. *@
+<ApiLoad @ref="_load" Load="LoadAsync" ShowsPageWhileLoading="true">
+    <h1>Runs</h1>
+    <p class="past-runs-about">Every run that is over. Runs are started by the scraper on the home machine, about twice a week.</p>
+
+    <section class="past-runs" aria-labelledby="past-runs-heading">
+        <h2 id="past-runs-heading">History</h2>
+
+        @if (_failure is not null)
+        {
+            <FluentMessageBar Intent="MessageBarIntent.Error" Title="The runs could not be loaded.">
+                <span class="past-runs-failure">@(_failure.Problem?.Detail ?? _failure.Message)</span>
+                @if (_failure.Problem is { } problem)
+                {
+                    <span class="past-runs-trace"> Trace id: @problem.TraceId</span>
+                }
+            </FluentMessageBar>
+            <FluentButton OnClick="RetryAsync">Retry</FluentButton>
+        }
+        else if (_page is null)
+        {
+            <p role="status">Loading the runs…</p>
+        }
+        else if (_page.TotalCount == 0)
+        {
+            <p class="past-runs-empty">No run is over yet. Each one is listed here once it ends.</p>
+        }
+        else
+        {
+            @* A table wider than the window scrolls inside its own box, which the keyboard can reach. *@
+            <div class="past-runs-table" role="region" aria-label="Past runs" tabindex="0">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col">Started</th>
+                            <th scope="col">Outcome</th>
+                            <th scope="col" class="past-runs-number past-runs-duration">Duration</th>
+                            <th scope="col" class="past-runs-number">Room lookups</th>
+                            <th scope="col" class="past-runs-number past-runs-flights">Flight sets</th>
+                            <th scope="col" class="past-runs-number">Digests</th>
+                        </tr>
+                    </thead>
+                    @* Each run has its own body: its row, then the note about it on a line of its own. *@
+                    @foreach (var run in _page.Items)
+                    {
+                        var pace = RunHistoryText.Pace(run.SecondsPerLookup);
+                        <tbody @key="run.Id">
+                            <tr>
+                                <td>
+                                    <div class="past-runs-started">@RunHistoryText.Started(run, _zone!)</div>
+                                    <div class="past-runs-meta">@RunHistoryText.Origin(run, _zone!)</div>
+                                </td>
+                                <td><span class="searches-pill @RunHistoryText.OutcomeClass(run.Status)">@RunHistoryText.Outcome(run.Status)</span></td>
+                                <td class="past-runs-number past-runs-duration">@RunHistoryText.Duration(run.DurationMinutes)</td>
+                                <td class="past-runs-number">@RunHistoryText.Work(run.Lookups)</td>
+                                <td class="past-runs-number past-runs-flights">@RunHistoryText.Work(run.FlightSets)</td>
+                                <td class="past-runs-number">@RunHistoryText.Digests(run)</td>
+                            </tr>
+                            @if (run.Note is not null || pace is not null)
+                            {
+                                <tr class="past-runs-note-row">
+                                    <td colspan="6">
+                                        @if (run.Note is { } note)
+                                        {
+                                            <div class="past-runs-note">@note</div>
+                                        }
+                                        @if (pace is not null)
+                                        {
+                                            <div class="past-runs-meta">@pace</div>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    }
+                </table>
+            </div>
+
+            <p class="past-runs-zone">Times are in the time zone @_zone!.Id.</p>
+            <p class="past-runs-showing">@SearchRowText.Showing(_page)</p>
+            <FluentButton Disabled="@(_page.PreviousCursor is null)" OnClick="PreviousAsync">Previous</FluentButton>
+            <FluentButton Disabled="@(_page.NextCursor is null)" OnClick="NextAsync">Next</FluentButton>
+        }
+    </section>
+
+    <p class="past-runs-about">There is no Start button: lookups run from the home machine. A run that did not finish is finished with <code>bf-scraper run --resume</code>.</p>
+</ApiLoad>
+
+@code {
+    private ApiLoad _load = null!;
+
+    private Page<RunHistoryResponse>? _page;
+
+    private ApiCallException? _failure;
+
+    private PageRequest _request = new();
+
+    /// <summary>The viewer's time zone, read with the first page.</summary>
+    private TimeZoneInfo? _zone;
+
+
+
+    [Inject]
+    private ApiClient Api { get; set; } = null!;
+
+
+
+    [Inject]
+    private IJSRuntime Browser { get; set; } = null!;
+
+
+
+    private Task RetryAsync()
+    {
+        return ShowAsync(_request);
+    }
+
+
+
+    private Task PreviousAsync()
+    {
+        return ShowAsync(new PageRequest(Before: _page!.PreviousCursor));
+    }
+
+
+
+    private Task NextAsync()
+    {
+        return ShowAsync(new PageRequest(After: _page!.NextCursor));
+    }
+
+
+
+    private Task ShowAsync(PageRequest request)
+    {
+        _request = request;
+        _page = null;
+        _failure = null;
+
+        return _load.ReloadAsync();
+    }
+
+
+
+    /// <summary>
+    /// Asks the API for one page of the runs that are over, and, the first time, for the viewer's time
+    /// zone. <see cref="ApiLoad"/> runs it once the circuit is up, so a prerender never queries the API
+    /// (ADR 0001), and cancels it when a newer request starts.
+    /// </summary>
+    private async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        Page<RunHistoryResponse>? page = null;
+        ApiCallException? failure = null;
+
+        try
+        {
+            _zone ??= await ReadZoneAsync(cancellationToken);
+            page = await Api.RunMonitor.ListHistoryAsync(_request, cancellationToken);
+        }
+        catch (ApiCallException answer) when (IsShownHere(answer))
+        {
+            failure = answer;
+        }
+
+        // The answer may have come in just before a newer request started.
+        cancellationToken.ThrowIfCancellationRequested();
+        _page = page;
+        _failure = failure;
+    }
+
+
+
+    /// <summary>
+    /// The time zone the person chose on Profile, or, without one this server knows, the zone of the
+    /// device they are on.
+    /// </summary>
+    private async Task<TimeZoneInfo> ReadZoneAsync(CancellationToken cancellationToken)
+    {
+        var person = await Api.Users.GetCurrentAsync(cancellationToken);
+
+        return person.TimeZoneId is { } id && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone)
+            ? zone
+            : await BrowserTimeZone.ReadAsync(Browser);
+    }
+
+
+
+    /// <summary>
+    /// Whether an answer is shown in the page's Failed state. One that is not goes on: a database that
+    /// is not ready to <see cref="ApiLoad"/>, anything else to the layout's error boundary.
+    /// </summary>
+    private static bool IsShownHere(ApiCallException answer)
+    {
+        // A 401 means the sign-in is over: the layout sends the person to sign in again.
+        return answer.Status != HttpStatusCode.Unauthorized && !ApiLoad.Handles(answer);
+    }
+}
