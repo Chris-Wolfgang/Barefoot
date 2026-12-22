@@ -1,0 +1,182 @@
+@using System.Net
+@using Wolfgang.Barefoot.ApiClient
+@using Wolfgang.Barefoot.Contracts
+@using Wolfgang.Barefoot.Contracts.Searches
+@using Wolfgang.Barefoot.Contracts.Users
+
+@* One owner's searches, when an Admin groups the list by owner (Barefoot#577). Nothing is asked until the
+   section is opened: each open section is one call per page, and every call keeps the database awake
+   (ADR 0001). The four states of a screen are its own (ADR 0008 §13). *@
+<section class="searches-owner" aria-labelledby="@HeadingId">
+    <div class="searches-owner-heading">
+        <h2 id="@HeadingId">@Owner.DisplayName</h2>
+        <FluentButton aria-expanded="@(_isOpen ? "true" : "false")" aria-controls="@BodyId"
+                      OnClick="Toggle">@(_isOpen ? "Hide searches" : "Show searches")</FluentButton>
+    </div>
+    <div id="@BodyId">
+        @if (_isOpen)
+        {
+            <ApiLoad @ref="_load" Load="LoadAsync" ShowsPageWhileLoading="true">
+                @if (_failure is not null)
+                {
+                    <FluentMessageBar Intent="MessageBarIntent.Error" Title="@(Owner.DisplayName + "'s searches could not be loaded.")">
+                        <span class="searches-failure">@(_failure.Problem?.Detail ?? _failure.Message)</span>
+                        @if (_failure.Problem is { } problem)
+                        {
+                            <span class="searches-trace"> Trace id: @problem.TraceId</span>
+                        }
+                    </FluentMessageBar>
+                    <FluentButton OnClick="RetryAsync">Retry</FluentButton>
+                }
+                else if (_page is null)
+                {
+                    <p role="status">Loading @(Owner.DisplayName)'s searches…</p>
+                }
+                else if (_page.TotalCount == 0)
+                {
+                    <p class="searches-no-match">@Owner.DisplayName has no searches that match.</p>
+                }
+                else
+                {
+                    <SearchRows Items="_page.Items" OnChange="OnChange" />
+                    <p class="searches-showing">@SearchRowText.Showing(_page)</p>
+                    <FluentButton Disabled="@(_page.PreviousCursor is null)" OnClick="PreviousAsync"
+                                  aria-label="@("Previous page of " + Owner.DisplayName + "'s searches")">Previous</FluentButton>
+                    <FluentButton Disabled="@(_page.NextCursor is null)" OnClick="NextAsync"
+                                  aria-label="@("Next page of " + Owner.DisplayName + "'s searches")">Next</FluentButton>
+                }
+            </ApiLoad>
+        }
+    </div>
+</section>
+
+@code {
+    private ApiLoad? _load;
+
+    private bool _isOpen;
+
+    private Page<SearchResponse>? _page;
+
+    private ApiCallException? _failure;
+
+    private PageRequest _request = new();
+
+    /// <summary>The filter, sort and change the rows shown were read under, to tell when to read them again.</summary>
+    private (SearchFilter Filter, string? Sort, int Changes)? _shownUnder;
+
+    /// <summary>The owner, from the list of users.</summary>
+    [Parameter]
+    [EditorRequired]
+    public UserResponse Owner { get; set; } = null!;
+
+    /// <summary>What the list is narrowed to, whoever owns it; the section narrows it to <see cref="Owner"/>.</summary>
+    [Parameter]
+    public SearchFilter Filter { get; set; } = new();
+
+    /// <summary>The order asked for, or <see langword="null"/> for the API's own, by name.</summary>
+    [Parameter]
+    public string? Sort { get; set; }
+
+    /// <summary>
+    /// How many changes have been made to this owner's searches from the page: an open section reads its
+    /// page again when it goes up.
+    /// </summary>
+    [Parameter]
+    public int Changes { get; set; }
+
+    /// <summary>What to do with a change asked for from a row.</summary>
+    [Parameter]
+    public EventCallback<SearchChange> OnChange { get; set; }
+
+    [Inject]
+    private ApiClient Api { get; set; } = null!;
+
+    private string HeadingId => "owner-" + Owner.Id.ToString("N");
+
+    private string BodyId => HeadingId + "-searches";
+
+    /// <inheritdoc />
+    protected override Task OnParametersSetAsync()
+    {
+        // A closed section reads nothing; one that is open reads its first page again under what the page now asks.
+        if (_load is null || _shownUnder is not var (filter, sort, changes))
+        {
+            return Task.CompletedTask;
+        }
+
+        // A cursor belongs to the filter and the sort it was issued under; after a change the same page is read.
+        var isSame = filter == Filter && string.Equals(sort, Sort, StringComparison.Ordinal);
+        if (isSame && changes == Changes)
+        {
+            return Task.CompletedTask;
+        }
+
+        return ShowAsync(isSame ? _request : new PageRequest(Sort: Sort));
+    }
+
+    private void Toggle()
+    {
+        _isOpen = !_isOpen;
+        _load = null;
+        _page = null;
+        _failure = null;
+        _shownUnder = null;
+        _request = new PageRequest(Sort: Sort);
+    }
+
+    private Task RetryAsync()
+    {
+        return ShowAsync(_request);
+    }
+
+    private Task PreviousAsync()
+    {
+        return ShowAsync(new PageRequest(Before: _page!.PreviousCursor, Sort: Sort));
+    }
+
+    private Task NextAsync()
+    {
+        return ShowAsync(new PageRequest(After: _page!.NextCursor, Sort: Sort));
+    }
+
+    private Task ShowAsync(PageRequest request)
+    {
+        _request = request;
+        _page = null;
+        _failure = null;
+
+        return _load!.ReloadAsync();
+    }
+
+    /// <summary>
+    /// Asks the API for one page of the owner's searches: the list's own call, narrowed to the owner. A later
+    /// page whose last row a change took away gives way to the first.
+    /// </summary>
+    private async Task LoadAsync(CancellationToken cancellationToken)
+    {
+        Page<SearchResponse>? page = null;
+        ApiCallException? failure = null;
+        var filter = Filter with { OwnerId = Owner.Id };
+        _shownUnder = (Filter, Sort, Changes);
+
+        try
+        {
+            page = await Api.Searches.ListAsync(filter, _request, cancellationToken);
+
+            if (page.Items.Count == 0 && (_request.After ?? _request.Before) is not null)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                _request = new PageRequest(Sort: Sort);
+                page = await Api.Searches.ListAsync(filter, _request, cancellationToken);
+            }
+        }
+        catch (ApiCallException answer) when (answer.Status != HttpStatusCode.Unauthorized && !ApiLoad.Handles(answer))
+        {
+            failure = answer;
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        _page = page;
+        _failure = failure;
+    }
+}

@@ -22,6 +22,14 @@ internal sealed class TermsAcceptance(ApiClient.ApiClient api)
 
 
 
+    /// <summary>
+    /// The role the API last said the person holds; <see langword="null"/> until it has answered. Read from
+    /// the same answer as <see cref="IsAccepted"/>, so a page that shows an Admin more asks the API nothing.
+    /// </summary>
+    internal UserRole? Role { get; private set; }
+
+
+
     /// <summary>Asks the API whether the person has accepted the terms in force.</summary>
     /// <param name="cancellationToken">Stops the call.</param>
     /// <exception cref="ApiCallException">The API answered with a failure; <see cref="IsAccepted"/> stays as it was.</exception>
@@ -31,6 +39,7 @@ internal sealed class TermsAcceptance(ApiClient.ApiClient api)
 
         // The API's own judgement of the version in force, which also decides who may own a search.
         IsAccepted = person.CanOwnSearch;
+        Role = person.Role;
     }
 
 

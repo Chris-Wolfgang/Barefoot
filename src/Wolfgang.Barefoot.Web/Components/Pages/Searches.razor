@@ -4,7 +4,10 @@
 @using Wolfgang.Barefoot.ApiClient
 @using Wolfgang.Barefoot.Contracts
 @using Wolfgang.Barefoot.Contracts.Searches
+@using Wolfgang.Barefoot.Contracts.Users
 @using Wolfgang.Barefoot.Core.Searches
+@using Wolfgang.Barefoot.Web.Access
+@using Wolfgang.Barefoot.Web.ApiAccess
 
 <PageTitle>Searches | @ProductText.Name</PageTitle>
 
@@ -27,6 +30,13 @@
         <FluentButton Type="ButtonType.Submit">Find</FluentButton>
         <FluentSelect TOption="string" TValue="string" Label="Sort" Items="Sorts" OptionText="SortText"
                       Value="@(_sort ?? SearchLists.Name)" ValueChanged="SortAsync" />
+        @* An Admin sees every owner's searches: they can narrow the list to one owner, or group it by owner (Barefoot#577). *@
+        @if (_owners is not null)
+        {
+            <FluentSelect TOption="string" TValue="string" Label="Owner" Items="OwnerChoices" OptionText="OwnerText"
+                          Value="@(_filter.OwnerId?.ToString() ?? AllOwners)" ValueChanged="OwnerAsync" />
+            <FluentCheckbox Label="Group by owner" Value="_isGrouped" ValueChanged="GroupAsync" />
+        }
         <NavLink class="searches-new" href="/searches/new" Match="NavLinkMatch.All">New search</NavLink>
     </form>
 
@@ -63,6 +73,15 @@
         </FluentMessageBar>
         <FluentButton OnClick="RetryAsync">Retry</FluentButton>
     }
+    else if (_isGrouped && _owners is not null)
+    {
+        @* One section per owner, each read only once it is opened and paged on its own. *@
+        @foreach (var owner in _owners.Where(owner => _filter.OwnerId is not { } id || owner.Id == id))
+        {
+            <OwnerSearches @key="owner.Id" Owner="owner" Filter="@(_filter with { OwnerId = null })" Sort="@_sort"
+                           Changes="@_changes.GetValueOrDefault(owner.Id)" OnChange="change => ChangeAsync(change, owner.Id)" />
+        }
+    }
     else if (_page is null)
     {
         <p role="status">Loading your searches…</p>
@@ -78,24 +97,7 @@
     }
     else
     {
-        @* On a narrow window app.css drops Last run, then Window: a table keeps the other columns in place. *@
-        <div class="searches-list">
-            <FluentDataGrid Items="@_page.Items.AsQueryable()" TGridItem="SearchResponse" ItemKey="search => search.Id"
-                            DisplayMode="DataGridDisplayMode.Table" MultiLine="true">
-                <TemplateColumn Title="Name" Class="searches-name">
-                    @* The subtitle stays outside the link, so the link is named by the search's name alone. *@
-                    <a href="@SearchRowText.AddressOf(context)">@context.Definition.Name</a>
-                    <div class="searches-stay">@SearchRowText.Stay(context.Definition)</div>
-                </TemplateColumn>
-                <TemplateColumn Title="Window" Class="searches-window"><SearchWindow Definition="context.Definition" /></TemplateColumn>
-                <TemplateColumn Title="Resorts &#183; from" Class="searches-places"><SearchPlaces Search="context" /></TemplateColumn>
-                <TemplateColumn Title="Last run" Class="searches-last-run"><SearchLastRun Run="context.LastRun" /></TemplateColumn>
-                <TemplateColumn Title="Cheapest" Class="searches-money" Align="DataGridCellAlignment.End">@SearchRowText.Money(context.LastRun?.CheapestTotalAmount)</TemplateColumn>
-                <TemplateColumn Title="Vs last" Class="searches-money" Align="DataGridCellAlignment.End"><span class="@SearchRowText.ChangeClass(context.LastRun?.ChangeAmount)">@SearchRowText.Change(context.LastRun?.ChangeAmount)</span></TemplateColumn>
-                <TemplateColumn Title="Status" Class="searches-status"><span class="searches-pill @SearchRowText.StatusClass(context.Status)">@context.Status</span></TemplateColumn>
-                <TemplateColumn Title="Actions" Class="searches-actions"><SearchRowActions Search="context" OnChange="ChangeAsync" /></TemplateColumn>
-            </FluentDataGrid>
-        </div>
+        <SearchRows Items="_page.Items" Owners="_ownerNames" OnChange="change => ChangeAsync(change, owner: null)" />
 
         <p class="searches-showing">@SearchRowText.Showing(_page)</p>
         <FluentButton Disabled="@(_page.PreviousCursor is null)" OnClick="PreviousAsync">Previous</FluentButton>
@@ -105,6 +107,9 @@
 
 @code {
     private const string NameDescending = "-" + SearchLists.Name;
+
+    /// <summary>The Owner choice that leaves the list for every owner.</summary>
+    private const string AllOwners = "all";
 
     private static readonly SearchFilter Everything = new();
 
@@ -117,6 +122,9 @@
     ];
 
     private static readonly string[] Sorts = [SearchLists.Name, NameDescending];
+
+    /// <summary>How many changes were made to each owner's searches from a section, so the section reads them again.</summary>
+    private readonly Dictionary<Guid, int> _changes = [];
 
     private ApiLoad _load = null!;
 
@@ -146,6 +154,17 @@
 
     private bool _isLeft;
 
+    /// <summary>Whether the person is an Admin, who sees every owner's searches and may group them.</summary>
+    private bool _seesEveryOwner;
+
+    /// <summary>Every person, by name, once an Admin's page has read them; <see langword="null"/> for anyone else.</summary>
+    private IReadOnlyList<UserResponse>? _owners;
+
+    private IReadOnlyDictionary<Guid, string>? _ownerNames;
+
+    /// <summary>Whether an Admin asked for one section per owner.</summary>
+    private bool _isGrouped;
+
 
 
     [Inject]
@@ -153,10 +172,30 @@
 
 
 
+    [Inject]
+    private IServiceProvider Services { get; set; } = null!;
+
+
+
+    private IEnumerable<string> OwnerChoices => _owners!
+        .Select(owner => owner.Id.ToString())
+        .Prepend(AllOwners);
+
+
+
     /// <summary>A change that is still being made goes on; it just no longer refreshes the list.</summary>
     public void Dispose()
     {
         _isLeft = true;
+    }
+
+
+
+    /// <inheritdoc />
+    protected override void OnInitialized()
+    {
+        // The role comes with the answer the terms were checked by, so knowing it asks the API nothing more.
+        _seesEveryOwner = Services.GetService<TermsAcceptance>()?.Role == UserRole.Admin;
     }
 
 
@@ -192,6 +231,7 @@
     private Task ClearAsync()
     {
         _find = null;
+        _filter = Everything;
 
         return NarrowAsync(status: null);
     }
@@ -216,9 +256,36 @@
     private Task NarrowAsync(SearchStatus? status)
     {
         var find = _find?.Trim();
-        _filter = new SearchFilter(status, string.IsNullOrEmpty(find) ? null : find);
+        _filter = new SearchFilter(status, string.IsNullOrEmpty(find) ? null : find, _filter.OwnerId);
 
         return ShowAsync(new PageRequest(Sort: _sort));
+    }
+
+
+
+    private Task OwnerAsync(string? owner)
+    {
+        _filter = _filter with { OwnerId = Guid.TryParse(owner, out var id) ? id : null };
+
+        return NarrowAsync(_filter.Status);
+    }
+
+
+
+    private Task GroupAsync(bool isGrouped)
+    {
+        _isGrouped = isGrouped;
+
+        return ShowAsync(new PageRequest(Sort: _sort));
+    }
+
+
+
+    private string OwnerText(string? owner)
+    {
+        return Guid.TryParse(owner, out var id) && _ownerNames!.TryGetValue(id, out var name)
+            ? name
+            : "All owners";
     }
 
 
@@ -250,7 +317,9 @@
     /// The rows stay while it does, so the button that was pressed keeps the focus. A refused change
     /// leaves the list alone, unless the database is not ready, which the load shows for the page.
     /// </summary>
-    private async Task ChangeAsync(SearchChange change)
+    /// <param name="change">The change.</param>
+    /// <param name="owner">The owner whose section the change was asked from, or <see langword="null"/> from the list.</param>
+    private async Task ChangeAsync(SearchChange change, Guid? owner)
     {
         if (_changing is not null)
         {
@@ -278,6 +347,11 @@
 
         if (!_isLeft && (_refusal is not var (_, refusal) || ApiLoad.Handles(refusal)))
         {
+            if (owner is { } id)
+            {
+                _changes[id] = _changes.GetValueOrDefault(id) + 1;
+            }
+
             await _load.ReloadAsync();
         }
     }
@@ -297,15 +371,10 @@
 
         try
         {
-            page = await Api.Searches.ListAsync(_filter, _request, cancellationToken);
+            await ReadOwnersAsync(cancellationToken);
 
-            if (page.Items.Count == 0 && (_request.After ?? _request.Before) is not null)
-            {
-                // A newer request may have started, and what is asked for is its own to say.
-                cancellationToken.ThrowIfCancellationRequested();
-                _request = new PageRequest(Sort: _sort);
-                page = await Api.Searches.ListAsync(_filter, _request, cancellationToken);
-            }
+            // Grouped, each owner's section reads its own searches, once it is opened.
+            page = _isGrouped ? null : await ReadPageAsync(cancellationToken);
         }
         catch (ApiCallException answer) when (IsShownHere(answer))
         {
@@ -316,6 +385,44 @@
         cancellationToken.ThrowIfCancellationRequested();
         _page = page;
         _failure = failure;
+    }
+
+
+
+    private async Task<Page<SearchResponse>> ReadPageAsync(CancellationToken cancellationToken)
+    {
+        var page = await Api.Searches.ListAsync(_filter, _request, cancellationToken);
+
+        if (page.Items.Count == 0 && (_request.After ?? _request.Before) is not null)
+        {
+            // A newer request may have started, and what is asked for is its own to say.
+            cancellationToken.ThrowIfCancellationRequested();
+            _request = new PageRequest(Sort: _sort);
+            page = await Api.Searches.ListAsync(_filter, _request, cancellationToken);
+        }
+
+        return page;
+    }
+
+
+
+    /// <summary>
+    /// Reads every person, for an Admin, once for the life of the page: their names label the rows and the
+    /// Owner choices. One call for up to 200 people (<see cref="AllPages"/>); none for anyone else.
+    /// </summary>
+    private async Task ReadOwnersAsync(CancellationToken cancellationToken)
+    {
+        if (!_seesEveryOwner || _owners is not null)
+        {
+            return;
+        }
+
+        var owners = await AllPages.ReadAsync(page => Api.Users.ListAsync(new UserFilter(), page, cancellationToken));
+        cancellationToken.ThrowIfCancellationRequested();
+        _owners = owners
+            .OrderBy(owner => owner.DisplayName, StringComparer.CurrentCultureIgnoreCase)
+            .ToList();
+        _ownerNames = owners.ToDictionary(owner => owner.Id, owner => owner.DisplayName);
     }
 
 

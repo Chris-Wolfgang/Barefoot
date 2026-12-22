@@ -554,3 +554,23 @@
         padding-inline: 4px;
     }
 }
+
+/* An Admin's searches grouped by owner (Barefoot#577): a heading and its Show button per owner, wrapping on a
+   narrow window, and the owner's rows under it. */
+.searches-owner {
+    margin-block-end: 1.5rem;
+}
+
+.searches-owner-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-block-end: 0.5rem;
+}
+
+.searches-owner-heading h2 {
+    font-size: 1.125rem;
+    margin: 0;
+    overflow-wrap: anywhere;
+}

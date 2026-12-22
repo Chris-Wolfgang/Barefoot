@@ -1,0 +1,46 @@
+@using Wolfgang.Barefoot.Contracts.Searches
+
+@* One page of searches as rows (DESIGN §12, Searches list): the whole list, or one owner's part of it.
+   On a narrow window app.css drops Last run, then Window: a table keeps the other columns in place. *@
+<div class="searches-list">
+    <FluentDataGrid Items="@Items.AsQueryable()" TGridItem="SearchResponse" ItemKey="search => search.Id"
+                    DisplayMode="DataGridDisplayMode.Table" MultiLine="true">
+        <TemplateColumn Title="Name" Class="searches-name">
+            @* The subtitle stays outside the link, so the link is named by the search's name alone. *@
+            <a href="@SearchRowText.AddressOf(context)">@context.Definition.Name</a>
+            <div class="searches-stay">@SearchRowText.Stay(context.Definition)@OwnerOf(context)</div>
+        </TemplateColumn>
+        <TemplateColumn Title="Window" Class="searches-window"><SearchWindow Definition="context.Definition" /></TemplateColumn>
+        <TemplateColumn Title="Resorts &#183; from" Class="searches-places"><SearchPlaces Search="context" /></TemplateColumn>
+        <TemplateColumn Title="Last run" Class="searches-last-run"><SearchLastRun Run="context.LastRun" /></TemplateColumn>
+        <TemplateColumn Title="Cheapest" Class="searches-money" Align="DataGridCellAlignment.End">@SearchRowText.Money(context.LastRun?.CheapestTotalAmount)</TemplateColumn>
+        <TemplateColumn Title="Vs last" Class="searches-money" Align="DataGridCellAlignment.End"><span class="@SearchRowText.ChangeClass(context.LastRun?.ChangeAmount)">@SearchRowText.Change(context.LastRun?.ChangeAmount)</span></TemplateColumn>
+        <TemplateColumn Title="Status" Class="searches-status"><span class="searches-pill @SearchRowText.StatusClass(context.Status)">@context.Status</span></TemplateColumn>
+        <TemplateColumn Title="Actions" Class="searches-actions"><SearchRowActions Search="context" OnChange="OnChange" /></TemplateColumn>
+    </FluentDataGrid>
+</div>
+
+@code {
+    /// <summary>The rows, in the order the API gave them.</summary>
+    [Parameter]
+    [EditorRequired]
+    public IReadOnlyList<SearchResponse> Items { get; set; } = [];
+
+    /// <summary>
+    /// The name of each owner, to show under a search whose owner is not the reader; <see langword="null"/>
+    /// shows none, as for a person who sees only their own searches.
+    /// </summary>
+    [Parameter]
+    public IReadOnlyDictionary<Guid, string>? Owners { get; set; }
+
+    /// <summary>What to do with a change asked for from a row.</summary>
+    [Parameter]
+    public EventCallback<SearchChange> OnChange { get; set; }
+
+    private string? OwnerOf(SearchResponse search)
+    {
+        return Owners is { } owners && owners.TryGetValue(search.OwnerId, out var name)
+            ? SearchRowText.Separator + name
+            : null;
+    }
+}
