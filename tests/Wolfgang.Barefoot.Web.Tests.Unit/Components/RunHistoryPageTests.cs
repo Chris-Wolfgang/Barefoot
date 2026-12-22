@@ -80,7 +80,7 @@ public sealed class RunHistoryPageTests : ShellContext
         Assert.Equal("Runs", page.Find("h1").TextContent);
         Assert.Equal("Showing 1\u20132 of 2", page.Find(".past-runs-showing").TextContent);
         Assert.Equal("Times are in the time zone America/New_York.", page.Find(".past-runs-zone").TextContent);
-        Assert.EndsWith("/runs", _handler.Requests[^1].Uri.AbsolutePath, StringComparison.Ordinal);
+        Assert.Single(_handler.Requests, request => request.Uri.AbsolutePath.EndsWith("/runs", StringComparison.Ordinal));
     }
 
 
@@ -242,6 +242,12 @@ public sealed class RunHistoryPageTests : ShellContext
         if (request.RequestUri!.AbsolutePath.EndsWith("/users/me", StringComparison.Ordinal))
         {
             return ApiAnswers.Recorded();
+        }
+
+        // The card of the run in flight asks on its own; no run is in progress here.
+        if (request.RequestUri.AbsolutePath.EndsWith("/runs/current", StringComparison.Ordinal))
+        {
+            return new HttpResponseMessage(HttpStatusCode.NoContent);
         }
 
         return _pages.Count > 0

@@ -619,3 +619,92 @@
         display: none;
     }
 }
+
+/* ===== Run in flight (Barefoot#117) ===== */
+.run-in-flight-meta,
+.run-in-flight-hint,
+.run-in-flight-work-name {
+    color: var(--colorNeutralForeground2);
+}
+
+.run-in-flight {
+    border: 1px solid var(--colorBrandStroke1);
+    border-radius: 8px;
+    margin-block-end: 1rem;
+    overflow: hidden;
+}
+
+.run-in-flight-head {
+    align-items: center;
+    border-block-end: 1px solid var(--colorNeutralStroke2);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem 1.125rem;
+    padding: 0.75rem 0.875rem;
+}
+
+.run-in-flight-title {
+    font-size: 1rem;
+    margin: 0;
+}
+
+/* A failed load keeps the card's heading, its message and Retry inside the card. */
+.run-in-flight > .run-in-flight-title,
+.run-in-flight > .fluent-messagebar,
+.run-in-flight > fluent-button {
+    margin: 0.75rem 0.875rem;
+}
+
+.run-in-flight-bars {
+    display: grid;
+    gap: 0.875rem;
+    grid-template-columns: 1fr 1fr;
+    padding: 0.75rem 0.875rem;
+}
+
+.run-in-flight-work b {
+    font-variant-numeric: tabular-nums;
+}
+
+.run-in-flight-work-name {
+    font-size: 0.75rem;
+}
+
+.run-in-flight-work progress {
+    accent-color: var(--colorBrandBackground);
+    height: 8px;
+    width: 100%;
+}
+
+.run-in-flight-hint {
+    margin: 0;
+    padding: 0.5rem 0.875rem 0.75rem;
+}
+
+.run-in-flight-count,
+.run-in-flight-order {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* A narrow window drops the run order (DESIGN §12, "Tables never leave their card"); a phone stacks
+   the two bars and drops the owner too. */
+@media (max-width: 1040px) {
+    .run-in-flight-list .run-in-flight-order {
+        display: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .run-in-flight-bars {
+        grid-template-columns: 1fr;
+    }
+
+    .run-in-flight-list .run-in-flight-owner {
+        display: none;
+    }
+
+    .run-in-flight-list .fluent-data-grid td {
+        padding: 8px 4px;
+    }
+}

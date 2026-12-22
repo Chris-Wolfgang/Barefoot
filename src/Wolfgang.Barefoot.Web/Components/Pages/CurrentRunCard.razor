@@ -1,0 +1,57 @@
+@using Wolfgang.Barefoot.Contracts.Runs
+
+@* The card of the run in flight on the Runs page (DESIGN §12, Runs), above the History. A database that
+   is not ready is shown by ApiLoad (ADR 0001 §2–§3). The rest are the four states of ADR 0008 §13:
+   Loading, Failed, Empty (no run in progress: the card is not shown, as the mockup has it) and Loaded. *@
+<ApiLoad @ref="_load" Load="LoadAsync" ShowsPageWhileLoading="true">
+    @if (_failure is not null)
+    {
+        <section class="run-in-flight" aria-labelledby="run-in-flight-heading">
+            <h2 id="run-in-flight-heading" class="run-in-flight-title">Run in flight</h2>
+            <FluentMessageBar Intent="MessageBarIntent.Error" Title="The run in flight could not be loaded.">
+                <span class="run-in-flight-failure">@(_failure.Problem?.Detail ?? _failure.Message)</span>
+                @if (_failure.Problem is { } problem)
+                {
+                    <span class="run-in-flight-trace"> Trace id: @problem.TraceId</span>
+                }
+            </FluentMessageBar>
+            <FluentButton OnClick="RetryAsync">Retry</FluentButton>
+        </section>
+    }
+    else if (!_isLoaded)
+    {
+        <p role="status" class="run-in-flight-loading">Checking for a run in progress…</p>
+    }
+    else if (_run is not null)
+    {
+        <section class="run-in-flight" aria-labelledby="run-in-flight-heading">
+            <div class="run-in-flight-head">
+                <span class="searches-pill searches-neutral">In progress</span>
+                <h2 id="run-in-flight-heading" class="run-in-flight-title">Run in flight, started @RunInFlightText.Started(_run.StartedUtc)</h2>
+                <span class="run-in-flight-meta">@_run.Trigger@RunInFlightText.Separator@RunInFlightText.SoFar(_run.StartedUtc, _loadedAt)</span>
+                <span class="run-in-flight-meta run-in-flight-seen">Scraper: @RunInFlightText.LastSeen(_run, _loadedAt)</span>
+                <span class="run-in-flight-meta">Refreshes every 30 seconds while a run is in progress.</span>
+            </div>
+
+            <div class="run-in-flight-bars">
+                <RunInFlightWork Name="Room lookups" Work="_run.Lookups" WaitsFor="null" />
+                <RunInFlightWork Name="Flight sets" Work="_run.FlightSets" WaitsFor="_run.Lookups" />
+            </div>
+
+            @if (_run.Searches.Count > 0)
+            {
+                <div class="run-in-flight-list">
+                    <FluentDataGrid Items="@_run.Searches.AsQueryable()" TGridItem="SearchProgressResponse" ItemKey="search => search.SearchId"
+                                    DisplayMode="DataGridDisplayMode.Table" MultiLine="true">
+                        <TemplateColumn Title="Search" Class="run-in-flight-name">@context.SearchName</TemplateColumn>
+                        <TemplateColumn Title="Owner" Class="run-in-flight-owner">@context.OwnerName</TemplateColumn>
+                        <TemplateColumn Title="Stage" Class="run-in-flight-stage"><span class="searches-pill @RunInFlightText.StageClass(context.Stage)">@RunInFlightText.Stage(context.Stage)</span></TemplateColumn>
+                        <TemplateColumn Title="Lookups" Class="run-in-flight-count" Align="DataGridCellAlignment.End">@RunInFlightText.Done(context.Lookups)</TemplateColumn>
+                        <TemplateColumn Title="Run order" Class="run-in-flight-order" Align="DataGridCellAlignment.End">@RunInFlightText.RunOrder(context.RunOrder)</TemplateColumn>
+                    </FluentDataGrid>
+                </div>
+                <p class="run-in-flight-hint">A lookup wanted by several searches is made once and counted under each. Stages: Exploded, Downloaded, Aggregated, Emailed.</p>
+            }
+        </section>
+    }
+</ApiLoad>

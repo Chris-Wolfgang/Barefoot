@@ -1,0 +1,35 @@
+@using Wolfgang.Barefoot.Contracts.Runs
+
+@* One kind of the run's work (DESIGN §12, Runs): its name, how many are done of how many, what to add,
+   and a bar. The bar repeats the count, which is said in words, so nothing is told by the bar alone. *@
+<div class="run-in-flight-work">
+    <div class="run-in-flight-work-name">@Name</div>
+    <div>
+        <b>@RunInFlightText.Done(Work)</b>
+        @if (RunInFlightText.Note(Work, WaitsFor) is { } note)
+        {
+            <span class="run-in-flight-meta">@RunInFlightText.Separator@note</span>
+        }
+    </div>
+    <progress max="100" value="@RunInFlightText.Percent(Work)" aria-label="@Name done">@RunInFlightText.Percent(Work)%</progress>
+</div>
+
+@code {
+    /// <summary>The name of the work, e.g. Room lookups.</summary>
+    [Parameter]
+    [EditorRequired]
+    public string Name { get; set; } = string.Empty;
+
+
+
+    /// <summary>How far the work has come.</summary>
+    [Parameter]
+    [EditorRequired]
+    public WorkProgress Work { get; set; } = null!;
+
+
+
+    /// <summary>The work this kind starts after, or <see langword="null"/> when it waits for none.</summary>
+    [Parameter]
+    public WorkProgress? WaitsFor { get; set; }
+}
