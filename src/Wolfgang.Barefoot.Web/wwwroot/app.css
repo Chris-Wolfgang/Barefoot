@@ -554,3 +554,24 @@
         padding-inline: 4px;
     }
 }
+
+/* The digest filters of the search editor (Barefoot#68): the room values in two columns where there is room,
+   and a value the runs no longer find greyed, with how long it has been under its name. */
+.filters-values {
+    columns: 2 11rem;
+    column-gap: 1rem;
+}
+
+.filters-values .editor-option {
+    break-inside: avoid;
+}
+
+.filters-stale {
+    flex-direction: column;
+    align-items: start;
+    color: var(--colorNeutralForeground3);
+}
+
+.filters-stale fluent-checkbox {
+    color: var(--colorNeutralForeground3);
+}

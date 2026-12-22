@@ -1,0 +1,109 @@
+@using Wolfgang.Barefoot.Contracts.Catalog
+@using Wolfgang.Barefoot.Contracts.Searches
+@using Wolfgang.Barefoot.Web.Presentation
+
+@* The digest filters of the search editor (Barefoot#68; DESIGN §4, §12). They change only what the digest and
+   the default Results view show: every option is still downloaded. A room value the runs no longer find is
+   greyed with how long it has been, and stays. *@
+@foreach (var (kind, legend, field, hint) in Groups)
+{
+    var choices = FilterChoice.Of(Vocabulary, kind, Draft.FilterOf(kind));
+
+    <fieldset class="editor-group" @key="kind">
+        <legend>@legend</legend>
+        <EditorError Text="@ErrorOf(field)" />
+        @if (choices.Count == 0)
+        {
+            <p class="editor-hint">None found yet. Values come from what the runs find.</p>
+        }
+        else
+        {
+            <div class="filters-values">
+                @foreach (var choice in choices)
+                {
+                    <div class="@(choice.StaleNote is null ? "editor-option" : "editor-option filters-stale")" @key="choice.Id">
+                        <FluentCheckbox Label="@choice.Text" LabelPosition="LabelPosition.After" Value="choice.IsChosen"
+                                        ValueChanged="@(isChosen => ChangeAsync(() => Draft.ChooseFilterValue(kind, choice.Id, isChosen)))" />
+                        @if (choice.StaleNote is not null)
+                        {
+                            <span class="editor-note">@choice.StaleNote</span>
+                        }
+                    </div>
+                }
+            </div>
+            <p class="editor-hint">@hint</p>
+        }
+    </fieldset>
+}
+
+<div class="editor-row">
+    <CountField Label="Max total price ($)" Error="@ErrorOf(nameof(SearchDefinition.MaxTotalAmount))"
+                Value="FilterUnits.DollarsOf(Draft.MaxTotalAmount)" ValueChanged="@(dollars => ChangeAsync(() => Draft.MaxTotalAmount = dollars))" />
+    <CountField Label="Max drive to resort (minutes)" Error="@ErrorOf(nameof(SearchDefinition.MaxDriveMinutes))"
+                Value="Draft.MaxDriveMinutes" ValueChanged="@(minutes => ChangeAsync(() => Draft.MaxDriveMinutes = minutes))" />
+</div>
+<p class="editor-hint">The price is the room and flights together. The drive is from the resort's gateway airport, so it applies with or without flights.</p>
+
+@if (Draft.IncludesFlights)
+{
+    <div class="editor-row">
+        <CountField Label="Max flight time (hours)" Error="@ErrorOf(nameof(SearchDefinition.MaxFlightMinutes))"
+                    Value="FilterUnits.HoursOf(Draft.MaxFlightMinutes)" ValueChanged="@(hours => ChangeAsync(() => Draft.MaxFlightMinutes = FilterUnits.MinutesOf(hours)))" />
+        <CountField Label="Max stops" Error="@ErrorOf(nameof(SearchDefinition.MaxStopCount))"
+                    Value="Draft.MaxStopCount" ValueChanged="@(count => ChangeAsync(() => Draft.MaxStopCount = count))" />
+    </div>
+    <p class="editor-hint">The flight time is each way, layovers included. 0 stops is non-stop only.</p>
+}
+
+@code {
+    private static readonly (VocabularyKind Kind, string Legend, string Field, string Hint)[] Groups =
+    [
+        (VocabularyKind.RoomLevel, "Room level", nameof(SearchDefinition.RoomLevelIds), "None ticked shows every level."),
+        (VocabularyKind.RoomView, "Room view", nameof(SearchDefinition.RoomViewIds), "None ticked shows every view."),
+        (VocabularyKind.RoomType, "Room type", nameof(SearchDefinition.RoomTypeIds), "None ticked shows every type."),
+        (VocabularyKind.RoomFeature, "Must have", nameof(SearchDefinition.MustHaveFeatureIds), "A room is shown only when it has every one ticked."),
+    ];
+
+
+
+    /// <summary>The search being edited.</summary>
+    [Parameter]
+    [EditorRequired]
+    public SearchDraft Draft { get; set; } = null!;
+
+
+
+    /// <summary>Every value of every room vocabulary.</summary>
+    [Parameter]
+    [EditorRequired]
+    public IReadOnlyList<VocabularyValueResponse> Vocabulary { get; set; } = null!;
+
+
+
+    /// <summary>What is wrong, by the name of the field.</summary>
+    [Parameter]
+    [EditorRequired]
+    public IReadOnlyDictionary<string, string> Errors { get; set; } = null!;
+
+
+
+    /// <summary>Raised after a field was changed.</summary>
+    [Parameter]
+    public EventCallback OnChanged { get; set; }
+
+
+
+    private Task ChangeAsync(Action change)
+    {
+        change();
+
+        return OnChanged.InvokeAsync();
+    }
+
+
+
+    private string? ErrorOf(string field)
+    {
+        return Errors.GetValueOrDefault(field);
+    }
+}

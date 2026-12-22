@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Wolfgang.Barefoot.Contracts;
+using Wolfgang.Barefoot.Contracts.Catalog;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Contracts.Users;
 using Wolfgang.Barefoot.Core.Searches;
@@ -18,8 +19,9 @@ namespace Wolfgang.Barefoot.Web.Presentation;
 /// changes their mind, and are left out of <see cref="ToDefinition"/> as long as they do not apply.
 /// </para>
 /// <para>
-/// What the form has no field for (the digest filters, the run order, the recipients) is given back as it
-/// was read, so saving a search never loses it.
+/// What the form has no field for (the run order, the recipients) is given back as it was read, so saving
+/// a search never loses it. The longest flight and the most stops stay here while flights are off, as the
+/// cabin does.
 /// </para>
 /// </remarks>
 public sealed class SearchDraft
@@ -34,6 +36,9 @@ public sealed class SearchDraft
 
     private readonly List<Guid> _airportIds;
 
+    /// <summary>The room values each digest filter shows, by vocabulary.</summary>
+    private readonly Dictionary<VocabularyKind, List<Guid>> _filterIds;
+
     /// <summary>What is stored, as text, to tell whether anything was changed.</summary>
     private string _stored;
 
@@ -44,6 +49,13 @@ public sealed class SearchDraft
         _read = definition;
         _resortIds = [.. definition.ResortIds];
         _airportIds = [.. definition.DepartureAirportIds];
+        _filterIds = new Dictionary<VocabularyKind, List<Guid>>
+        {
+            [VocabularyKind.RoomLevel] = [.. definition.RoomLevelIds],
+            [VocabularyKind.RoomView] = [.. definition.RoomViewIds],
+            [VocabularyKind.RoomType] = [.. definition.RoomTypeIds],
+            [VocabularyKind.RoomFeature] = [.. definition.MustHaveFeatureIds],
+        };
 
         Name = definition.Name;
         Brand = definition.Brand;
@@ -58,6 +70,10 @@ public sealed class SearchDraft
         InfantCount = definition.InfantCount;
         IncludesFlights = definition.IncludeFlights;
         Cabin = definition.Cabin;
+        MaxTotalAmount = definition.MaxTotalAmount;
+        MaxDriveMinutes = definition.MaxDriveMinutes;
+        MaxFlightMinutes = definition.MaxFlightMinutes;
+        MaxStopCount = definition.MaxStopCount;
 
         _stored = TextOf(ToDefinition());
     }
@@ -144,6 +160,26 @@ public sealed class SearchDraft
 
 
 
+    /// <summary>Digest filter: the highest total price, or <see langword="null"/> for any.</summary>
+    public decimal? MaxTotalAmount { get; set; }
+
+
+
+    /// <summary>Digest filter: the longest drive to the resort in minutes, or <see langword="null"/> for any.</summary>
+    public int? MaxDriveMinutes { get; set; }
+
+
+
+    /// <summary>Digest filter, flights only: the longest flight each way in minutes, or <see langword="null"/> for any.</summary>
+    public int? MaxFlightMinutes { get; set; }
+
+
+
+    /// <summary>Digest filter, flights only: the most stops, or <see langword="null"/> for any.</summary>
+    public int? MaxStopCount { get; set; }
+
+
+
     /// <summary>Whether the search differs from what is stored, or, for a new one, from what it started as.</summary>
     public bool HasChanges => !IsStill(_stored);
 
@@ -222,6 +258,28 @@ public sealed class SearchDraft
 
 
 
+    /// <summary>The room values a digest filter shows, in the order they were chosen. Empty shows every value.</summary>
+    /// <param name="kind">The vocabulary of the filter.</param>
+    /// <exception cref="KeyNotFoundException"><paramref name="kind"/> is not a vocabulary.</exception>
+    public IReadOnlyList<Guid> FilterOf(VocabularyKind kind)
+    {
+        return _filterIds[kind];
+    }
+
+
+
+    /// <summary>Chooses a room value for its digest filter, or takes it out.</summary>
+    /// <param name="kind">The vocabulary of the value.</param>
+    /// <param name="id">The value.</param>
+    /// <param name="isChosen">Whether the digest shows rooms with it.</param>
+    /// <exception cref="KeyNotFoundException"><paramref name="kind"/> is not a vocabulary.</exception>
+    public void ChooseFilterValue(VocabularyKind kind, Guid id, bool isChosen)
+    {
+        Choose(_filterIds[kind], id, isChosen);
+    }
+
+
+
     /// <summary>Turns flights on or off. A search that gets flights and has no cabin starts in economy.</summary>
     /// <param name="isIncluded">Whether flights are looked up.</param>
     public void IncludeFlights(bool isIncluded)
@@ -263,6 +321,14 @@ public sealed class SearchDraft
                 IncludeFlights = IncludesFlights,
                 Cabin = Cabin,
                 DepartureAirportIds = [.. _airportIds],
+                RoomLevelIds = [.. _filterIds[VocabularyKind.RoomLevel]],
+                RoomViewIds = [.. _filterIds[VocabularyKind.RoomView]],
+                RoomTypeIds = [.. _filterIds[VocabularyKind.RoomType]],
+                MustHaveFeatureIds = [.. _filterIds[VocabularyKind.RoomFeature]],
+                MaxTotalAmount = MaxTotalAmount,
+                MaxDriveMinutes = MaxDriveMinutes,
+                MaxFlightMinutes = MaxFlightMinutes,
+                MaxStopCount = MaxStopCount,
             }
         );
     }
