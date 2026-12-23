@@ -20,4 +20,10 @@ public enum IssueKind
 
     /// <summary>Admin only: an airport has no time zone. Resolved when one is set.</summary>
     AirportWithoutTimeZone = 4,
+
+    /// <summary>
+    /// The owner of a search has no sign-in address, so its digests go to its extra addresses only.
+    /// Resolved when a digest of the search is stored with the owner's address.
+    /// </summary>
+    OwnerWithoutAddress = 5,
 }

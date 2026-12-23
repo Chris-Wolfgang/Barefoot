@@ -8,7 +8,7 @@ public sealed class IssueKindsTests
     [Fact]
     public void Everyone_when_read_holds_the_kinds_about_a_persons_own_searches_and_digests()
     {
-        Assert.Equal([IssueKind.DeliveryFailed, IssueKind.WindowPassed, IssueKind.ResortOffline], IssueKinds.Everyone);
+        Assert.Equal([IssueKind.DeliveryFailed, IssueKind.WindowPassed, IssueKind.ResortOffline, IssueKind.OwnerWithoutAddress], IssueKinds.Everyone);
     }
 
 
@@ -34,8 +34,8 @@ public sealed class IssueKindsTests
 
 
     [Theory]
-    [InlineData(true, 5)]
-    [InlineData(false, 3)]
+    [InlineData(true, 6)]
+    [InlineData(false, 4)]
     public void VisibleTo_when_asked_for_an_Admin_or_not_answers_every_kind_or_the_shared_ones(bool isAdmin, int count)
     {
         Assert.Same(isAdmin ? IssueKinds.Admin : IssueKinds.Everyone, IssueKinds.VisibleTo(isAdmin));

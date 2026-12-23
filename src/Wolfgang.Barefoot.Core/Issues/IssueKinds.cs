@@ -23,6 +23,7 @@ public static class IssueKinds
         IssueKind.DeliveryFailed,
         IssueKind.WindowPassed,
         IssueKind.ResortOffline,
+        IssueKind.OwnerWithoutAddress,
     ];
 
 
