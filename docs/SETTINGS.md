@@ -4,8 +4,8 @@ This document is the contract for Barefoot's settings registry and for what is b
 instead. It restates ADR 0011, with ADR 0001 §1 (the database options), ADR 0005 (who may read and write
 settings; CORS and session lifetimes) and ADR 0012 §3 (`If-Match` on a setting). It adds no decision.
 
-The registry, the codecs, the cache and the store are built (`Core`, `Business`, `Data`); the endpoints and
-the Admin screen are not. Each rule names what enforces it and the build phase (DESIGN §13,
+The registry, the codecs, the cache and the store are built (`Core`, `Business`, `Data`), and so are the
+settings endpoints of the API (`SettingsEndpoints`) and `bf settings`; the Admin screen of the web app is not. Each rule names what enforces it and the build phase (DESIGN §13,
 phases 0–7) that enforcement arrives with. Points the ADRs leave open are listed in [the gaps note](notes/2026-11-20-convention-gaps.md)
 and are marked here as *(open: gap S-n)*.
 
@@ -33,7 +33,7 @@ A setting is a typed key: `SettingKey<T>`, declared as a `static readonly` field
 - A setting's name is part of the API surface. Renaming one is a migration that copies the row.
 
 **Enforced by:** `SettingKey<T>` (name validated at construction) and `SettingRegistry` (duplicates rejected
-at startup); `SettingKey<T>` arrives with phase 1, the registry with phase 3; review checklist line: "a new
+at startup); review checklist line: "a new
 key ships in the same PR as the code that reads it" (pr-gate skill, phase 0).
 
 ## Initial registry
@@ -85,7 +85,7 @@ the Business tests of each floor and range (phase 3).
 - **No secret is ever a setting.** `GET /settings` and the audit trail both show values. A credential (for
   example the e-mail provider's) is a Key Vault reference in bootstrap configuration.
 
-**Enforced by:** the codec unit tests (arrive with phase 1 or 3, with the codecs) *(open: gap S-2)*;
+**Enforced by:** the codec unit tests (`SettingCodecTests`) *(open: gap S-2)*;
 review checklist line: "no setting holds a secret" (pr-gate skill, phase 0).
 
 ## How code reads a setting

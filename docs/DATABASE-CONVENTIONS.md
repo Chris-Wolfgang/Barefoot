@@ -5,7 +5,7 @@ restates ADR 0004 (keys, concurrency, conventions, one migration), ADR 0001 (pro
 migration rules), ADR 0002 §3 (data-access rules), ADR 0005 (audit identity) and DESIGN §8 / §11. It adds no
 decision.
 
-The `Data` project is being built in phase 2; a rule that is not enforced yet says which phase brings it. Each rule names what enforces it and the build phase (DESIGN §13,
+The `Data` project is built (phase 2); a rule that is not enforced yet says which phase brings it. Each rule names what enforces it and the build phase (DESIGN §13,
 phases 0–7) that enforcement arrives with. Points the ADRs leave open are listed in [the gaps note](notes/2026-11-20-convention-gaps.md)
 and are marked here as *(open: gap D-n)*.
 
@@ -22,7 +22,7 @@ and are marked here as *(open: gap D-n)*.
   `bf-maint` does ([MIGRATE.md](MIGRATE.md)).
 
 **Enforced by:** the architecture tests "UI and worker projects reference no data packages" and the
-project-reference rules of DESIGN §2 (arrive with phase 0); the test suite running the same model on SQLite
+project-reference rules of DESIGN §2 (`ProjectDependencyTests`); the test suite running the same model on SQLite
 (phase 2); `ProviderPlacementTests`, which fail when code of the `Data` project outside `Migrations/` names
 the provider; CI applying the migration to SQL Server (phase 2); review checklist line: "no raw SQL and no
 provider-specific type outside `Migrations/`" (pr-gate skill, phase 0) *(open: gap D-1)*.
@@ -235,7 +235,7 @@ collation, or when the list in `OrdinalCollation` misses such a column.
   library's cascade. Nothing deletes an audit row.
 - A context writes the audit trail when its options call `UseAuditTrail(userProvider, clock)` (`AuditTrailExtensions`
   in `Data`). The audit rows are stored in the same transaction as the change. `bf-maint` calls it (as the
-  application `bf-maint`); the API will.
+  application `bf-maint`), and so does the API (`ApiDatabase`).
 - `user_id` names the calling application (web, scraper, `bf`). `on_behalf_of` is the signed-in person's
   `oid` when there is one.
 - `HttpContextAuditUserProvider` records the user's `oid` and display name, or the service principal's name

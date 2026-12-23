@@ -4,9 +4,9 @@ This document is the contract for every endpoint of `Wolfgang.Barefoot.Api`. It 
 status codes, concurrency, repeat-safe writes, paging), ADR 0010 (versioning, the OpenAPI document, the
 contract revision, `GET /version`), ADR 0005 (401 / 403) and ADR 0001 (readiness `503`s). It adds no decision.
 
-The API host is not built yet; the types these rules name in `Contracts` and `Core` (error codes, paging,
-permissions) are. Each rule names what enforces it and the build phase (DESIGN §13,
-phases 0–7) that enforcement arrives with. Points the ADRs leave open are listed in [the gaps note](notes/2026-11-20-convention-gaps.md)
+The API host (`Wolfgang.Barefoot.Api`) and its client (`ApiClient`) are built, and so are the types these
+rules name in `Contracts` and `Core` (error codes, paging, permissions). Each rule names what enforces it and
+the build phase (DESIGN §13, phases 0–7) that enforcement arrives with; one that is not built yet says so. Points the ADRs leave open are listed in [the gaps note](notes/2026-11-20-convention-gaps.md)
 and are marked here as *(open: gap A-n)*.
 
 Routes are written without the version prefix for brevity, as in DESIGN and the ADRs. Every route lives
@@ -70,7 +70,8 @@ The other conditions in the status table have no code name yet *(open: gap A-1)*
 
 **Enforced by:**
 - the `ErrorCode` type itself: names and templates are validated at construction and at startup
-  (arrives with phase 1; startup validation with phase 4);
+  (validation at construction is built; validation at startup is not: no host reads `ErrorCodes.All` when
+  it starts);
 - the generated-catalogue test, `GeneratedDocumentTests.ToMarkdown_when_compared_with_the_committed_error_catalogue_is_identical`
   in `Wolfgang.Barefoot.Tests.Architecture`: it fails when the committed `docs/api/errors.md` differs from
   `ErrorCodes.ToMarkdown()`, and its message says to run `scripts/Update-GeneratedDocs.ps1`;
@@ -278,9 +279,9 @@ ending in the id, and the index cites this query" (pr-gate skill, phase 0;
 - Enums are strings.
 - Clients ignore fields they do not know.
 
-**Enforced by:** the architecture test "no `DateTime` on a public surface" (arrives with phase 0); the
-`System.Text.Json` source-generated context shared by `Api` and `ApiClient`, so both sides serialize the
-same way (phase 4); the committed OpenAPI document (phase 4).
+**Enforced by:** the architecture test "no `DateTime` on a public surface" (`TimeConventionTests`); the
+`System.Text.Json` source-generated context shared by `Api` and `ApiClient` (`ContractsJson`), so both sides
+serialize the same way; the committed OpenAPI document (`docs/api/openapi-v0.json`).
 
 ## Versioning
 
@@ -332,7 +333,8 @@ same way (phase 4); the committed OpenAPI document (phase 4).
 7. Add or extend the contract test that drives it through `ApiClient`.
 
 **Enforced by:**
-- the test that fails when the served OpenAPI document differs from the committed one (arrives with phase 4);
+- the test that fails when the served OpenAPI document differs from the committed one
+  (`ContractDocumentTests` in `Wolfgang.Barefoot.Api.Tests.Integration`);
 - the `openapi-diff` CI job: it fails a PR that changes a version listed in `docs/api/frozen.txt`, fails a
   PR whose `v0` diff is breaking and leaves the revision unchanged, and only reports the diff otherwise
   (phase 4);

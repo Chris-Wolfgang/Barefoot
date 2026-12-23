@@ -7,7 +7,8 @@ its code, migrations and data stay where they are. What carries over is **knowle
 booking site behaves, which designs worked, which bugs to design out — and that knowledge is cited
 where it shaped a decision. The reasoning for each decision is in `docs/adr/`; this document is the
 spec that results. It is being built one phase at a time on `develop` (§13); the layers below the API
-(`Contracts`, `Core`, `Business`, `Data`, `Hosting`) and `bf-maint` exist, and the hosts that call them do not yet.
+(`Contracts`, `Core`, `Business`, `Data`, `Hosting`, `Obe`), the API and `ApiClient`, `bf-maint`, `bf` and the
+first screens of `Web` exist, and `bf-scraper` does not yet.
 
 ---
 

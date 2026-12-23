@@ -170,7 +170,7 @@ Consequences:
   exempt.
 - **`breaking` in Barefoot** means a break in the HTTP contract. From phase 4 a `breaking` fragment
   goes with a raised contract revision, and the `openapi-diff` job fails a breaking diff that
-  leaves the revision unchanged (ADR 0010). That job arrives with phase 4.
+  leaves the revision unchanged (ADR 0010). No workflow has that job yet.
 - **At release** `scripts/changelog.ps1 assemble` writes the fragments into `CHANGELOG.md` and
   deletes them. The release pull request is exempt from the check for that reason.
 
@@ -186,7 +186,7 @@ Details: [`changelog/unreleased/README.md`](../changelog/unreleased/README.md).
   run fails when no `src/` project carries the tag's version.
 - The contract revision is separate from the product version. It is an integer that every client
   compares with the API's before its first call; a mismatch stops `bf-scraper` and `bf` with exit
-  code 5 (ADR 0007, ADR 0010). Arrives with phase 4.
+  code 5 (ADR 0007, ADR 0010). `bf` checks it today (`ApiConnection`); `bf-scraper` is not built yet.
 
 ## The prerelease gate
 
