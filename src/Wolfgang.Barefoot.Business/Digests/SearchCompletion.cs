@@ -1,5 +1,8 @@
+using Wolfgang.Barefoot.Business.Issues;
+using Wolfgang.Barefoot.Contracts.Issues;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Core.Digests;
+using Wolfgang.Barefoot.Core.Issues;
 using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Runs;
 
@@ -8,6 +11,7 @@ namespace Wolfgang.Barefoot.Business.Digests;
 /// <summary>
 /// Completes a search for a run (DESIGN §9; ADR 0006 §1): builds the search's digest from what the
 /// run found and stores it, one delivery per recipient, waiting to be sent. Nothing is sent here.
+/// An owner with no sign-in address gets no delivery and an Open issue instead (Barefoot#889).
 /// </summary>
 public sealed class SearchCompletion
 {
@@ -21,6 +25,8 @@ public sealed class SearchCompletion
 
     private readonly TimeProvider _clock;
 
+    private readonly IIssueStore _issues;
+
 
 
     /// <summary>
@@ -31,13 +37,15 @@ public sealed class SearchCompletion
     /// <param name="links">The links into the web UI.</param>
     /// <param name="layout">What every digest has in common.</param>
     /// <param name="clock">The clock.</param>
+    /// <param name="issues">The open issues.</param>
     public SearchCompletion
     (
         IDigestSource source,
         IDigestStore store,
         IDigestLinks links,
         DigestLayout layout,
-        TimeProvider clock
+        TimeProvider clock,
+        IIssueStore issues
     )
     {
         ArgumentNullException.ThrowIfNull(source);
@@ -45,12 +53,14 @@ public sealed class SearchCompletion
         ArgumentNullException.ThrowIfNull(links);
         ArgumentNullException.ThrowIfNull(layout);
         ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(issues);
 
         _source = source;
         _store = store;
         _links = links;
         _layout = layout;
         _clock = clock;
+        _issues = issues;
     }
 
 
@@ -118,17 +128,18 @@ public sealed class SearchCompletion
         };
 
         var message = DigestRenderer.Render(DigestAssembly.Of(parts, _layout, _links));
+        var now = _clock.GetUtcNow();
+        var addressees = await AddresseesOfAsync(search, now, cancellationToken).ConfigureAwait(false);
 
         var digest = new DigestToStore
         {
             RunId = runId,
             SearchId = searchId,
-            CreatedUtc = _clock.GetUtcNow(),
+            CreatedUtc = now,
             Subject = message.Subject,
             HtmlBody = message.HtmlBody,
             TextBody = message.TextBody,
-            Addresses = DigestRecipients
-                .Of(search.OwnerId, search.OwnerAddress, search.ExtraAddresses)
+            Addresses = addressees
                 .Select(addressee => new DigestAddress(addressee.UserId, addressee.Address))
                 .ToList(),
         };
@@ -155,6 +166,36 @@ public sealed class SearchCompletion
         return doneCount < progress.RoomsCount + progress.FlightsCount
             ? RunStatus.Incomplete
             : RunStatus.Complete;
+    }
+
+
+
+    /// <summary>
+    /// Who the digest of a search goes to. An owner with no sign-in address gets no delivery and the
+    /// Open issue that says so; an owner with one gets that issue put right (Barefoot#889). A repeat
+    /// does either again, and the store raises no second issue while one is open.
+    /// </summary>
+    private async Task<IReadOnlyList<DigestAddressee>> AddresseesOfAsync
+    (
+        DigestSearch search,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        if (string.IsNullOrWhiteSpace(search.OwnerAddress))
+        {
+            await _issues
+                .RaiseAsync(RunIssues.OwnerWithoutAddress(search.OwnerId, search.SearchId, search.Name, now), cancellationToken)
+                .ConfigureAwait(false);
+
+            return DigestRecipients.WithoutOwner(search.ExtraAddresses);
+        }
+
+        await _issues
+            .ResolveAsync(IssueKind.OwnerWithoutAddress, search.SearchId, now, cancellationToken)
+            .ConfigureAwait(false);
+
+        return DigestRecipients.Of(search.OwnerId, search.OwnerAddress, search.ExtraAddresses);
     }
 
 

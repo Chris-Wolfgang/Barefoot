@@ -48,7 +48,8 @@ public sealed class SearchCompletionEndpointsTests
             _store,
             new TestDigestLinks(),
             new DigestLayout("Example Trips", "for example resorts", MaxRoomsPerResort: 3),
-            TestClock.At(Now)
+            TestClock.At(Now),
+            new InMemoryIssueStore()
         );
     }
 

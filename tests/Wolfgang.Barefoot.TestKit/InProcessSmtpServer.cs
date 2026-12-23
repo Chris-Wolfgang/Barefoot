@@ -7,7 +7,8 @@ namespace Wolfgang.Barefoot.TestKit;
 /// <summary>
 /// A mail server for tests, on a loopback port of its own: it speaks just enough SMTP, in the clear,
 /// for a client to sign in with <c>AUTH PLAIN</c> and send, and keeps every message it took. A test
-/// can make it refuse the recipients or the sign-in, or drop the connection once a message is taken.
+/// can make it refuse the sender, the recipients or the sign-in, offer no sign-in at all, or drop the
+/// connection once a message is taken.
 /// It serves one connection at a time.
 /// </summary>
 public sealed class InProcessSmtpServer : IAsyncDisposable
@@ -42,8 +43,14 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
     /// <summary>The reply to every <c>RCPT TO</c>, such as <c>550 5.1.1 No such user</c>; <see langword="null"/> to take every recipient.</summary>
     public string? RecipientRefusal { get; set; }
 
+    /// <summary>The reply to every <c>MAIL FROM</c>, such as <c>530 5.7.0 Authentication required</c>; <see langword="null"/> to take every sender.</summary>
+    public string? SenderRefusal { get; set; }
+
     /// <summary>Whether every <c>AUTH</c> is refused with <c>535</c>.</summary>
     public bool RefusesSignIn { get; set; }
+
+    /// <summary>Whether the reply to <c>EHLO</c> leaves out <c>AUTH</c>, so a client has no way to sign in.</summary>
+    public bool OffersNoSignIn { get; set; }
 
     /// <summary>Whether the connection is closed right after a message is taken and acknowledged, before the client quits.</summary>
     public bool DropsAfterMessage { get; set; }
@@ -124,6 +131,9 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
 
             switch (verb)
             {
+                case "EHLO" when OffersNoSignIn:
+                    await writer.WriteLineAsync("250 smtp.example.com");
+                    break;
                 case "EHLO":
                     await writer.WriteLineAsync("250-smtp.example.com");
                     await writer.WriteLineAsync("250 AUTH PLAIN");
@@ -134,6 +144,9 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
                 case "AUTH":
                     signIn = Encoding.UTF8.GetString(Convert.FromBase64String(line[(line.LastIndexOf(' ') + 1)..]));
                     await writer.WriteLineAsync("235 2.7.0 Authentication successful");
+                    break;
+                case "MAIL" when SenderRefusal is { } senderRefusal:
+                    await writer.WriteLineAsync(senderRefusal);
                     break;
                 case "MAIL":
                     sender = After(line);
