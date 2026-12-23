@@ -79,7 +79,8 @@ public sealed class DigestSending
     /// Mails every digest of the run that waits to be sent, oldest first, and records for each
     /// whether it was sent or failed. One failure does not stop the others. Safe to repeat: a
     /// repeat finds nothing waiting. A search with a digest that failed has an issue raised for its
-    /// owner; one whose digests all went out has that issue put right. A run that is still in progress when its digests have gone
+    /// owner; one whose digests all went out has that issue put right, even when the call is cancelled
+    /// or fails part way, for the digests recorded by then. A run that is still in progress when its digests have gone
     /// out is finished here, with the outcome its work gives it: mailing is the last step of a
     /// run, so nothing is left that could finish it (Barefoot#80).
     /// </summary>
@@ -95,37 +96,44 @@ public sealed class DigestSending
         var sentSearches = new HashSet<Guid>();
         var senderName = await SenderDisplayNameAsync(cancellationToken).ConfigureAwait(false);
 
-        foreach (var delivery in pending)
+        try
         {
-            var mail = new OutgoingMail
-            (
-                delivery.Address,
-                delivery.Subject,
-                delivery.HtmlBody,
-                delivery.TextBody,
-                senderName
-            );
-
-            var outcome = await _client.SendAsync(mail, cancellationToken).ConfigureAwait(false);
-
-            // The message has gone out or been refused. What happened is recorded even when the call
-            // is cancelled now: a delivery left waiting would be mailed a second time.
-            if (outcome.Error is { } error)
+            foreach (var delivery in pending)
             {
-                await _store.RecordFailedAsync(delivery.Id, error, CancellationToken.None).ConfigureAwait(false);
-                failedCount++;
-                failedSearches.Add(delivery.SearchId);
-            }
-            else
-            {
-                await _store.RecordSentAsync(delivery.Id, _clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
-                sentCount++;
-                sentSearches.Add(delivery.SearchId);
+                var mail = new OutgoingMail
+                (
+                    delivery.Address,
+                    delivery.Subject,
+                    delivery.HtmlBody,
+                    delivery.TextBody,
+                    senderName
+                );
+
+                var outcome = await _client.SendAsync(mail, cancellationToken).ConfigureAwait(false);
+
+                // The message has gone out or been refused. What happened is recorded even when the call
+                // is cancelled now: a delivery left waiting would be mailed a second time.
+                if (outcome.Error is { } error)
+                {
+                    await _store.RecordFailedAsync(delivery.Id, error, CancellationToken.None).ConfigureAwait(false);
+                    failedCount++;
+                    failedSearches.Add(delivery.SearchId);
+                }
+                else
+                {
+                    await _store.RecordSentAsync(delivery.Id, _clock.GetUtcNow(), CancellationToken.None).ConfigureAwait(false);
+                    sentCount++;
+                    sentSearches.Add(delivery.SearchId);
+                }
             }
         }
-
-        await TellOwnersAsync(failedSearches, sentSearches, cancellationToken).ConfigureAwait(false);
-        await TellAdminsAsync(sentCount, failedCount, cancellationToken).ConfigureAwait(false);
+        finally
+        {
+            // A recorded delivery no longer waits, so a repeat could not make these up: they are told
+            // even when the call is cancelled or a send throws part way (Barefoot#892).
+            await TellOwnersAsync(failedSearches, sentSearches, CancellationToken.None).ConfigureAwait(false);
+            await TellAdminsAsync(sentCount, failedCount, CancellationToken.None).ConfigureAwait(false);
+        }
 
         await FinishIfLeftInProgressAsync(runId, cancellationToken).ConfigureAwait(false);
 
