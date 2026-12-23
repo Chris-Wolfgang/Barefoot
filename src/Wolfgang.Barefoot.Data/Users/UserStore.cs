@@ -114,24 +114,19 @@ public sealed class UserStore : IUserStore
     {
         ArgumentNullException.ThrowIfNull(signIn);
 
-        // Serves: one person by their key, to change.
-        var user = await _context
-            .AppUsers
-            .SingleOrDefaultAsync(stored => stored.Oid == signIn.Oid, cancellationToken)
-            .ConfigureAwait(false);
+        try
+        {
+            return await ApplySignInAsync(signIn, seenUtc, cancellationToken).ConfigureAwait(false);
+        }
+        catch (DbUpdateException)
+        {
+            // Another request of the same person wrote their row between this read and this write:
+            // their first sign-in in another tab, or an edit that moved the version. The row is
+            // read again and the sign-in applied once more; a second failure goes on.
+            _context.ChangeTracker.Clear();
 
-        user ??= Add(signIn);
-
-        user.DisplayName = signIn.DisplayName;
-        user.Email = signIn.Email;
-        user.Role = signIn.Role;
-        user.LastSeenUtc = seenUtc;
-
-        await _context
-            .SaveAsync(cancellationToken)
-            .ConfigureAwait(false);
-
-        return StoredOf(user, await CountActiveSearchesAsync(user.Oid, cancellationToken).ConfigureAwait(false));
+            return await ApplySignInAsync(signIn, seenUtc, cancellationToken).ConfigureAwait(false);
+        }
     }
 
 
@@ -145,28 +140,19 @@ public sealed class UserStore : IUserStore
         CancellationToken cancellationToken
     )
     {
-        // Serves: one person by their key, to change.
-        var user = await _context
-            .AppUsers
-            .SingleOrDefaultAsync(stored => stored.Oid == oid, cancellationToken)
-            .ConfigureAwait(false);
-
-        if (user is null)
+        try
         {
-            return null;
+            return await ApplyAcceptanceAsync(oid, version, acceptedUtc, cancellationToken).ConfigureAwait(false);
         }
-
-        if (user.DisclaimerVersionAccepted != version)
+        catch (DbUpdateConcurrencyException)
         {
-            user.DisclaimerVersionAccepted = version;
-            user.DisclaimerAcceptedUtc = acceptedUtc;
+            // Another request changed the person's row between this read and this write. The
+            // acceptance does not depend on what they changed, so the row is read again and the
+            // acceptance applied once more; a second failure goes on.
+            _context.ChangeTracker.Clear();
 
-            await _context
-                .SaveAsync(cancellationToken)
-                .ConfigureAwait(false);
+            return await ApplyAcceptanceAsync(oid, version, acceptedUtc, cancellationToken).ConfigureAwait(false);
         }
-
-        return StoredOf(user, await CountActiveSearchesAsync(oid, cancellationToken).ConfigureAwait(false));
     }
 
 
@@ -198,9 +184,10 @@ public sealed class UserStore : IUserStore
         user.DefaultChildCount = profile.DefaultChildCount;
         user.DefaultInfantCount = profile.DefaultInfantCount;
 
-        await _context
-            .SaveAsync(cancellationToken)
-            .ConfigureAwait(false);
+        if (!await SaveUnlessStaleAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
 
         return StoredOf(user, await CountActiveSearchesAsync(oid, cancellationToken).ConfigureAwait(false));
     }
@@ -229,9 +216,10 @@ public sealed class UserStore : IUserStore
 
         user.SessionsValidAfterUtc = validAfterUtc;
 
-        await _context
-            .SaveAsync(cancellationToken)
-            .ConfigureAwait(false);
+        if (!await SaveUnlessStaleAsync(cancellationToken).ConfigureAwait(false))
+        {
+            return null;
+        }
 
         return StoredOf(user, await CountActiveSearchesAsync(oid, cancellationToken).ConfigureAwait(false));
     }
@@ -265,6 +253,93 @@ public sealed class UserStore : IUserStore
             .ToUpperInvariant();
 
         return matching.Where(user => user.DisplayName.ToUpper().Contains(text) || user.Email.ToUpper().Contains(text));
+    }
+
+
+
+    private async Task<StoredUser> ApplySignInAsync
+    (
+        SignIn signIn,
+        DateTimeOffset seenUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        // Serves: one person by their key, to change.
+        var user = await _context
+            .AppUsers
+            .SingleOrDefaultAsync(stored => stored.Oid == signIn.Oid, cancellationToken)
+            .ConfigureAwait(false);
+
+        user ??= Add(signIn);
+
+        user.DisplayName = signIn.DisplayName;
+        user.Email = signIn.Email;
+        user.Role = signIn.Role;
+        user.LastSeenUtc = seenUtc;
+
+        await _context
+            .SaveAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return StoredOf(user, await CountActiveSearchesAsync(user.Oid, cancellationToken).ConfigureAwait(false));
+    }
+
+
+
+    private async Task<StoredUser?> ApplyAcceptanceAsync
+    (
+        Guid oid,
+        int version,
+        DateTimeOffset acceptedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        // Serves: one person by their key, to change.
+        var user = await _context
+            .AppUsers
+            .SingleOrDefaultAsync(stored => stored.Oid == oid, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (user is null)
+        {
+            return null;
+        }
+
+        if (user.DisclaimerVersionAccepted != version)
+        {
+            user.DisclaimerVersionAccepted = version;
+            user.DisclaimerAcceptedUtc = acceptedUtc;
+
+            await _context
+                .SaveAsync(cancellationToken)
+                .ConfigureAwait(false);
+        }
+
+        return StoredOf(user, await CountActiveSearchesAsync(oid, cancellationToken).ConfigureAwait(false));
+    }
+
+
+
+    /// <summary>
+    /// Saves the change put into the context, unless the row changed since it was read.
+    /// </summary>
+    /// <returns><see langword="false"/> when another request changed the row first: nothing is stored then.</returns>
+    private async Task<bool> SaveUnlessStaleAsync(CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _context
+                .SaveAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            return true;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            _context.ChangeTracker.Clear();
+
+            return false;
+        }
     }
 
 
