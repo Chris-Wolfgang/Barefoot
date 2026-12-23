@@ -6,6 +6,7 @@ using Wolfgang.Barefoot.Contracts.Catalog;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Web.ApiAccess;
 using Wolfgang.Barefoot.Web.Components.Readiness;
+using Wolfgang.Barefoot.Web.Components.TermsOfUse;
 using Wolfgang.Barefoot.Web.Presentation;
 
 namespace Wolfgang.Barefoot.Web.Components.Pages;
@@ -35,14 +36,17 @@ public sealed partial class SearchEditor
     /// <summary>The search the page shows or is loading.</summary>
     private Guid? _shownId;
 
-    /// <summary>Why the search could not be opened.</summary>
-    private ApiCallException? _failure;
+    /// <summary>Why the search could not be opened: the API's answer, or that none came.</summary>
+    private Exception? _failure;
 
     /// <summary>The status whose rules the fields are checked against, from a save that was refused on.</summary>
     private SearchStatus? _checkedFor;
 
-    /// <summary>What the API refused the last save with, when it is not about one field.</summary>
-    private ApiCallException? _refusal;
+    /// <summary>
+    /// What the API refused the last save with, when it is not about one field, or that no answer came
+    /// (Barefoot#921): either way the fields keep what was typed.
+    /// </summary>
+    private Exception? _refusal;
 
     /// <summary>What the API refused about one field.</summary>
     private (string Field, string Message)? _refusedField;
@@ -174,10 +178,10 @@ public sealed partial class SearchEditor
             _airports = await airports.ConfigureAwait(true);
             (_search, _draft) = await opened.ConfigureAwait(true);
         }
-        catch (ApiCallException answer) when (answer.Status != HttpStatusCode.Unauthorized && !ApiLoad.Handles(answer))
+        catch (Exception failure) when (CallFailure.IsOfTheCall(failure, cancellationToken) && !CallFailure.IsReadiness(failure))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            _failure = answer;
+            _failure = failure;
         }
     }
 
@@ -252,7 +256,7 @@ public sealed partial class SearchEditor
 
     /// <summary>
     /// Runs one change at a time, once the fields meet the rules of <paramref name="status"/>, and shows
-    /// what the API refuses. A sign-in that is over goes to the layout.
+    /// what the API refuses, or that no answer came. A sign-in that is over goes to the layout.
     /// </summary>
     private async Task ChangeAsync(SearchStatus status, Func<SearchDraft, Task> change)
     {
@@ -276,9 +280,9 @@ public sealed partial class SearchEditor
             await change(draft).ConfigureAwait(true);
             _checkedFor = null;
         }
-        catch (ApiCallException answer) when (answer.Status != HttpStatusCode.Unauthorized)
+        catch (Exception failure) when (CallFailure.IsOfTheCall(failure, CancellationToken.None))
         {
-            Show(answer);
+            Show(failure);
         }
         finally
         {
@@ -314,9 +318,13 @@ public sealed partial class SearchEditor
 
 
 
-    private void Show(ApiCallException answer)
+    private void Show(Exception failure)
     {
-        if (answer.Status == HttpStatusCode.PreconditionFailed)
+        if (failure is not ApiCallException answer)
+        {
+            _refusal = failure;
+        }
+        else if (answer.Status == HttpStatusCode.PreconditionFailed)
         {
             _isStale = true;
         }
