@@ -40,15 +40,15 @@ public static class DigestRecipients
     {
         ArgumentNullException.ThrowIfNull(extraAddresses);
 
-        return [.. ExtrasOf(extraAddresses, owner: string.Empty)];
+        return [.. ExtrasOf(extraAddresses, owner: null)];
     }
 
 
 
     /// <summary>
-    /// The extras, trimmed, blank ones and the owner's own address left out, each address once.
+    /// The extras, trimmed, blank ones and the owner's own address (when there is one) left out, each address once.
     /// </summary>
-    private static IEnumerable<DigestAddressee> ExtrasOf(IEnumerable<string> extraAddresses, string owner)
+    private static IEnumerable<DigestAddressee> ExtrasOf(IEnumerable<string> extraAddresses, string? owner)
     {
         return extraAddresses
             .Select(address => address.Trim())
