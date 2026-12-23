@@ -14,8 +14,9 @@ exist today.
 
 | Gate | Trigger | What runs | Workflow or skill |
 |---|---|---|---|
-| **PR** | Every pull request into `develop` or `main` | Secrets scan, project detection, changelog fragment check, InspectCode, tests and coverage gate on Linux and Windows, DevSkim, CodeQL, Semgrep, license audit, SBOM, SourceLink, workflow lint, the protected-files guard, the migration check on SQL Server, the third-party notices check, Stryker when test or source files changed | `pr.yaml`, `protected-files.yaml`, `codeql.yaml`, `semgrep.yaml`, `license-audit.yaml`, `sbom.yaml`, `sourcelink.yaml`, `actions-audit.yaml`, `migration-check.yaml`, `third-party-notices.yaml`, `stryker.yaml`; skill `pr-gate` |
-| **develop** | A pull request is squash-merged into `develop` | Nothing new. No workflow runs on a push to `develop`; the gate is the PR gate of the pull request that merged | none |
+| **PR** | Every pull request into `develop` or `main` | Secrets scan, project detection, changelog fragment check, InspectCode, tests and coverage gate on Linux and Windows (side by side), DevSkim, CodeQL, Semgrep, workflow lint, the protected-files guard, the migration check on SQL Server; the license audit and the third-party notices check only when the pull request changes a project, package or lock file, the license lists, `THIRD-PARTY-NOTICES.md` or its script | `pr.yaml`, `protected-files.yaml`, `codeql.yaml`, `semgrep.yaml`, `actions-audit.yaml`, `migration-check.yaml`, `license-audit.yaml`, `third-party-notices.yaml`; skill `pr-gate` |
+| **PR into `main`** | A pull request into `main` (the release pull request, a Dependabot pull request) | Everything in the PR row, plus SBOM, SourceLink, and Stryker when test or source files changed | `sbom.yaml`, `sourcelink.yaml`, `stryker.yaml` |
+| **develop** | A pull request is squash-merged into `develop` | License audit, SBOM, SourceLink and the third-party notices check on the merged result. A failure here is not a red check on the pull request: `report-scheduled.yaml` opens an issue for it once that workflow is on `main` (see "Scheduled workflows and failure reporting"). Stryker covers `develop` in its nightly run | `license-audit.yaml`, `sbom.yaml`, `sourcelink.yaml`, `third-party-notices.yaml`, `report-scheduled.yaml` |
 | **main** | A push to `main` (the release pull request, or a Dependabot pull request, merged) | The PR checks again on the merged result, CodeQL, Semgrep, license audit, SBOM, SourceLink, workflow lint, the migration check, the third-party notices check, Scorecard; benchmarks when `src/` or `benchmarks/` changed | `pr.yaml`, `codeql.yaml`, `semgrep.yaml`, `license-audit.yaml`, `sbom.yaml`, `sourcelink.yaml`, `actions-audit.yaml`, `migration-check.yaml`, `third-party-notices.yaml`, `scorecard.yaml`, `benchmarks.yaml` |
 | **prerelease** | `develop` is a release candidate, before the release pull request is opened | A read of every change since the last release; the scraper soak from phase 5 | skill `prerelease-review` |
 | **release** | A GitHub release is published from tag `vX.Y.Z` on `main` | Tag and version check, Release build, all tests, coverage gate, documentation build and deploy | `release.yaml`; skill `release` |
@@ -33,9 +34,12 @@ until then a fix is an ordinary pull request and the next release carries it.
   `Security Scan (DevSkim)`, `Security Scan (CodeQL) (csharp)`. (Read from the ruleset on
   2026-11-20.)
 - **Work lands on `develop`.** Every change is a small pull request into `develop`, or into the
-  pull request below it in a stack. The same workflows run for a pull request into `develop` as
-  for one into `main`. *Enforced by* the `branches:` lists in `pr.yaml`, `protected-files.yaml`,
-  `codeql.yaml` and `stryker.yaml`. **`develop` has no ruleset today**, so no check is *required*
+  pull request below it in a stack. A pull request into `develop` gets the checks of the PR row
+  above; SBOM, SourceLink and Stryker run only on pull requests into `main`, and the first two run
+  on `develop` after the merge instead. *Enforced by* the triggers: `pr.yaml`,
+  `protected-files.yaml` and `codeql.yaml` list both branches, `semgrep.yaml`, `actions-audit.yaml`
+  and `migration-check.yaml` take every pull request, and `sbom.yaml`, `sourcelink.yaml` and
+  `stryker.yaml` list only `main`. **`develop` has no ruleset today**, so no check is *required*
   there: the rule "merge only when every check is green" is enforced by the `pr-gate` skill and by
   the person who merges.
 - **Stacked pull requests.** A phase is one stack of small pull requests on `develop`, each
@@ -88,9 +92,9 @@ of the code and of the workflow.
 | 95 % line coverage on every `src/` assembly | `pr.yaml` coverage gate in each stage, per assembly (`CODECOV_MINIMUM: 95`, also in `release.yaml`) |
 | 100 % line coverage on every test assembly | `pr.yaml` coverage gate (`CODECOV_TEST_MINIMUM: 100`) |
 | Static analysis: CodeQL, DevSkim, Semgrep, InspectCode | `codeql.yaml` (C# and workflow files), `pr.yaml` job `Security Scan (DevSkim)`, `semgrep.yaml`, `pr.yaml` job `ReSharper InspectCode` (an error-severity finding fails the job; warnings go to code scanning) |
-| Mutation testing per test project with a break threshold | `stryker.yaml`: it runs every `tests/**/stryker-config.json`, and `dotnet stryker` fails below that file's `thresholds.break`. `MutationFloorTests` fails a `.Tests.Unit` project that has no such file or sets no floor, so the run cannot be skipped by leaving the file out |
+| Mutation testing per test project with a break threshold | `stryker.yaml`, on a pull request into `main` that changes `src/` or test code and nightly on `main` and `develop`: it runs every `tests/**/stryker-config.json`, and `dotnet stryker` fails below that file's `thresholds.break`. `MutationFloorTests` fails a `.Tests.Unit` project that has no such file or sets no floor, so the run cannot be skipped by leaving the file out |
 | A changelog fragment on every pull request that changes `src/` | `pr.yaml` job `Changelog Fragment Check` (`scripts/changelog.ps1 check`) |
-| Every dependency has an allowed license | `license-audit.yaml` against `.github/license-audit/*.json`, read from `main` |
+| Every dependency has an allowed license | `license-audit.yaml` against `.github/license-audit/*.json`, read from `main`: on a pull request that changes a dependency file, after every merge into `develop` or `main`, and weekly |
 | Architecture rules (project references, no `DateTime` on a public surface, dependency deny-list, every endpoint declares a permission, every page is gated) | `tests/Wolfgang.Barefoot.Tests.Architecture`, each rule with a fixture it must reject. They run inside the test stages. The endpoint and page rules arrive with phases 4 and 7 |
 | Copilot review and the owner's review on every pull request | The person who merges. The ruleset requires zero approvals, so nothing automatic enforces this |
 | Workflow files are valid and pinned | `actions-audit.yaml` (actionlint, zizmor) |
@@ -114,7 +118,9 @@ with no end, and nothing on the page says why.
 **What to do instead.** Leave the trigger unfiltered and decide inside the job. `pr.yaml` does
 this: `Detect .NET Projects` always runs and the later jobs skip their work when there is nothing
 to test. Or keep the filter and do not make the check required. `stryker.yaml` does that: it is
-filtered to `src/**` and test code, and its header says never to require it.
+filtered to `src/**` and test code (and to pull requests into `main`), and its header says never to
+require it. `license-audit.yaml` and `third-party-notices.yaml` filter their pull requests to the
+dependency and notices files and are not required either.
 
 **Enforced by** review of the configuration-only pull request that changes a workflow trigger, and
 by whoever edits the ruleset. No automatic check exists.
@@ -232,8 +238,9 @@ the three command-line hosts, and deployment. No workflow does any of these toda
 **Third-party notices.** `THIRD-PARTY-NOTICES.md` at the repository root lists every NuGet package
 distributed with Barefoot. `scripts/Generate-ThirdPartyNotices.ps1` writes it;
 `scripts/Generate-ThirdPartyNotices.ps1 -Check` exits 1 when the committed file is out of date.
-*Enforced by* `third-party-notices.yaml`, job `Third-Party Notices Check`, on every pull request,
-and by the `release` skill, which runs `-Check` again.
+*Enforced by* `third-party-notices.yaml`, job `Third-Party Notices Check`, on a pull request that
+changes a project, package or lock file, the license lists, the notices file or its script, and
+after every merge into `develop` or `main`; and by the `release` skill, which runs `-Check` again.
 
 ## Scheduled workflows and failure reporting
 
@@ -267,15 +274,16 @@ and by the `release` skill, which runs `-Check` again.
 The script reads and writes issues and labels only. It never edits a workflow or any other
 protected file. A person or a session fixes the cause through a normal pull request.
 
-**Enforced by** `report-scheduled.yaml`. It starts when one of the scheduled workflows completes
-(`codeql.yaml`, `fuzz.yaml`, `license-audit.yaml`, `scorecard.yaml`, `security-alerts.yml`,
-`stryker.yaml`), acts
-only when that run was started by its schedule, and passes the run's conclusion to the script. It is
+**Enforced by** `report-scheduled.yaml`. It starts when one of these workflows completes
+(`codeql.yaml`, `fuzz.yaml`, `inspectcode-full.yaml`, `license-audit.yaml`, `sbom.yaml`,
+`scorecard.yaml`, `security-alerts.yml`, `sourcelink.yaml`, `stryker.yaml`,
+`third-party-notices.yaml`), acts only when that run was started by its schedule or by a merge into
+`develop`, and passes the run's conclusion to the script. It is
 the only workflow with `issues: write` for this purpose, it checks out nothing but the script from
 `main`, and the workflows themselves need no step of their own for it. A run that timed out or failed to start
 counts as a failure. Workflows that complete and are triggered this way run from `main`, so the
 script and `report-scheduled.yaml` must both be on `main` before a failure is reported. Until then
-a scheduled failure is only a red run.
+a scheduled or after-merge failure is only a red run.
 
 `scripts/report-failure.Tests.ps1` holds the Pester 5 tests for the script. No workflow runs them
 yet.
@@ -291,6 +299,6 @@ phase 6. Its steps are gated on the shared exit codes: stop on 5, 7, 8, 9, 10 an
 |---|---|
 | Every action is pinned to a commit SHA | `actions-audit.yaml` (zizmor): `.github/zizmor.yml` requires a hash for every action, first-party ones included, and a tag or branch reference is a High finding that fails the job. Dependabot updates the pins weekly |
 | Every workflow declares `permissions:` | Review of the configuration-only pull request. zizmor rates a workflow with no `permissions:` block Medium: `actions-audit.yaml` uploads it to code scanning as a warning and does not fail. Scorecard reports token permissions on `main` the same way. No check fails on it |
-| A CycloneDX SBOM exists for every pull request and every push to `main` | `sbom.yaml` |
+| A CycloneDX SBOM exists for every pull request into `main` and every push to `develop` or `main` | `sbom.yaml` |
 | NuGet packages, actions and the Python tools are updated weekly | `.github/dependabot.yml` |
 | Tools used by CI are pinned | `.config/dotnet-tools.json`, a protected file |
