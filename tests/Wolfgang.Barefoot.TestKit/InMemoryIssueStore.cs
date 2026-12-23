@@ -5,7 +5,8 @@ namespace Wolfgang.Barefoot.TestKit;
 
 /// <summary>
 /// Open issues held in memory, for tests of code that raises or resolves them. Like the real
-/// store, it raises an issue once per person, kind and thing while it is open.
+/// store, it raises an issue once per person, kind and thing while it is open, and it holds an
+/// Admin's issues with everyone else's, so they are listed, acknowledged and resolved the same way.
 /// </summary>
 public sealed class InMemoryIssueStore : IIssueStore
 {
@@ -15,8 +16,6 @@ public sealed class InMemoryIssueStore : IIssueStore
 
     private readonly List<Guid> _admins = [];
 
-    private readonly List<NewIssue> _adminIssues = [];
-
 
 
     /// <summary>Every issue that was raised, in the order raised, resolved or not.</summary>
@@ -24,16 +23,20 @@ public sealed class InMemoryIssueStore : IIssueStore
 
 
 
-    /// <summary>The issues that are open now.</summary>
-    public IReadOnlyList<NewIssue> Open => [.. _open.Select(held => held.Issue)];
+    /// <summary>
+    /// The issues raised by <see cref="RaiseAsync"/> that are open now. The Admin issues are in
+    /// <see cref="OpenForAdmins"/> instead.
+    /// </summary>
+    public IReadOnlyList<NewIssue> Open => [.. _open.Where(held => !held.ForAdmins).Select(held => held.Issue)];
 
 
 
     /// <summary>
-    /// The Admin-only issues that are open now, one per Admin, kept apart from <see cref="Open"/> and
-    /// <see cref="Raised"/>.
+    /// The issues raised by <see cref="RaiseForAdminsAsync"/> that are open now, one per Admin. They are
+    /// not in <see cref="Open"/> or <see cref="Raised"/>, but the store lists, acknowledges, resolves and
+    /// dedupes them with the others, as the real store does.
     /// </summary>
-    public IReadOnlyList<NewIssue> OpenForAdmins => _adminIssues;
+    public IReadOnlyList<NewIssue> OpenForAdmins => [.. _open.Where(held => held.ForAdmins).Select(held => held.Issue)];
 
 
 
@@ -55,12 +58,12 @@ public sealed class InMemoryIssueStore : IIssueStore
         ArgumentNullException.ThrowIfNull(issue);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (_open.Exists(held => held.Issue.UserId == issue.UserId && held.Issue.Kind == issue.Kind && held.Issue.TargetId == issue.TargetId))
+        if (IsOpen(issue.UserId, issue))
         {
             return Task.FromResult(false);
         }
 
-        _open.Add(new Held(issue, Guid.NewGuid()));
+        _open.Add(new Held(issue, Guid.NewGuid(), forAdmins: false));
         _raised.Add(issue);
 
         return Task.FromResult(true);
@@ -82,7 +85,6 @@ public sealed class InMemoryIssueStore : IIssueStore
         return Task.FromResult
         (
             _open.RemoveAll(held => held.Issue.Kind == kind && held.Issue.TargetId == targetId)
-                + _adminIssues.RemoveAll(open => open.Kind == kind && open.TargetId == targetId)
         );
     }
 
@@ -172,13 +174,20 @@ public sealed class InMemoryIssueStore : IIssueStore
         cancellationToken.ThrowIfCancellationRequested();
 
         var raised = _admins
-            .Where(admin => !_adminIssues.Exists(open => open.UserId == admin && open.Kind == issue.Kind && open.TargetId == issue.TargetId))
-            .Select(admin => issue with { UserId = admin })
+            .Where(admin => !IsOpen(admin, issue))
+            .Select(admin => new Held(issue with { UserId = admin }, Guid.NewGuid(), forAdmins: true))
             .ToList();
 
-        _adminIssues.AddRange(raised);
+        _open.AddRange(raised);
 
         return Task.FromResult(raised.Count);
+    }
+
+
+
+    private bool IsOpen(Guid userId, NewIssue issue)
+    {
+        return _open.Exists(held => held.Issue.UserId == userId && held.Issue.Kind == issue.Kind && held.Issue.TargetId == issue.TargetId);
     }
 
 
@@ -190,12 +199,17 @@ public sealed class InMemoryIssueStore : IIssueStore
 
 
 
-    /// <summary>An open issue with the id and acknowledgement the store gives it.</summary>
-    private sealed class Held(NewIssue issue, Guid id)
+    /// <summary>
+    /// An open issue with the id and acknowledgement the store gives it, and whether it was raised for
+    /// the Admins.
+    /// </summary>
+    private sealed class Held(NewIssue issue, Guid id, bool forAdmins)
     {
         public NewIssue Issue { get; } = issue;
 
         public Guid Id { get; } = id;
+
+        public bool ForAdmins { get; } = forAdmins;
 
         public DateTimeOffset? AcknowledgedUtc { get; set; }
 
