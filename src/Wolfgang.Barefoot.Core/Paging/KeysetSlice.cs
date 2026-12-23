@@ -65,13 +65,29 @@ public static class KeysetSlice
 
 
     /// <summary>
-    /// An amount as a sort value: zero-padded to a fixed width, so that amounts that are not
-    /// negative sort as text as they do as numbers.
+    /// An amount as a sort value, rounded to four decimals and zero-padded to a fixed width, so
+    /// that amounts sort as text as they do as numbers. A negative amount is <c>-</c> followed by
+    /// the nines' complement of its size's digits, so it sorts before every amount that is not
+    /// negative, and the larger its size the earlier it sorts.
     /// </summary>
-    /// <param name="amount">The amount, not negative.</param>
+    /// <param name="amount">The amount, below 10^16 in size.</param>
     public static string Amount(decimal amount)
     {
-        return amount.ToString("0000000000000000.0000", CultureInfo.InvariantCulture);
+        var rounded = decimal.Round(amount, 4, MidpointRounding.AwayFromZero);
+        var size = Math
+            .Abs(rounded)
+            .ToString("0000000000000000.0000", CultureInfo.InvariantCulture);
+
+        if (rounded >= 0)
+        {
+            return size;
+        }
+
+        var complement = size
+            .Select(digit => char.IsAsciiDigit(digit) ? (char)('9' - digit + '0') : digit)
+            .ToArray();
+
+        return "-" + new string(complement);
     }
 
 
