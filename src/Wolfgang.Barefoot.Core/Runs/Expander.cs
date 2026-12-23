@@ -91,7 +91,8 @@ public static class Expander
 
     /// <summary>
     /// Every distinct room lookup one search wants, resort by resort and date by date, each with the
-    /// gateway airport of its resort.
+    /// gateway airport of its resort. A check-in date whose stay would end after the last day of the
+    /// calendar is left out: no such stay can be booked, and its check-out is not a date.
     /// </summary>
     private static IEnumerable<(LookupKey Lookup, Guid GatewayAirportId)> LookupsOf(SearchToExpand search)
     {
@@ -103,6 +104,7 @@ public static class Expander
                 resort => search
                     .Window
                     .Dates()
+                    .Where(checkIn => FitsTheCalendar(checkIn, search.NightCount))
                     .Select
                     (
                         checkIn =>
@@ -120,6 +122,14 @@ public static class Expander
                         )
                     )
             );
+    }
+
+
+
+    /// <summary>Whether a stay of <paramref name="nightCount"/> nights from <paramref name="checkIn"/> ends on a date.</summary>
+    private static bool FitsTheCalendar(DateOnly checkIn, int nightCount)
+    {
+        return checkIn.DayNumber <= DateOnly.MaxValue.DayNumber - nightCount;
     }
 
 
