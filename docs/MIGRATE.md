@@ -20,7 +20,7 @@ When one changes, change the other in the same pull request.
   The API never changes the schema: its managed identity holds `db_datareader` + `db_datawriter` only.
 - `bf-maint` is the **only** client that connects to the database directly. Every other process reaches the
   database through the API (ADR 0002).
-- It depends on `Data` and `Core`. It never references `ApiClient` or `Obe`.
+- It depends on `Data` and `Hosting`. It never references `ApiClient` or `Obe`.
 - Nothing a user would do belongs in it.
 
 **Enforced by:** the project graph and the architecture tests (`Maintenance` ⟂ `ApiClient`, `Obe`; arrive
@@ -154,6 +154,10 @@ Exit codes come from the one `ExitCode` enum in `Core`, compiled into all three 
 | at the version this build expects | `Ok` (0) |
 | behind this build: a migration is pending | `MissingMigration` (11) |
 | newer than this build | `Refused` (10) |
+
+stdout carries five lines: `current:`, `expected:`, `state:`, `pending:` (the migrations this build ships
+and the database lacks) and `unknown:` (the migrations the database holds and this build does not ship). An
+empty list reads `none`.
 
 `--status` changes nothing in any of the three. Of the forms of `migrate` only `--status` exits 11: `bf-maint migrate` on a database
 that is behind applies the pending migrations and exits 0 (ADR 0014).

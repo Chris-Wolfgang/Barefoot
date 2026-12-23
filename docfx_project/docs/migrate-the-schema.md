@@ -102,8 +102,8 @@ and it sets `QUOTED_IDENTIFIER` on itself, which the schema's filtered indexes n
 | 6 | a rollback would lose data | check the named steps, then add `--confirm-data-loss`, or restore a backup instead |
 | 8 | the database cannot be reached, or does not exist | check the firewall rule, the server name and that the database exists |
 | 9 | the database's monthly free allowance is used up | wait for the reset at 00:00 UTC on the first day of next month; the message gives the time |
-| 10 | the tool will not act: the database is newer than this build, or its migrations have a gap | deploy the matching build, or restore a backup |
-| 11 | `--status` found the database behind this build | run `bf-maint migrate` |
+| 10 | the tool will not act: the database is newer than this build, or its migrations have a gap; or `assign-owner` was given a user who has not signed in once, the "Unassigned" user itself, or a user who already has a search or recipient of the same name | for a newer database or a gap: deploy the matching build, or restore a backup. For `assign-owner`: read the line on stderr, then have the user sign in once, give another `<oid>`, or resolve each named collision |
+| 11 | the database is behind this build: `--status` found it so, or `verify-schema` or `assign-owner` will not work on it | run `bf-maint migrate` |
 
 The full list, shared by every Barefoot tool, is in
 [EXIT-CODES.md](https://github.com/Chris-Wolfgang/barefoot/blob/main/docs/EXIT-CODES.md).

@@ -21,8 +21,9 @@ Creating and upgrading the schema is a different tool, `bf-maint` (see *Migrate 
 
 There is no sign-in yet: `bf` sends no token. The API accepts its requests only when it runs with
 `Auth:Mode` set to `Local`, which treats every request as the seeded "Unassigned" user with the Admin
-role. `Local` is for development only. With `Auth:Mode` `None` every command that needs a caller is
-refused (`401`) and exits 1. Signing in with Microsoft Entra comes later.
+role. `Local` is for development only. With `Auth:Mode` `None`, or `Entra` (which needs a Microsoft Entra
+token that `bf` cannot get yet), every command that needs a caller is refused (`401`) and exits 1. Signing
+in with Microsoft Entra comes later.
 
 ## Check that bf and the API match
 
