@@ -244,9 +244,12 @@ A downgrade is screened for data loss. These count:
 
 - a dropped table;
 - a dropped column;
-- a narrowing column change;
+- a narrowing column change: a size that shrinks, another type (`nvarchar` to `varchar`, `decimal` to
+  `money`) even at the same size, a change to non-Unicode text, or a nullable column made required with a
+  default;
 - deleted seeded rows;
-- raw SQL (the tool does not inspect it, so it treats it as data-losing).
+- raw SQL (the tool does not inspect it, so it treats it as data-losing);
+- any other operation the tool does not know to be harmless (it fails closed).
 
 Without `--confirm-data-loss` the tool exits `DataLossNotConfirmed` (6) and changes nothing. A downgrade
 script carries a `-- Downgrade` header naming each such step.
