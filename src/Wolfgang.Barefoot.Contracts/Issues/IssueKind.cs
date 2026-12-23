@@ -20,4 +20,10 @@ public enum IssueKind
 
     /// <summary>Admin only: an airport has no time zone. Resolved when one is set.</summary>
     AirportWithoutTimeZone = 4,
+
+    /// <summary>
+    /// Admin only: a run stored an airfare below zero, a total with flights less than the room alone.
+    /// That should never happen, so an Admin looks into it; nothing resolves it on its own.
+    /// </summary>
+    NegativeFareStored = 5,
 }

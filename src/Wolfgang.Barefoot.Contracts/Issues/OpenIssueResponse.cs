@@ -11,7 +11,7 @@ namespace Wolfgang.Barefoot.Contracts.Issues;
 /// <param name="ResolvesWhen">What will make the issue go away, in one sentence.</param>
 /// <param name="TargetId">
 /// The id of what the screen's action opens: the search for a passed window or an offline resort,
-/// the digest for a failed delivery, the airport for a missing time zone. It is
+/// the digest for a failed delivery, the airport for a missing time zone, the run for an airfare below zero. It is
 /// <see langword="null"/> when the issue is about no single thing.
 /// </param>
 /// <param name="RaisedUtc">When the issue was raised.</param>

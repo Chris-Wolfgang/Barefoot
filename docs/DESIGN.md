@@ -385,7 +385,8 @@ pop-up lists new Open issues; acknowledging only stops the pop-up — an issue s
 Dashboard until its `ResolvesWhen` condition clears (digest delivery failed → resolves when a
 delivery succeeds; one-time window passed → resolves when a new window is set; resort offline →
 resolves when the site lists it again; Admin-only: deliveries failed for all users; an airport
-with no time zone → resolves when one is set).
+with no time zone → resolves when one is set; a run stored an airfare below zero → nothing
+resolves it on its own, an Admin looks into the run).
 
 **Information architecture by role.** An Editor's world is their searches; an Admin's world is
 the system. Everything an Editor sees is reachable from a search they own.
