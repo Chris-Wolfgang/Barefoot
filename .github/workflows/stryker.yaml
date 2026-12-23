@@ -6,8 +6,8 @@
 # a report. Ratchet the floor UP over time; never down.
 #
 # Triggers:
-# - pull_request into main touching src/** or test code: gates a PR that would drop the score
-#   below the floor BEFORE merge. A PR run mutates only the files the PR changes
+# - pull_request into main or develop touching src/** or test code: gates a PR that would drop
+#   the score below the floor BEFORE merge. A PR run mutates only the files the PR changes
 #   (`--since` the PR's base branch); the floor then applies to those files alone. A
 #   whole-code run takes over an hour here, far too slow to repeat on every push of
 #   every PR. Docs/workflow-only PRs skip it, and a repo with no stryker-config.json
@@ -20,6 +20,9 @@
 #   succeeded. A night with no such commit on either branch runs nothing. A failed
 #   night is not a success, so the same branch is run again the next night.
 # - workflow_dispatch: a full run of the branch it is started on.
+#   Every run is fanned out: one job per stryker-config.json (per branch), each with its own
+#   time limit, so no single job has to mutate the whole code base. A leg that runs out of time
+#   fails (step time limit) rather than being cancelled, so the run is red and gets reported.
 #   Full runs also publish the score-history chart to gh-pages (/dev/stryker for the
 #   default branch, /dev/stryker-<branch> otherwise) and keep one
 #   `kind:mutation-survives` tracking issue per branch current.
@@ -39,10 +42,11 @@ name: Stryker (mutation testing)
 
 on:
   pull_request:
-    # Only the release pull request into main during initial development (owner's decision,
-    # 2026-12-21); develop is covered by the nightly full run below.
+    # Pull requests into develop are mutated again (owner's decision, 2026-12-22, #997): the
+    # nightly full run alone left develop without a working gate.
     branches:
       - main
+      - develop
     paths:
       - 'src/**'
       - 'tests/**/*.cs'
@@ -78,6 +82,8 @@ jobs:
       runner: ${{ steps.detect.outputs.runner }}
       mode: ${{ steps.detect.outputs.mode }}
       refs: ${{ steps.refs.outputs.refs }}
+      legs: ${{ steps.legs.outputs.legs }}
+      leg-refs: ${{ steps.legs.outputs.leg-refs }}
     steps:
       - name: Check out repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -199,19 +205,76 @@ jobs:
             echo "runner=$runner"
           } >> "$GITHUB_OUTPUT"
 
+      - name: List the legs (one per branch and config)
+        id: legs
+        if: steps.detect.outputs.run == 'true'
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REFS: ${{ steps.refs.outputs.refs }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # One leg per config (or, with no config, per test project) of each branch. The nightly
+          # run reads each branch's own tree from its history; any other event reads the tree it
+          # checked out (the event's own commit).
+          files_of() {  # $1 = branch ('' = the checkout)
+            if [ -z "$1" ]; then git ls-files; else git ls-tree -r --name-only "origin/$1"; fi
+          }
+          legs=(); leg_refs=()
+          while IFS= read -r ref; do
+            key="${ref:-head}"
+            n=0
+            files=$(files_of "$ref")
+            configs=$(printf '%s\n' "$files" | grep -E '^(stryker-config\.json|tests/.*/stryker-config\.json)$' || true)
+            if [ -n "$configs" ]; then
+              while IFS= read -r cfg; do
+                n=$((n + 1))
+                if [ "$cfg" = stryker-config.json ]; then
+                  dir=.; config=stryker-config.json; label="root stryker-config.json"
+                else
+                  dir=$(dirname "$cfg"); config=""; label="$dir"
+                fi
+                legs+=("$(jq -cn --arg r "$ref" --arg d "$dir" --arg c "$config" --arg l "$label" --arg k "$key-$n" \
+                          '{ref:$r,dir:$d,config:$c,label:$l,key:$k}')")
+              done <<< "$configs"
+            elif [ "$EVENT_NAME" != pull_request ]; then
+              projects=$(printf '%s\n' "$files" | grep -E '^tests/.*Test[^/]*\.csproj$' || true)
+              while IFS= read -r proj; do
+                [ -n "$proj" ] || continue
+                n=$((n + 1))
+                dir=$(dirname "$proj")
+                legs+=("$(jq -cn --arg r "$ref" --arg d "$dir" --arg l "$dir (defaults)" --arg k "$key-$n" \
+                          '{ref:$r,dir:$d,config:"",label:$l,key:$k}')")
+              done <<< "$projects"
+            fi
+            echo "${ref:-this checkout}: $n leg(s)"
+            if (( n > 0 )); then leg_refs+=("$ref"); fi
+          done < <(jq -r '.[]' <<< "$REFS")
+          if (( ${#legs[@]} == 0 )); then
+            echo "::error::Detect said there was something to run, but no leg was found."
+            exit 1
+          fi
+          {
+            echo "legs=$(printf '%s\n' "${legs[@]}" | jq -cs .)"
+            # The branches that have a leg: the publish job runs once for each.
+            echo "leg-refs=$(printf '%s\n' "${leg_refs[@]}" | jq -R . | jq -cs .)"
+          } >> "$GITHUB_OUTPUT"
+
   stryker:
-    name: Run Stryker${{ matrix.ref != '' && format(' ({0})', matrix.ref) || '' }}
+    name: Run Stryker (${{ matrix.leg.ref != '' && format('{0} - ', matrix.leg.ref) || '' }}${{ matrix.leg.label }})
     needs: detect
     if: needs.detect.outputs.run == 'true'
     runs-on: ${{ needs.detect.outputs.runner }}
+    # A backstop only: the Run Stryker step has a shorter limit of its own, so a leg that runs
+    # out of time FAILS (and still uploads its log) instead of being cancelled. A cancelled
+    # run is not reported as a failure (#997).
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      # One branch at a time, so a night that mutates both branches does not hold two
-      # runners for an hour each.
-      max-parallel: 1
+      # A few legs at a time, so one night does not hold every runner.
+      max-parallel: 4
       matrix:
-        ref: ${{ fromJSON(needs.detect.outputs.refs) }}
+        leg: ${{ fromJSON(needs.detect.outputs.legs) }}
     # Read-only, on every event: this job builds and tests the code it checks out, and on a
     # pull request that is the PR's code (docs/WORKFLOW_SECURITY.md: no write scope in any
     # job that builds PR code). Permissions are per job, not per step, so the publishing
@@ -236,7 +299,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ matrix.ref }}
+          ref: ${{ matrix.leg.ref }}
           fetch-depth: 1
 
       - name: Setup .NET
@@ -272,122 +335,77 @@ jobs:
 
       - name: Run Stryker
         id: run
+        timeout-minutes: 100
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.base_ref }}
+          LEG_DIR: ${{ matrix.leg.dir }}
+          LEG_CONFIG: ${{ matrix.leg.config }}
+          LEG_LABEL: ${{ matrix.leg.label }}
+          LEG_KEY: ${{ matrix.leg.key }}
         shell: bash
         run: |
           # pipefail so the gate is preserved: `dotnet stryker` exits non-zero when the
           # score is below the config's `break` floor, and `| tee` must NOT mask that.
-          # Each run gets its own log; the next step parses one score per run.
           set -uo pipefail
-          shopt -s globstar nullglob
           mkdir -p "$GITHUB_WORKSPACE/stryker-logs"
-          failed=0; n=0
+          log="$GITHUB_WORKSPACE/stryker-logs/$LEG_KEY.log"
+          echo "$LEG_LABEL" > "$GITHUB_WORKSPACE/stryker-logs/$LEG_KEY.label"
 
+          args=()
+          [ -n "$LEG_CONFIG" ] && args+=(--config-file "$LEG_CONFIG")
           # A pull request mutates only the files it changes: the checkout is the merge of
           # the PR into its base, so what differs from the base branch is the PR itself.
-          since=()
           if [ "$EVENT_NAME" = "pull_request" ]; then
-            since=("--since:origin/$BASE_REF")
+            args+=("--since:origin/$BASE_REF")
             echo "Pull request: mutating only the files changed since origin/$BASE_REF."
           fi
 
-          # Looked for in the branch checked out here, which on a nightly run need not be
-          # the one the detect job read.
-          configs=()
-          [ -f stryker-config.json ] && configs+=(stryker-config.json)
-          for cfg in tests/**/stryker-config.json; do
-            [ -f "$cfg" ] && configs+=("$cfg")
-          done
-          run_one() {  # $1 = label, $2 = directory, $3.. = extra args
-            local label="$1" dir="$2"; shift 2
-            n=$((n + 1))
-            local log="$GITHUB_WORKSPACE/stryker-logs/$n.log"
-            echo "$label" > "$GITHUB_WORKSPACE/stryker-logs/$n.label"
-            echo "::group::Stryker: $label"
-            if ! (cd "$dir" && dotnet stryker "$@" 2>&1 | tee "$log"); then
-              echo "::error::Stryker run '$label' failed (score below the configured break floor, or the run itself failed)"
-              failed=$((failed + 1))
-            fi
-            echo "::endgroup::"
-          }
-
-          if (( ${#configs[@]} )); then
-            # Root umbrella AND every per-suite config: running only one leaves the
-            # other's suites unscanned in repos that have both.
-            if [ -f stryker-config.json ]; then
-              run_one "root stryker-config.json" . --config-file stryker-config.json "${since[@]}"
-            fi
-            for cfg in tests/**/stryker-config.json; do
-              run_one "$(dirname "$cfg")" "$(dirname "$cfg")" "${since[@]}"
-            done
-          else
-            for proj in tests/**/*Test*.csproj; do
-              run_one "$(dirname "$proj") (defaults)" "$(dirname "$proj")" "${since[@]}"
-            done
-          fi
-
-          echo "runs=$n" >> "$GITHUB_OUTPUT"
-          if [ "$n" -eq 0 ]; then
-            echo "::error::Detect said there was something to run, but nothing was found. Bailing."
-            exit 1
-          fi
-          if [ "$failed" -gt 0 ]; then
-            echo "::error::$failed of $n Stryker run(s) failed"
+          if ! (cd "$LEG_DIR" && dotnet stryker "${args[@]}" 2>&1 | tee "$log"); then
+            echo "::error::Stryker run '$LEG_LABEL' failed (score below the configured break floor, or the run itself failed)"
             exit 1
           fi
 
-      - name: Extract mutation scores
-        id: score
+      - name: Extract the mutation score
         # always(): publish/track even when the gate FAILED - a low score is exactly
         # when the trend and the survivor list matter most.
-        if: always() && steps.run.outputs.runs != ''
+        if: always()
         env:
           EVENT_NAME: ${{ github.event_name }}
+          LEG_KEY: ${{ matrix.leg.key }}
         shell: bash
         run: |
           set -euo pipefail
-          # Stryker prints e.g. "The final mutation score is 74.40 %". One chart
-          # series per run, named after the config, so an umbrella and a per-suite
-          # config each keep their own trend line.
-          entries=()
-          lowest=""
-          for log in "$GITHUB_WORKSPACE"/stryker-logs/*.log; do
-            label=$(cat "${log%.log}.label")
-            score=$(grep -oE 'final mutation score is [0-9]+(\.[0-9]+)?' "$log" | grep -oE '[0-9]+(\.[0-9]+)?' | tail -1 || true)
-            if [ -z "$score" ]; then
-              if [ "$EVENT_NAME" = "pull_request" ]; then
-                # Expected when the PR changes nothing this config mutates.
-                echo "$label: no mutation score (no mutant in the files this pull request changes)"
-              else
-                echo "::warning::Could not parse a mutation score for '$label'."
-              fi
-              score=0
+          log="$GITHUB_WORKSPACE/stryker-logs/$LEG_KEY.log"
+          label=$(cat "${log%.log}.label" 2>/dev/null || echo "$LEG_KEY")
+          # Stryker prints e.g. "The final mutation score is 74.40 %".
+          score=$(grep -oE 'final mutation score is [0-9]+(\.[0-9]+)?' "$log" 2>/dev/null | grep -oE '[0-9]+(\.[0-9]+)?' | tail -1 || true)
+          if [ -z "$score" ]; then
+            if [ "$EVENT_NAME" = "pull_request" ]; then
+              # Expected when the PR changes nothing this config mutates.
+              echo "$label: no mutation score (no mutant in the files this pull request changes)"
+            else
+              echo "::warning::Could not parse a mutation score for '$label'."
             fi
-            echo "$label: ${score} %"
-            name="Mutation score"
-            [ "$label" != "root stryker-config.json" ] && name="Mutation score ($label)"
-            entries+=("$(jq -cn --arg n "$name" --argjson v "$score" '{name:$n,unit:"%",value:$v}')")
-            if [ -z "$lowest" ] || [ "$(printf '%s\n%s\n' "$score" "$lowest" | sort -g | head -1)" = "$score" ]; then lowest="$score"; fi
-          done
-          printf '%s\n' "${entries[@]}" | jq -s . > mutation-score.json
-          # Travels in the report artifact: the publish job reads it from there.
-          printf '%s\n' "$lowest" > "$GITHUB_WORKSPACE/stryker-logs/lowest-score.txt"
-          echo "score=$lowest" >> "$GITHUB_OUTPUT"
+            score=0
+          fi
+          echo "$label: ${score} %"
+          # One chart series per config, so each keeps its own trend line.
+          name="Mutation score"
+          [ "$label" != "root stryker-config.json" ] && name="Mutation score ($label)"
+          jq -cn --arg n "$name" --argjson v "$score" '{name:$n,unit:"%",value:$v}' > "$GITHUB_WORKSPACE/stryker-logs/$LEG_KEY.entry.json"
 
       - name: Upload Stryker report
-        if: always() && steps.run.outputs.runs != ''
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: stryker-report-${{ github.run_id }}${{ matrix.ref != '' && format('-{0}', matrix.ref) || '' }}
-          # mutation-score.json and stryker-logs/ sit at the workspace root, so the
-          # artifact keeps every path relative to it and the publish job can unpack it
-          # over its own checkout.
+          name: stryker-report-${{ github.run_id }}-${{ matrix.leg.key }}
+          # stryker-logs/ sits at the workspace root, so the artifact keeps every path
+          # relative to it and the publish job can unpack every leg's over its own checkout.
+          # Each leg's files carry its key, so the legs of one branch never overwrite each other.
           path: |
-            **/StrykerOutput/**
+            ${{ matrix.leg.dir }}/StrykerOutput/**
             stryker-logs/
-            mutation-score.json
           if-no-files-found: ignore
           retention-days: 30
 
@@ -395,11 +413,11 @@ jobs:
     name: Publish Stryker results${{ matrix.ref != '' && format(' ({0})', matrix.ref) || '' }}
     needs: [detect, stryker]
     # Full runs only (schedule, dispatch): a pull-request run publishes nothing, so no job
-    # with a write token ever starts for one. always(): publish and track even when the
-    # gate FAILED - a low score is exactly when the trend and the survivor list matter
-    # most. When the mutation job died before it had a report to upload, the download
-    # below fails and so does this job, in a run that is already red.
-    if: always() && github.event_name != 'pull_request' && needs.detect.outputs.run == 'true' && needs.stryker.result != 'skipped' && needs.stryker.result != 'cancelled'
+    # with a write token ever starts for one. !cancelled(): publish and track even when a
+    # leg FAILED - a low score is exactly when the trend and the survivor list matter
+    # most. When no leg of a branch had a report to upload, the read below fails and so
+    # does this job, in a run that is already red.
+    if: ${{ !cancelled() && github.event_name != 'pull_request' && needs.detect.outputs.run == 'true' && needs.stryker.result != 'skipped' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -408,7 +426,7 @@ jobs:
       # pushes at once would race.
       max-parallel: 1
       matrix:
-        ref: ${{ fromJSON(needs.detect.outputs.refs) }}
+        ref: ${{ fromJSON(needs.detect.outputs.leg-refs) }}
     # This job runs no code from the repository: it checks the branch out for its
     # stryker-config.json floors and for the git repository the chart action pushes from,
     # and unpacks the report the mutation job made.
@@ -425,26 +443,28 @@ jobs:
           persist-credentials: false
           ref: ${{ matrix.ref }}
 
-      - name: Download the Stryker report
+      - name: Download this branch's Stryker reports
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          name: stryker-report-${{ github.run_id }}${{ matrix.ref != '' && format('-{0}', matrix.ref) || '' }}
+          # Every leg of this branch; the legs' keys start with the branch name.
+          pattern: stryker-report-${{ github.run_id }}-${{ matrix.ref != '' && matrix.ref || 'head' }}-*
+          merge-multiple: true
           path: .
 
-      - name: Read the lowest mutation score
+      - name: Read the mutation scores
         id: score
         shell: bash
         run: |
           set -euo pipefail
-          if [ ! -s mutation-score.json ] || [ ! -s stryker-logs/lowest-score.txt ]; then
-            echo "::error::The report artifact has no mutation-score.json or no stryker-logs/lowest-score.txt - nothing to publish."
+          shopt -s nullglob
+          entries=(stryker-logs/*.entry.json)
+          if (( ${#entries[@]} == 0 )); then
+            echo "::error::No leg of this branch left a mutation score - nothing to publish."
             exit 1
           fi
-          score=$(tr -d '[:space:]' < stryker-logs/lowest-score.txt)
-          if ! printf '%s' "$score" | grep -qE '^[0-9]+(\.[0-9]+)?$'; then
-            echo "::error::stryker-logs/lowest-score.txt does not hold a number."
-            exit 1
-          fi
+          jq -s . "${entries[@]}" > mutation-score.json
+          score=$(jq -r 'map(.value) | min' mutation-score.json)
+          echo "Lowest of ${#entries[@]} leg(s): $score %"
           echo "score=$score" >> "$GITHUB_OUTPUT"
       - name: Publish mutation-score history to gh-pages
         # Trend chart under gh-pages /dev/stryker (same action and pin as the BDN
@@ -516,4 +536,31 @@ jobs:
           else
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body" \
               --label "kind:mutation-survives" || true
+          fi
+
+  verdict:
+    name: Stryker verdict
+    needs: [detect, stryker, publish]
+    # One plain answer for the whole run: every leg finished and passed its floor, and (on a
+    # full run) the results were published. A leg that failed, ran out of time or was cancelled
+    # turns the run red here, so the failure is reported rather than lost (#997).
+    if: ${{ always() && needs.detect.outputs.run == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check every leg
+        env:
+          STRYKER: ${{ needs.stryker.result }}
+          PUBLISH: ${{ needs.publish.result }}
+        shell: bash
+        run: |
+          echo "Stryker legs: $STRYKER; publish: $PUBLISH"
+          if [ "$STRYKER" != success ]; then
+            echo "::error::At least one Stryker leg did not finish with a passing score ($STRYKER)."
+            exit 1
+          fi
+          if [ "$PUBLISH" != success ] && [ "$PUBLISH" != skipped ]; then
+            echo "::error::Publishing the results did not succeed ($PUBLISH)."
+            exit 1
           fi
