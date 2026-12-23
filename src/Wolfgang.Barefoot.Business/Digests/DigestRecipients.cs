@@ -25,13 +25,36 @@ public static class DigestRecipients
         ArgumentNullException.ThrowIfNull(extraAddresses);
 
         var owner = ownerAddress.Trim();
-        var extras = extraAddresses
+
+        return [new DigestAddressee(ownerId, owner), .. ExtrasOf(extraAddresses, owner)];
+    }
+
+
+
+    /// <summary>
+    /// The addressees of a search's digest when its owner has no sign-in address (Barefoot#889): the
+    /// extras alone, in the order of their addresses, each address once. The owner gets no delivery.
+    /// </summary>
+    /// <param name="extraAddresses">The addresses of the recipients the search mails besides its owner.</param>
+    public static IReadOnlyList<DigestAddressee> WithoutOwner(IEnumerable<string> extraAddresses)
+    {
+        ArgumentNullException.ThrowIfNull(extraAddresses);
+
+        return [.. ExtrasOf(extraAddresses, owner: string.Empty)];
+    }
+
+
+
+    /// <summary>
+    /// The extras, trimmed, blank ones and the owner's own address left out, each address once.
+    /// </summary>
+    private static IEnumerable<DigestAddressee> ExtrasOf(IEnumerable<string> extraAddresses, string owner)
+    {
+        return extraAddresses
             .Select(address => address.Trim())
             .Where(address => address.Length > 0 && !string.Equals(address, owner, StringComparison.OrdinalIgnoreCase))
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .Order(StringComparer.OrdinalIgnoreCase)
             .Select(address => new DigestAddressee(UserId: null, address));
-
-        return [new DigestAddressee(ownerId, owner), .. extras];
     }
 }
