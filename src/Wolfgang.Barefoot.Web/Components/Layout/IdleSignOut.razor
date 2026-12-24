@@ -1,0 +1,15 @@
+@* Shows the site while the person uses it. After Session:IdleMinutes without that, it ends the session on the
+   server and loads the page's own address again: the host refuses the session's cookie and shows the sign-in page,
+   which brings the person back to that address. *@
+@if (_ended)
+{
+    <main class="idle-ended">
+        <p role="status">Your session has ended. Taking you to the sign-in page…</p>
+        <FluentButton OnClick="Leave">Sign in again</FluentButton>
+    </main>
+}
+else
+{
+    @ChildContent
+    <IdleWarning Stay="StayAsync" @ref="_warning" />
+}

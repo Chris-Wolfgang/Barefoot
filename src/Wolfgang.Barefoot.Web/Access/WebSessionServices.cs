@@ -9,7 +9,7 @@ namespace Wolfgang.Barefoot.Web.Access;
 
 /// <summary>
 /// Adds what the session of <see cref="WebSignInMode.Entra"/> does beyond signing in: it ends by the
-/// configured lifetimes (<see cref="WebSession"/>) or when it is ended (<see cref="WebSessions"/>), and the API records who signed in
+/// configured lifetimes (<see cref="WebSession"/>, <see cref="SessionActivity"/>) or when it is ended (<see cref="WebSessions"/>), and the API records who signed in
 /// (<see cref="SignInRecorder"/>).
 /// </summary>
 internal static class WebSessionServices
@@ -60,6 +60,7 @@ internal static class WebSessionServices
                 {
                     RecordWhenDue(options, recorder, scope);
                     WebSession.ApplyLifetimes(options, lifetimes.Value, clock);
+                    SlideOnActivity(options, sessions);
                     RefuseEnded(options, sessions);
                 }
             );
@@ -116,7 +117,8 @@ internal static class WebSessionServices
         {
             await validate(context).ConfigureAwait(false);
 
-            if (context.Principal is { } person)
+            // The browser's reports of activity never call the API (ADR 0001).
+            if (context.Principal is { } person && !SessionActivity.IsOfTheReport(context.Request))
             {
                 await recorder
                     .RecordIfDueAsync(person, TokensOf(context.HttpContext), scope)
@@ -128,12 +130,44 @@ internal static class WebSessionServices
 
 
     /// <summary>
-    /// Refuses the cookie of a session that was ended, before any other check: the token cache may still
-    /// hold the person, so that check alone would let the cookie through. The person is shown the sign-in page,
+    /// Has the cookie slide only when the person uses the site, and notes that they do, so the cookie and the
+    /// open pages (<see cref="SessionActivity"/>) end by the same activity. A report from an open page always
+    /// renews the cookie; any other request does when the handlers before this one say it is due.
+    /// </summary>
+    /// <param name="options">The options of the cookie scheme.</param>
+    /// <param name="sessions">The sessions.</param>
+    internal static void SlideOnActivity(CookieAuthenticationOptions options, WebSessions sessions)
+    {
+        var signingIn = options.Events.OnSigningIn;
+        var checkExpiration = options.Events.OnCheckSlidingExpiration;
+
+        // Signing in is the first use of the session those handlers begin.
+        options.Events.OnSigningIn = async context =>
+        {
+            await signingIn(context).ConfigureAwait(false);
+
+            sessions.Activity.Record(context.Principal!);
+        };
+
+        options.Events.OnCheckSlidingExpiration = async context =>
+        {
+            await checkExpiration(context).ConfigureAwait(false);
+
+            context.ShouldRenew = (context.ShouldRenew || SessionActivity.IsOfTheReport(context.Request))
+                && SessionActivity.IsByPerson(context.Request)
+                && sessions.Touch(context.Principal!);
+        };
+    }
+
+
+
+    /// <summary>
+    /// Refuses the cookie of a session that is over, such as one that was ended, before any other check: the token
+    /// cache may still hold the person, so that check alone would let the cookie through. The person is shown the sign-in page,
     /// or is sent straight to Entra when only the session's token was lost (<see cref="SignInPages.MarkLostToken"/>).
     /// </summary>
     /// <param name="options">The options of the cookie scheme.</param>
-    /// <param name="sessions">The ended sessions.</param>
+    /// <param name="sessions">The sessions.</param>
     internal static void RefuseEnded(CookieAuthenticationOptions options, WebSessions sessions)
     {
         var validate = options.Events.OnValidatePrincipal;
@@ -141,7 +175,7 @@ internal static class WebSessionServices
         options.Events.OnValidatePrincipal = context =>
         {
             var person = context.Principal!;
-            if (!sessions.HasEnded(person))
+            if (!sessions.IsOver(person))
             {
                 return validate(context);
             }

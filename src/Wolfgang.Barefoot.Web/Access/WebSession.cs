@@ -7,7 +7,7 @@ namespace Wolfgang.Barefoot.Web.Access;
 
 /// <summary>
 /// How long the session cookie of <see cref="WebSignInMode.Entra"/> lasts (ADR 0005, Hardening): it slides
-/// with each request by <see cref="SessionLifetimeOptions.Idle"/>, and ends
+/// with each request of the person (<see cref="WebSessionServices.SlideOnActivity"/>) by <see cref="SessionLifetimeOptions.Idle"/>, and ends
 /// <see cref="SessionLifetimeOptions.Absolute"/> after the sign-in, however busy the person is.
 /// </summary>
 /// <remarks>
