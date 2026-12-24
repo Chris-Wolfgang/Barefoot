@@ -1,15 +1,19 @@
 @using Wolfgang.Barefoot.ApiClient
 
-@* What the API answered: its own words, and the id its log carries (ADR 0008 §13). *@
-<span class="editor-problem">@(Failure.Problem?.Detail ?? Failure.Message)</span>
-@if (Failure.Problem is { } problem)
+@* What the API answered: its own words, and the id its log carries (ADR 0008 §13); or that no answer came. *@
+<span class="editor-problem">@(Answer is null ? CallFailure.NoAnswer : Answer.Problem?.Detail ?? Answer.Message)</span>
+@if (Answer?.Problem is { } problem)
 {
     <span class="editor-trace"> Trace id: @problem.TraceId</span>
 }
 
 @code {
-    /// <summary>The answer.</summary>
+    /// <summary>What the call failed with.</summary>
     [Parameter]
     [EditorRequired]
-    public ApiCallException Failure { get; set; } = null!;
+    public Exception Failure { get; set; } = null!;
+
+
+
+    private ApiCallException? Answer => Failure as ApiCallException;
 }

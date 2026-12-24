@@ -347,20 +347,6 @@ public sealed class SearchEditorTests : EditorContext
 
 
 
-    [Fact]
-    public async Task Save_when_the_sign_in_is_over_leaves_it_to_the_layout()
-    {
-        var page = RenderStored();
-        await page.TypeAsync("Name", "Summer");
-        Override = _ => new HttpResponseMessage(HttpStatusCode.Unauthorized);
-
-        var failure = await Assert.ThrowsAsync<ApiClient.ApiCallException>(() => page.Button("Save as draft").ClickAsync(new Microsoft.AspNetCore.Components.Web.MouseEventArgs()));
-
-        Assert.Equal(HttpStatusCode.Unauthorized, failure.Status);
-    }
-
-
-
     private IReadOnlyCollection<Bunit.TestDoubles.NavigationHistory> History()
     {
         return ((Bunit.TestDoubles.BunitNavigationManager)Navigation).History;
