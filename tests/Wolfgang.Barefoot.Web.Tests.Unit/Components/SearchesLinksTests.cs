@@ -36,9 +36,9 @@ public sealed class SearchesLinksTests : ShellContext
     {
         var page = Show(new SearchResponse(Guid.Parse(Id), Guid.NewGuid(), SearchStatus.Draft, 1, EditorData.Stored));
 
-        var name = page.Find("td.searches-name");
+        var name = page.Find("td.searches-name a");
         Assert.Equal("Spring", name.TextContent.Trim());
-        Assert.Equal("/searches/" + Id, name.QuerySelector("a")!.GetAttribute("href"));
+        Assert.Equal("/searches/" + Id, name.GetAttribute("href"));
 
         var edit = page.Find("td.searches-actions > :first-child");
         Assert.Equal("a", edit.LocalName);

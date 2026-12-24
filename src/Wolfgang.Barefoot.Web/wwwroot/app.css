@@ -316,8 +316,16 @@
 }
 
 .searches-list td.searches-name {
-    font-weight: 600;
     min-width: 7rem;
+}
+
+.searches-list td.searches-name a {
+    font-weight: 600;
+}
+
+.searches-list .searches-stay {
+    font-size: 0.8125rem;
+    margin-top: 2px;
 }
 
 .searches-new {
@@ -391,7 +399,7 @@
 
 .searches-neutral,
 .searches-unchanged,
-.searches-list td.searches-stay {
+.searches-list .searches-stay {
     color: var(--colorNeutralForeground2);
 }
 
@@ -478,7 +486,7 @@
 }
 
 /* A narrow window drops the Last run column, then the Window column (Barefoot#73); a phone keeps what
-   the mockup keeps: the name, the money and the status. */
+   the mockup keeps: the name with its stay, the money and the status. */
 @media (max-width: 1280px) {
     .searches-list .searches-last-run {
         display: none;
@@ -492,7 +500,6 @@
 }
 
 @media (max-width: 640px) {
-    .searches-list .searches-stay,
     .searches-list .searches-places {
         display: none;
     }
