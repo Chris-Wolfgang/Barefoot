@@ -12,6 +12,10 @@
 }
 else
 {
+    @* A class of its own: the actions that change the search are the row's buttons. *@
+    <a class="searches-edit" href="@SearchRowText.AddressOf(Search)" title="@EditText" aria-label="@NameOf(EditText)">
+        <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16l1-4 8-8 3 3-8 8zM11 6l3 3" /></svg>
+    </a>
     @* One button for both ways, so it keeps the focus when the status changes under it. *@
     <button type="button" class="searches-action" title="@SwitchText" aria-label="@NameOf(SwitchText)" @onclick="SwitchAsync">
         @if (IsActive)
@@ -32,6 +36,8 @@ else
 }
 
 @code {
+    private const string EditText = "Edit";
+
     private const string DeleteText = "Delete draft";
 
     private ElementReference _question;

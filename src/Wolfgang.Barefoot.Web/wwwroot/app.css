@@ -320,6 +320,24 @@
     min-width: 7rem;
 }
 
+.searches-new {
+    background: var(--colorBrandBackground);
+    border-radius: 4px;
+    color: var(--colorNeutralForegroundOnBrand);
+    font-weight: 600;
+    padding: 5px 12px;
+    text-decoration: none;
+}
+
+.searches-new:hover {
+    background: var(--colorBrandBackgroundHover);
+}
+
+.searches-new:focus-visible {
+    outline: 2px solid var(--colorStrokeFocus2);
+    outline-offset: 2px;
+}
+
 .searches-list td.searches-window,
 .searches-list td.searches-last-run,
 .searches-list td.searches-money,
@@ -395,7 +413,8 @@
     width: fit-content;
 }
 
-.searches-action {
+.searches-action,
+.searches-edit {
     align-items: center;
     background: none;
     border: 1px solid transparent;
@@ -409,11 +428,13 @@
     width: 30px;
 }
 
-.searches-action:hover {
+.searches-action:hover,
+.searches-edit:hover {
     border-color: var(--colorNeutralStroke1);
 }
 
 .searches-action:focus-visible,
+.searches-edit:focus-visible,
 .searches-confirm:focus-visible {
     outline: 2px solid var(--colorStrokeFocus2);
     outline-offset: 1px;

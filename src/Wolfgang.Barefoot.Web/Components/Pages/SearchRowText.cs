@@ -20,6 +20,15 @@ internal static class SearchRowText
 
 
 
+    /// <summary>Where the search is edited (<see cref="SearchEditor"/>).</summary>
+    /// <param name="search">The search.</param>
+    public static string AddressOf(SearchResponse search)
+    {
+        return "/searches/" + search.Id.ToString();
+    }
+
+
+
     /// <summary>
     /// What a search asks for in a few words, as its generated subtitle says it: "7 nights · 2 adults ·
     /// 1 child · flights".
