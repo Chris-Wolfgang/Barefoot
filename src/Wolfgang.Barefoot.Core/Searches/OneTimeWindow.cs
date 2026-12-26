@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Wolfgang.Barefoot.Core.Searches;
 
 /// <summary>
@@ -15,7 +17,15 @@ public sealed record OneTimeWindow : CheckInWindow
     {
         if (last < first)
         {
-            throw new ArgumentException($"The last check-in date {last:yyyy-MM-dd} is before the first, {first:yyyy-MM-dd}.", nameof(last));
+            throw new ArgumentException
+            (
+                string.Create
+                (
+                    CultureInfo.InvariantCulture,
+                    $"The last check-in date {last:yyyy-MM-dd} is before the first, {first:yyyy-MM-dd}."
+                ),
+                nameof(last)
+            );
         }
 
         First = first;
