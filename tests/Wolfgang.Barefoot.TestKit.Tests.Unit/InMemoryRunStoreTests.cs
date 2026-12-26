@@ -54,8 +54,8 @@ public sealed class InMemoryRunStoreTests
     [Fact]
     public async Task Hold_when_given_runs_makes_the_one_added_last_the_last_run_and_keeps_the_others_known()
     {
-        var mine = new RunState(Mine, RunStatus.Incomplete, Instant);
-        var theirs = new RunState(Theirs, RunStatus.Complete, LatestLeaseExpiresUtc: null);
+        var mine = new RunState(Mine, RunStatus.Incomplete, Instant, LastClaimUtc: null);
+        var theirs = new RunState(Theirs, RunStatus.Complete, LatestLeaseExpiresUtc: null, LastClaimUtc: null);
         _store.Hold(mine);
         _store.Hold(theirs);
 
@@ -71,12 +71,12 @@ public sealed class InMemoryRunStoreTests
     [Fact]
     public async Task Hold_when_the_run_is_held_already_replaces_it()
     {
-        _store.Hold(new RunState(Mine, RunStatus.InProgress, Instant));
-        _store.Hold(new RunState(Theirs, RunStatus.InProgress, Instant));
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, Instant, LastClaimUtc: null));
+        _store.Hold(new RunState(Theirs, RunStatus.InProgress, Instant, LastClaimUtc: null));
 
-        _store.Hold(new RunState(Mine, RunStatus.Failed, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(Mine, RunStatus.Failed, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
 
-        Assert.Equal(new RunState(Mine, RunStatus.Failed, LatestLeaseExpiresUtc: null), _store.LastRun);
+        Assert.Equal(new RunState(Mine, RunStatus.Failed, LatestLeaseExpiresUtc: null, LastClaimUtc: null), _store.LastRun);
         Assert.Equal(RunStatus.InProgress, await _store.ReadStatusAsync(Theirs, CancellationToken.None));
         Assert.Throws<ArgumentNullException>("run", () => _store.Hold((RunState)null!));
     }
@@ -95,7 +95,7 @@ public sealed class InMemoryRunStoreTests
         Assert.NotEqual(Guid.Empty, firstId);
         Assert.NotEqual(firstId, secondId);
         Assert.Equal([first, second], _store.Created);
-        Assert.Equal(new RunState(secondId, RunStatus.InProgress, LatestLeaseExpiresUtc: null), _store.LastRun);
+        Assert.Equal(new RunState(secondId, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null), _store.LastRun);
         Assert.Equal(RunStatus.InProgress, await _store.ReadStatusAsync(firstId, CancellationToken.None));
     }
 
@@ -112,7 +112,7 @@ public sealed class InMemoryRunStoreTests
     [Fact]
     public async Task CreateAsync_when_it_names_an_earlier_run_in_progress_ends_that_run_as_incomplete()
     {
-        _store.Hold(new RunState(Mine, RunStatus.InProgress, Instant));
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, Instant, LastClaimUtc: null));
 
         var id = await _store.CreateAsync(Run("schedule") with { EarlierRunToClose = Mine }, CancellationToken.None);
 
@@ -125,7 +125,7 @@ public sealed class InMemoryRunStoreTests
     [Fact]
     public async Task CreateAsync_when_it_names_an_earlier_run_that_is_finished_leaves_that_run_as_it_is()
     {
-        var finished = new RunState(Mine, RunStatus.Failed, LatestLeaseExpiresUtc: null);
+        var finished = new RunState(Mine, RunStatus.Failed, LatestLeaseExpiresUtc: null, LastClaimUtc: null);
         _store.Hold(finished);
 
         await _store.CreateAsync(Run("schedule") with { EarlierRunToClose = Mine }, CancellationToken.None);
@@ -192,8 +192,8 @@ public sealed class InMemoryRunStoreTests
         var first = Lookup("RES1");
         var second = Lookup("RES2");
         var foreign = Lookup("RES3");
-        _store.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
-        _store.Hold(new RunState(Theirs, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
+        _store.Hold(new RunState(Theirs, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
         _store.Hold(Theirs, foreign);
         _store.Hold(Mine, first);
         _store.Hold(Mine, second);
@@ -220,7 +220,7 @@ public sealed class InMemoryRunStoreTests
     public async Task ClaimLookupAsync_when_a_lookup_is_claimed_sets_the_attempt_a_later_read_reports()
     {
         var lookup = Lookup("RES1");
-        _store.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
         _store.Hold(Mine, lookup);
         var waiting = await _store.ReadLookupAttemptAsync(Mine, lookup.RequestId, CancellationToken.None);
 
@@ -268,8 +268,8 @@ public sealed class InMemoryRunStoreTests
         var first = Flights("AAA");
         var second = Flights("BBB");
         var foreign = Flights("CCC");
-        _store.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
-        _store.Hold(new RunState(Theirs, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
+        _store.Hold(new RunState(Theirs, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
         _store.Hold(Theirs, foreign);
         _store.Hold(Mine, first);
         _store.Hold(Mine, second);
@@ -297,7 +297,7 @@ public sealed class InMemoryRunStoreTests
     public async Task ClaimFlightSetAsync_when_a_flight_set_is_claimed_sets_the_attempt_a_later_read_reports()
     {
         var flights = Flights("AAA");
-        _store.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
         _store.Hold(Mine, flights);
         var waiting = await _store.ReadFlightSetAttemptAsync(Mine, flights.FlightSetId, CancellationToken.None);
 
@@ -345,8 +345,8 @@ public sealed class InMemoryRunStoreTests
     [Fact]
     public async Task CloseAsync_when_the_run_is_known_keeps_the_ending_gives_the_run_its_status_and_gives_back_its_leases()
     {
-        _store.Hold(new RunState(Theirs, RunStatus.InProgress, Instant));
-        _store.Hold(new RunState(Mine, RunStatus.InProgress, Instant));
+        _store.Hold(new RunState(Theirs, RunStatus.InProgress, Instant, LastClaimUtc: null));
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, Instant, LastClaimUtc: null));
         _store.SetLookupAttempt(Mine, Other, new WorkAttempt(Theirs, Instant, "abc"));
         _store.SetFlightSetAttempt(Mine, Other, new WorkAttempt(Theirs, Instant, ResultSha256: null));
         _store.SetLookupAttempt(Theirs, Other, new WorkAttempt(Mine, Instant, ResultSha256: null));
@@ -356,7 +356,7 @@ public sealed class InMemoryRunStoreTests
         await _store.CloseAsync(closure, CancellationToken.None);
 
         Assert.Equal([closure], _store.Closures);
-        Assert.Equal(new RunState(Mine, RunStatus.Incomplete, LatestLeaseExpiresUtc: null), _store.LastRun);
+        Assert.Equal(new RunState(Mine, RunStatus.Incomplete, LatestLeaseExpiresUtc: null, LastClaimUtc: null), _store.LastRun);
         Assert.Equal(RunStatus.InProgress, await _store.ReadStatusAsync(Theirs, CancellationToken.None));
         Assert.Equal(new WorkAttempt(Theirs, LeaseExpiresUtc: null, "abc"), await _store.ReadLookupAttemptAsync(Mine, Other, CancellationToken.None));
         Assert.Equal(new WorkAttempt(Theirs, LeaseExpiresUtc: null, ResultSha256: null), await _store.ReadFlightSetAttemptAsync(Mine, Other, CancellationToken.None));
@@ -369,8 +369,8 @@ public sealed class InMemoryRunStoreTests
     [Fact]
     public async Task CloseAsync_when_the_run_is_not_the_last_run_ends_that_run_and_leaves_the_last_run()
     {
-        var last = new RunState(Mine, RunStatus.InProgress, Instant);
-        _store.Hold(new RunState(Theirs, RunStatus.InProgress, Instant));
+        var last = new RunState(Mine, RunStatus.InProgress, Instant, LastClaimUtc: null);
+        _store.Hold(new RunState(Theirs, RunStatus.InProgress, Instant, LastClaimUtc: null));
         _store.Hold(last);
 
         await _store.CloseAsync(Closure(Theirs, RunStatus.Failed), CancellationToken.None);
@@ -403,7 +403,7 @@ public sealed class InMemoryRunStoreTests
     [InlineData(false)]
     public async Task CloseAsync_when_the_ending_misses_a_search_the_run_covers_or_skips_throws_and_writes_nothing(bool missesTheSkipped)
     {
-        var running = new RunState(Mine, RunStatus.InProgress, Instant);
+        var running = new RunState(Mine, RunStatus.InProgress, Instant, LastClaimUtc: null);
         _store.Hold(running);
         _store.SetWork(Mine, new RunWork([Theirs], [Other], [], []));
         var closure = Closure(Mine, RunStatus.Complete) with
@@ -423,7 +423,7 @@ public sealed class InMemoryRunStoreTests
     [Fact]
     public async Task CloseAsync_when_the_ending_has_an_outcome_for_every_search_of_the_run_writes_it()
     {
-        _store.Hold(new RunState(Mine, RunStatus.InProgress, Instant));
+        _store.Hold(new RunState(Mine, RunStatus.InProgress, Instant, LastClaimUtc: null));
         _store.SetWork(Mine, new RunWork([Theirs], [Other], [], []));
         var closure = Closure(Mine, RunStatus.Complete) with
         {
@@ -440,14 +440,14 @@ public sealed class InMemoryRunStoreTests
     [Fact]
     public async Task ReopenAsync_when_the_run_is_known_puts_it_back_in_progress_and_gives_back_its_leases()
     {
-        _store.Hold(new RunState(Theirs, RunStatus.Failed, LatestLeaseExpiresUtc: null));
-        _store.Hold(new RunState(Mine, RunStatus.Incomplete, Instant));
+        _store.Hold(new RunState(Theirs, RunStatus.Failed, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
+        _store.Hold(new RunState(Mine, RunStatus.Incomplete, Instant, LastClaimUtc: null));
         _store.SetLookupAttempt(Mine, Other, new WorkAttempt(Theirs, Instant, ResultSha256: null));
         _store.SetFlightSetAttempt(Mine, Other, new WorkAttempt(Theirs, Instant, "abc"));
 
         await _store.ReopenAsync(Mine, Instant.AddDays(1), CancellationToken.None);
 
-        Assert.Equal(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null), _store.LastRun);
+        Assert.Equal(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null), _store.LastRun);
         Assert.Equal(RunStatus.Failed, await _store.ReadStatusAsync(Theirs, CancellationToken.None));
         Assert.Equal([(Mine, Instant.AddDays(1))], _store.Reopened);
         Assert.Equal(new WorkAttempt(Theirs, LeaseExpiresUtc: null, ResultSha256: null), await _store.ReadLookupAttemptAsync(Mine, Other, CancellationToken.None));
@@ -459,7 +459,7 @@ public sealed class InMemoryRunStoreTests
     [Fact]
     public async Task ReopenAsync_when_the_run_is_not_known_throws_and_notes_nothing()
     {
-        _store.Hold(new RunState(Mine, RunStatus.Incomplete, Instant));
+        _store.Hold(new RunState(Mine, RunStatus.Incomplete, Instant, LastClaimUtc: null));
 
         var exception = await Assert.ThrowsAsync<InvalidOperationException>
         (
@@ -467,7 +467,7 @@ public sealed class InMemoryRunStoreTests
         );
 
         Assert.Contains(Theirs.ToString(), exception.Message, StringComparison.Ordinal);
-        Assert.Equal(new RunState(Mine, RunStatus.Incomplete, Instant), _store.LastRun);
+        Assert.Equal(new RunState(Mine, RunStatus.Incomplete, Instant, LastClaimUtc: null), _store.LastRun);
         Assert.Empty(_store.Reopened);
     }
 
@@ -637,7 +637,7 @@ public sealed class InMemoryRunStoreTests
     {
         using var cancelled = new CancellationTokenSource();
         await cancelled.CancelAsync();
-        var held = new RunState(Mine, RunStatus.Incomplete, Instant);
+        var held = new RunState(Mine, RunStatus.Incomplete, Instant, LastClaimUtc: null);
         _store.Hold(held);
         _store.Hold(Mine, Lookup("RES1"));
         _store.Hold(Mine, Flights("AAA"));
