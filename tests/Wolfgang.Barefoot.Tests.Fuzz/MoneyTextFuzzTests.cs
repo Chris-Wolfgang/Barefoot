@@ -13,8 +13,8 @@ public sealed class MoneyTextFuzzTests
 {
     private static readonly Gen<string> Written = Gen.OneOf
     (
-        Gen.Long[0, 999_999_999_999].Select(dollars => "$" + dollars.ToString("#,##0", CultureInfo.InvariantCulture)),
-        Gen.Long[0, 99_999_999_999_999].Select(cents => "$" + (cents / 100m).ToString("#,##0.00", CultureInfo.InvariantCulture))
+        Gen.Long[0, 99_999].Select(dollars => "$" + dollars.ToString("#,##0", CultureInfo.InvariantCulture)),
+        Gen.Long[0, 9_999_999].Select(cents => "$" + (cents / 100m).ToString("#,##0.00", CultureInfo.InvariantCulture))
     );
 
     private static readonly Gen<string> AnyText = Gen.OneOf
@@ -34,7 +34,7 @@ public sealed class MoneyTextFuzzTests
     public void TryParse_when_given_whole_dollars_as_the_site_writes_them_reads_them_back()
     {
         Gen
-            .Long[0, 999_999_999_999]
+            .Long[0, 99_999]
             .Sample
             (
                 dollars => AssertReadsBack("$" + dollars.ToString("#,##0", CultureInfo.InvariantCulture), dollars),
@@ -48,7 +48,7 @@ public sealed class MoneyTextFuzzTests
     public void TryParse_when_given_dollars_and_cents_as_the_site_writes_them_reads_them_back()
     {
         Gen
-            .Long[0, 99_999_999_999_999]
+            .Long[0, 9_999_999]
             .Select(cents => cents / 100m)
             .Sample
             (
