@@ -6,9 +6,12 @@ namespace Wolfgang.Barefoot.TestKit;
 
 /// <summary>
 /// A mail server for tests, on a loopback port of its own: it speaks just enough SMTP, in the clear,
-/// for a client to sign in with <c>AUTH PLAIN</c> and send, and keeps every message it took. A test
-/// can make it refuse the recipients or the sign-in, or drop the connection once a message is taken.
-/// It serves one connection at a time.
+/// for a client to sign in with <c>AUTH PLAIN</c> and send, and keeps every message it took. Each
+/// message carries only its own envelope: <c>MAIL</c>, <c>RSET</c> and the end of a message clear it,
+/// while the sign-in lasts for the connection. A test can make it refuse the recipients or the
+/// sign-in, or drop the connection once a message is taken.
+/// It serves one connection at a time. A fault that stops it serving is rethrown by
+/// <see cref="DisposeAsync"/>, so a test that hung waiting for a greeting fails with the cause.
 /// </summary>
 public sealed class InProcessSmtpServer : IAsyncDisposable
 {
@@ -20,7 +23,9 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
 
     private const int VerbLength = 4;
 
-    private readonly SemaphoreSlim _stopped = new(0, 1);
+    private readonly Task _serving;
+
+    private int _disposed;
 
 
 
@@ -28,7 +33,7 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
     {
         _listener = new TcpListener(IPAddress.Loopback, 0);
         _listener.Start();
-        _ = ServeAsync();
+        _serving = ServeAsync();
     }
 
 
@@ -60,46 +65,49 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
 
 
 
-    /// <summary>Stops listening and waits for the connection being served to end.</summary>
+    /// <summary>
+    /// Stops listening and waits for the connection being served to end. Calling it again does nothing.
+    /// </summary>
+    /// <exception cref="Exception">Whatever fault stopped the server serving before it was told to stop.</exception>
     public async ValueTask DisposeAsync()
     {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
+        {
+            return;
+        }
+
         await _stop.CancelAsync();
         _listener.Stop();
 
-        // Stryker disable once Statement : waiting only keeps the semaphore alive until the serving loop releases it; without it the release fails in the background, where no test can see it.
-        await _stopped.WaitAsync(CancellationToken.None);
-
-        // Stryker disable once Statement : disposing a semaphore and a token source no one uses again changes nothing a test can see.
-        _stopped.Dispose();
-
-        // Stryker disable once Statement : disposing a semaphore and a token source no one uses again changes nothing a test can see.
-        _stop.Dispose();
+        try
+        {
+            await _serving;
+        }
+        finally
+        {
+            // Stryker disable once Statement : disposing a token source no one uses again changes nothing a test can see.
+            _stop.Dispose();
+        }
     }
 
 
 
     private async Task ServeAsync()
     {
-        try
+        // Any other fault ends the loop and faults this task, which DisposeAsync awaits and so rethrows.
+        while (!_stop.IsCancellationRequested)
         {
-            while (!_stop.IsCancellationRequested)
+            try
             {
-                try
-                {
-                    using var connection = await _listener.AcceptTcpClientAsync(_stop.Token);
-                    await ConverseAsync(connection.GetStream(), _stop.Token);
-                }
-                catch (Exception exception) when (exception is OperationCanceledException or IOException)
-                {
-                    // Stopped, or the client went away without quitting. A reset connection throws on
-                    // Windows and reads as the end on Linux, so both end up here or at the end of the
-                    // conversation; either way the next client is served until the server is stopped.
-                }
+                using var connection = await _listener.AcceptTcpClientAsync(_stop.Token);
+                await ConverseAsync(connection.GetStream(), _stop.Token);
             }
-        }
-        finally
-        {
-            _stopped.Release();
+            catch (Exception exception) when (exception is OperationCanceledException or IOException)
+            {
+                // Stopped, or the client went away without quitting. A reset connection throws on
+                // Windows and reads as the end on Linux, so both end up here or at the end of the
+                // conversation; either way the next client is served until the server is stopped.
+            }
         }
     }
 
@@ -131,12 +139,16 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
                 case "AUTH" when RefusesSignIn:
                     await writer.WriteLineAsync("535 5.7.8 Authentication credentials invalid");
                     break;
-                case "AUTH":
-                    signIn = Encoding.UTF8.GetString(Convert.FromBase64String(line[(line.LastIndexOf(' ') + 1)..]));
+                case "AUTH" when SignInFrom(line) is { } credentials:
+                    signIn = credentials;
                     await writer.WriteLineAsync("235 2.7.0 Authentication successful");
+                    break;
+                case "AUTH":
+                    await writer.WriteLineAsync("501 5.5.2 Cannot decode the credentials");
                     break;
                 case "MAIL":
                     sender = After(line);
+                    recipients.Clear();
                     await writer.WriteLineAsync("250 2.1.0 OK");
                     break;
                 case "RCPT" when RecipientRefusal is { } refusal:
@@ -149,6 +161,8 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
                 case "DATA":
                     await writer.WriteLineAsync("354 End data with <CR><LF>.<CR><LF>");
                     _received.Add(new ReceivedSmtpMessage(sender, recipients.ToList(), signIn, await DataAsync(reader, cancellationToken)));
+                    sender = string.Empty;
+                    recipients.Clear();
                     await writer.WriteLineAsync("250 2.0.0 OK");
 
                     if (DropsAfterMessage)
@@ -157,6 +171,11 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
                     }
 
                     break;
+                case "RSET":
+                    sender = string.Empty;
+                    recipients.Clear();
+                    await writer.WriteLineAsync("250 2.0.0 OK");
+                    break;
                 case "QUIT":
                     await writer.WriteLineAsync("221 2.0.0 Bye");
                     return;
@@ -164,6 +183,22 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
                     await writer.WriteLineAsync("250 OK");
                     break;
             }
+        }
+    }
+
+
+
+    private static string? SignInFrom(string line)
+    {
+        // Only AUTH PLAIN with the credentials on the same line is spoken; AUTH LOGIN, or AUTH PLAIN
+        // waiting for a 334, leaves a mechanism name where the credentials go, which is not base64.
+        try
+        {
+            return Encoding.UTF8.GetString(Convert.FromBase64String(line[(line.LastIndexOf(' ') + 1)..]));
+        }
+        catch (FormatException)
+        {
+            return null;
         }
     }
 

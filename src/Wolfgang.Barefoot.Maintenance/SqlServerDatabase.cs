@@ -130,6 +130,9 @@ internal static class SqlServerDatabase
     /// </param>
     /// <param name="clock">Tells when a change was made, for the audit trail.</param>
     /// <exception cref="ArgumentException"><paramref name="connectionString"/> is not a connection string.</exception>
+    /// <exception cref="FormatException">
+    /// <paramref name="connectionString"/> gives a Boolean or a number that cannot be read.
+    /// </exception>
     public static BarefootDbContext Open(string connectionString, TimeProvider clock)
     {
         // Stryker disable once Statement : UseAuditTrail refuses a missing clock with the same ArgumentNullException for 'clock', so removing the check changes nothing a test can see.
