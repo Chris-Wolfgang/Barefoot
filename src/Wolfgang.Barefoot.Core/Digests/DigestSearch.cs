@@ -14,6 +14,14 @@ public sealed record DigestSearch
 
 
     /// <summary>
+    /// The search's part of the run: the id the Results screen takes, so a digest's links name the
+    /// run by it (<see cref="IDigestLinks"/>).
+    /// </summary>
+    public Guid SearchRunId { get; init; }
+
+
+
+    /// <summary>
     /// The search's <c>Version</c> when it was read. Its digest filters are read as the search has
     /// them now, so they are the ones of this version or of a later one.
     /// </summary>

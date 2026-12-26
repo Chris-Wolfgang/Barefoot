@@ -1,35 +1,38 @@
 @inherits LayoutComponentBase
 
 @* The shell every page renders in: the name, the navigation, the page and the footer (DESIGN §12). *@
-<FluentLayout>
-    <FluentLayoutItem Area="LayoutArea.Header">
-        <div class="shell-name">
-            <span class="shell-product">@ProductText.Name</span>
-            <span class="shell-tagline">@ProductText.Tagline</span>
-        </div>
-        <SignedInUser />
-    </FluentLayoutItem>
-    <FluentLayoutItem Area="LayoutArea.Navigation">
-        <NavMenu />
-    </FluentLayoutItem>
-    <FluentLayoutItem Area="LayoutArea.Content">
-        @* No page before its person has accepted the terms (ADR 0008 §6). *@
-        <TermsGate>
-            @* A screen's own failures render in its Failed state; this keeps the shell alive for the rest (ADR 0008 §13). *@
-            <PageErrorBoundary>
-                <ChildContent>
-                    @Body
-                </ChildContent>
-                <ErrorContent Context="failure">
-                    <PageFailure Failure="failure" />
-                </ErrorContent>
-            </PageErrorBoundary>
-        </TermsGate>
-    </FluentLayoutItem>
-    <FluentLayoutItem Area="LayoutArea.Footer">
-        <p class="shell-footer">@ProductText.NotAffiliated</p>
-    </FluentLayoutItem>
-</FluentLayout>
+@* Nothing of the site stays on the screen of a session left idle (Barefoot#58). *@
+<IdleSignOut>
+    <FluentLayout>
+        <FluentLayoutItem Area="LayoutArea.Header">
+            <div class="shell-name">
+                <span class="shell-product">@ProductText.Name</span>
+                <span class="shell-tagline">@ProductText.Tagline</span>
+            </div>
+            <SignedInUser />
+        </FluentLayoutItem>
+        <FluentLayoutItem Area="LayoutArea.Navigation">
+            <NavMenu />
+        </FluentLayoutItem>
+        <FluentLayoutItem Area="LayoutArea.Content">
+            @* No page before its person has accepted the terms (ADR 0008 §6). *@
+            <TermsGate>
+                @* A screen's own failures render in its Failed state; this keeps the shell alive for the rest (ADR 0008 §13). *@
+                <PageErrorBoundary>
+                    <ChildContent>
+                        @Body
+                    </ChildContent>
+                    <ErrorContent Context="failure">
+                        <PageFailure Failure="failure" />
+                    </ErrorContent>
+                </PageErrorBoundary>
+            </TermsGate>
+        </FluentLayoutItem>
+        <FluentLayoutItem Area="LayoutArea.Footer">
+            <p class="shell-footer">@ProductText.NotAffiliated</p>
+        </FluentLayoutItem>
+    </FluentLayout>
+    <FluentProviders />
+</IdleSignOut>
 
 <AccentTheme />
-<FluentProviders />
