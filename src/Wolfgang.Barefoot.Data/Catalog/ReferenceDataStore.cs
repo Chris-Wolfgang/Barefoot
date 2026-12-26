@@ -334,12 +334,18 @@ public sealed class ReferenceDataStore : IReferenceDataStore
             .ToDictionaryAsync(airport => airport.Id, airport => airport.Code, cancellationToken)
             .ConfigureAwait(false);
 
-        var offlineSince = await _context
+        var openSpans = await _context
             .ResortSpans
             .AsNoTracking()
-            .Where(span => ids.Contains(span.ResortId) && span.EndDate == ResortSpan.OpenEnd && span.Status == ResortSpanStatus.Offline)
-            .ToDictionaryAsync(span => span.ResortId, span => span.EffDate, cancellationToken)
+            .Where(span => ids.Contains(span.ResortId) && span.EndDate == ResortSpan.OpenEnd)
+            .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
+
+        var offlineSince = CatalogStore
+            .LatestPerResort(openSpans)
+            .Values
+            .Where(span => span.Status == ResortSpanStatus.Offline)
+            .ToDictionary(span => span.ResortId, span => span.EffDate);
 
         var searchCounts = withSearchCounts
             ? await _context
