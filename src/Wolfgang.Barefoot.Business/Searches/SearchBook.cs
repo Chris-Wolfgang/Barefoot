@@ -134,7 +134,7 @@ public sealed class SearchBook
             throw new ErrorCodeException(SearchStateErrors.OwnerCannotOwn, ownerId);
         }
 
-        var entry = SearchEntry.Of(WithParty(definition, owner), SearchStatus.Draft);
+        var entry = SearchEntry.Of(WithParty(definition, owner), SearchStatus.Draft, Today());
         var written = await _store
             .AddAsync(new NewSearch(ownerId, entry, _clock.GetUtcNow()), cancellationToken)
             .ConfigureAwait(false);
@@ -176,7 +176,7 @@ public sealed class SearchBook
             throw new ErrorCodeException(PreconditionErrors.Failed);
         }
 
-        var entry = SearchEntry.Of(definition, current.Status);
+        var entry = SearchEntry.Of(definition, current.Status, Today());
         var written = await _store
             .UpdateAsync(searchId, version, entry, visibility, cancellationToken)
             .ConfigureAwait(false);
@@ -228,6 +228,14 @@ public sealed class SearchBook
             ChildCount = young ? owner.DefaultChildCount : definition.ChildCount,
             InfantCount = young ? owner.DefaultInfantCount : definition.InfantCount,
         };
+    }
+
+
+
+    /// <summary>Today's date by the clock, in UTC: how far ahead a check-in may be is counted from it.</summary>
+    private DateOnly Today()
+    {
+        return DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
     }
 
 

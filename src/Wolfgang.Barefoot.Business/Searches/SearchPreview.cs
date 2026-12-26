@@ -71,7 +71,8 @@ public sealed class SearchPreview : ISearchPreviewService
     /// </exception>
     public async Task<SearchPreviewResponse> PreviewAsync(SearchDefinition definition, CancellationToken cancellationToken)
     {
-        var entry = SearchEntry.Of(definition, SearchStatus.Draft);
+        var today = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
+        var entry = SearchEntry.Of(definition, SearchStatus.Draft, today);
         var resorts = await _store
             .ReadResortsAsync(entry.ResortIds, cancellationToken)
             .ConfigureAwait(false);
@@ -84,7 +85,6 @@ public sealed class SearchPreview : ISearchPreviewService
         var minimumLeadDays = await _settings
             .GetAsync(RunSettings.MinLeadDays, cancellationToken)
             .ConfigureAwait(false);
-        var today = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
         var window = WindowOf(entry);
         var dates = window is null ? null : WindowResolver.Resolve(window, today, minimumLeadDays);
         var cost = SearchCost.OfExpansion
@@ -124,8 +124,8 @@ public sealed class SearchPreview : ISearchPreviewService
     /// </summary>
     private static CheckInWindow? WindowOf(SearchDefinition entry)
     {
-        var leftOut = SearchValidator
-            .Validate(entry)
+        var leftOut = SearchCompleteness
+            .LeftOutOf(entry)
             .Any(failure => failure.Code == SearchErrors.WindowIncomplete || failure.Code == SearchErrors.WindowKindUnknown);
 
         return leftOut ? null : SearchValidator.BuildWindow(entry);

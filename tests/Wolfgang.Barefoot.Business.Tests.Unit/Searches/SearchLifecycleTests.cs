@@ -34,7 +34,7 @@ public sealed class SearchLifecycleTests
     public SearchLifecycleTests()
     {
         _store.HoldResort(Resort, "AAR", "Alpha Example Resort");
-        _lifecycle = new SearchLifecycle(_store, _settings);
+        _lifecycle = new SearchLifecycle(_store, _settings, TestClock.Create());
     }
 
 
@@ -249,8 +249,8 @@ public sealed class SearchLifecycleTests
     [Fact]
     public void Constructor_when_a_part_is_missing_throws()
     {
-        Assert.Throws<ArgumentNullException>("store", () => new SearchLifecycle(null!, _settings));
-        Assert.Throws<ArgumentNullException>("settings", () => new SearchLifecycle(_store, null!));
+        Assert.Throws<ArgumentNullException>("store", () => new SearchLifecycle(null!, _settings, TestClock.Create()));
+        Assert.Throws<ArgumentNullException>("settings", () => new SearchLifecycle(_store, null!, TestClock.Create()));
     }
 
 

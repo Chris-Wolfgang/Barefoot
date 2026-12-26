@@ -24,6 +24,7 @@ internal static class SearchFields
         [SearchErrors.WindowKindUnknown.Name] = nameof(SearchDefinition.WindowKind),
         [SearchErrors.WindowDatesReversed.Name] = nameof(SearchDefinition.LastCheckIn),
         [SearchErrors.WindowTooLong.Name] = nameof(SearchDefinition.LastCheckIn),
+        [SearchErrors.WindowTooFarAhead.Name] = nameof(SearchDefinition.LastCheckIn),
         [SearchErrors.NightsNotPositive.Name] = nameof(SearchDefinition.NightCount),
         [SearchErrors.NightsTooMany.Name] = nameof(SearchDefinition.NightCount),
         [SearchErrors.AdultsNotPositive.Name] = nameof(SearchDefinition.AdultCount),
