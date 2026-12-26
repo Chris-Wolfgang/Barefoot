@@ -58,5 +58,10 @@ internal static class TermsScript
         {
             // The terms are shown without it.
         }
+        catch (OperationCanceledException)
+        {
+            // No token is passed, so this is the interop timeout: the browser did not answer, and the
+            // terms are shown without it.
+        }
     }
 }

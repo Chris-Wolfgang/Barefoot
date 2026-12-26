@@ -43,5 +43,10 @@ internal static class BrowserTimeZone
         {
             return TimeZoneInfo.Utc;
         }
+        catch (OperationCanceledException)
+        {
+            // No token is passed, so this is the interop timeout: the browser did not answer.
+            return TimeZoneInfo.Utc;
+        }
     }
 }
