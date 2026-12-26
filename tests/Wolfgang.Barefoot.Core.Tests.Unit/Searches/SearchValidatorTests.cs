@@ -768,7 +768,7 @@ public sealed class SearchValidatorTests
             .Select(field => (ErrorCode)field.GetValue(null)!)
             .ToList();
 
-        Assert.Equal(25, codes.Count);
+        Assert.Equal(26, codes.Count);
         Assert.Equal(codes.Count, codes.Select(code => code.Name).Distinct(StringComparer.Ordinal).Count());
         Assert.All
         (
