@@ -35,4 +35,16 @@ public static class GeneralErrors
     /// <summary>The address exists but does not take the method it was called with.</summary>
     public static readonly ErrorCode MethodNotAllowed =
         new("request.method_not_allowed", 405, "This address does not take that method.", ErrorSeverity.Warning);
+
+    /// <summary>The address cannot answer in any of the media types the request's <c>Accept</c> header names.</summary>
+    public static readonly ErrorCode NotAcceptable =
+        new("request.not_acceptable", 406, "This address cannot answer in a format the request accepts.", ErrorSeverity.Warning);
+
+    /// <summary>The request's body is larger than the host takes.</summary>
+    public static readonly ErrorCode TooLarge =
+        new("request.too_large", 413, "The request is too large.", ErrorSeverity.Warning);
+
+    /// <summary>The address takes a body, but not of the content type the request was sent with.</summary>
+    public static readonly ErrorCode UnsupportedMediaType =
+        new("request.unsupported_media_type", 415, "This address does not take a body of that content type.", ErrorSeverity.Warning);
 }

@@ -40,6 +40,9 @@ is the message with the placeholders filled in. The codes are grouped by the cla
 | <a id="request-malformed"></a>`request.malformed` | 400 | warning | The request could not be read. Check what was sent. |
 | <a id="request-method_not_allowed"></a>`request.method_not_allowed` | 405 | warning | This address does not take that method. |
 | <a id="request-no_such_route"></a>`request.no_such_route` | 404 | warning | There is nothing at this address. |
+| <a id="request-not_acceptable"></a>`request.not_acceptable` | 406 | warning | This address cannot answer in a format the request accepts. |
+| <a id="request-too_large"></a>`request.too_large` | 413 | warning | The request is too large. |
+| <a id="request-unsupported_media_type"></a>`request.unsupported_media_type` | 415 | warning | This address does not take a body of that content type. |
 
 ## IssueErrors
 
