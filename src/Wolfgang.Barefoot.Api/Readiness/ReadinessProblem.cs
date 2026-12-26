@@ -42,9 +42,22 @@ internal sealed class ReadinessProblem : IResult, IEndpointMetadataProvider
     {
         ArgumentNullException.ThrowIfNull(readiness);
 
-        var retryAt = readiness.State == ReadinessState.QuotaExhausted ? readiness.ResetsAtUtc : null;
+        return In(readiness.Snapshot());
+    }
 
-        return ReadinessReport.RefusalOf(readiness) is { } refusal
+
+
+    /// <summary>
+    /// The answer for <paramref name="snapshot"/>, built from that one reading only, or
+    /// <see langword="null"/> when it is <see cref="ReadinessState.Ready"/>.
+    /// </summary>
+    public static ReadinessProblem? In(ReadinessSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        var retryAt = snapshot.State == ReadinessState.QuotaExhausted ? snapshot.ResetsAtUtc : null;
+
+        return ReadinessReport.RefusalIn(snapshot) is { } refusal
             ? new ReadinessProblem(refusal, retryAt)
             : null;
     }
