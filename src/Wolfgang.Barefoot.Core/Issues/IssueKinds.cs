@@ -41,6 +41,7 @@ public static class IssueKinds
     public static readonly IReadOnlyCollection<IssueKind> ResolvableByHand =
     [
         IssueKind.NegativeFareStored,
+        IssueKind.PriceOverCap,
     ];
 
 

@@ -41,7 +41,7 @@ findings are designed out here.
    that passed, a resort offline in their search) are per-user rows with a `ResolvesWhen`
    condition. New ones pop up after sign-in; acknowledging stops the pop-up; the issue stays on the
    Dashboard until the condition clears. Admin-only issues (deliveries failed for all users) use
-   the same model. An issue that no condition clears (an airfare below zero) is resolved by hand:
+   the same model. An issue that no condition clears (an airfare below zero, a price above the cap) is resolved by hand:
    an Admin marks it resolved, with an optional note, and it leaves every Admin's list; who, when
    and the note are kept (amended 2026-12-26, Barefoot#1028).
 8. **Price history** is strict (own captures) for Editors and cross-user for Admin in v1; the v2
