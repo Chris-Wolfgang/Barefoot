@@ -30,7 +30,8 @@ public static class MoneyText
     /// <returns>
     /// <see langword="false"/> when the text is not exactly one amount in the site's form: no
     /// <c>$</c>, a missing or misplaced comma, one or three digits of cents, a sign, spaces, or any
-    /// other text around it.
+    /// other text around it; and when the amount is too large for a <see cref="decimal"/>
+    /// (Barefoot#916).
     /// </returns>
     public static bool TryParse(string? text, out decimal amount)
     {
@@ -41,18 +42,15 @@ public static class MoneyText
             return false;
         }
 
-        var dollars = decimal.Parse
+        // The pattern has already checked the form, so the parse only turns the digits after the
+        // "$" into a number. It reads dollars and cents together, so neither part nor their sum can
+        // overflow: an amount past decimal.MaxValue is refused instead of thrown.
+        return decimal.TryParse
         (
-            match.Groups["dollars"].Value,
-            NumberStyles.AllowThousands,
-            CultureInfo.InvariantCulture
+            match.Value.AsSpan(1),
+            NumberStyles.AllowThousands | NumberStyles.AllowDecimalPoint,
+            CultureInfo.InvariantCulture,
+            out amount
         );
-        var cents = match.Groups["cents"] is { Success: true } group
-            ? decimal.Parse(group.Value, NumberStyles.None, CultureInfo.InvariantCulture) / 100m
-            : 0m;
-
-        amount = dollars + cents;
-
-        return true;
     }
 }
