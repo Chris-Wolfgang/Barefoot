@@ -68,14 +68,14 @@ public sealed class PageSliceTests
     [Fact]
     public void Of_when_going_back_puts_the_rows_in_the_order_of_the_list_again()
     {
-        var before = Cursor("e", isBefore: true, firstItemIndex: 4, total: 5);
+        var before = Cursor("e", isBefore: true, firstItemIndex: 2, total: 5);
 
         var page = PageSlice.Of(new PageQuery(ByName, Size: 2, before), Rows("d", "c", "b"), countedTotal: 0, KeyOf);
 
         Assert.Equal(["c", "d"], page.Items.Select(row => row.Name));
-        Assert.Equal(2, page.FirstItemIndex);
-        Assert.Equal(Cursor("d", isBefore: false, firstItemIndex: 4, total: 5), Read(page.NextCursor));
-        Assert.Equal(Cursor("c", isBefore: true, firstItemIndex: 2, total: 5), Read(page.PreviousCursor));
+        Assert.Equal(0, page.FirstItemIndex);
+        Assert.Equal(Cursor("d", isBefore: false, firstItemIndex: 2, total: 5), Read(page.NextCursor));
+        Assert.Equal(Cursor("c", isBefore: true, firstItemIndex: 0, total: 5), Read(page.PreviousCursor));
     }
 
 
