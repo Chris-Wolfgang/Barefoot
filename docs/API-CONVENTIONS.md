@@ -172,8 +172,10 @@ for the `503` of a gated endpoint; the API contract tests for the `503` mapping 
 - A row that does not exist yet but has a readable default (a setting, ADR 0011) reports `Version` 0 and
   `ETag: "0"`. Its first write is `If-Match: "0"`.
 - Data responses carry `Cache-Control: private, no-cache`. Never `no-store`. Never `max-age`.
-- `ApiClient` carries the tag automatically from the DTO it last read. It is the only place that knows about
-  ETags. Screens see typed results and `PreconditionFailedException` (`412`) or `ConflictException` (`409`).
+- `ApiClient` is the only place that knows about ETags. The caller passes the `Version` it last read as an
+  argument of the change (`SettingClient.SetAsync(key, version, ...)`), and the client sends it as `If-Match`.
+  Screens see typed results; every answer that is not a success, `412` and `409` included, is an
+  `ApiCallException` whose `Status` is the HTTP status and whose `Problem` carries the problem `code`.
 - The web UI answers a `412` on save by saying the row changed elsewhere and offering Reload (DESIGN §12).
 
 Which rows carry `Version` is in [DATABASE-CONVENTIONS.md](DATABASE-CONVENTIONS.md).
@@ -208,8 +210,10 @@ repeat is safe because of state the model already holds:
 | the same attempt, a different body | `422 run.result_conflict` |
 | an expired or superseded attempt | `409 run.attempt_superseded`; nothing changes |
 
-- The check and the write are one `SaveChanges` under the retrying execution strategy (ADR 0001 §1). No
-  transaction is wrapped by hand. The row's `Version` makes a retry that races the original lose (ADR 0003).
+- The check and the write are one `SaveChanges`, saved through `StoreSave.SaveAsync`: inside the retrying
+  execution strategy and in one transaction it opens there (ADR 0001 §1;
+  [DATABASE-CONVENTIONS.md](DATABASE-CONVENTIONS.md)). The row's `Version` makes a retry that races the
+  original lose (ADR 0003).
 - Ids are minted by the API. A client never supplies the id of a row it is creating.
 
 **Calls that are deliberately not repeat-safe:** `claim`, `POST /runs`, `abort`, `finish`.
