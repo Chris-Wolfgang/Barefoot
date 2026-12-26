@@ -127,7 +127,7 @@ public sealed class RunStartEndpointsTests
     [Fact]
     public async Task StartAsync_when_a_worker_holds_a_lease_is_refused_with_in_progress()
     {
-        _store.Hold(new RunState(Earlier, RunStatus.InProgress, Now.AddMinutes(1)));
+        _store.Hold(new RunState(Earlier, RunStatus.InProgress, Now.AddMinutes(1), LastClaimUtc: null));
 
         var exception = await Assert.ThrowsAsync<ErrorCodeException>
         (
@@ -143,7 +143,7 @@ public sealed class RunStartEndpointsTests
     [Fact]
     public async Task ResumeAsync_when_the_last_run_did_not_succeed_answers_it_back_in_progress()
     {
-        _store.Hold(new RunState(Earlier, RunStatus.Incomplete, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(Earlier, RunStatus.Incomplete, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
         _store.SetWork(Earlier, new RunWork([], [], [], []));
 
         var result = await RunStartEndpoints.ResumeAsync(_starter, CancellationToken.None);
@@ -158,7 +158,7 @@ public sealed class RunStartEndpointsTests
     [Fact]
     public async Task ResumeAsync_when_there_is_nothing_to_resume_is_refused_with_not_found()
     {
-        _store.Hold(new RunState(Earlier, RunStatus.Complete, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(Earlier, RunStatus.Complete, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
 
         var exception = await Assert.ThrowsAsync<ErrorCodeException>
         (

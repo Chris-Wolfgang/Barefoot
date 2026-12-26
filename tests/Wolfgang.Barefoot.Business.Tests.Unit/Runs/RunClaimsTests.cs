@@ -33,7 +33,7 @@ public sealed class RunClaimsTests
     public RunClaimsTests()
     {
         _claims = new RunClaims(_store, _settings, TestClock.At(Now));
-        _store.Hold(new RunState(RunId, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(RunId, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
     }
 
 
@@ -122,7 +122,7 @@ public sealed class RunClaimsTests
     [InlineData(RunStatus.Failed)]
     public async Task ClaimLookupAsync_when_the_run_is_finished_is_refused_and_claims_nothing(RunStatus status)
     {
-        _store.Hold(new RunState(RunId, status, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(RunId, status, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
         _store.Hold(RunId, Lookup());
 
         var exception = await Assert.ThrowsAsync<ErrorCodeException>
@@ -183,7 +183,7 @@ public sealed class RunClaimsTests
             "request",
             () => _claims.ClaimFlightSetAsync(RunId, null!, CancellationToken.None)
         );
-        _store.Hold(new RunState(RunId, RunStatus.Complete, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(RunId, RunStatus.Complete, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
         var finished = await Assert.ThrowsAsync<ErrorCodeException>
         (
             () => _claims.ClaimFlightSetAsync(RunId, Worker, CancellationToken.None)

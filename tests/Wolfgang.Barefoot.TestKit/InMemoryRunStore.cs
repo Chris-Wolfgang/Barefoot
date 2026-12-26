@@ -276,7 +276,7 @@ public sealed class InMemoryRunStore : IRunStore
 
         _created.Add(run);
         _work[id] = WorkOf(run);
-        Hold(new RunState(id, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        Hold(new RunState(id, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
 
         return Task.FromResult(id);
     }
@@ -378,7 +378,7 @@ public sealed class InMemoryRunStore : IRunStore
         }
 
         _closures.Add(closure);
-        _runs[closure.RunId] = new RunState(closure.RunId, closure.Status, LatestLeaseExpiresUtc: null);
+        _runs[closure.RunId] = new RunState(closure.RunId, closure.Status, LatestLeaseExpiresUtc: null, LastClaimUtc: null);
         ReleaseLeasesOf(closure.RunId);
     }
 
@@ -399,7 +399,7 @@ public sealed class InMemoryRunStore : IRunStore
         Known(runId);
 
         _reopened.Add((runId, resumedUtc));
-        _runs[runId] = new RunState(runId, RunStatus.InProgress, LatestLeaseExpiresUtc: null);
+        _runs[runId] = new RunState(runId, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null);
         ReleaseLeasesOf(runId);
 
         return Task.CompletedTask;

@@ -48,8 +48,12 @@ phase 0 (DESIGN §13); this ADR records the decisions it will contain.
 | 401 | no valid token (`auth.not_signed_in`) |
 | 403 | the caller lacks the **permission the endpoint declares** (`auth.forbidden`) — an Editor calling an Admin endpoint. Decided before any row is looked up, so it reveals nothing about data |
 | 404 | not found **or not visible to the caller** (never 403 for another user's row — nothing reveals another user) |
+| 405 | the address does not take the method (`request.method_not_allowed`) |
+| 406 | the address cannot answer in a media type the request's `Accept` header names (`request.not_acceptable`) |
 | 409 | uniqueness or state conflict: duplicate search name or recipient address, a run already in progress, a `result` for a superseded attempt |
 | 412 | `If-Match` did not match the row's `Version` (stale edit), or the row changed between check and save |
+| 413 | the request body is larger than the host takes (`request.too_large`) |
+| 415 | the address takes a body, but not of the request's content type (`request.unsupported_media_type`) |
 | 422 | the request is well-formed but the rules reject it: validation, a limit such as `run.max_active_searches_per_user` (`search.active_limit_reached`), a `result` repeated for the same attempt with a different body |
 | 428 | a change or delete without `If-Match`, or with `*` |
 | 503 | readiness (above) |
