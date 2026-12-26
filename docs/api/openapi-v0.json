@@ -6276,6 +6276,16 @@
               "string"
             ],
             "description": "What the site said when it does not offer flights for the dates (beyond the booking horizon, for example), or `null`. The lookup is done and has not failed."
+          },
+          "skippedPrices": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SkippedPrice"
+            },
+            "description": "The round trips left out of Options because their price was above $99,999.99\n(Barefoot#916), or `null` when none was. Set only with Options;\nleft out of the body when `null`."
           }
         },
         "description": "The body of `POST /runs/{id}/flight-sets/{f}/result`: the round trips the scraper found for\none flight set, that the site does not offer flights for it, or why the lookup failed (DESIGN §5,\nADR 0017 §9). Exactly one of Options, Error and\nNotAvailable is set."
@@ -6287,7 +6297,8 @@
           "ResortOffline",
           "AllDeliveriesFailed",
           "AirportWithoutTimeZone",
-          "NegativeFareStored"
+          "NegativeFareStored",
+          "PriceOverCap"
         ],
         "description": "What an Open issue is about (DESIGN §12, \"First sign-in and attention\"). The kind decides what\nresolves the issue and which action the screen offers."
       },
@@ -6377,7 +6388,7 @@
               "null",
               "string"
             ],
-            "description": "The id of what the screen's action opens: the search for a passed window or an offline resort,\nthe digest for a failed delivery, the airport for a missing time zone, the run for an airfare below zero. It is\n`null` when the issue is about no single thing.",
+            "description": "The id of what the screen's action opens: the search for a passed window or an offline resort,\nthe digest for a failed delivery, the airport for a missing time zone, the run for an airfare below zero or a skipped price. It is\n`null` when the issue is about no single thing.",
             "format": "uuid"
           },
           "raisedUtc": {
@@ -7748,6 +7759,16 @@
               "string"
             ],
             "description": "What the site said when it does not offer the stay (a resort that is offline, for example), or `null`. The lookup is done and has not failed."
+          },
+          "skippedPrices": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SkippedPrice"
+            },
+            "description": "The room cards left out of Rooms because their price was above $99,999.99\n(Barefoot#916), or `null` when none was. Set only with Rooms;\nleft out of the body when `null`."
           }
         },
         "description": "The body of `POST /runs/{id}/requests/{r}/result`: what the scraper found for one room\nlookup, that the site does not offer the stay, or why the lookup failed (DESIGN §5, ADR 0017 §9).\nExactly one of Rooms, Error and\nNotAvailable is set."
@@ -8794,6 +8815,30 @@
           }
         },
         "description": "One entry of the settings registry, as `GET /settings` and `GET /settings/{key}` return\nit (ADR 0011 §2). Values travel as the invariant text they are stored as."
+      },
+      "SkippedPrice": {
+        "required": [
+          "cardNumber",
+          "roomCategoryCode",
+          "priceText"
+        ],
+        "type": "object",
+        "properties": {
+          "cardNumber": {
+            "type": "integer",
+            "description": "The card's place on the page, counted from 1.",
+            "format": "int32"
+          },
+          "roomCategoryCode": {
+            "type": "string",
+            "description": "The category code of the room the price is for: the room card's own code, or for a round trip\nthe room chosen to reach the Flights step."
+          },
+          "priceText": {
+            "type": "string",
+            "description": "The price as the page wrote it, for example `$123,456.78`."
+          }
+        },
+        "description": "A card the scraper skipped because its price was above the largest amount it believes,\n$99,999.99 (Barefoot#916). The rest of the list is reported as usual, and each Admin is told."
       },
       "StartRunRequest": {
         "required": [

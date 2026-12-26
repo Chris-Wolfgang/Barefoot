@@ -16,7 +16,7 @@ public sealed class IssueKindsTests
     [Fact]
     public void AdminOnly_when_read_holds_the_kinds_only_an_Admin_sees()
     {
-        Assert.Equal([IssueKind.AllDeliveriesFailed, IssueKind.AirportWithoutTimeZone, IssueKind.NegativeFareStored], IssueKinds.AdminOnly);
+        Assert.Equal([IssueKind.AllDeliveriesFailed, IssueKind.AirportWithoutTimeZone, IssueKind.NegativeFareStored, IssueKind.PriceOverCap], IssueKinds.AdminOnly);
     }
 
 
@@ -34,7 +34,7 @@ public sealed class IssueKindsTests
 
 
     [Theory]
-    [InlineData(true, 6)]
+    [InlineData(true, 7)]
     [InlineData(false, 3)]
     public void VisibleTo_when_asked_for_an_Admin_or_not_answers_every_kind_or_the_shared_ones(bool isAdmin, int count)
     {
