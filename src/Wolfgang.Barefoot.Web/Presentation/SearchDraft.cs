@@ -271,9 +271,10 @@ public sealed class SearchDraft
 
     /// <summary>What keeps it from being saved for a search in <paramref name="status"/>, by the rules the API uses.</summary>
     /// <param name="status">The status of the search; a new one is a Draft.</param>
-    public IReadOnlyList<ValidationFailure> RefusalsFor(SearchStatus status)
+    /// <param name="today">Today's date in UTC, as the API counts how far ahead a check-in may be.</param>
+    public IReadOnlyList<ValidationFailure> RefusalsFor(SearchStatus status, DateOnly today)
     {
-        return SearchCompleteness.RefusalsOf(ToDefinition(), status);
+        return SearchCompleteness.RefusalsOf(ToDefinition(), status, today);
     }
 
 

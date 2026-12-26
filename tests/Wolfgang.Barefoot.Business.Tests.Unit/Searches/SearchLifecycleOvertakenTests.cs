@@ -38,7 +38,7 @@ public sealed class SearchLifecycleOvertakenTests
         (
             async () => _ = await _store.UpdateAsync(draft.Id, draft.Version, Complete("Winter trip"), Visibility.EveryOwner, CancellationToken.None)
         );
-        var lifecycle = new SearchLifecycle(_store, settings);
+        var lifecycle = new SearchLifecycle(_store, settings, TestClock.Create());
 
         var thrown = await Assert.ThrowsAsync<ErrorCodeException>
         (

@@ -49,7 +49,7 @@ public sealed class SearchLifecycleEndpointsTests
         _service = new SearchService
         (
             new SearchBook(_store, _users, TestClock.Create()),
-            new SearchLifecycle(_store, _settings),
+            new SearchLifecycle(_store, _settings, TestClock.Create()),
             _caller
         );
     }

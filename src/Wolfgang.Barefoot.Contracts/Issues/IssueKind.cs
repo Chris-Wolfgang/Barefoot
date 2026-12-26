@@ -26,4 +26,10 @@ public enum IssueKind
     /// That should never happen, so an Admin looks into it; nothing resolves it on its own.
     /// </summary>
     NegativeFareStored = 5,
+
+    /// <summary>
+    /// Admin only: a run skipped a room card or round trip whose price was above $99,999.99, more
+    /// than any price the site shows. An Admin looks into it; nothing resolves it on its own.
+    /// </summary>
+    PriceOverCap = 6,
 }

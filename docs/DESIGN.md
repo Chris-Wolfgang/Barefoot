@@ -123,8 +123,8 @@ one who has signed in once: the owner picker lists `AppUser` rows (ADR 0004 §8)
 **Check-in windows.** *Recurring* (every year): a month/day pair, resolved at run time —
 `effectiveStart = max(resolvedStart, today + minLeadDays)`, rolling to next year when
 `today + minLead > resolvedEnd`; year-wrapping windows are legal. *One-time*: explicit first and
-last check-in dates; the search deactivates itself once the window passes and raises an Open issue
-(§12).
+last check-in dates, at most 366 days apart, the last at most 2 years after today (UTC; Barefoot#896);
+the search deactivates itself once the window passes and raises an Open issue (§12).
 
 ## 5. Run lifecycle (ADR 0003)
 
@@ -386,9 +386,10 @@ pop-up lists new Open issues; acknowledging only stops the pop-up — an issue s
 Dashboard until its `ResolvesWhen` condition clears (digest delivery failed → resolves when a
 delivery succeeds; one-time window passed → resolves when a new window is set; resort offline →
 resolves when the site lists it again; Admin-only: deliveries failed for all users; an airport
-with no time zone → resolves when one is set; a run stored an airfare below zero → nothing
-resolves it on its own, an Admin looks into the run). An Admin may **mark resolved** by hand an
-issue that nothing resolves on its own (today only the airfare below zero; `IssueKinds.ResolvableByHand`),
+with no time zone → resolves when one is set; a run stored an airfare below zero, or skipped a
+room card or round trip priced above $99,999.99 → nothing resolves it on its own, an Admin looks
+into the run). An Admin may **mark resolved** by hand an issue that nothing resolves on its own
+(today the airfare below zero and the price above the cap; `IssueKinds.ResolvableByHand`),
 with an optional note (Barefoot#1028). It is resolved for every Admin who has the same issue, and the
 row keeps who resolved it, when and the note. Every other kind clears only when its condition does:
 resolving one by hand is refused (`409 issue.resolves_itself`), and an Editor cannot resolve at all.

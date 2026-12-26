@@ -678,7 +678,8 @@ public sealed class RunStore : IRunStore
     /// <remarks>
     /// A room category is found by the resort and its code, a vocabulary value by its vocabulary
     /// and its text; one that is not known yet is added, and one that is known is marked as seen
-    /// again. Everything is stored by one <c>SaveChanges</c>.
+    /// again. Everything is stored by one <c>SaveChanges</c>. When the scraper skipped cards for a
+    /// price above $99,999.99, each Admin gets an Open issue about the run (Barefoot#916).
     /// </remarks>
     /// <exception cref="InvalidOperationException">The run has no such room lookup.</exception>
     public async Task<bool> StoreRoomsAsync(RoomsToStore rooms, CancellationToken cancellationToken)
@@ -702,13 +703,40 @@ public sealed class RunStore : IRunStore
 
         Settle(request, rooms);
 
-        return await SaveUnlessOvertakenAsync
+        var isStored = await SaveUnlessOvertakenAsync
             (
                 async () => await ReadLookupAttemptAsync(rooms.RunId, rooms.RequestId, cancellationToken).ConfigureAwait(false),
                 rooms.Attempt,
                 cancellationToken
             )
             .ConfigureAwait(false);
+
+        if (isStored && rooms.SkippedPrices.Count > 0)
+        {
+            await RaiseOverCapAsync(rooms.RunId, "room", rooms.SkippedPrices, rooms.CapturedUtc, cancellationToken).ConfigureAwait(false);
+        }
+
+        return isStored;
+    }
+
+
+
+    /// <summary>
+    /// Tells each Admin that the run's scraper skipped cards for a price above $99,999.99. The rest
+    /// of the lookup is already stored: the issue only asks for the skipped cards to be looked into.
+    /// </summary>
+    private Task<int> RaiseOverCapAsync
+    (
+        Guid runId,
+        string what,
+        IReadOnlyList<SkippedPrice> skipped,
+        DateTimeOffset capturedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        var issue = PriceOverCapIssue.Of(runId, what, skipped, capturedUtc);
+
+        return new IssueStore(_context).RaiseForAdminsAsync(issue, cancellationToken);
     }
 
 
@@ -781,7 +809,8 @@ public sealed class RunStore : IRunStore
     /// named. A round trip whose room has no price there is not stored: a room without a price is
     /// not available, and there is no airfare for a stay that cannot be booked. Everything is
     /// stored by one <c>SaveChanges</c>. An airfare below zero, a total less than the room alone, is
-    /// stored as it is, and each Admin gets an Open issue about the run (Barefoot#897).
+    /// stored as it is, and each Admin gets an Open issue about the run (Barefoot#897); so do round
+    /// trips the scraper skipped for a total above $99,999.99 (Barefoot#916).
     /// </remarks>
     /// <exception cref="InvalidOperationException">The run has no such flight set.</exception>
     public async Task<bool> StoreFlightsAsync(FlightsToStore flights, CancellationToken cancellationToken)
@@ -833,6 +862,11 @@ public sealed class RunStore : IRunStore
         if (isStored && belowZero.Count > 0)
         {
             await RaiseBelowZeroAsync(flights, belowZero, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (isStored && flights.SkippedPrices.Count > 0)
+        {
+            await RaiseOverCapAsync(flights.RunId, "flight", flights.SkippedPrices, flights.CapturedUtc, cancellationToken).ConfigureAwait(false);
         }
 
         return isStored;

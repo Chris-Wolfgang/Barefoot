@@ -14,6 +14,7 @@ public static class IssueKinds
         IssueKind.AllDeliveriesFailed,
         IssueKind.AirportWithoutTimeZone,
         IssueKind.NegativeFareStored,
+        IssueKind.PriceOverCap,
     ];
 
 
@@ -40,6 +41,7 @@ public static class IssueKinds
     public static readonly IReadOnlyCollection<IssueKind> ResolvableByHand =
     [
         IssueKind.NegativeFareStored,
+        IssueKind.PriceOverCap,
     ];
 
 

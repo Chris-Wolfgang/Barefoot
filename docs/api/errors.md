@@ -146,6 +146,7 @@ is the message with the placeholders filled in. The codes are grouped by the cla
 | <a id="search-window_incomplete"></a>`search.window_incomplete` | 422 | warning | The check-in window is missing a value. |
 | <a id="search-window_kind_unknown"></a>`search.window_kind_unknown` | 422 | warning | '{0}' is not a kind of check-in window. |
 | <a id="search-window_mode_mixed"></a>`search.window_mode_mixed` | 422 | warning | A check-in window is either recurring or one-time. This value belongs to the other kind. |
+| <a id="search-window_too_far_ahead"></a>`search.window_too_far_ahead` | 422 | warning | A check-in date is at most {1} years ahead; the last one, {0:yyyy-MM-dd}, is after {2:yyyy-MM-dd}. |
 | <a id="search-window_too_long"></a>`search.window_too_long` | 422 | warning | A check-in window covers at most {0} days; this one covers {1}. |
 
 ## SearchStateErrors

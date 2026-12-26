@@ -11,6 +11,8 @@ namespace Wolfgang.Barefoot.Business.Tests.Unit.Searches;
 /// </summary>
 public sealed class SearchEntryTests
 {
+    private static readonly DateOnly Today = new(2026, 1, 14);
+
     private static readonly SearchDefinition Complete = new()
     {
         Name = "  Winter trip ",
@@ -49,7 +51,7 @@ public sealed class SearchEntryTests
     [InlineData(SearchStatus.Inactive)]
     public void Of_when_the_definition_is_complete_gives_it_with_the_name_trimmed(SearchStatus status)
     {
-        var stored = SearchEntry.Of(Complete, status);
+        var stored = SearchEntry.Of(Complete, status, Today);
 
         Assert.Equal("Winter trip", stored.Name);
         Assert.Equal(Complete.DepartureAirportIds, stored.DepartureAirportIds);
@@ -61,7 +63,7 @@ public sealed class SearchEntryTests
     [Fact]
     public void Of_when_a_Draft_leaves_out_everything_it_may_gives_it_as_it_is()
     {
-        var stored = SearchEntry.Of(LeftOut, SearchStatus.Draft);
+        var stored = SearchEntry.Of(LeftOut, SearchStatus.Draft, Today);
 
         Assert.Equal(LeftOut with { Name = "Some day" }, stored);
     }
@@ -71,7 +73,7 @@ public sealed class SearchEntryTests
     [Fact]
     public void Of_when_a_Draft_leaves_out_part_of_its_window_gives_it_as_it_is()
     {
-        var stored = SearchEntry.Of(Complete with { RecurringLastDay = null }, SearchStatus.Draft);
+        var stored = SearchEntry.Of(Complete with { RecurringLastDay = null }, SearchStatus.Draft, Today);
 
         Assert.Null(stored.RecurringLastDay);
     }
@@ -83,7 +85,7 @@ public sealed class SearchEntryTests
     [InlineData(SearchStatus.Inactive)]
     public void Of_when_a_search_that_is_not_a_Draft_leaves_something_out_refuses_the_first(SearchStatus status)
     {
-        var refused = Assert.Throws<ErrorCodeException>(() => SearchEntry.Of(LeftOut, status));
+        var refused = Assert.Throws<ErrorCodeException>(() => SearchEntry.Of(LeftOut, status, Today));
 
         Assert.Same(SearchErrors.BrandUnknown, refused.Code);
     }
@@ -94,7 +96,7 @@ public sealed class SearchEntryTests
     [MemberData(nameof(WrongValues))]
     public void Of_when_a_Draft_has_a_wrong_value_refuses_it(SearchDefinition definition, string expected)
     {
-        var refused = Assert.Throws<ErrorCodeException>(() => SearchEntry.Of(definition, SearchStatus.Draft));
+        var refused = Assert.Throws<ErrorCodeException>(() => SearchEntry.Of(definition, SearchStatus.Draft, Today));
 
         Assert.Equal(expected, refused.Code.Name);
     }
@@ -104,7 +106,7 @@ public sealed class SearchEntryTests
     [Fact]
     public void Of_when_flights_are_off_drops_the_flight_values_instead_of_refusing_them()
     {
-        var stored = SearchEntry.Of(Complete with { IncludeFlights = false }, SearchStatus.Active);
+        var stored = SearchEntry.Of(Complete with { IncludeFlights = false }, SearchStatus.Active, Today);
 
         Assert.Null(stored.Cabin);
         Assert.Empty(stored.DepartureAirportIds);
@@ -119,11 +121,11 @@ public sealed class SearchEntryTests
     {
         var withoutAirports = Complete with { DepartureAirportIds = [] };
 
-        var refused = Assert.Throws<ErrorCodeException>(() => SearchEntry.Of(withoutAirports, SearchStatus.Active));
+        var refused = Assert.Throws<ErrorCodeException>(() => SearchEntry.Of(withoutAirports, SearchStatus.Active, Today));
 
         Assert.Same(SearchErrors.AirportsRequired, refused.Code);
         Assert.Equal("Choose at least one departure airport, or turn flights off.", refused.Message);
-        Assert.Empty(SearchEntry.Of(withoutAirports, SearchStatus.Draft).DepartureAirportIds);
+        Assert.Empty(SearchEntry.Of(withoutAirports, SearchStatus.Draft, Today).DepartureAirportIds);
     }
 
 
@@ -131,7 +133,7 @@ public sealed class SearchEntryTests
     [Fact]
     public void Of_when_the_definition_is_missing_throws()
     {
-        Assert.Throws<ArgumentNullException>("definition", () => SearchEntry.Of(null!, SearchStatus.Draft));
+        Assert.Throws<ArgumentNullException>("definition", () => SearchEntry.Of(null!, SearchStatus.Draft, Today));
     }
 
 
@@ -139,7 +141,7 @@ public sealed class SearchEntryTests
     [Fact]
     public void RequireComplete_when_the_definition_is_complete_lets_it_pass()
     {
-        Assert.Null(Record.Exception(() => SearchEntry.RequireComplete(Complete)));
+        Assert.Null(Record.Exception(() => SearchEntry.RequireComplete(Complete, Today)));
     }
 
 
@@ -147,7 +149,7 @@ public sealed class SearchEntryTests
     [Fact]
     public void RequireComplete_when_something_is_left_out_refuses_the_first()
     {
-        var refused = Assert.Throws<ErrorCodeException>(() => SearchEntry.RequireComplete(Complete with { ResortIds = [] }));
+        var refused = Assert.Throws<ErrorCodeException>(() => SearchEntry.RequireComplete(Complete with { ResortIds = [] }, Today));
 
         Assert.Same(SearchErrors.ResortsRequired, refused.Code);
     }

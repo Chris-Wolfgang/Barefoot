@@ -8,6 +8,8 @@ namespace Wolfgang.Barefoot.Core.Tests.Unit.Searches;
 /// </summary>
 public sealed class SearchCompletenessTests
 {
+    private static readonly DateOnly Today = new(2026, 1, 14);
+
     private static readonly SearchDefinition Complete = new()
     {
         Name = "Spring",
@@ -59,9 +61,9 @@ public sealed class SearchCompletenessTests
     [MemberData(nameof(LeavingOut))]
     public void RefusalsOf_when_something_is_left_out_refuses_it_only_when_it_is_not_a_draft(SearchDefinition definition, string field)
     {
-        Assert.Empty(SearchCompleteness.RefusalsOf(definition, SearchStatus.Draft));
-        Assert.Equal([field], SearchCompleteness.RefusalsOf(definition, SearchStatus.Active).Select(failure => failure.Field));
-        Assert.Equal([field], SearchCompleteness.RefusalsOf(definition, SearchStatus.Inactive).Select(failure => failure.Field));
+        Assert.Empty(SearchCompleteness.RefusalsOf(definition, SearchStatus.Draft, Today));
+        Assert.Equal([field], SearchCompleteness.RefusalsOf(definition, SearchStatus.Active, Today).Select(failure => failure.Field));
+        Assert.Equal([field], SearchCompleteness.RefusalsOf(definition, SearchStatus.Inactive, Today).Select(failure => failure.Field));
         Assert.Equal([field], SearchCompleteness.LeftOutOf(definition).Select(failure => failure.Field));
     }
 
@@ -71,7 +73,7 @@ public sealed class SearchCompletenessTests
     [MemberData(nameof(Wrong))]
     public void RefusalsOf_when_a_value_is_wrong_refuses_it_in_a_draft_too(SearchDefinition definition, string field)
     {
-        Assert.Equal([field], SearchCompleteness.RefusalsOf(definition, SearchStatus.Draft).Select(failure => failure.Field));
+        Assert.Equal([field], SearchCompleteness.RefusalsOf(definition, SearchStatus.Draft, Today).Select(failure => failure.Field));
         Assert.Empty(SearchCompleteness.LeftOutOf(definition));
     }
 
@@ -80,7 +82,7 @@ public sealed class SearchCompletenessTests
     [Fact]
     public void RefusalsOf_when_the_search_is_complete_refuses_nothing()
     {
-        Assert.Empty(SearchCompleteness.RefusalsOf(Complete, SearchStatus.Active));
+        Assert.Empty(SearchCompleteness.RefusalsOf(Complete, SearchStatus.Active, Today));
         Assert.Empty(SearchCompleteness.LeftOutOf(Complete));
     }
 }

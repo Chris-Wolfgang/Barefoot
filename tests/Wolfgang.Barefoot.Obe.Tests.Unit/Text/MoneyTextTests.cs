@@ -14,7 +14,7 @@ public sealed class MoneyTextTests
     [InlineData("$999", "999")]
     [InlineData("$0", "0")]
     [InlineData("$0.50", "0.50")]
-    [InlineData("$1,000,000.00", "1000000.00")]
+    [InlineData("$99,999.99", "99999.99")]
     public void TryParse_when_the_text_is_one_amount_in_the_site_form_reads_it(string text, string expected)
     {
         Assert.True(MoneyText.TryParse(text, out var amount));

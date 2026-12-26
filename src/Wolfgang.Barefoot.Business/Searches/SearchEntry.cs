@@ -24,15 +24,16 @@ public static class SearchEntry
     /// </summary>
     /// <param name="definition">The definition as entered.</param>
     /// <param name="status">The status of the search it is for: a new search is a Draft.</param>
+    /// <param name="today">Today's date, as the caller's clock gives it in UTC: how far ahead a check-in may be is counted from it.</param>
     /// <exception cref="ArgumentNullException"><paramref name="definition"/> is <see langword="null"/>.</exception>
     /// <exception cref="ErrorCodeException">
     /// The first rule of <see cref="SearchErrors"/> the definition breaks: in a Draft, only a value
     /// that is wrong; otherwise also one that is left out.
     /// </exception>
-    public static SearchDefinition Of(SearchDefinition definition, SearchStatus status)
+    public static SearchDefinition Of(SearchDefinition definition, SearchStatus status, DateOnly today)
     {
         var stored = FlightFields.DropUnused(definition);
-        var refused = SearchCompleteness.RefusalsOf(stored, status);
+        var refused = SearchCompleteness.RefusalsOf(stored, status, today);
 
         if (refused.Count > 0)
         {
@@ -48,10 +49,11 @@ public static class SearchEntry
     /// Refuses a definition that leaves out something a search needs to run.
     /// </summary>
     /// <param name="definition">The definition as stored.</param>
+    /// <param name="today">Today's date, as the caller's clock gives it in UTC.</param>
     /// <exception cref="ArgumentNullException"><paramref name="definition"/> is <see langword="null"/>.</exception>
     /// <exception cref="ErrorCodeException">The first rule of <see cref="SearchErrors"/> the definition breaks.</exception>
-    public static void RequireComplete(SearchDefinition definition)
+    public static void RequireComplete(SearchDefinition definition, DateOnly today)
     {
-        Of(definition, SearchStatus.Active);
+        Of(definition, SearchStatus.Active, today);
     }
 }

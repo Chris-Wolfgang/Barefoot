@@ -7,6 +7,8 @@ namespace Wolfgang.Barefoot.Core.Tests.Unit.Searches;
 
 public sealed class SearchValidatorTests
 {
+    private static readonly DateOnly Today = new(2026, 1, 14);
+
     private static readonly Guid Resort = Guid.Parse("11111111-1111-1111-1111-111111111111");
 
     private static readonly Guid Airport = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -16,7 +18,7 @@ public sealed class SearchValidatorTests
     [Fact]
     public void Validate_when_a_recurring_search_without_flights_is_complete_reports_nothing()
     {
-        Assert.Empty(SearchValidator.Validate(Recurring()));
+        Assert.Empty(SearchValidator.Validate(Recurring(), Today));
     }
 
 
@@ -39,7 +41,7 @@ public sealed class SearchValidatorTests
             RunOrder = 99,
         };
 
-        Assert.Empty(SearchValidator.Validate(definition));
+        Assert.Empty(SearchValidator.Validate(definition, Today));
     }
 
 
@@ -47,7 +49,7 @@ public sealed class SearchValidatorTests
     [Fact]
     public void Validate_when_the_definition_is_null_throws()
     {
-        Assert.Throws<ArgumentNullException>(() => SearchValidator.Validate(null!));
+        Assert.Throws<ArgumentNullException>(() => SearchValidator.Validate(null!, Today));
     }
 
 
@@ -79,7 +81,7 @@ public sealed class SearchValidatorTests
         var longest = new string('a', SearchValidator.MaxNameLength);
 
         Assert.Equal(200, longest.Length);
-        Assert.Empty(SearchValidator.Validate(Recurring() with { Name = "  " + longest + " " }));
+        Assert.Empty(SearchValidator.Validate(Recurring() with { Name = "  " + longest + " " }, Today));
     }
 
 
@@ -153,7 +155,7 @@ public sealed class SearchValidatorTests
             InfantCount = SearchValidator.MaxTravellerCount,
         };
 
-        Assert.Empty(SearchValidator.Validate(most));
+        Assert.Empty(SearchValidator.Validate(most, Today));
     }
 
 
@@ -161,7 +163,7 @@ public sealed class SearchValidatorTests
     [Fact]
     public void Validate_when_a_number_of_travellers_is_above_the_most_reports_each_field()
     {
-        var failures = SearchValidator.Validate(Recurring() with { Brand = Brand.Beaches, AdultCount = 21, ChildCount = 22, InfantCount = int.MaxValue });
+        var failures = SearchValidator.Validate(Recurring() with { Brand = Brand.Beaches, AdultCount = 21, ChildCount = 22, InfantCount = int.MaxValue }, Today);
 
         Assert.Equal
         (
@@ -195,7 +197,7 @@ public sealed class SearchValidatorTests
     [Fact]
     public void Validate_when_children_or_infants_are_negative_reports_each_field()
     {
-        var failures = SearchValidator.Validate(Recurring() with { Brand = Brand.Beaches, ChildCount = -1, InfantCount = -3 });
+        var failures = SearchValidator.Validate(Recurring() with { Brand = Brand.Beaches, ChildCount = -1, InfantCount = -3 }, Today);
 
         Assert.Equal
         (
@@ -212,7 +214,7 @@ public sealed class SearchValidatorTests
     [Fact]
     public void Validate_when_a_Sandals_search_has_children_or_infants_reports_each_field()
     {
-        var failures = SearchValidator.Validate(Recurring() with { ChildCount = 1, InfantCount = 2 });
+        var failures = SearchValidator.Validate(Recurring() with { ChildCount = 1, InfantCount = 2 }, Today);
 
         const string Message = "Sandals resorts are adults-only. Children and infants can travel only on a Beaches search.";
         Assert.Equal
@@ -230,7 +232,7 @@ public sealed class SearchValidatorTests
     [Fact]
     public void Validate_when_a_Beaches_search_has_children_and_infants_reports_nothing()
     {
-        Assert.Empty(SearchValidator.Validate(Recurring() with { Brand = Brand.Beaches, ChildCount = 3, InfantCount = 1 }));
+        Assert.Empty(SearchValidator.Validate(Recurring() with { Brand = Brand.Beaches, ChildCount = 3, InfantCount = 1 }, Today));
     }
 
 
@@ -244,7 +246,7 @@ public sealed class SearchValidatorTests
     [InlineData(-5, false)]
     public void Validate_when_the_run_order_is_given_accepts_1_to_99_only(int runOrder, bool valid)
     {
-        var failures = SearchValidator.Validate(Recurring() with { RunOrder = runOrder });
+        var failures = SearchValidator.Validate(Recurring() with { RunOrder = runOrder }, Today);
 
         if (valid)
         {
@@ -314,9 +316,9 @@ public sealed class SearchValidatorTests
         Assert.Equal
         (
             ["RecurringFirstMonth", "RecurringFirstDay", "RecurringLastMonth", "RecurringLastDay"],
-            SearchValidator.Validate(definition).Select(failure => failure.Field)
+            SearchValidator.Validate(definition, Today).Select(failure => failure.Field)
         );
-        Assert.All(SearchValidator.Validate(definition), failure => Assert.Same(SearchErrors.WindowIncomplete, failure.Code));
+        Assert.All(SearchValidator.Validate(definition, Today), failure => Assert.Same(SearchErrors.WindowIncomplete, failure.Code));
     }
 
 
@@ -380,7 +382,7 @@ public sealed class SearchValidatorTests
     [InlineData(12, 31)]
     public void Validate_when_a_recurring_window_names_an_edge_day_of_the_year_accepts_it(int month, int day)
     {
-        Assert.Empty(SearchValidator.Validate(Recurring() with { RecurringFirstMonth = month, RecurringFirstDay = day }));
+        Assert.Empty(SearchValidator.Validate(Recurring() with { RecurringFirstMonth = month, RecurringFirstDay = day }, Today));
     }
 
 
@@ -396,7 +398,7 @@ public sealed class SearchValidatorTests
             RecurringLastDay = 5,
         };
 
-        Assert.Empty(SearchValidator.Validate(definition));
+        Assert.Empty(SearchValidator.Validate(definition, Today));
     }
 
 
@@ -417,7 +419,7 @@ public sealed class SearchValidatorTests
                 (SearchErrors.WindowModeMixed, "FirstCheckIn", Message),
                 (SearchErrors.WindowModeMixed, "LastCheckIn", Message),
             ],
-            SearchValidator.Validate(definition).Select(Shape)
+            SearchValidator.Validate(definition, Today).Select(Shape)
         );
     }
 
@@ -426,7 +428,7 @@ public sealed class SearchValidatorTests
     [Fact]
     public void Validate_when_a_one_time_window_has_no_dates_reports_each_missing_field()
     {
-        var failures = SearchValidator.Validate(OneTime() with { FirstCheckIn = null, LastCheckIn = null });
+        var failures = SearchValidator.Validate(OneTime() with { FirstCheckIn = null, LastCheckIn = null }, Today);
 
         Assert.Equal(["FirstCheckIn", "LastCheckIn"], failures.Select(failure => failure.Field));
         Assert.All(failures, failure => Assert.Same(SearchErrors.WindowIncomplete, failure.Code));
@@ -458,7 +460,7 @@ public sealed class SearchValidatorTests
     [Fact]
     public void Validate_when_a_one_time_window_covers_exactly_the_most_days_reports_nothing()
     {
-        Assert.Empty(SearchValidator.Validate(OneTime() with { FirstCheckIn = new DateOnly(2027, 1, 1), LastCheckIn = new DateOnly(2028, 1, 1) }));
+        Assert.Empty(SearchValidator.Validate(OneTime() with { FirstCheckIn = new DateOnly(2027, 1, 1), LastCheckIn = new DateOnly(2028, 1, 1) }, Today));
     }
 
 
@@ -482,7 +484,7 @@ public sealed class SearchValidatorTests
     {
         var date = new DateOnly(2027, 6, 14);
 
-        Assert.Empty(SearchValidator.Validate(OneTime() with { FirstCheckIn = date, LastCheckIn = date }));
+        Assert.Empty(SearchValidator.Validate(OneTime() with { FirstCheckIn = date, LastCheckIn = date }, Today));
     }
 
 
@@ -498,7 +500,7 @@ public sealed class SearchValidatorTests
             RecurringLastDay = 20,
         };
 
-        var failures = SearchValidator.Validate(definition);
+        var failures = SearchValidator.Validate(definition, Today);
 
         Assert.Equal
         (
@@ -513,7 +515,7 @@ public sealed class SearchValidatorTests
     [Fact]
     public void Validate_when_flights_are_on_without_a_cabin_or_an_airport_reports_both()
     {
-        var failures = SearchValidator.Validate(Recurring() with { IncludeFlights = true });
+        var failures = SearchValidator.Validate(Recurring() with { IncludeFlights = true }, Today);
 
         Assert.Equal
         (
@@ -539,7 +541,7 @@ public sealed class SearchValidatorTests
             MaxStopCount = 1,
         };
 
-        Assert.Empty(SearchValidator.Validate(definition));
+        Assert.Empty(SearchValidator.Validate(definition, Today));
     }
 
 
@@ -570,7 +572,7 @@ public sealed class SearchValidatorTests
             MaxStopCount = 1,
         };
 
-        var failures = SearchValidator.Validate(definition);
+        var failures = SearchValidator.Validate(definition, Today);
 
         Assert.Equal(["Cabin", "DepartureAirportIds", "MaxFlightMinutes", "MaxStopCount"], failures.Select(failure => failure.Field));
         Assert.All
@@ -628,7 +630,7 @@ public sealed class SearchValidatorTests
                 (SearchErrors.LimitNotPositive, "MaxFlightMinutes", "This limit must be greater than 0; 0 was given."),
                 (SearchErrors.MaxStopsNegative, "MaxStopCount", "The most stops cannot be below 0; -1 was given."),
             ],
-            SearchValidator.Validate(definition).Select(Shape)
+            SearchValidator.Validate(definition, Today).Select(Shape)
         );
     }
 
@@ -663,7 +665,7 @@ public sealed class SearchValidatorTests
         Assert.Equal
         (
             ["Name", "ResortIds", "NightCount", "RecurringLastDay", "MaxDriveMinutes"],
-            SearchValidator.Validate(definition).Select(failure => failure.Field)
+            SearchValidator.Validate(definition, Today).Select(failure => failure.Field)
         );
     }
 
@@ -676,7 +678,7 @@ public sealed class SearchValidatorTests
         var once = Guid.Parse("5d0c6f0e-3a51-4c1d-8a43-1b2c3d4e5f60");
         var definition = Recurring() with { RecipientIds = [twice, once, twice, twice] };
 
-        var failure = Assert.Single(SearchValidator.Validate(definition));
+        var failure = Assert.Single(SearchValidator.Validate(definition, Today));
 
         Assert.Same(SearchErrors.RecipientRepeated, failure.Code);
         Assert.Equal("RecipientIds", failure.Field);
@@ -703,7 +705,7 @@ public sealed class SearchValidatorTests
             _ => Recurring() with { MustHaveFeatureIds = chosen },
         };
 
-        var failure = Assert.Single(SearchValidator.Validate(definition));
+        var failure = Assert.Single(SearchValidator.Validate(definition, Today));
 
         Assert.Same(SearchErrors.FilterValueRepeated, failure.Code);
         Assert.Equal(field, failure.Field);
@@ -724,7 +726,7 @@ public sealed class SearchValidatorTests
             MustHaveFeatureIds = [value],
         };
 
-        Assert.Empty(SearchValidator.Validate(definition));
+        Assert.Empty(SearchValidator.Validate(definition, Today));
     }
 
 
@@ -732,7 +734,7 @@ public sealed class SearchValidatorTests
     [Fact]
     public void Validate_when_the_stay_is_one_night_reports_nothing()
     {
-        Assert.Empty(SearchValidator.Validate(Recurring() with { NightCount = 1 }));
+        Assert.Empty(SearchValidator.Validate(Recurring() with { NightCount = 1 }, Today));
     }
 
 
@@ -740,7 +742,7 @@ public sealed class SearchValidatorTests
     [Fact]
     public void Validate_when_one_adult_travels_alone_reports_nothing()
     {
-        Assert.Empty(SearchValidator.Validate(Recurring() with { AdultCount = 1 }));
+        Assert.Empty(SearchValidator.Validate(Recurring() with { AdultCount = 1 }, Today));
     }
 
 
@@ -753,7 +755,7 @@ public sealed class SearchValidatorTests
             RecipientIds = [Guid.Parse("0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"), Guid.Parse("5d0c6f0e-3a51-4c1d-8a43-1b2c3d4e5f60")],
         };
 
-        Assert.Empty(SearchValidator.Validate(definition));
+        Assert.Empty(SearchValidator.Validate(definition, Today));
     }
 
 
@@ -766,7 +768,7 @@ public sealed class SearchValidatorTests
             .Select(field => (ErrorCode)field.GetValue(null)!)
             .ToList();
 
-        Assert.Equal(25, codes.Count);
+        Assert.Equal(26, codes.Count);
         Assert.Equal(codes.Count, codes.Select(code => code.Name).Distinct(StringComparer.Ordinal).Count());
         Assert.All
         (
@@ -906,7 +908,7 @@ public sealed class SearchValidatorTests
         string message
     )
     {
-        var failure = Assert.Single(SearchValidator.Validate(definition));
+        var failure = Assert.Single(SearchValidator.Validate(definition, Today));
 
         Assert.Same(code, failure.Code);
         Assert.Equal(field, failure.Field);

@@ -12,9 +12,9 @@ namespace Wolfgang.Barefoot.Core.Tests.Unit.Issues;
 public sealed class IssueResolveByHandTests
 {
     [Fact]
-    public void ResolvableByHand_when_read_holds_only_the_airfare_below_zero()
+    public void ResolvableByHand_when_read_holds_only_the_airfare_below_zero_and_the_price_above_the_cap()
     {
-        Assert.Equal([IssueKind.NegativeFareStored], IssueKinds.ResolvableByHand);
+        Assert.Equal([IssueKind.NegativeFareStored, IssueKind.PriceOverCap], IssueKinds.ResolvableByHand);
     }
 
 
