@@ -116,8 +116,9 @@ A change under `src/` needs `changelog/unreleased/<short-change-name>.md`. Line 
 
 - A new way to end uses the shared `ExitCode` enum in `Core`. No host invents a number. A new
   member regenerates `docs/EXIT-CODES.md`; a test fails when the committed file differs.
-- Check the semiweekly job's gate: it stops on 5, 7, 8 and 9 and continues past 2 and 3. A new
-  code needs a decision on which side it falls, written in ADR 0007.
+- Check the semiweekly job's gate against the "The scheduled job" column of the generated
+  `docs/EXIT-CODES.md`: it stops on 5, 7, 8, 9, 10 and 11 and continues past 2 and 3. A new code
+  needs a decision on which side it falls, written in an ADR (ADR 0007, as amended by ADR 0018).
 - stdout carries only the verb's output, culture-invariant. Logs go to stderr and the rolling
   file. No `Console.Write` for logging.
 - Every `bf-scraper` and `bf` verb except `version` checks `GET /version` first.

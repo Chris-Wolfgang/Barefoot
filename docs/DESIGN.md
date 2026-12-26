@@ -575,7 +575,7 @@ Warning. Every log entry for an API call carries the `traceId` the problem detai
 | Migrate tool: declarative target, `--status`, offline `--script`, its exit codes (renumbered into the shared `ExitCode` enum, ADR 0007), database-must-exist, newer-schema-never-touched, working `Down` + up→down→up in CI, downgrade data-loss screen | ADR 0001 §4; `bf-maint migrate` (phase 2); `docs/MIGRATE.md` |
 | Schema probe `{current, expected, upToDate}` from the same code path as the tool | ADR 0001 §4; `GET /system/schema` |
 | Problem details with typed `ErrorCode`; status-code table; `If-Match` 428/412; keyset paging; no compression on auth; UTC `DateTimeOffset` | ADR 0012; `docs/API-CONVENTIONS.md` (phase 0) |
-| Path versioning, committed OpenAPI equal to served, `frozen.txt` diff gate | ADR 0010; `docs/API-VERSIONING.md` |
+| Path versioning, committed OpenAPI equal to served, `frozen.txt` diff gate | ADR 0010; `docs/API-CONVENTIONS.md` (Versioning) |
 | Every endpoint declares a permission or `AllowAnonymous` with a reason, enforced by a test; grants recomputed per request; cookie on web, token server-side; security headers with a test; CORS and session lifetimes configurable (here as bootstrap configuration, ADR 0011 §6) | ADR 0005; §10 |
 | `HttpAuditUserProvider` / `SystemAuditUserProvider` split; AuditTrail gaps to re-check | ADR 0005; §8 |
 | Typed settings registry, codecs, bootstrap-only `appsettings`, unknown-key warning | ADR 0011; Admin Settings page |
