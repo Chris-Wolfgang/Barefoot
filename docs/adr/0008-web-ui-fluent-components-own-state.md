@@ -1,6 +1,6 @@
 # ADR 0008 — Web UI: Blazor Web App on Fluent UI Blazor; components own their state; role-scoped IA
 
-- **Status:** Accepted, 2026-11-06 (amended 2026-11-06: vocabulary, disclaimer, Open issues, locked screens; 2026-11-20: screen error states, accessibility acceptance, when the UI polls, the version-mismatch page, who can own a search, the remaining screens locked)
+- **Status:** Accepted, 2026-11-06 (amended 2026-11-06: vocabulary, disclaimer, Open issues, locked screens; 2026-11-20: screen error states, accessibility acceptance, when the UI polls, the version-mismatch page, who can own a search, the remaining screens locked; 2026-12-26 by the owner (Barefoot#1028): an Admin resolves by hand an Open issue that nothing resolves on its own, §7)
 - **Scope:** `Wolfgang.Barefoot.Web`, `Presentation`, the digest template
 
 ## Context
@@ -41,7 +41,9 @@ findings are designed out here.
    that passed, a resort offline in their search) are per-user rows with a `ResolvesWhen`
    condition. New ones pop up after sign-in; acknowledging stops the pop-up; the issue stays on the
    Dashboard until the condition clears. Admin-only issues (deliveries failed for all users) use
-   the same model.
+   the same model. An issue that no condition clears (an airfare below zero) is resolved by hand:
+   an Admin marks it resolved, with an optional note, and it leaves every Admin's list; who, when
+   and the note are kept (amended 2026-12-26, Barefoot#1028).
 8. **Price history** is strict (own captures) for Editors and cross-user for Admin in v1; the v2
    priority is a shared market view in **cost per adult per night**, per resort and room level,
    weekly buckets — exact while the brand is adults-only.
