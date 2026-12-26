@@ -6286,7 +6286,8 @@
           "WindowPassed",
           "ResortOffline",
           "AllDeliveriesFailed",
-          "AirportWithoutTimeZone"
+          "AirportWithoutTimeZone",
+          "NegativeFareStored"
         ],
         "description": "What an Open issue is about (DESIGN §12, \"First sign-in and attention\"). The kind decides what\nresolves the issue and which action the screen offers."
       },
@@ -6376,7 +6377,7 @@
               "null",
               "string"
             ],
-            "description": "The id of what the screen's action opens: the search for a passed window or an offline resort,\nthe digest for a failed delivery, the airport for a missing time zone. It is\n`null` when the issue is about no single thing.",
+            "description": "The id of what the screen's action opens: the search for a passed window or an offline resort,\nthe digest for a failed delivery, the airport for a missing time zone, the run for an airfare below zero. It is\n`null` when the issue is about no single thing.",
             "format": "uuid"
           },
           "raisedUtc": {
