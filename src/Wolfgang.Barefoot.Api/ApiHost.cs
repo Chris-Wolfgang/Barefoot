@@ -40,6 +40,12 @@ internal static class ApiHost
 
                     // A number is a number: the contract does not take "7" where it says 7.
                     options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+
+                    // The context's own options are not carried into these: a member that is null where
+                    // the record does not allow it, or a constructor parameter that is missing, makes the
+                    // body unreadable (400 request.malformed) rather than reaching code that trusts it.
+                    options.SerializerOptions.RespectNullableAnnotations = true;
+                    options.SerializerOptions.RespectRequiredConstructorParameters = true;
                 }
             );
 
