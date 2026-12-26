@@ -21,6 +21,13 @@ public sealed class IdleSignOutTests : ShellContext
 
     private static readonly TimeSpan Second = TimeSpan.FromSeconds(1);
 
+    /// <summary>
+    /// How long a render may take to show on a busy machine: every wait here allows it, and a clock step is given
+    /// it before the next is taken. A next step taken too soon moves the clock on a second more than the test means
+    /// to, and bUnit's own one-second wait is too short on a busy runner (Barefoot#1045).
+    /// </summary>
+    private static readonly TimeSpan Settle = TimeSpan.FromSeconds(5);
+
     private readonly FakeTimeProvider _clock = TestClock.Create();
 
     private readonly WebSessions _sessions;
@@ -93,7 +100,7 @@ public sealed class IdleSignOutTests : ShellContext
         Assert.Contains(TimeLeft(layout), new[] { "1:59", "1:58" });
 
         // It is made modal once, not each second.
-        _script.VerifyInvoke(IdleScript.OpenFunction, calledTimes: 1);
+        layout.WaitForAssertion(() => _script.VerifyInvoke(IdleScript.OpenFunction, calledTimes: 1), Settle);
     }
 
 
@@ -108,7 +115,7 @@ public sealed class IdleSignOutTests : ShellContext
 
         LeaveAlone(layout);
 
-        layout.WaitForAssertion(() => Assert.Equal("Your session has ended. Taking you to the sign-in page…", layout.Find("[role=status]").TextContent));
+        layout.WaitForAssertion(() => Assert.Equal("Your session has ended. Taking you to the sign-in page…", layout.Find("[role=status]").TextContent), Settle);
         Assert.DoesNotContain(Page, layout.Markup, StringComparison.Ordinal);
         Assert.Empty(layout.FindAll("dialog, header, nav"));
         Assert.True(_sessions.HasEnded(_person));
@@ -128,11 +135,11 @@ public sealed class IdleSignOutTests : ShellContext
     {
         var layout = Shell();
         _clock.Advance(TimeSpan.FromMinutes(28));
-        layout.WaitForElement("dialog");
+        layout.WaitForElement("dialog", Settle);
 
         layout.Find("dialog fluent-button").Click();
 
-        layout.WaitForAssertion(() => Assert.Empty(layout.FindAll("dialog")));
+        layout.WaitForAssertion(() => Assert.Empty(layout.FindAll("dialog")), Settle);
         _script.VerifyInvoke(IdleScript.CloseFunction, calledTimes: 1);
         _script.VerifyInvoke(IdleScript.ReportFunction, calledTimes: 1);
         _script.VerifyInvoke(IdleScript.OpenFunction, calledTimes: 1);
@@ -142,7 +149,9 @@ public sealed class IdleSignOutTests : ShellContext
         _clock.Advance(TimeSpan.FromMinutes(28) - Second - Second);
         Assert.Empty(layout.FindAll("dialog"));
         StepUntil(layout, () => layout.FindAll("dialog").Count == 1);
-        _script.VerifyInvoke(IdleScript.OpenFunction, calledTimes: 2);
+
+        // The script is called after the dialog is drawn, so it may still be on its way.
+        layout.WaitForAssertion(() => _script.VerifyInvoke(IdleScript.OpenFunction, calledTimes: 2), Settle);
     }
 
 
@@ -152,7 +161,7 @@ public sealed class IdleSignOutTests : ShellContext
     {
         var layout = Shell();
         _clock.Advance(TimeSpan.FromMinutes(28));
-        layout.WaitForElement("dialog");
+        layout.WaitForElement("dialog", Settle);
         _sessions.End(_person, lostToken: true);
 
         layout.Find("dialog fluent-button").Click();
@@ -172,7 +181,7 @@ public sealed class IdleSignOutTests : ShellContext
     {
         var layout = Shell();
         _clock.Advance(TimeSpan.FromMinutes(28));
-        layout.WaitForElement("dialog");
+        layout.WaitForElement("dialog", Settle);
 
         Assert.True(_sessions.Touch(_person));
 
@@ -191,8 +200,8 @@ public sealed class IdleSignOutTests : ShellContext
 
         LeaveAlone(first);
 
-        first.WaitForAssertion(() => Assert.Single(first.FindAll(".idle-ended")));
-        second.WaitForAssertion(() => Assert.Single(second.FindAll(".idle-ended")));
+        first.WaitForAssertion(() => Assert.Single(first.FindAll(".idle-ended")), Settle);
+        second.WaitForAssertion(() => Assert.Single(second.FindAll(".idle-ended")), Settle);
     }
 
 
@@ -209,7 +218,7 @@ public sealed class IdleSignOutTests : ShellContext
         var layout = Shell();
 
         _clock.Advance(TimeSpan.FromMinutes(28));
-        layout.WaitForElement("dialog");
+        layout.WaitForElement("dialog", Settle);
         LeaveAlone(layout);
 
         Assert.True(_sessions.HasEnded(_person));
@@ -228,7 +237,7 @@ public sealed class IdleSignOutTests : ShellContext
 
         _clock.Advance(TimeSpan.FromMinutes(28));
 
-        Assert.True(layout.WaitForElement("dialog").HasAttribute("open"));
+        Assert.True(layout.WaitForElement("dialog", Settle).HasAttribute("open"));
     }
 
 
@@ -285,7 +294,7 @@ public sealed class IdleSignOutTests : ShellContext
         if (page.FindAll("dialog").Count == 0)
         {
             _clock.Advance(TimeSpan.FromMinutes(28));
-            page.WaitForElement("dialog");
+            page.WaitForElement("dialog", Settle);
         }
 
         _clock.Advance(TimeSpan.FromMinutes(2) - Second);
@@ -295,8 +304,9 @@ public sealed class IdleSignOutTests : ShellContext
 
 
     /// <summary>
-    /// Lets a second pass at a time until <paramref name="holds"/>, a few seconds at most. The watch sets its next
-    /// timer after it has drawn, so a step taken before that only moves its next tick later.
+    /// Lets a second pass at a time until <paramref name="holds"/>, a few seconds at most, giving each step up to
+    /// <see cref="Settle"/> to show before the next. The watch sets its next timer after it has drawn, so a step
+    /// taken before that only moves its next tick later.
     /// </summary>
     private void StepUntil(IRenderedComponent<MainLayout> page, Func<bool> holds)
     {
@@ -306,7 +316,7 @@ public sealed class IdleSignOutTests : ShellContext
             _clock.Advance(Second);
             steps++;
         }
-        while (!SpinWait.SpinUntil(holds, TimeSpan.FromMilliseconds(250)) && steps < 5);
+        while (!SpinWait.SpinUntil(holds, Settle) && steps < 5);
 
         Assert.True(holds(), page.Markup);
     }
