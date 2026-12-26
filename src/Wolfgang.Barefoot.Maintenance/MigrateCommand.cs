@@ -318,9 +318,10 @@ internal static class MigrateCommand
         {
             context = database.OpenContext(connectionString);
         }
-        catch (ArgumentException)
+        catch (Exception exception) when (exception is ArgumentException or FormatException)
         {
-            // The exception's message is not written: it can quote part of the connection string.
+            // A malformed key is an ArgumentException; a Boolean or a number that cannot be read is a
+            // FormatException. Neither message is written: it can quote part of the connection string.
             return await RefuseAsync
             (
                 streams,
