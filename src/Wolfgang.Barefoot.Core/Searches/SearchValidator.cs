@@ -43,6 +43,15 @@ public static class SearchValidator
 
 
 
+    /// <summary>
+    /// The most years after today a check-in date may be: a one-time window's last check-in is at
+    /// most this many calendar years ahead (owner's decision, 2026-12-26; Barefoot#896). A recurring
+    /// window names no year, so it always falls within the next one.
+    /// </summary>
+    public const int MaxYearsAhead = 2;
+
+
+
     /// <summary>The lowest run order: the search runs last.</summary>
     public const int LowestRunOrder = 1;
 
@@ -62,16 +71,41 @@ public static class SearchValidator
     /// Checks a definition against every rule.
     /// </summary>
     /// <param name="definition">What was entered.</param>
+    /// <param name="today">
+    /// Today's date, as the caller's clock gives it in UTC: no check-in date may be more than
+    /// <see cref="MaxYearsAhead"/> years after it.
+    /// </param>
     /// <returns>One failure per broken rule and field, in the order the fields are declared; empty when valid.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="definition"/> is <see langword="null"/>.</exception>
-    public static IReadOnlyList<ValidationFailure> Validate(SearchDefinition definition)
+    public static IReadOnlyList<ValidationFailure> Validate(SearchDefinition definition, DateOnly today)
+    {
+        return Collect(definition, today);
+    }
+
+
+
+    /// <summary>
+    /// Checks a definition against every rule that does not depend on the day: all but
+    /// <see cref="MaxYearsAhead"/>. For a caller that looks only for what is left out, which no
+    /// date changes.
+    /// </summary>
+    /// <param name="definition">What was entered.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="definition"/> is <see langword="null"/>.</exception>
+    internal static IReadOnlyList<ValidationFailure> ValidateUndated(SearchDefinition definition)
+    {
+        return Collect(definition, today: null);
+    }
+
+
+
+    private static List<ValidationFailure> Collect(SearchDefinition definition, DateOnly? today)
     {
         ArgumentNullException.ThrowIfNull(definition);
 
         var failures = new List<ValidationFailure>();
 
         CheckWhatToSearch(definition, failures);
-        CheckWindow(definition, failures);
+        CheckWindow(definition, today, failures);
         CheckFlights(definition, failures);
         CheckFilters(definition, failures);
         CheckRecipients(definition, failures);
@@ -84,7 +118,7 @@ public static class SearchValidator
     /// <summary>
     /// The check-in window a valid definition describes.
     /// </summary>
-    /// <param name="definition">A definition <see cref="Validate"/> reports no failure for.</param>
+    /// <param name="definition">A definition <see cref="Validate"/> reports no failure for. How far ahead its dates are is not checked here.</param>
     /// <exception cref="ArgumentNullException"><paramref name="definition"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The definition's window fields are not valid.</exception>
     public static CheckInWindow BuildWindow(SearchDefinition definition)
@@ -92,7 +126,7 @@ public static class SearchValidator
         ArgumentNullException.ThrowIfNull(definition);
 
         var failures = new List<ValidationFailure>();
-        CheckWindow(definition, failures);
+        CheckWindow(definition, today: null, failures);
 
         if (failures.Count > 0)
         {
@@ -195,7 +229,7 @@ public static class SearchValidator
 
 
 
-    private static void CheckWindow(SearchDefinition definition, List<ValidationFailure> failures)
+    private static void CheckWindow(SearchDefinition definition, DateOnly? today, List<ValidationFailure> failures)
     {
         switch (definition.WindowKind)
         {
@@ -204,7 +238,7 @@ public static class SearchValidator
                 break;
 
             case WindowKind.OneTime:
-                CheckOneTimeWindow(definition, failures);
+                CheckOneTimeWindow(definition, today, failures);
                 break;
 
             default:
@@ -275,7 +309,8 @@ public static class SearchValidator
 
 
 
-    private static void CheckOneTimeWindow(SearchDefinition definition, List<ValidationFailure> failures)
+    // today is for how far ahead the dates may go; null leaves that rule out.
+    private static void CheckOneTimeWindow(SearchDefinition definition, DateOnly? today, List<ValidationFailure> failures)
     {
         if (definition.FirstCheckIn is null)
         {
@@ -298,6 +333,20 @@ public static class SearchValidator
             else if (days > MaxWindowDays)
             {
                 failures.Add(ValidationFailure.Of(SearchErrors.WindowTooLong, nameof(definition.LastCheckIn), MaxWindowDays, days));
+            }
+            else if (today is { } day && last > day.AddYears(MaxYearsAhead))
+            {
+                failures.Add
+                (
+                    ValidationFailure.Of
+                    (
+                        SearchErrors.WindowTooFarAhead,
+                        nameof(definition.LastCheckIn),
+                        last,
+                        MaxYearsAhead,
+                        day.AddYears(MaxYearsAhead)
+                    )
+                );
             }
         }
 

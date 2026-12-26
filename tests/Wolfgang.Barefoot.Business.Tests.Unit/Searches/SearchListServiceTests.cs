@@ -81,7 +81,7 @@ public sealed class SearchListServiceTests
         _inner = new SearchService
         (
             new SearchBook(_searches, users, TestClock.Create()),
-            new SearchLifecycle(_searches, new InMemorySettings()),
+            new SearchLifecycle(_searches, new InMemorySettings(), TestClock.Create()),
             _caller
         );
         _service = new SearchListService(_inner, _store, _results, _source, _caller);

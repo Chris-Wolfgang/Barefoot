@@ -123,8 +123,8 @@ one who has signed in once: the owner picker lists `AppUser` rows (ADR 0004 §8)
 **Check-in windows.** *Recurring* (every year): a month/day pair, resolved at run time —
 `effectiveStart = max(resolvedStart, today + minLeadDays)`, rolling to next year when
 `today + minLead > resolvedEnd`; year-wrapping windows are legal. *One-time*: explicit first and
-last check-in dates; the search deactivates itself once the window passes and raises an Open issue
-(§12).
+last check-in dates, at most 366 days apart, the last at most 2 years after today (UTC; Barefoot#896);
+the search deactivates itself once the window passes and raises an Open issue (§12).
 
 ## 5. Run lifecycle (ADR 0003)
 

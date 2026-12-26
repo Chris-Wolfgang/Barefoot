@@ -23,6 +23,8 @@ public sealed class SearchLifecycle
 
     private readonly ISettings _settings;
 
+    private readonly TimeProvider _clock;
+
 
 
     /// <summary>
@@ -30,17 +32,21 @@ public sealed class SearchLifecycle
     /// </summary>
     /// <param name="store">The stored searches.</param>
     /// <param name="settings">The settings, for the limit of Active searches.</param>
+    /// <param name="clock">The clock, for how far ahead a check-in may be.</param>
     public SearchLifecycle
     (
         ISearchStore store,
-        ISettings settings
+        ISettings settings,
+        TimeProvider clock
     )
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(clock);
 
         _store = store;
         _settings = settings;
+        _clock = clock;
     }
 
 
@@ -72,7 +78,7 @@ public sealed class SearchLifecycle
             return current;
         }
 
-        SearchEntry.RequireComplete(current.Definition);
+        SearchEntry.RequireComplete(current.Definition, DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime));
 
         var limit = await _settings
             .GetAsync(RunSettings.MaxActiveSearchesPerUser, cancellationToken)

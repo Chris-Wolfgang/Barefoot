@@ -12,6 +12,8 @@ namespace Wolfgang.Barefoot.Web.Tests.Unit.Presentation;
 /// </summary>
 public sealed class SearchDraftTests
 {
+    private static readonly DateOnly Today = new(2026, 1, 14);
+
     private static readonly Guid Resort = Guid.NewGuid();
 
     private static readonly Guid Airport = Guid.NewGuid();
@@ -273,7 +275,7 @@ public sealed class SearchDraftTests
         Assert.Null(without.Cabin);
         Assert.Empty(without.DepartureAirportIds);
         Assert.Null(without.MaxFlightMinutes);
-        Assert.Empty(draft.RefusalsFor(SearchStatus.Active));
+        Assert.Empty(draft.RefusalsFor(SearchStatus.Active, Today));
 
         draft.IncludeFlights(true);
 
@@ -303,17 +305,17 @@ public sealed class SearchDraftTests
     {
         var draft = SearchDraft.New(Owner(adults: 2));
 
-        Assert.Equal(["Name"], draft.RefusalsFor(SearchStatus.Draft).Select(failure => failure.Field));
+        Assert.Equal(["Name"], draft.RefusalsFor(SearchStatus.Draft, Today).Select(failure => failure.Field));
 
         draft.Name = "Idea";
 
-        Assert.Empty(draft.RefusalsFor(SearchStatus.Draft));
+        Assert.Empty(draft.RefusalsFor(SearchStatus.Draft, Today));
         Assert.Equal
         (
             ["ResortIds", "NightCount", "RecurringFirstMonth", "RecurringFirstDay", "RecurringLastMonth", "RecurringLastDay"],
             draft.LeftOut().Select(failure => failure.Field)
         );
-        Assert.Equal(draft.LeftOut(), draft.RefusalsFor(SearchStatus.Active));
+        Assert.Equal(draft.LeftOut(), draft.RefusalsFor(SearchStatus.Active, Today));
     }
 
 

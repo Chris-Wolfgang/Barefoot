@@ -40,7 +40,7 @@ public sealed class SearchServiceTests
         _service = new SearchService
         (
             new SearchBook(_store, _users, TestClock.Create()),
-            new SearchLifecycle(_store, new InMemorySettings()),
+            new SearchLifecycle(_store, new InMemorySettings(), TestClock.Create()),
             _caller
         );
     }
@@ -197,7 +197,7 @@ public sealed class SearchServiceTests
     public void Constructor_when_a_dependency_is_null_throws()
     {
         var book = new SearchBook(_store, _users, TestClock.Create());
-        var lifecycle = new SearchLifecycle(_store, new InMemorySettings());
+        var lifecycle = new SearchLifecycle(_store, new InMemorySettings(), TestClock.Create());
 
         Assert.Throws<ArgumentNullException>("book", () => new SearchService(null!, lifecycle, _caller));
         Assert.Throws<ArgumentNullException>("lifecycle", () => new SearchService(book, null!, _caller));
@@ -211,7 +211,7 @@ public sealed class SearchServiceTests
         var service = new SearchService
         (
             new SearchBook(_store, _users, TestClock.Create()),
-            new SearchLifecycle(_store, new InMemorySettings()),
+            new SearchLifecycle(_store, new InMemorySettings(), TestClock.Create()),
             new TestCaller { PersonId = owner, Roles = [AppRoles.Editor] }
         );
 
