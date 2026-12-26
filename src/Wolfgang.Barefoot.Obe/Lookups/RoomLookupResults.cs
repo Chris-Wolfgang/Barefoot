@@ -34,7 +34,10 @@ public static class RoomLookupResults
     /// </summary>
     /// <param name="lookup">The claimed lookup.</param>
     /// <param name="cards">The texts of every card on the page, in page order.</param>
-    /// <returns>The rooms, or the error that stopped them being read.</returns>
+    /// <returns>
+    /// The rooms, with any card skipped for a price above $99,999.99 named (Barefoot#916), or the
+    /// error that stopped them being read.
+    /// </returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public static RoomsResult Read(ClaimedLookup lookup, IReadOnlyList<RoomCardTexts> cards)
     {
@@ -42,9 +45,14 @@ public static class RoomLookupResults
         // Stryker disable once Statement : RoomListReader.TryRead throws the same ArgumentNullException for cards, so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(cards);
 
-        return RoomListReader.TryRead(cards, out var rooms, out var error)
+        if (!RoomListReader.TryRead(cards, out var rooms, out var skipped, out var error))
+        {
+            return new RoomsResult(lookup.Attempt, Rooms: null, error);
+        }
+
+        return skipped.Count == 0
             ? new RoomsResult(lookup.Attempt, rooms, Error: null)
-            : new RoomsResult(lookup.Attempt, Rooms: null, error);
+            : new RoomsResult(lookup.Attempt, rooms, Error: null, SkippedPrices: skipped);
     }
 
 

@@ -18,6 +18,8 @@ namespace Wolfgang.Barefoot.Obe.Text;
 /// No price on the site comes near <see cref="MaxAmount"/>, so a larger amount is taken as a
 /// garbled or hostile price and refused (Barefoot#916). The expression itself allows at most five
 /// digits of dollars, so the amount always fits a <see cref="decimal"/>.
+/// <see cref="IsAboveMaxAmount"/> tells such an amount apart from text that is no amount at all, so
+/// a reader can skip the one card instead of failing the lookup.
 /// </para>
 /// </remarks>
 public static class MoneyText
@@ -32,6 +34,11 @@ public static class MoneyText
     private static readonly ExactPattern Pattern = new
     (
         @"\A\$(?<dollars>0|[1-9][0-9]{0,2}|[1-9][0-9]?,[0-9]{3})(?:\.(?<cents>[0-9]{2}))?\z"
+    );
+
+    private static readonly ExactPattern AnyAmountPattern = new
+    (
+        @"\A\$(?:0|[1-9][0-9]{0,2}(?:,[0-9]{3})*)(?:\.[0-9]{2})?\z"
     );
 
 
@@ -65,5 +72,24 @@ public static class MoneyText
             CultureInfo.InvariantCulture,
             out amount
         );
+    }
+
+
+
+    /// <summary>
+    /// Whether the text is one amount in the site's form, of any size, that is above
+    /// <see cref="MaxAmount"/>: a price <see cref="TryParse"/> refuses only for its size.
+    /// </summary>
+    /// <param name="text">The text, for example <c>$123,456.78</c>.</param>
+    /// <returns>
+    /// <see langword="true"/> for an amount above <see cref="MaxAmount"/>, however many digits it
+    /// has; <see langword="false"/> for an amount <see cref="TryParse"/> reads and for text that is
+    /// not one amount in the site's form.
+    /// </returns>
+    public static bool IsAboveMaxAmount(string? text)
+    {
+        // An amount in the site's form has no leading zero, so one the bounded pattern refuses has
+        // six or more digits of dollars: $100,000.00 or more.
+        return AnyAmountPattern.TryMatch(text, out _) && !Pattern.TryMatch(text, out _);
     }
 }

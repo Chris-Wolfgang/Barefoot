@@ -14,6 +14,7 @@ public static class IssueKinds
         IssueKind.AllDeliveriesFailed,
         IssueKind.AirportWithoutTimeZone,
         IssueKind.NegativeFareStored,
+        IssueKind.PriceOverCap,
     ];
 
 
