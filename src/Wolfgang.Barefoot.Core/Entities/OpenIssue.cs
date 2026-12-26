@@ -55,4 +55,20 @@ public sealed class OpenIssue
 
     /// <summary>When it was put right, or <see langword="null"/> while it is still open.</summary>
     public DateTimeOffset? ResolvedUtc { get; set; }
+
+
+
+    /// <summary>
+    /// The <see cref="AppUser"/> (an Admin) who marked it resolved by hand, or <see langword="null"/>
+    /// when it is open or was resolved by what put it right (Barefoot#1028). The table is not audited,
+    /// so the row records the manual resolve itself.
+    /// </summary>
+    public Guid? ResolvedByUserId { get; set; }
+
+
+
+    /// <summary>
+    /// The note the Admin gave when resolving it by hand, or <see langword="null"/> when there is none.
+    /// </summary>
+    public string? ResolutionNote { get; set; }
 }

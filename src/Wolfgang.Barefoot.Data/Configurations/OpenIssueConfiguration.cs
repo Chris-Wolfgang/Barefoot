@@ -31,6 +31,18 @@ internal sealed class OpenIssueConfiguration : IEntityTypeConfiguration<OpenIssu
             .HasForeignKey(issue => issue.UserId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        builder
+            .Property(issue => issue.ResolutionNote)
+            .HasMaxLength(ColumnLengths.Sentence);
+
+        // Serves: nothing but the foreign key. EF gives the column its index; only an Admin's
+        // resolve by hand fills it.
+        builder
+            .HasOne<AppUser>()
+            .WithMany()
+            .HasForeignKey(issue => issue.ResolvedByUserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         // Serves: listing one person's issues that are not resolved yet, which every page asks for.
         builder.HasIndex(issue => new { issue.UserId, issue.ResolvedUtc });
     }

@@ -222,7 +222,8 @@ collation, or when the list in `OrdinalCollation` misses such a column.
   `SearchItem`, `SearchItemFlightSet`, `RoomResult`, `RoomResultFeature`, `FlightSet`, `FlightOption`,
   `FlightDirection`, `FlightLeg`, `DigestDelivery`, `OpenIssue` and `CatalogRefresh`. So are the
   `LastSeenUtc` columns of `AppUser`, `RoomCategory` and `VocabularyValue`. `NotAuditedTests` in the
-  `Core` tests holds both lists. The attribute comes from `Wolfgang.AuditTrail.Abstractions`, the one
+  `Core` tests holds both lists. An Admin's resolve by hand of an `OpenIssue` is recorded on the row
+  itself (`resolved_by_user_id`, `resolution_note`, `resolved_utc`; Barefoot#1028), not in the audit trail. The attribute comes from `Wolfgang.AuditTrail.Abstractions`, the one
   package of the audit family `Core` may reference (ADR 0017 §8).
 - **The audit trail is two tables, `audit_header` and `audit_detail`, created by `InitialCreate`** (ADR 0017
   §7). `Wolfgang.AuditTrail.EntityFrameworkCore` maps them (`ApplyAuditing`), and `AuditTables` in `Data` adds
