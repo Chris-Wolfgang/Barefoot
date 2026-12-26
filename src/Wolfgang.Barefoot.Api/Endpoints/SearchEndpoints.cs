@@ -1,9 +1,9 @@
 using Microsoft.AspNetCore.Http.HttpResults;
-using Microsoft.Net.Http.Headers;
 using Wolfgang.Barefoot.Api.Access;
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Access;
+using Wolfgang.Barefoot.Core.Concurrency;
 using Wolfgang.Barefoot.Core.Searches;
 
 namespace Wolfgang.Barefoot.Api.Endpoints;
@@ -25,7 +25,7 @@ internal static class SearchEndpoints
 
     private const string Tag = "Searches";
 
-    private const string ProblemContentType = "application/problem+json";
+    private const string ProblemContentType = ProblemWriter.ContentType;
 
 
 
@@ -112,31 +112,15 @@ internal static class SearchEndpoints
             .GetAsync(id, cancellationToken)
             .ConfigureAwait(false);
 
-        var tag = new EntityTagHeaderValue($"\"{search.Version}\"");
         var response = httpContext.Response;
-        response.Headers.ETag = tag.ToString();
+        response.Headers.ETag = EntityTag.Of(search.Version);
         response.Headers.CacheControl = CacheControl;
 
-        if (Matches(httpContext.Request.GetTypedHeaders().IfNoneMatch, tag))
+        if (IfNoneMatch.Names(httpContext.Request, search.Version))
         {
             return TypedResults.StatusCode(StatusCodes.Status304NotModified);
         }
 
         return TypedResults.Ok(search);
-    }
-
-
-
-    /// <summary>
-    /// Whether an <c>If-None-Match</c> list names <paramref name="tag"/>, or is <c>*</c> (RFC 9110 §13.1.2:
-    /// the comparison is weak).
-    /// </summary>
-    private static bool Matches(IList<EntityTagHeaderValue> ifNoneMatch, EntityTagHeaderValue tag)
-    {
-        return ifNoneMatch.Any
-        (
-            candidate => candidate.Equals(EntityTagHeaderValue.Any)
-                || candidate.Compare(tag, useStrongComparison: false)
-        );
     }
 }

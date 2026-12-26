@@ -29,7 +29,7 @@ internal static class SearchLifecycleEndpoints
 
     private const string Tag = "Searches";
 
-    private const string ProblemType = "application/problem+json";
+    private const string ProblemType = ProblemWriter.ContentType;
 
 
 

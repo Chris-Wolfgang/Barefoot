@@ -167,14 +167,7 @@ internal static class SearchWriteEndpoints
     /// </exception>
     internal static long VersionOf(string? ifMatch)
     {
-        if (string.IsNullOrWhiteSpace(ifMatch) || string.Equals(ifMatch.Trim(), "*", StringComparison.Ordinal))
-        {
-            throw new ErrorCodeException(PreconditionErrors.Required);
-        }
-
-        return EntityTag.TryParse(ifMatch, out var version)
-            ? version
-            : throw new ErrorCodeException(PreconditionErrors.Failed);
+        return IfMatch.VersionOf(ifMatch);
     }
 
 

@@ -41,7 +41,7 @@ internal static class ResultEndpoints
 
 
 
-    private const string ProblemType = "application/problem+json";
+    private const string ProblemType = ProblemWriter.ContentType;
 
 
 
