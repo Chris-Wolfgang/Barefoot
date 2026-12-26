@@ -27,7 +27,11 @@ public sealed record PageCursor
     /// <summary>The id of the row the page continues from; it breaks ties in the sort field.</summary>
     public required Guid RowId { get; init; }
 
-    /// <summary>The position in the whole list of the first row of the page the cursor opens.</summary>
+    /// <summary>
+    /// A position in the whole list: for an <c>after</c> cursor, that of the first row of the page
+    /// it opens; for a <c>before</c> cursor, that of the row it continues from, so that the page it
+    /// opens can be placed whatever its size.
+    /// </summary>
     public required int FirstItemIndex { get; init; }
 
     /// <summary>The number of rows the list had when it was first asked for.</summary>
