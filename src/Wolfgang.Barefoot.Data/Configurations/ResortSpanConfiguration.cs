@@ -23,6 +23,14 @@ internal sealed class ResortSpanConfiguration : IEntityTypeConfiguration<ResortS
             .HasForeignKey(span => span.ResortId)
             .OnDelete(DeleteBehavior.Restrict);
 
+        // A span is ended or changed only while it is still the open one it was read as (Barefoot#901).
+        // Two snapshots that overlap both read the same open span; the one that saves second finds it
+        // ended, writes nothing, and fails, so a resort never gets a second open span. The column is
+        // only added to the update's WHERE, so the table itself does not change.
+        builder
+            .Property(span => span.EndDate)
+            .IsConcurrencyToken();
+
         // Serves: reading one resort's spans in date order, which asking for its status on a day and
         // closing its open span both do. It leads with the resort, so it is also the foreign key's index.
         builder.HasIndex(span => new { span.ResortId, span.EffDate });

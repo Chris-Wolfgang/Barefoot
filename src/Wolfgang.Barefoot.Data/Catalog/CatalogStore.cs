@@ -99,6 +99,10 @@ public sealed class CatalogStore : ICatalogStore
 
 
     /// <inheritdoc />
+    /// <exception cref="DbUpdateConcurrencyException">
+    /// Another snapshot ended or changed an open span this one read, between this read and this save
+    /// (Barefoot#901). Nothing was stored; the next refresh reads the catalog afresh.
+    /// </exception>
     public async Task ApplyAsync(CatalogChanges<ResortSnapshotEntry> changes, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(changes);
@@ -115,13 +119,13 @@ public sealed class CatalogStore : ICatalogStore
                 .ToDictionaryAsync(resort => resort.Code, StringComparer.Ordinal, cancellationToken)
                 .ConfigureAwait(false);
 
-            var openSpans = await _context
+            var open = await _context
                 .ResortSpans
                 .Where(span => span.EndDate == ResortSpan.OpenEnd)
-                .ToDictionaryAsync(span => span.ResortId, cancellationToken)
+                .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
 
-            Change(changes, resorts, airports, openSpans);
+            Change(changes, resorts, airports, LatestPerResort(open));
         }
 
         Record(CatalogKind.Resorts, changes);
@@ -259,6 +263,25 @@ public sealed class CatalogStore : ICatalogStore
 
         open.EndDate = today.AddDays(-1);
         _context.ResortSpans.Add(SpanOf(resortId, today, status));
+    }
+
+
+
+    /// <summary>
+    /// The open span of each resort. A resort has one; should a row written before Barefoot#901 give it
+    /// two, the one that began last is taken, so one bad row does not stop every refresh.
+    /// </summary>
+    internal static Dictionary<Guid, ResortSpan> LatestPerResort(IEnumerable<ResortSpan> openSpans)
+    {
+        return openSpans
+            .GroupBy(span => span.ResortId)
+            .ToDictionary
+            (
+                spans => spans.Key,
+                spans => spans
+                    .OrderByDescending(span => span.EffDate)
+                    .First()
+            );
     }
 
 
