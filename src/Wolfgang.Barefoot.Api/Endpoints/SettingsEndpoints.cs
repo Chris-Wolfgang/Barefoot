@@ -120,7 +120,7 @@ internal static class SettingsEndpoints
         response.Headers.ETag = EntityTag.Of(setting.Version);
         response.Headers.CacheControl = PrivateNoCache;
 
-        if (EntityTag.TryParse(request.Headers.IfNoneMatch.ToString(), out var named) && named == setting.Version)
+        if (IfNoneMatch.Names(request, setting.Version))
         {
             return TypedResults.StatusCode(StatusCodes.Status304NotModified);
         }
@@ -149,7 +149,7 @@ internal static class SettingsEndpoints
         CancellationToken cancellationToken
     )
     {
-        var version = VersionOf(request.Headers.IfMatch.ToString());
+        var version = IfMatch.VersionOf(request.Headers.IfMatch.ToString());
 
         // Stryker disable once Boolean : which context the rest of the handler resumes on (ConfigureAwait) changes nothing a test can see.
         var setting = await settings
@@ -180,7 +180,7 @@ internal static class SettingsEndpoints
         CancellationToken cancellationToken
     )
     {
-        var version = VersionOf(request.Headers.IfMatch.ToString());
+        var version = IfMatch.VersionOf(request.Headers.IfMatch.ToString());
 
         // Stryker disable once Boolean : which context the rest of the handler resumes on (ConfigureAwait) changes nothing a test can see.
         await settings
@@ -188,27 +188,5 @@ internal static class SettingsEndpoints
             .ConfigureAwait(false);
 
         return TypedResults.NoContent();
-    }
-
-
-
-    /// <summary>
-    /// The version an <c>If-Match</c> names.
-    /// </summary>
-    /// <exception cref="ErrorCodeException">
-    /// <see cref="PreconditionErrors.Required"/>: no tag, or <c>*</c>.
-    /// <see cref="PreconditionErrors.Failed"/>: not one of this application's tags.
-    /// </exception>
-    private static long VersionOf(string ifMatch)
-    {
-        // Any version will do for the first check: it only tells a missing tag from one that is there.
-        if (ReferenceEquals(Precondition.Check(ifMatch, 0), PreconditionErrors.Required))
-        {
-            throw new ErrorCodeException(PreconditionErrors.Required);
-        }
-
-        return EntityTag.TryParse(ifMatch, out var version)
-            ? version
-            : throw new ErrorCodeException(PreconditionErrors.Failed);
     }
 }
