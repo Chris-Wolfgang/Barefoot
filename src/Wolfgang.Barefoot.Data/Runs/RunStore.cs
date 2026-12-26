@@ -3,8 +3,10 @@ using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Scraping;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Entities;
+using Wolfgang.Barefoot.Core.Issues;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
+using Wolfgang.Barefoot.Data.Issues;
 
 namespace Wolfgang.Barefoot.Data.Runs;
 
@@ -745,7 +747,8 @@ public sealed class RunStore : IRunStore
     /// the total includes (DESIGN §6): the room with that category code at the resort the claim
     /// named. A round trip whose room has no price there is not stored: a room without a price is
     /// not available, and there is no airfare for a stay that cannot be booked. Everything is
-    /// stored by one <c>SaveChanges</c>.
+    /// stored by one <c>SaveChanges</c>. An airfare below zero, a total less than the room alone, is
+    /// stored as it is, and each Admin gets an Open issue about the run (Barefoot#897).
     /// </remarks>
     /// <exception cref="InvalidOperationException">The run has no such flight set.</exception>
     public async Task<bool> StoreFlightsAsync(FlightsToStore flights, CancellationToken cancellationToken)
@@ -764,12 +767,18 @@ public sealed class RunStore : IRunStore
         }
 
         var roomPrices = await RoomPricesOfAsync(flightSet.Id, cancellationToken).ConfigureAwait(false);
+        var belowZero = new List<(ScrapedItinerary Option, decimal RoomAmount)>();
 
         foreach (var option in flights.Options)
         {
             if (roomPrices.TryGetValue(option.RoomCategoryCode.Trim(), out var roomAmount))
             {
                 AddOption(flightSet.Id, option, roomAmount);
+
+                if (option.TotalAmount < roomAmount)
+                {
+                    belowZero.Add((option, roomAmount));
+                }
             }
         }
 
@@ -780,13 +789,49 @@ public sealed class RunStore : IRunStore
         flightSet.LeasedBy = null;
         flightSet.LeaseExpiresUtc = null;
 
-        return await SaveUnlessOvertakenAsync
+        var isStored = await SaveUnlessOvertakenAsync
             (
                 async () => await ReadFlightSetAttemptAsync(flights.RunId, flights.FlightSetId, cancellationToken).ConfigureAwait(false),
                 flights.Attempt,
                 cancellationToken
             )
             .ConfigureAwait(false);
+
+        if (isStored && belowZero.Count > 0)
+        {
+            await RaiseBelowZeroAsync(flights, belowZero, cancellationToken).ConfigureAwait(false);
+        }
+
+        return isStored;
+    }
+
+
+
+    /// <summary>
+    /// Tells each Admin that the run stored airfares below zero, naming the lowest of them. The
+    /// round trips are already stored: the issue only asks for them to be looked into.
+    /// </summary>
+    private Task<int> RaiseBelowZeroAsync
+    (
+        FlightsToStore flights,
+        List<(ScrapedItinerary Option, decimal RoomAmount)> belowZero,
+        CancellationToken cancellationToken
+    )
+    {
+        var lowest = belowZero
+            .OrderBy(pair => pair.Option.TotalAmount - pair.RoomAmount)
+            .First();
+        var issue = NegativeFareIssue.Of
+        (
+            flights.RunId,
+            lowest.Option.RoomCategoryCode,
+            lowest.Option.TotalAmount,
+            lowest.RoomAmount,
+            belowZero.Count,
+            flights.CapturedUtc
+        );
+
+        return new IssueStore(_context).RaiseForAdminsAsync(issue, cancellationToken);
     }
 
 
