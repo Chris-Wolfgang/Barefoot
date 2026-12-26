@@ -27,7 +27,7 @@ public static class ExitCodes
     public static IReadOnlyList<ExitCodeInfo> All { get; } =
     [
         new(ExitCode.Ok, "Done.", Every, StopsTheJob: false),
-        new(ExitCode.Failed, "The verb failed: a migration failed, or an exception nothing handled.", Every, StopsTheJob: false),
+        new(ExitCode.Failed, "The verb failed: a migration failed, the schema differs from what this build expects, the API answered a request with an error such as 401, or an exception nothing handled.", Every, StopsTheJob: false),
         new(ExitCode.Partial, "Finished with warnings; some items did not complete.", ApiClients, StopsTheJob: false),
         new(ExitCode.BreakerTripped, "The scraper stopped the run because the site was unhappy; resume later.", [Scraper], StopsTheJob: false),
         new(ExitCode.Usage, "Bad arguments or configuration.", Every, StopsTheJob: false),
@@ -36,7 +36,7 @@ public static class ExitCodes
         new(ExitCode.ApiUnavailable, "The API could not be reached within the retry budget.", ApiClients, StopsTheJob: true),
         new(ExitCode.DatabaseUnavailable, "The database could not be reached within the retry budget.", Every, StopsTheJob: true),
         new(ExitCode.QuotaExhausted, "The monthly free database allowance is used up.", Every, StopsTheJob: true),
-        new(ExitCode.Refused, "The tool will not act: the database is newer than this build, or the API refused a catalog snapshot.", Every, StopsTheJob: true),
+        new(ExitCode.Refused, "The tool will not act on what it found: the database is newer than this build or its migration history has a gap, the API refused a catalog snapshot, a setting changed since it was read (412), or an owner could not be assigned.", Every, StopsTheJob: true),
         new(ExitCode.MissingMigration, "The database is behind this build: a migration is not applied. Run `bf-maint migrate`.", Every, StopsTheJob: true),
     ];
 

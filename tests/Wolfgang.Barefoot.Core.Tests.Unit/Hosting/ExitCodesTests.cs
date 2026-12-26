@@ -144,7 +144,7 @@ public sealed class ExitCodesTests
         );
         Assert.Equal
         (
-            "| 10 | `Refused` | The tool will not act: the database is newer than this build, or the API refused a catalog snapshot. | `bf-scraper`, `bf`, `bf-maint` | stops |",
+            "| 10 | `Refused` | The tool will not act on what it found: the database is newer than this build or its migration history has a gap, the API refused a catalog snapshot, a setting changed since it was read (412), or an owner could not be assigned. | `bf-scraper`, `bf`, `bf-maint` | stops |",
             rows[10]
         );
         Assert.Equal

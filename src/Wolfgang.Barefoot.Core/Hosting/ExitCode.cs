@@ -16,7 +16,10 @@ public enum ExitCode
     /// <summary>Done.</summary>
     Ok = 0,
 
-    /// <summary>The verb failed: a migration failed, or an exception nothing handled.</summary>
+    /// <summary>
+    /// The verb failed: a migration failed, the schema differs from what this build expects, the API
+    /// answered a request with an error such as 401, or an exception nothing handled.
+    /// </summary>
     Failed = 1,
 
     /// <summary>Finished with warnings; some items did not complete.</summary>
@@ -44,8 +47,9 @@ public enum ExitCode
     QuotaExhausted = 9,
 
     /// <summary>
-    /// The tool will not act: the database is newer than this build, or the API refused a catalog
-    /// snapshot (ADR 0017, ADR 0018).
+    /// The tool will not act on what it found: the database is newer than this build or its migration
+    /// history has a gap, the API refused a catalog snapshot, a setting changed since it was read (412),
+    /// or an owner could not be assigned (ADR 0017, ADR 0018).
     /// </summary>
     Refused = 10,
 
