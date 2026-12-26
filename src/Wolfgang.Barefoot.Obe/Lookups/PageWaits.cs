@@ -1,3 +1,5 @@
+using System.Globalization;
+
 namespace Wolfgang.Barefoot.Obe.Lookups;
 
 /// <summary>
@@ -49,7 +51,10 @@ public static class PageWaits
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && timer.IsCancellationRequested)
         {
-            throw new TimeoutException($"Waited {limit.TotalSeconds:0.#} s for {what}.");
+            throw new TimeoutException
+            (
+                string.Create(CultureInfo.InvariantCulture, $"Waited {limit.TotalSeconds:0.#} s for {what}.")
+            );
         }
     }
 }
