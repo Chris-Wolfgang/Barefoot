@@ -19,9 +19,9 @@ internal static class ReadinessReport
     /// </summary>
     public static (ErrorCode Code, string Message)? ErrorOf(DatabaseReadiness readiness)
     {
-        return RefusalOf(readiness) is { } refusal
-            ? (refusal.Code, refusal.Message)
-            : null;
+        ArgumentNullException.ThrowIfNull(readiness);
+
+        return ErrorIn(readiness.Snapshot());
     }
 
 
@@ -34,15 +34,7 @@ internal static class ReadinessReport
     {
         ArgumentNullException.ThrowIfNull(readiness);
 
-        return readiness.State switch
-        {
-            ReadinessState.Ready => null,
-            ReadinessState.QuotaExhausted => new ErrorCodeException(DatabaseErrors.QuotaExhausted, readiness.ResetsAtUtc!.Value.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)),
-            ReadinessState.MissingMigration => new ErrorCodeException(DatabaseErrors.MissingMigration, string.Join(", ", readiness.Schema!.Pending)),
-            ReadinessState.NewerSchema => new ErrorCodeException(DatabaseErrors.NewerSchema),
-            ReadinessState.Unavailable => new ErrorCodeException(DatabaseErrors.Unavailable),
-            _ => new ErrorCodeException(DatabaseErrors.Waking),
-        };
+        return RefusalIn(readiness.Snapshot());
     }
 
 
@@ -50,17 +42,76 @@ internal static class ReadinessReport
     /// <summary>The answer of <c>GET /readiness</c> for <paramref name="readiness"/> as it stands.</summary>
     public static ReadinessResponse ResponseOf(DatabaseReadiness readiness)
     {
-        var error = ErrorOf(readiness);
+        ArgumentNullException.ThrowIfNull(readiness);
+
+        return ResponseIn(readiness.Snapshot());
+    }
+
+
+
+    /// <summary>The code and message of <see cref="RefusalIn"/>.</summary>
+    public static (ErrorCode Code, string Message)? ErrorIn(ReadinessSnapshot snapshot)
+    {
+        return RefusalIn(snapshot) is { } refusal
+            ? (refusal.Code, refusal.Message)
+            : null;
+    }
+
+
+
+    /// <summary>
+    /// What a data endpoint refuses with in the state of <paramref name="snapshot"/>, built from that one
+    /// reading only. A state that lacks the value it needs reads as <see cref="ReadinessState.Unavailable"/>.
+    /// </summary>
+    public static ErrorCodeException? RefusalIn(ReadinessSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        return Settled(snapshot) switch
+        {
+            { State: ReadinessState.Ready } => null,
+            { State: ReadinessState.QuotaExhausted, ResetsAtUtc: { } resetsAt } => new ErrorCodeException(DatabaseErrors.QuotaExhausted, resetsAt.ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture)),
+            { State: ReadinessState.MissingMigration, Schema: { } schema } => new ErrorCodeException(DatabaseErrors.MissingMigration, string.Join(", ", schema.Pending)),
+            { State: ReadinessState.NewerSchema } => new ErrorCodeException(DatabaseErrors.NewerSchema),
+            { State: ReadinessState.Unknown or ReadinessState.Waking } => new ErrorCodeException(DatabaseErrors.Waking),
+            _ => new ErrorCodeException(DatabaseErrors.Unavailable),
+        };
+    }
+
+
+
+    /// <summary>The answer of <c>GET /readiness</c> for <paramref name="snapshot"/>, built from that one reading only.</summary>
+    public static ReadinessResponse ResponseIn(ReadinessSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        var settled = Settled(snapshot);
+        var error = ErrorIn(settled);
 
         return new ReadinessResponse
         (
-            (ReadinessStatus)(int)readiness.State,
+            (ReadinessStatus)(int)settled.State,
             error?.Code.Name,
             error?.Message,
-            readiness.Attempts,
-            readiness.Elapsed.TotalSeconds,
-            readiness.ResetsAtUtc,
-            readiness.State == ReadinessState.MissingMigration ? readiness.Schema!.Pending : []
+            settled.Attempts,
+            settled.Elapsed.TotalSeconds,
+            settled.ResetsAtUtc,
+            settled is { State: ReadinessState.MissingMigration, Schema: { } schema } ? schema.Pending : []
         );
+    }
+
+
+
+    /// <summary>
+    /// <paramref name="snapshot"/>, or <see cref="ReadinessState.Unavailable"/> in its place when its state
+    /// lacks the value that state is reported with: a reset time for <see cref="ReadinessState.QuotaExhausted"/>,
+    /// a schema for <see cref="ReadinessState.MissingMigration"/>.
+    /// </summary>
+    private static ReadinessSnapshot Settled(ReadinessSnapshot snapshot)
+    {
+        return snapshot is { State: ReadinessState.QuotaExhausted, ResetsAtUtc: null }
+            or { State: ReadinessState.MissingMigration, Schema: null }
+            ? snapshot with { State = ReadinessState.Unavailable }
+            : snapshot;
     }
 }
