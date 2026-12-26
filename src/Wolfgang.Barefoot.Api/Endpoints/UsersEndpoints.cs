@@ -36,7 +36,7 @@ internal static class UsersEndpoints
 
     private const string Tag = "Users";
 
-    private const string ProblemType = "application/problem+json";
+    private const string ProblemType = ProblemWriter.ContentType;
 
 
 
@@ -264,16 +264,7 @@ internal static class UsersEndpoints
     /// </exception>
     internal static long VersionRead(HttpContext http)
     {
-        var sent = http.Request.Headers.IfMatch.ToString();
-
-        if (string.IsNullOrWhiteSpace(sent) || string.Equals(sent.Trim(), "*", StringComparison.Ordinal))
-        {
-            throw new ErrorCodeException(PreconditionErrors.Required);
-        }
-
-        return EntityTag.TryParse(sent, out var version)
-            ? version
-            : throw new ErrorCodeException(PreconditionErrors.Failed);
+        return IfMatch.VersionOf(http.Request.Headers.IfMatch.ToString());
     }
 
 
@@ -295,16 +286,9 @@ internal static class UsersEndpoints
     /// </summary>
     internal static Results<Ok<UserResponse>, StatusCodeHttpResult> Tagged(HttpContext http, UserResponse user)
     {
-        var tag = EntityTag.Of(user.Version);
-        http.Response.Headers.ETag = tag;
+        http.Response.Headers.ETag = EntityTag.Of(user.Version);
 
-        var held = http
-            .Request
-            .GetTypedHeaders()
-            .IfNoneMatch
-            .Any(sent => sent.Tag.Equals(tag, StringComparison.Ordinal) || sent.Tag.Equals("*", StringComparison.Ordinal));
-
-        return held
+        return IfNoneMatch.Names(http.Request, user.Version)
             ? TypedResults.StatusCode(StatusCodes.Status304NotModified)
             : TypedResults.Ok(user);
     }
