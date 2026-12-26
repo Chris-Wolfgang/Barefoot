@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Wolfgang.Barefoot.Api.Compression;
 using Wolfgang.Barefoot.Api.CrossOrigin;
 using Wolfgang.Barefoot.Api.Data;
@@ -49,9 +50,13 @@ namespace Wolfgang.Barefoot.Api;
 internal static class ApiServices
 {
     /// <summary>
-    /// Registers the database (<see cref="ApiDatabase.AddDatabase"/>), and the stores and
-    /// services of the endpoints the API maps.
+    /// Registers the system clock, the database (<see cref="ApiDatabase.AddDatabase"/>), and the
+    /// stores and services of the endpoints the API maps.
     /// </summary>
+    /// <remarks>
+    /// The clock is added only when nothing has registered a <see cref="TimeProvider"/> yet, so a
+    /// test host that brings its own keeps it (Barefoot#888).
+    /// </remarks>
     public static IServiceCollection AddBarefoot(this WebApplicationBuilder builder)
     {
         builder.AddDatabase();
@@ -59,6 +64,7 @@ internal static class ApiServices
         var services = builder.Services;
 
         return services
+            .AddSystemClock()
             .AddReadiness()
             .AddDigests()
             .AddMail()
@@ -108,6 +114,22 @@ internal static class ApiServices
             .AddScoped<IPriceHistoryStore, PriceHistoryStore>()
             .AddScoped<IPriceHistoryService, PriceHistoryService>()
             .AddScoped<DigestList>();
+    }
+
+
+
+    /// <summary>
+    /// Registers the system clock unless a <see cref="TimeProvider"/> is already
+    /// registered: the database, readiness and mail resolve the clock, and the API must not rely on
+    /// the sign-in to have added one (Barefoot#888).
+    /// </summary>
+    private static IServiceCollection AddSystemClock(this IServiceCollection services)
+    {
+#pragma warning disable RS0030 // Only the composition root names the system clock; the database, readiness and mail take what they are handed.
+        services.TryAddSingleton(TimeProvider.System);
+#pragma warning restore RS0030
+
+        return services;
     }
 
 
