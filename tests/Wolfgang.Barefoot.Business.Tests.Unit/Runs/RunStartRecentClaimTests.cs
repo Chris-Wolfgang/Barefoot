@@ -85,16 +85,6 @@ public sealed class RunStartRecentClaimTests
 
 
 
-    [Fact]
-    public void Decide_when_no_lease_length_is_given_counts_only_a_live_lease()
-    {
-        var last = new LastRun(RunStatus.InProgress, LatestLeaseExpiresUtc: null, Now.AddSeconds(-1));
-
-        Assert.Equal(RunStartDecision.CloseEarlierAndStart, RunStart.Decide(last, Now));
-    }
-
-
-
     [Theory]
     [InlineData(RunStatus.Complete)]
     [InlineData(RunStatus.Incomplete)]
