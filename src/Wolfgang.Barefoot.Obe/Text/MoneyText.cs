@@ -9,15 +9,29 @@ namespace Wolfgang.Barefoot.Obe.Text;
 /// cards show cents.
 /// </summary>
 /// <remarks>
+/// <para>
 /// The text is read exactly or not at all (DESIGN §3; Barefoot#84): anything other than one amount
 /// in that form, with nothing before or after it, is not an amount. The expression is anchored,
 /// runs without backtracking and gives up after a short time (<see cref="ExactPattern"/>).
+/// </para>
+/// <para>
+/// No price on the site comes near <see cref="MaxAmount"/>, so a larger amount is taken as a
+/// garbled or hostile price and refused (Barefoot#916). The expression itself allows at most five
+/// digits of dollars, so the amount always fits a <see cref="decimal"/>.
+/// </para>
 /// </remarks>
 public static class MoneyText
 {
+    /// <summary>
+    /// The largest amount read: $99,999.99. A price above it is not believed and is refused.
+    /// </summary>
+    public const decimal MaxAmount = 99_999.99m;
+
+
+
     private static readonly ExactPattern Pattern = new
     (
-        @"\A\$(?<dollars>0|[1-9][0-9]{0,2}(?:,[0-9]{3})*)(?:\.(?<cents>[0-9]{2}))?\z"
+        @"\A\$(?<dollars>0|[1-9][0-9]{0,2}|[1-9][0-9]?,[0-9]{3})(?:\.(?<cents>[0-9]{2}))?\z"
     );
 
 
@@ -30,8 +44,7 @@ public static class MoneyText
     /// <returns>
     /// <see langword="false"/> when the text is not exactly one amount in the site's form: no
     /// <c>$</c>, a missing or misplaced comma, one or three digits of cents, a sign, spaces, or any
-    /// other text around it; and when the amount is too large for a <see cref="decimal"/>
-    /// (Barefoot#916).
+    /// other text around it; and when the amount is above <see cref="MaxAmount"/> (Barefoot#916).
     /// </returns>
     public static bool TryParse(string? text, out decimal amount)
     {
@@ -42,9 +55,9 @@ public static class MoneyText
             return false;
         }
 
-        // The pattern has already checked the form, so the parse only turns the digits after the
-        // "$" into a number. It reads dollars and cents together, so neither part nor their sum can
-        // overflow: an amount past decimal.MaxValue is refused instead of thrown.
+        // The pattern has already checked the form and allows at most $99,999.99, so the parse
+        // only turns the digits after the "$" into a number. TryParse stays as a guard: should the
+        // pattern ever be widened, an amount past decimal.MaxValue is refused instead of thrown.
         return decimal.TryParse
         (
             match.Value.AsSpan(1),

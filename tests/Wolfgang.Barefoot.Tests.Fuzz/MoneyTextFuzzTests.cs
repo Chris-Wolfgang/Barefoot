@@ -21,6 +21,8 @@ public sealed class MoneyTextFuzzTests
     (
         Gen.String[0, 24],
         Gen.String[Gen.Char["$0123456789,. -+"], 0, 24],
+        Gen.String[Gen.Char["0123456789,."], 25, 64].Select(digits => "$" + digits),
+        Gen.Select(Gen.Int[1, 999], Gen.Int[10, 15], (lead, groups) => "$" + lead.ToString(CultureInfo.InvariantCulture) + string.Concat(Enumerable.Repeat(",999", groups))),
         Written,
         Gen.Select(Written, Gen.Int[0, 40], (text, at) => text.Remove(at % text.Length, 1)),
         Gen.Select(Written, Gen.Int[0, 40], Gen.Char["$0123456789,. -+"], (text, at, added) => text.Insert(at % (text.Length + 1), added.ToString()))
