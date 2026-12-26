@@ -59,6 +59,14 @@ public sealed class InMemoryRunStore : IRunStore
 
 
 
+    /// <summary>
+    /// What <see cref="CreateAsync"/> throws in place of creating the run, as the real store does
+    /// when another start wins the race or the save fails; <see langword="null"/> creates it.
+    /// </summary>
+    public Exception? CreateFailure { get; set; }
+
+
+
     /// <summary>Every ending the store was asked to write and wrote, the first one first.</summary>
     public IReadOnlyList<RunClosure> Closures => _closures;
 
@@ -237,6 +245,11 @@ public sealed class InMemoryRunStore : IRunStore
     {
         ArgumentNullException.ThrowIfNull(run);
         cancellationToken.ThrowIfCancellationRequested();
+
+        if (CreateFailure is { } failure)
+        {
+            throw failure;
+        }
 
         if (run.EarlierRunToClose is { } earlierId)
         {

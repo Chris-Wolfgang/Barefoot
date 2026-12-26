@@ -62,11 +62,12 @@ public sealed class RunNotices
             .Where(search => search.Kind == SkipKind.WindowPassed)
             .Select(search => search.SearchId)
             .ToList();
+        var passedIds = passed.ToHashSet();
 
-        await ResolveWindowsAsync(searches, passed, now, cancellationToken).ConfigureAwait(false);
+        await ResolveWindowsAsync(searches, passedIds, now, cancellationToken).ConfigureAwait(false);
 
         var offline = searches
-            .Where(search => !passed.Contains(search.SearchId))
+            .Where(search => !passedIds.Contains(search.SearchId))
             .SelectMany(search => search.Resorts.Where(resort => !resort.IsOnline).Select(resort => (search.SearchId, resort.ResortId)))
             .ToList();
 
@@ -103,7 +104,7 @@ public sealed class RunNotices
 
     /// <summary>
     /// A resort the booking site lists again puts right the issue that said it was skipped, for
-    /// everyone who has one.
+    /// everyone who has one. One call to the issue store, however many resorts there are.
     /// </summary>
     private async Task ResolveOnlineAsync
     (
@@ -122,26 +123,25 @@ public sealed class RunNotices
             .Where(resort => resort.IsOnline)
             .Select(resort => resort.ResortId)
             .Concat(backOnline)
-            .Distinct();
+            .Distinct()
+            .ToList();
 
-        foreach (var resortId in online)
-        {
-            await _issues
-                .ResolveAsync(IssueKind.ResortOffline, resortId, now, cancellationToken)
-                .ConfigureAwait(false);
-        }
+        await _issues
+            .ResolveEachAsync(IssueKind.ResortOffline, online, now, cancellationToken)
+            .ConfigureAwait(false);
     }
 
 
 
     /// <summary>
     /// A search that is active again with a window that has not passed puts right the issue that said
-    /// its window had passed (DESIGN §12: it resolves when a new window is set).
+    /// its window had passed (DESIGN §12: it resolves when a new window is set). One call to the
+    /// issue store, however many searches there are.
     /// </summary>
-    private async Task ResolveWindowsAsync
+    private Task<int> ResolveWindowsAsync
     (
         IReadOnlyList<ActiveSearch> searches,
-        List<Guid> passed,
+        HashSet<Guid> passed,
         DateTimeOffset now,
         CancellationToken cancellationToken
     )
@@ -149,14 +149,10 @@ public sealed class RunNotices
         var running = searches
             .Select(search => search.SearchId)
             .Where(searchId => !passed.Contains(searchId))
-            .Distinct();
+            .Distinct()
+            .ToList();
 
-        foreach (var searchId in running)
-        {
-            await _issues
-                .ResolveAsync(IssueKind.WindowPassed, searchId, now, cancellationToken)
-                .ConfigureAwait(false);
-        }
+        return _issues.ResolveEachAsync(IssueKind.WindowPassed, running, now, cancellationToken);
     }
 
 

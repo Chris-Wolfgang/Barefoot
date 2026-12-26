@@ -41,6 +41,14 @@ public sealed class InMemoryIssueStore : IIssueStore
 
 
     /// <summary>
+    /// How many times issues were put right: each call of <see cref="ResolveAsync"/> or
+    /// <see cref="ResolveEachAsync"/> counts once, as each is one trip to the real store.
+    /// </summary>
+    public int ResolveCallCount { get; private set; }
+
+
+
+    /// <summary>
     /// Makes these people the Admins <see cref="RaiseForAdminsAsync"/> raises issues for. There are none
     /// until a test says so.
     /// </summary>
@@ -81,10 +89,32 @@ public sealed class InMemoryIssueStore : IIssueStore
     )
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ResolveCallCount++;
 
         return Task.FromResult
         (
             _open.RemoveAll(held => held.Issue.Kind == kind && held.Issue.TargetId == targetId)
+        );
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<int> ResolveEachAsync
+    (
+        IssueKind kind,
+        IReadOnlyCollection<Guid> targetIds,
+        DateTimeOffset resolvedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(targetIds);
+        cancellationToken.ThrowIfCancellationRequested();
+        ResolveCallCount++;
+
+        return Task.FromResult
+        (
+            _open.RemoveAll(held => held.Issue.Kind == kind && held.Issue.TargetId is { } targetId && targetIds.Contains(targetId))
         );
     }
 
