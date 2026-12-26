@@ -16,7 +16,7 @@
         @* No page before its person has accepted the terms (ADR 0008 §6). *@
         <TermsGate>
             @* A screen's own failures render in its Failed state; this keeps the shell alive for the rest (ADR 0008 §13). *@
-            <PageErrorBoundary>
+            <PageErrorBoundary @ref="_boundary">
                 <ChildContent>
                     @Body
                 </ChildContent>
@@ -33,3 +33,18 @@
 
 <AccentTheme />
 <FluentProviders />
+
+@code {
+    // The boundary around the page; set once the layout has rendered.
+    private PageErrorBoundary? _boundary;
+
+
+
+    /// <inheritdoc />
+    protected override void OnParametersSet()
+    {
+        // The layout is kept across an interactive navigation and given the next page as its body. A boundary
+        // that still holds the last page's failure would show that failure in the next page's place.
+        _boundary?.Recover();
+    }
+}

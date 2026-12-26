@@ -20,8 +20,10 @@ downstream `.NET` repo in the fleet.
 | Pick a different version in the dropdown | Browser navigates to `/<repo>/versions/<picked>/` |
 
 The "latest" alias is filtered out of the dropdown (redundant — the
-highest-numbered `v*` row already represents latest); `versions.json`
-still includes it so external links / scripts can resolve it.
+highest-numbered `v*` row already represents latest) except on a page
+under `/versions/latest/`, where it stays so the reader can pick a
+concrete version and fire `change`; `versions.json` still includes it
+so external links / scripts can resolve it.
 
 ---
 
@@ -29,7 +31,7 @@ still includes it so external links / scripts can resolve it.
 
 ### 1. `docfx_project/public/version-picker.js`
 
-Browser-side picker (~160 lines). On `DOMContentLoaded`:
+Browser-side picker (~200 lines). On `DOMContentLoaded`:
 
 - Detects whether the host is `*.github.io` and computes the repo
   prefix accordingly — same file works on github.io, on
