@@ -51,6 +51,21 @@ public sealed class InMemoryIssueStoreResolveByHandTests
 
 
     [Fact]
+    public async Task ResolvedByHand_when_read_gives_what_was_resolved_by_whom_and_when()
+    {
+        await _store.ResolveByHandAsync(IssueKind.NegativeFareStored, Run, Bea, null, Now, CancellationToken.None);
+
+        var call = Assert.Single(_store.ResolvedByHand);
+
+        Assert.Equal(IssueKind.NegativeFareStored, call.Kind);
+        Assert.Equal(Run, call.TargetId);
+        Assert.Equal(Bea, call.ResolvedByUserId);
+        Assert.Equal(Now, call.ResolvedUtc);
+    }
+
+
+
+    [Fact]
     public async Task ResolveByHandAsync_when_the_call_is_cancelled_throws()
     {
         using var cancelled = new CancellationTokenSource();
