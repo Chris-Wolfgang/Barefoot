@@ -57,10 +57,24 @@ public sealed class HostLog : IDisposable
     /// Starts the log of one run. It makes the folder, opens the file of the day and removes the
     /// host's files beyond the newest <see cref="KeptFiles"/>. When the folder cannot be written it
     /// says so in one warning and the run logs to stderr only; it
-    /// never throws for that.
+    /// never throws for that. When the old files cannot be removed it says so in one warning and
+    /// the run still logs to the file.
     /// </summary>
-    /// <param name="options">The host's name, its log folder, its stderr and its clock.</param>
+    /// <param name="options">The host's name, its log folder and its clock.</param>
     public static HostLog Start(HostLogOptions options)
+    {
+        return StartListing(options, Directory.EnumerateFiles);
+    }
+
+
+
+    /// <summary>
+    /// <see cref="Start"/>, with the way the names of the files in the log folder are listed for
+    /// retention given.
+    /// </summary>
+    /// <param name="options">The host's name, its log folder and its clock.</param>
+    /// <param name="listFolder">Lists the paths of the files in a folder.</param>
+    internal static HostLog StartListing(HostLogOptions options, Func<string, IEnumerable<string>> listFolder)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -99,6 +113,15 @@ public sealed class HostLog : IDisposable
         if (problem is not null)
         {
             logger.Warning("{Problem:l} Logging to stderr only.", problem);
+        }
+        else
+        {
+            var retentionProblem = RemoveExpired(options, listFolder);
+
+            if (retentionProblem is not null)
+            {
+                logger.Warning("{Problem:l}", retentionProblem);
+            }
         }
 
         return new HostLog
@@ -146,8 +169,6 @@ public sealed class HostLog : IDisposable
                 .Open(filePath, FileMode.Append, FileAccess.Write, FileShare.ReadWrite)
                 .Dispose();
 
-            RemoveExpired(options);
-
             return (filePath, null);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -158,16 +179,29 @@ public sealed class HostLog : IDisposable
 
 
 
-    private static void RemoveExpired(HostLogOptions options)
+    /// <summary>
+    /// Removes the host's files beyond the newest <see cref="KeptFiles"/>, or gives the reason when
+    /// the folder cannot be listed. Retention is housekeeping and never a reason to log nowhere, so
+    /// the file of the day is kept either way.
+    /// </summary>
+    private static string? RemoveExpired(HostLogOptions options, Func<string, IEnumerable<string>> listFolder)
     {
-        var fileNames = Directory
-            .EnumerateFiles(options.Folder)
-            .Select(path => Path.GetFileName(path));
+        try
+        {
+            var fileNames = listFolder(options.Folder)
+                .Select(path => Path.GetFileName(path));
 
-        var expired = LogFiles
-            .Expired(fileNames, options.HostName, KeptFiles)
-            .Select(fileName => Path.Combine(options.Folder, fileName));
+            var expired = LogFiles
+                .Expired(fileNames, options.HostName, KeptFiles)
+                .Select(fileName => Path.Combine(options.Folder, fileName));
 
-        LogFiles.Remove(expired, File.Delete);
+            LogFiles.Remove(expired, File.Delete);
+
+            return null;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return $"Cannot remove the old log files in '{options.Folder}': {exception.Message}";
+        }
     }
 }

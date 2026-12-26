@@ -162,6 +162,22 @@ public sealed class InMemoryCatalogStore : ICatalogStore
             throw new KeyNotFoundException($"The catalog does not hold '{notHeld}'; it cannot be updated.");
         }
 
+        // A code to deactivate must be held, or added by the same change set. Checked before any
+        // change is written, so a refused change set leaves the catalog as it was, as the database does.
+        var added = changes
+            .Added
+            .Select(codeOf)
+            .ToHashSet(StringComparer.Ordinal);
+
+        var notHeldToDeactivate = changes
+            .Deactivated
+            .FirstOrDefault(code => !held.ContainsKey(code) && !added.Contains(code));
+
+        if (notHeldToDeactivate is not null)
+        {
+            throw new KeyNotFoundException($"The catalog does not hold '{notHeldToDeactivate}'; it cannot be deactivated.");
+        }
+
         foreach (var entry in changes.Added.Concat(changes.Updated))
         {
             held[codeOf(entry)] = new CatalogEntry<T>(entry, IsActive: true);

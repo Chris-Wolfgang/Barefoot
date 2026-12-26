@@ -227,7 +227,7 @@ public sealed class UserStore : IUserStore
 
 
     /// <summary>
-    /// Puts a new person into the context; nothing is written until the context is saved.
+    /// The people who match the filter, unordered, without the Unassigned user; when the filter asks for it, only those who accepted the current terms.
     /// </summary>
     private IQueryable<AppUser> Matching(UserFilter filter)
     {
@@ -344,6 +344,9 @@ public sealed class UserStore : IUserStore
 
 
 
+    /// <summary>
+    /// Puts a new person into the context; nothing is written until the context is saved.
+    /// </summary>
     private AppUser Add(SignIn signIn)
     {
         var added = new AppUser
