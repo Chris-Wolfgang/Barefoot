@@ -37,7 +37,7 @@ public sealed class RunEndingTests
     public RunEndingTests()
     {
         _ending = new RunEnding(_store, _settings, TestClock.At(Now));
-        _store.Hold(new RunState(RunId, RunStatus.InProgress, Now.AddMinutes(3)));
+        _store.Hold(new RunState(RunId, RunStatus.InProgress, Now.AddMinutes(3), LastClaimUtc: null));
     }
 
 
@@ -208,7 +208,7 @@ public sealed class RunEndingTests
     [InlineData(RunStatus.Failed)]
     public async Task FinishAsync_when_the_run_is_already_finished_is_refused_and_ends_nothing(RunStatus status)
     {
-        _store.Hold(new RunState(RunId, status, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(RunId, status, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
 
         var exception = await Assert.ThrowsAsync<ErrorCodeException>(() => _ending.FinishAsync(RunId, CancellationToken.None));
 
@@ -277,7 +277,7 @@ public sealed class RunEndingTests
         var request = new AbortRunRequest("The breaker tripped.");
 
         var unknown = await Assert.ThrowsAsync<ErrorCodeException>(() => _ending.AbortAsync(OtherRunId, request, CancellationToken.None));
-        _store.Hold(new RunState(RunId, RunStatus.Incomplete, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(RunId, RunStatus.Incomplete, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
         var finished = await Assert.ThrowsAsync<ErrorCodeException>(() => _ending.AbortAsync(RunId, request, CancellationToken.None));
 
         Assert.Same(RunErrors.NotFound, unknown.Code);

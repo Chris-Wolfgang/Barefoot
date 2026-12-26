@@ -18,7 +18,7 @@ public sealed class RunStartRecentClaimTests
     [Fact]
     public void HasWorker_when_the_run_holds_a_live_lease_and_was_never_claimed_is_true()
     {
-        Assert.True(RunStart.HasWorker(new LastRun(RunStatus.InProgress, Now.AddTicks(1)), Now, LeaseLength));
+        Assert.True(RunStart.HasWorker(new LastRun(RunStatus.InProgress, Now.AddTicks(1), LastClaimUtc: null), Now, LeaseLength));
     }
 
 
@@ -26,7 +26,7 @@ public sealed class RunStartRecentClaimTests
     [Fact]
     public void HasWorker_when_the_run_holds_no_lease_and_was_never_claimed_is_false()
     {
-        Assert.False(RunStart.HasWorker(new LastRun(RunStatus.InProgress, LatestLeaseExpiresUtc: null), Now, LeaseLength));
+        Assert.False(RunStart.HasWorker(new LastRun(RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null), Now, LeaseLength));
     }
 
 

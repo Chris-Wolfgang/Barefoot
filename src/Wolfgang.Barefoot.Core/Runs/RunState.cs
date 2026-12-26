@@ -20,5 +20,5 @@ public sealed record RunState
     Guid Id,
     RunStatus Status,
     DateTimeOffset? LatestLeaseExpiresUtc,
-    DateTimeOffset? LastClaimUtc = null
+    DateTimeOffset? LastClaimUtc
 );
