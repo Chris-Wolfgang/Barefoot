@@ -16,6 +16,8 @@ public sealed class InMemoryIssueStore : IIssueStore
 
     private readonly List<Guid> _admins = [];
 
+    private readonly List<HandResolve> _resolvedByHand = [];
+
 
 
     /// <summary>Every issue that was raised, in the order raised, resolved or not.</summary>
@@ -37,6 +39,14 @@ public sealed class InMemoryIssueStore : IIssueStore
     /// dedupes them with the others, as the real store does.
     /// </summary>
     public IReadOnlyList<NewIssue> OpenForAdmins => [.. _open.Where(held => held.ForAdmins).Select(held => held.Issue)];
+
+
+
+    /// <summary>
+    /// Every call of <see cref="ResolveByHandAsync"/>, in order: what was resolved, by whom, with what
+    /// note, when, and how many open issues it took.
+    /// </summary>
+    public IReadOnlyList<HandResolve> ResolvedByHand => _resolvedByHand;
 
 
 
@@ -215,6 +225,28 @@ public sealed class InMemoryIssueStore : IIssueStore
 
 
 
+    /// <inheritdoc />
+    public Task<int> ResolveByHandAsync
+    (
+        IssueKind kind,
+        Guid? targetId,
+        Guid resolvedByUserId,
+        string? note,
+        DateTimeOffset resolvedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var count = _open.RemoveAll(held => held.Issue.Kind == kind && held.Issue.TargetId == targetId);
+
+        _resolvedByHand.Add(new HandResolve(kind, targetId, resolvedByUserId, note, resolvedUtc, count));
+
+        return Task.FromResult(count);
+    }
+
+
+
     private bool IsOpen(Guid userId, NewIssue issue)
     {
         return _open.Exists(held => held.Issue.UserId == userId && held.Issue.Kind == issue.Kind && held.Issue.TargetId == issue.TargetId);
@@ -226,6 +258,27 @@ public sealed class InMemoryIssueStore : IIssueStore
     {
         return _open.Where(held => held.Issue.UserId == userId && kinds.Contains(held.Issue.Kind));
     }
+
+
+
+    /// <summary>
+    /// One call of <see cref="ResolveByHandAsync"/>.
+    /// </summary>
+    /// <param name="Kind">What the issues are about.</param>
+    /// <param name="TargetId">The thing they are about.</param>
+    /// <param name="ResolvedByUserId">The Admin who resolved them.</param>
+    /// <param name="Note">The Admin's note, if any.</param>
+    /// <param name="ResolvedUtc">When they were resolved.</param>
+    /// <param name="Count">How many open issues it resolved.</param>
+    public sealed record HandResolve
+    (
+        IssueKind Kind,
+        Guid? TargetId,
+        Guid ResolvedByUserId,
+        string? Note,
+        DateTimeOffset ResolvedUtc,
+        int Count
+    );
 
 
 

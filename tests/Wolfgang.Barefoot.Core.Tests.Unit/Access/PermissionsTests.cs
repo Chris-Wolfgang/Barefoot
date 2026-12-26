@@ -20,6 +20,7 @@ public sealed class PermissionsTests
             "reference_data.manage",
             "users.manage",
             "settings.manage",
+            "issues.resolve",
         ];
 
         Assert.Equal(names, Permissions.All.Select(permission => permission.Name));
@@ -41,6 +42,7 @@ public sealed class PermissionsTests
         Assert.Same(Permissions.ManageReferenceData, Permissions.All[8]);
         Assert.Same(Permissions.ManageUsers, Permissions.All[9]);
         Assert.Same(Permissions.ManageSettings, Permissions.All[10]);
+        Assert.Same(Permissions.ResolveIssues, Permissions.All[11]);
     }
 
 

@@ -237,7 +237,8 @@ Recipient (OwnerId → AppUser, Address, DisplayName, Version)   UNIQUE (OwnerId
 SearchRecipient (SearchMatrix, Recipient)   UNIQUE (SearchMatrix, Recipient)        ← which recipients a search mails
 DigestDelivery (MatrixRun, RecipientUserId → AppUser NULL for an extra, RecipientAddress (a copy),
                 Subject, HtmlBody, TextBody, Status, Attempts, LastError, CreatedUtc, SentUtc)
-OpenIssue (UserId → AppUser, Kind, Subject, ResolvesWhen, AcknowledgedUtc, ResolvedUtc)
+OpenIssue (UserId → AppUser, Kind, Subject, ResolvesWhen, AcknowledgedUtc, ResolvedUtc,
+           ResolvedByUserId → AppUser NULL, ResolutionNote NULL)   not audited; a resolve by hand records who and why
 CatalogRefresh (Kind, ReceivedUtc, Added/Updated/Deactivated/WarningCount, RefusalReason NULL)   one row per snapshot; ADR 0017
 Setting (Key PK, Value text, UpdatedUtc, UpdatedByUserId → AppUser, Version)   ADR 0011; audited
 Resort, ResortSpan, Airport, RoomCategory, vocabularies (+ Version)   audited
@@ -386,7 +387,11 @@ Dashboard until its `ResolvesWhen` condition clears (digest delivery failed → 
 delivery succeeds; one-time window passed → resolves when a new window is set; resort offline →
 resolves when the site lists it again; Admin-only: deliveries failed for all users; an airport
 with no time zone → resolves when one is set; a run stored an airfare below zero → nothing
-resolves it on its own, an Admin looks into the run).
+resolves it on its own, an Admin looks into the run). An Admin may **mark resolved** by hand an
+issue that nothing resolves on its own (today only the airfare below zero; `IssueKinds.ResolvableByHand`),
+with an optional note (Barefoot#1028). It is resolved for every Admin who has the same issue, and the
+row keeps who resolved it, when and the note. Every other kind clears only when its condition does:
+resolving one by hand is refused (`409 issue.resolves_itself`), and an Editor cannot resolve at all.
 
 **Information architecture by role.** An Editor's world is their searches; an Admin's world is
 the system. Everything an Editor sees is reachable from a search they own.

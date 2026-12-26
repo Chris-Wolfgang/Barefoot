@@ -263,6 +263,39 @@ public sealed class IssueStore : IIssueStore
 
 
 
+    /// <inheritdoc />
+    public async Task<int> ResolveByHandAsync
+    (
+        IssueKind kind,
+        Guid? targetId,
+        Guid resolvedByUserId,
+        string? note,
+        DateTimeOffset resolvedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        var open = await _context
+            .OpenIssues
+            .Where(stored => stored.Kind == kind && stored.TargetId == targetId && stored.ResolvedUtc == null)
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var issue in open)
+        {
+            issue.ResolvedUtc = resolvedUtc;
+            issue.ResolvedByUserId = resolvedByUserId;
+            issue.ResolutionNote = note;
+        }
+
+        await _context
+            .SaveAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return open.Count;
+    }
+
+
+
     private IQueryable<OpenIssue> Visible(Guid userId, IReadOnlyCollection<IssueKind> kinds)
     {
         return _context

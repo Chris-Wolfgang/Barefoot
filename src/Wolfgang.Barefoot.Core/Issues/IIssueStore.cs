@@ -123,4 +123,27 @@ public interface IIssueStore
     /// <param name="cancellationToken">Stops the call.</param>
     /// <returns>How many Admins it was raised for.</returns>
     Task<int> RaiseForAdminsAsync(NewIssue issue, CancellationToken cancellationToken);
+
+
+
+    /// <summary>
+    /// Marks every open issue of a kind about one thing as resolved by hand, for every person who has
+    /// one, and stores who resolved it and their note with each (Barefoot#1028).
+    /// </summary>
+    /// <param name="kind">What the issues are about.</param>
+    /// <param name="targetId">The thing they are about, or <see langword="null"/> for issues about no single thing.</param>
+    /// <param name="resolvedByUserId">The Admin who resolved them.</param>
+    /// <param name="note">Why, or <see langword="null"/> for no note.</param>
+    /// <param name="resolvedUtc">When they were resolved.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>How many issues were resolved.</returns>
+    Task<int> ResolveByHandAsync
+    (
+        IssueKind kind,
+        Guid? targetId,
+        Guid resolvedByUserId,
+        string? note,
+        DateTimeOffset resolvedUtc,
+        CancellationToken cancellationToken
+    );
 }

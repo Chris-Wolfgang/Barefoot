@@ -52,6 +52,10 @@ public static class Permissions
     public static readonly Permission ManageSettings =
         new("settings.manage", "Read and change the settings.");
 
+    /// <summary>Mark resolved by hand an Open issue that nothing resolves on its own (Barefoot#1028).</summary>
+    public static readonly Permission ResolveIssues =
+        new("issues.resolve", "Mark resolved by hand an Open issue that nothing resolves on its own.");
+
 
 
     /// <summary>Every permission.</summary>
@@ -68,5 +72,6 @@ public static class Permissions
         ManageReferenceData,
         ManageUsers,
         ManageSettings,
+        ResolveIssues,
     ];
 }

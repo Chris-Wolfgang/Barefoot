@@ -34,6 +34,17 @@ public static class IssueKinds
 
 
     /// <summary>
+    /// The kinds an Admin may mark resolved by hand (Barefoot#1028): those that nothing resolves on
+    /// its own. Every other kind clears itself when what it is about is put right, and stays until then.
+    /// </summary>
+    public static readonly IReadOnlyCollection<IssueKind> ResolvableByHand =
+    [
+        IssueKind.NegativeFareStored,
+    ];
+
+
+
+    /// <summary>
     /// The kinds a person sees.
     /// </summary>
     /// <param name="isAdmin">Whether the person is an Admin.</param>

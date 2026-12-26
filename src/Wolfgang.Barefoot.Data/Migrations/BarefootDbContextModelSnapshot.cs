@@ -716,6 +716,15 @@ namespace Wolfgang.Barefoot.Data.Migrations
                         .HasColumnType("datetime2(3)")
                         .HasColumnName("raised_utc");
 
+                    b.Property<string>("ResolutionNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("resolution_note");
+
+                    b.Property<Guid?>("ResolvedByUserId")
+                        .HasColumnType("uniqueidentifier")
+                        .HasColumnName("resolved_by_user_id");
+
                     b.Property<DateTime?>("ResolvedUtc")
                         .HasPrecision(3)
                         .HasColumnType("datetime2(3)")
@@ -743,6 +752,9 @@ namespace Wolfgang.Barefoot.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_open_issue");
+
+                    b.HasIndex("ResolvedByUserId")
+                        .HasDatabaseName("ix_open_issue_resolved_by_user_id");
 
                     b.HasIndex("UserId", "ResolvedUtc")
                         .HasDatabaseName("ix_open_issue_user_id_resolved_utc");
@@ -1660,6 +1672,12 @@ namespace Wolfgang.Barefoot.Data.Migrations
 
             modelBuilder.Entity("Wolfgang.Barefoot.Core.Entities.OpenIssue", b =>
                 {
+                    b.HasOne("Wolfgang.Barefoot.Core.Entities.AppUser", null)
+                        .WithMany()
+                        .HasForeignKey("ResolvedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_open_issue_resolved_by_user_id");
+
                     b.HasOne("Wolfgang.Barefoot.Core.Entities.AppUser", null)
                         .WithMany()
                         .HasForeignKey("UserId")

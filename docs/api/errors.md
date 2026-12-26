@@ -49,6 +49,8 @@ is the message with the placeholders filled in. The codes are grouped by the cla
 | Code | Status | Severity | Message |
 |---|---|---|---|
 | <a id="issue-not_found"></a>`issue.not_found` | 404 | error | There is no open issue {0}. |
+| <a id="issue-note_too_long"></a>`issue.note_too_long` | 422 | warning | A note is at most {0} characters. |
+| <a id="issue-resolves_itself"></a>`issue.resolves_itself` | 409 | warning | Issue {0} clears on its own, so it cannot be resolved by hand. {1} |
 
 ## PageErrors
 
