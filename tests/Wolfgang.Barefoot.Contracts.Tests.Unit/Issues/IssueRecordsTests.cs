@@ -19,6 +19,7 @@ public sealed class IssueRecordsTests
     [InlineData(IssueKind.AllDeliveriesFailed, 3)]
     [InlineData(IssueKind.AirportWithoutTimeZone, 4)]
     [InlineData(IssueKind.NegativeFareStored, 5)]
+    [InlineData(IssueKind.PriceOverCap, 6)]
     public void IssueKind_when_cast_to_a_number_keeps_its_declared_value(IssueKind kind, int expected)
     {
         Assert.Equal(expected, (int)kind);
