@@ -178,18 +178,40 @@ await Task.Delay(1000);
 // Avoid blocking console reads in async code
 ```
 
+The whole `System.Console` type is banned, not only its blocking reads: a host logs through `ILogger`
+and a verb writes its own output to the `TextWriter` it is handed. Only a host's `Program.cs` names
+`Console` (to pass `Console.Out` and `Console.Error` in), inside a justified
+`#pragma warning disable RS0030`.
+
 #### ❌ Obsolete/Insecure APIs
 ```csharp
 // Banned
 var client = new WebClient();
 var formatter = new BinaryFormatter();
-var now = DateTime.Now; // Use DateTimeOffset
 
 // Required
 var client = new HttpClient();
 // Use System.Text.Json.JsonSerializer
-var now = DateTimeOffset.UtcNow;
 ```
+
+#### ❌ The Static Clock
+```csharp
+// Banned - a test cannot set a static clock
+var now = DateTime.Now;
+var now = DateTime.UtcNow;
+var today = DateTime.Today;
+var now = DateTimeOffset.Now;
+var now = DateTimeOffset.UtcNow;
+var clock = TimeProvider.System;
+
+// Required - take a TimeProvider as a constructor parameter and read it
+var now = timeProvider.GetUtcNow();
+```
+
+Time is a UTC `DateTimeOffset`, read from an injected `TimeProvider` (see
+[docs/CODING-CONVENTIONS.md → Time](docs/CODING-CONVENTIONS.md#time)). Only a host's composition root
+names `TimeProvider.System`, inside a justified `#pragma warning disable RS0030`; tests take time from
+the test kit's fake `TimeProvider`.
 
 **Why?** This ensures all code is **truly asynchronous** and **non-blocking**, providing optimal performance in async contexts.
 
