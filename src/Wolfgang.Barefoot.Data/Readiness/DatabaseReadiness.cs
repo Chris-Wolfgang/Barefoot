@@ -79,7 +79,7 @@ public sealed class DatabaseReadiness
 
 
 
-    /// <summary>How long the last probe took, or has taken so far.</summary>
+    /// <summary>How long the last probe that ended took; zero while a probe is in flight.</summary>
     public TimeSpan Elapsed { get; private set; }
 
 
@@ -96,6 +96,20 @@ public sealed class DatabaseReadiness
 
     /// <summary>The schema the last answered probe read; <see langword="null"/> before one has.</summary>
     public SchemaStatus? Schema { get; private set; }
+
+
+
+    /// <summary>
+    /// The state and the values that go with it, read together under the gate a probe writes them under,
+    /// so a reader never pairs one state with another's values. It starts no probe.
+    /// </summary>
+    public ReadinessSnapshot Snapshot()
+    {
+        lock (_gate)
+        {
+            return new ReadinessSnapshot(State, Attempts, Elapsed, ResetsAtUtc, Schema);
+        }
+    }
 
 
 
@@ -187,48 +201,41 @@ public sealed class DatabaseReadiness
         // A probe started by one request must not end when that request does.
         var outcome = await ReadAsync().ConfigureAwait(false);
 
+        // The state and the values that go with it change together, under the gate Snapshot reads them under.
         lock (_gate)
         {
             _probedAt = _clock.GetUtcNow();
             Elapsed = _probedAt - started;
             _inFlight = null;
-            Move(outcome);
+            outcome.Apply(this);
+            Move(outcome.State);
         }
     }
 
 
 
-    private async Task<ReadinessState> ReadAsync()
+    private async Task<ProbeOutcome> ReadAsync()
     {
         try
         {
             var schema = await _probe(CancellationToken.None).ConfigureAwait(false);
 
-            Schema = schema;
-            LastError = null;
-            ResetsAtUtc = null;
-
-            return schema.State switch
+            var state = schema.State switch
             {
                 SchemaState.MissingMigration => ReadinessState.MissingMigration,
                 SchemaState.NewerSchema => ReadinessState.NewerSchema,
                 _ => ReadinessState.Ready,
             };
+
+            return ProbeOutcome.Answered(state, schema);
         }
 #pragma warning disable CA1031 // Any failure to reach the database is a state to report, never an exception for the request.
         catch (Exception failure)
 #pragma warning restore CA1031
         {
-            LastError = failure;
-
-            if (_quota.IsExhausted(failure))
-            {
-                ResetsAtUtc = FreeQuotaClassifier.ResetsAtUtc(_clock.GetUtcNow());
-
-                return ReadinessState.QuotaExhausted;
-            }
-
-            return ReadinessState.Unavailable;
+            return _quota.IsExhausted(failure)
+                ? ProbeOutcome.QuotaExhausted(failure, FreeQuotaClassifier.ResetsAtUtc(_clock.GetUtcNow()))
+                : ProbeOutcome.Unavailable(failure);
         }
     }
 
@@ -238,5 +245,77 @@ public sealed class DatabaseReadiness
     {
         State = state;
         Changed?.Invoke(this, new ReadinessChangedEventArgs(state));
+    }
+
+
+
+    /// <summary>What one probe found, applied to the readiness under its gate.</summary>
+    private sealed class ProbeOutcome
+    {
+        private readonly SchemaStatus? _schema;
+
+        private readonly Exception? _failure;
+
+        private readonly DateTimeOffset? _resetsAtUtc;
+
+
+
+        private ProbeOutcome(ReadinessState state, SchemaStatus? schema, Exception? failure, DateTimeOffset? resetsAtUtc)
+        {
+            State = state;
+            _schema = schema;
+            _failure = failure;
+            _resetsAtUtc = resetsAtUtc;
+        }
+
+
+
+        public ReadinessState State { get; }
+
+
+
+        public static ProbeOutcome Answered(ReadinessState state, SchemaStatus schema)
+        {
+            return new ProbeOutcome(state, schema, failure: null, resetsAtUtc: null);
+        }
+
+
+
+        public static ProbeOutcome QuotaExhausted(Exception failure, DateTimeOffset resetsAtUtc)
+        {
+            return new ProbeOutcome(ReadinessState.QuotaExhausted, schema: null, failure, resetsAtUtc);
+        }
+
+
+
+        public static ProbeOutcome Unavailable(Exception failure)
+        {
+            return new ProbeOutcome(ReadinessState.Unavailable, schema: null, failure, resetsAtUtc: null);
+        }
+
+
+
+        /// <summary>
+        /// Sets what the probe found: an answer replaces the schema and clears the error and the reset;
+        /// a failure keeps the schema of the last answer.
+        /// </summary>
+        public void Apply(DatabaseReadiness readiness)
+        {
+            if (_failure is null)
+            {
+                readiness.Schema = _schema;
+                readiness.LastError = null;
+                readiness.ResetsAtUtc = null;
+
+                return;
+            }
+
+            readiness.LastError = _failure;
+
+            if (State == ReadinessState.QuotaExhausted)
+            {
+                readiness.ResetsAtUtc = _resetsAtUtc;
+            }
+        }
     }
 }

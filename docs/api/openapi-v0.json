@@ -7091,7 +7091,7 @@
           },
           "elapsedSeconds": {
             "type": "number",
-            "description": "How long the last probe took, or has taken so far.",
+            "description": "How long the last probe that ended took; zero while a probe is in flight.",
             "format": "double"
           },
           "resetsAtUtc": {
