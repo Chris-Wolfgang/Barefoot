@@ -149,28 +149,12 @@ public sealed class RunEnding
                     FinishedUtc = _clock.GetUtcNow(),
                     AbortReason = abortReason,
                     AbortKind = abortKind,
-                    Outcomes = OutcomesOf(work),
+                    Outcomes = RunOutcome.ForEverySearch(work),
                 },
                 cancellationToken
             )
             .ConfigureAwait(false);
 
         return (status, work);
-    }
-
-
-
-    /// <summary>
-    /// The outcome of every search of the run. A search with nothing done, which includes a search
-    /// the run left out, is Failed.
-    /// </summary>
-    private static Dictionary<Guid, RunStatus> OutcomesOf(RunWork work)
-    {
-        var derived = RunOutcome.BySearch(work.Wanted.Select(wanted => new WantedLookup(wanted.SearchId, wanted.Status)));
-
-        return work
-            .CoveredSearchIds
-            .Concat(work.SkippedSearchIds)
-            .ToDictionary(search => search, search => derived.GetValueOrDefault(search, RunStatus.Failed));
     }
 }

@@ -134,10 +134,18 @@ public sealed class RunStore : IRunStore
     /// The rows are stored by one <c>SaveChanges</c>: all of them or none. A lookup is stored
     /// waiting, and nothing is leased.
     /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// The closure of the earlier run is missing while that run is in progress, or it names another run.
+    /// </exception>
     /// <exception cref="InvalidOperationException">The earlier run to close is not in the database.</exception>
     public async Task<Guid> CreateAsync(NewRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
+
+        if (run.EarlierRunClosure is { } named && named.RunId != run.EarlierRunToClose)
+        {
+            throw new ArgumentException($"The closure names the run {named.RunId}, not the earlier run to close.", nameof(run));
+        }
 
         if (run.EarlierRunToClose is { } earlierId)
         {
@@ -147,7 +155,14 @@ public sealed class RunStore : IRunStore
                 .ConfigureAwait(false)
                 ?? throw new InvalidOperationException($"The run {earlierId} to close is not in the database.");
 
-            Close(earlier, run.StartedUtc);
+            // A run that is finished stays as it is.
+            if (earlier.Status == RunStatus.InProgress)
+            {
+                var closure = run.EarlierRunClosure
+                    ?? throw new ArgumentException($"The run {earlierId} is in progress and needs a closure.", nameof(run));
+
+                await EndAsync(earlier, closure, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         var id = Add(run);
@@ -496,28 +511,46 @@ public sealed class RunStore : IRunStore
             .SingleOrDefaultAsync(stored => stored.Id == closure.RunId, cancellationToken)
             .ConfigureAwait(false)
             ?? throw new InvalidOperationException($"The run {closure.RunId} is not in the database.");
+
+        await EndAsync(run, closure, cancellationToken).ConfigureAwait(false);
+
+        await _context
+            .SaveAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+
+
+    /// <summary>
+    /// Ends a run as the closure says: its status, the outcome of each of its searches, and every
+    /// lease still held in it given back. Nothing is saved: the caller saves it with the rest of
+    /// its change.
+    /// </summary>
+    private async Task EndAsync
+    (
+        Run run,
+        RunClosure closure,
+        CancellationToken cancellationToken
+    )
+    {
         var parts = await _context
             .MatrixRuns
-            .Where(part => part.RunId == closure.RunId)
+            .Where(part => part.RunId == run.Id)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         var leasedRequests = await _context
             .SearchRequests
-            .Where(request => request.RunId == closure.RunId && request.LeaseExpiresUtc != null)
+            .Where(request => request.RunId == run.Id && request.LeaseExpiresUtc != null)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         var leasedFlightSets = await _context
             .FlightSets
-            .Where(flights => flights.RunId == closure.RunId && flights.LeaseExpiresUtc != null)
+            .Where(flights => flights.RunId == run.Id && flights.LeaseExpiresUtc != null)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
         End(run, parts, closure);
         Release(leasedRequests, leasedFlightSets);
-
-        await _context
-            .SaveAsync(cancellationToken)
-            .ConfigureAwait(false);
     }
 
 
@@ -973,22 +1006,6 @@ public sealed class RunStore : IRunStore
         run.LastClaimUtc = claim.NowUtc;
 
         return attempt;
-    }
-
-
-
-    /// <summary>
-    /// Ends a run that was left in progress as incomplete. A run that is finished stays as it is.
-    /// </summary>
-    private static void Close(Run earlier, DateTimeOffset closedUtc)
-    {
-        if (earlier.Status != RunStatus.InProgress)
-        {
-            return;
-        }
-
-        earlier.Status = RunStatus.Incomplete;
-        earlier.FinishedUtc = closedUtc;
     }
 
 

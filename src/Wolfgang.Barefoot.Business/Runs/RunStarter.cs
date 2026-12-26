@@ -56,8 +56,8 @@ public sealed class RunStarter
 
 
     /// <summary>
-    /// Creates a run and its whole work list. A run that was left in progress is closed as
-    /// incomplete first, unless a worker is working on it at this moment.
+    /// Creates a run and its whole work list. A run that was left in progress is closed in the same
+    /// save, as failed (<see cref="UnfinishedRun"/>), unless a worker is working on it at this moment.
     /// </summary>
     /// <remarks>
     /// Once the run is created, the owners of the searches it cannot run in full are told, and a
@@ -99,20 +99,12 @@ public sealed class RunStarter
             .ReadActiveSearchesAsync(cancellationToken)
             .ConfigureAwait(false);
         var plan = RunPlanner.Plan(searches, DateOnly.FromDateTime(now.UtcDateTime), minimumLeadDays);
+        var earlierClosure = decision == RunStartDecision.CloseEarlierAndStart
+            ? await ClosureOfAsync(last!, now, cancellationToken).ConfigureAwait(false)
+            : null;
 
         var id = await _store
-            .CreateAsync
-            (
-                new NewRun
-                {
-                    Trigger = RunText.Within(request.Trigger, RunText.MaxNameLength),
-                    StartedUtc = now,
-                    EarlierRunToClose = decision == RunStartDecision.CloseEarlierAndStart ? last!.Id : null,
-                    Searches = SearchesOf(plan),
-                    Expansion = plan.Expansion,
-                },
-                cancellationToken
-            )
+            .CreateAsync(NewRunOf(request, now, plan, earlierClosure), cancellationToken)
             .ConfigureAwait(false);
 
         // Only once the run is created: a start the store refuses (another start won the race) or
@@ -182,6 +174,49 @@ public sealed class RunStarter
             work.CoveredSearchIds,
             await WorkerSettingsAsync(cancellationToken).ConfigureAwait(false)
         );
+    }
+
+
+
+    /// <summary>
+    /// How the run that was left in progress ends when the new run closes it.
+    /// </summary>
+    private async Task<RunClosure> ClosureOfAsync
+    (
+        RunState earlier,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        var work = await _store
+            .ReadWorkAsync(earlier.Id, cancellationToken)
+            .ConfigureAwait(false);
+
+        return UnfinishedRun.ClosureOf(earlier, work, now);
+    }
+
+
+
+    /// <summary>
+    /// What the run is created from. The earlier run it closes, if any, is the one the closure names.
+    /// </summary>
+    private static NewRun NewRunOf
+    (
+        StartRunRequest request,
+        DateTimeOffset now,
+        RunPlan plan,
+        RunClosure? earlierClosure
+    )
+    {
+        return new NewRun
+        {
+            Trigger = RunText.Within(request.Trigger, RunText.MaxNameLength),
+            StartedUtc = now,
+            EarlierRunToClose = earlierClosure?.RunId,
+            EarlierRunClosure = earlierClosure,
+            Searches = SearchesOf(plan),
+            Expansion = plan.Expansion,
+        };
     }
 
 

@@ -4,7 +4,8 @@
   semantics) and [ADR 0007](0007-three-hosts-scraper-admin-maintenance.md) (`run [--resume]`). It
   closes the point [ADR 0017](0017-answers-to-the-blocking-questions-of-2026-11-27.md) left open.
   Amended by [0020](0020-a-recently-claimed-run-has-a-worker.md): a run claimed within one lease length
-  still has a worker (§6)
+  still has a worker (§6). Amended 2026-12-26 by the owner (Barefoot#890): a run closed by §6 ends as
+  `Failed`, not `Incomplete`
 - **Deciders:** the owner (points 1 to 3); the builder (points 4 to 8, marked, for the owner's review)
 - **Scope:** `Business` (run lifecycle), `Api`, `bf-scraper`, the scheduled job
 
@@ -33,9 +34,11 @@ What follows from it, chosen by the builder:
 5. **Only the last run can be resumed.** Once a new run has started, an older unfinished run stays
    as it is and is never worked on again.
 6. **A new run closes an unfinished one.** `POST /runs` no longer answers `409` because an earlier
-   run is still `InProgress`: it sets that run to `Incomplete` and starts the new one. It answers
-   `409` only while the earlier run holds a lease that has not expired, which means a worker is
-   working on it at this moment.
+   run is still `InProgress`: it closes that run as `Failed` and starts the new one, in one save.
+   Each search of the closed run gets the outcome its work earned, every lease in it is given
+   back, and it ends at its last claim (or at the new start, when nothing was ever claimed). It
+   answers `409` only while the earlier run holds a lease that has not expired, which means a
+   worker is working on it at this moment.
 7. **There is no time limit on resuming.** An old run can be resumed as long as no newer run exists.
 8. **The scheduled job runs `bf-scraper run`, without `--resume`.** Each scheduled day gets a new
    run. Resuming is something a person does, or a later change to the job.
@@ -48,8 +51,10 @@ What follows from it, chosen by the builder:
   what a job does should not depend on how the last one ended.
 - *A resume window (24 hours was proposed).* The owner's answer names none. Point 5 already ends
   the life of an old run when the next one starts.
-- *A new status "Abandoned" for a run closed by point 6.* `Incomplete` says the same thing: some
-  lookups were not done.
+- *A new status "Abandoned" for a run closed by point 6.* `Failed` says what matters: the run ended
+  without finishing and is never worked on again (point 5). The first answer here was `Incomplete`;
+  the owner changed it (Barefoot#890), because `Incomplete` is kept for a run that can still be
+  resumed, and an old run is not worth resuming once prices have moved on.
 - *An error exit for `--resume` with nothing to resume.* The owner's answer is success.
 
 ## Consequences

@@ -17,10 +17,20 @@ public sealed record NewRun
 
 
     /// <summary>
-    /// The run that was left in progress and is closed as incomplete by this one (ADR 0019 §6), or
-    /// <see langword="null"/> when there is none.
+    /// The run that was left in progress and is closed by this one (ADR 0019 §6), or
+    /// <see langword="null"/> when there is none. A run that is already finished stays as it is.
     /// </summary>
     public Guid? EarlierRunToClose { get; init; }
+
+
+
+    /// <summary>
+    /// How the earlier run ends when it is still in progress: as failed, with the outcome of each of
+    /// its searches and every lease in it given back, in the same save as the new run. It names
+    /// <see cref="EarlierRunToClose"/>, and is <see langword="null"/> when there is no earlier run
+    /// to close.
+    /// </summary>
+    public RunClosure? EarlierRunClosure { get; init; }
 
 
 

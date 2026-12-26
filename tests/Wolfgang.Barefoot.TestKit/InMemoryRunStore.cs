@@ -238,9 +238,17 @@ public sealed class InMemoryRunStore : IRunStore
     /// <remarks>
     /// The new run becomes the last run, in progress and holding no lease. Its work reads back as
     /// the real store would give it: the searches it covers and skips, and every planned lookup and
-    /// flight set waiting. The earlier run it names is ended as incomplete when it was in progress.
+    /// flight set waiting. The earlier run it names, when it was in progress, is ended as its
+    /// closure says, as <see cref="CloseAsync"/> ends a run, and the closure joins
+    /// <see cref="Closures"/>; a finished one stays as it is.
     /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// The closure of the earlier run is missing while that run is in progress, or it names another run.
+    /// </exception>
     /// <exception cref="InvalidOperationException">The earlier run to close is not known.</exception>
+    /// <exception cref="KeyNotFoundException">
+    /// The closure has no outcome for a search the earlier run covers or skips.
+    /// </exception>
     public Task<Guid> CreateAsync(NewRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
@@ -251,13 +259,17 @@ public sealed class InMemoryRunStore : IRunStore
             throw failure;
         }
 
-        if (run.EarlierRunToClose is { } earlierId)
+        if (run.EarlierRunClosure is { } named && named.RunId != run.EarlierRunToClose)
         {
-            var earlier = Known(earlierId);
+            throw new ArgumentException($"The closure names the run {named.RunId}, not the earlier run to close.", nameof(run));
+        }
 
-            _runs[earlierId] = earlier.Status == RunStatus.InProgress
-                ? new RunState(earlierId, RunStatus.Incomplete, LatestLeaseExpiresUtc: null)
-                : earlier;
+        if (run.EarlierRunToClose is { } earlierId && Known(earlierId).Status == RunStatus.InProgress)
+        {
+            var closure = run.EarlierRunClosure
+                ?? throw new ArgumentException($"The run {earlierId} is in progress and needs a closure.", nameof(run));
+
+            End(closure);
         }
 
         var id = Guid.NewGuid();
@@ -340,7 +352,20 @@ public sealed class InMemoryRunStore : IRunStore
         cancellationToken.ThrowIfCancellationRequested();
 
         Known(closure.RunId);
+        End(closure);
 
+        return Task.CompletedTask;
+    }
+
+
+
+    /// <summary>
+    /// Ends a run as the closure says and gives every lease in it back. Nothing is written when the
+    /// closure lacks the outcome of a search of the run.
+    /// </summary>
+    /// <exception cref="KeyNotFoundException">The closure has no outcome for a search the run covers or skips.</exception>
+    private void End(RunClosure closure)
+    {
         var work = _work.GetValueOrDefault(closure.RunId, NoWork);
         var missing = work
             .CoveredSearchIds
@@ -355,8 +380,6 @@ public sealed class InMemoryRunStore : IRunStore
         _closures.Add(closure);
         _runs[closure.RunId] = new RunState(closure.RunId, closure.Status, LatestLeaseExpiresUtc: null);
         ReleaseLeasesOf(closure.RunId);
-
-        return Task.CompletedTask;
     }
 
 

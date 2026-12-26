@@ -110,13 +110,20 @@ public sealed class InMemoryRunStoreTests
 
 
     [Fact]
-    public async Task CreateAsync_when_it_names_an_earlier_run_in_progress_ends_that_run_as_incomplete()
+    public async Task CreateAsync_when_it_names_an_earlier_run_in_progress_ends_that_run_as_failed()
     {
         _store.Hold(new RunState(Mine, RunStatus.InProgress, Instant));
+        var closure = new RunClosure
+        {
+            RunId = Mine,
+            Status = RunStatus.Failed,
+            FinishedUtc = Instant,
+            Outcomes = new Dictionary<Guid, RunStatus>(),
+        };
 
-        var id = await _store.CreateAsync(Run("schedule") with { EarlierRunToClose = Mine }, CancellationToken.None);
+        var id = await _store.CreateAsync(Run("schedule") with { EarlierRunToClose = Mine, EarlierRunClosure = closure }, CancellationToken.None);
 
-        Assert.Equal(RunStatus.Incomplete, await _store.ReadStatusAsync(Mine, CancellationToken.None));
+        Assert.Equal(RunStatus.Failed, await _store.ReadStatusAsync(Mine, CancellationToken.None));
         Assert.Equal(id, _store.LastRun!.Id);
     }
 
