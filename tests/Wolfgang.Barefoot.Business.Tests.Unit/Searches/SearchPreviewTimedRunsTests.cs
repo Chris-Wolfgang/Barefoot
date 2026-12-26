@@ -64,15 +64,23 @@ public sealed class SearchPreviewTimedRunsTests
     [Fact]
     public async Task PreviewAsync_when_the_setting_is_changed_asks_for_that_many_runs()
     {
+        // The runs start three, two and one hours ago; the two latest worked 9,050 s over 20 lookups.
         _settings.Set(RunSettings.SecondsPerLookupRuns, 2);
-        _runs.Hold(Run(TimeSpan.FromSeconds(30), lookups: 10, flightSets: 0));
-        _runs.Hold(Run(TimeSpan.FromSeconds(50), lookups: 10, flightSets: 0));
-        _runs.Hold(Run(TimeSpan.FromSeconds(9_000), lookups: 10, flightSets: 0));
+        _runs.Hold(StartedHoursAgo(3, TimeSpan.FromSeconds(30)));
+        _runs.Hold(StartedHoursAgo(2, TimeSpan.FromSeconds(50)));
+        _runs.Hold(StartedHoursAgo(1, TimeSpan.FromSeconds(9_000)));
 
         var preview = await Preview();
 
         Assert.Equal(2, _runs.LastTimedCount);
-        Assert.Equal(4m, preview.SecondsPerLookup);
+        Assert.Equal(452.5m, preview.SecondsPerLookup);
+
+        static PastRun StartedHoursAgo(int hours, TimeSpan worked)
+        {
+            var startedUtc = Now.AddHours(-hours);
+
+            return Run(worked, lookups: 10, flightSets: 0) with { StartedUtc = startedUtc, FinishedUtc = startedUtc + worked };
+        }
     }
 
 

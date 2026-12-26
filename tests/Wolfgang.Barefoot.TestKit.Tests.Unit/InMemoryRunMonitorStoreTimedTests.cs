@@ -17,22 +17,23 @@ public sealed class InMemoryRunMonitorStoreTimedTests
     [Fact]
     public async Task ListTimedAsync_when_runs_are_held_gives_the_finished_ones_with_work_up_to_the_count()
     {
-        var lookedUp = Past(Now.AddHours(1), lookups: 1, flightSets: 0);
-        var flown = Past(Now.AddHours(1), lookups: 0, flightSets: 1);
-        var unfinished = Past(finishedUtc: null, lookups: 1, flightSets: 0);
-        var idle = Past(Now.AddHours(1), lookups: 0, flightSets: 0);
-        var beyond = Past(Now.AddHours(1), lookups: 1, flightSets: 1);
+        // Each run starts a minute after the one held before it; the latest come first.
+        var beyond = Past(Now, Now.AddHours(1), lookups: 1, flightSets: 1);
+        var lookedUp = Past(Now.AddMinutes(1), Now.AddHours(1), lookups: 1, flightSets: 0);
+        var flown = Past(Now.AddMinutes(2), Now.AddHours(1), lookups: 0, flightSets: 1);
+        var unfinished = Past(Now.AddMinutes(3), finishedUtc: null, lookups: 1, flightSets: 0);
+        var idle = Past(Now.AddMinutes(4), Now.AddHours(1), lookups: 0, flightSets: 0);
+        _store.Hold(beyond);
         _store.Hold(lookedUp);
+        _store.Hold(flown);
         _store.Hold(unfinished);
         _store.Hold(idle);
-        _store.Hold(flown);
-        _store.Hold(beyond);
 
         Assert.Null(_store.LastTimedCount);
 
         var timed = await _store.ListTimedAsync(2, CancellationToken.None);
 
-        Assert.Equal([lookedUp, flown], timed);
+        Assert.Equal([flown, lookedUp], timed);
         Assert.Equal(2, _store.LastTimedCount);
     }
 
@@ -51,14 +52,14 @@ public sealed class InMemoryRunMonitorStoreTimedTests
 
 
 
-    private static PastRun Past(DateTimeOffset? finishedUtc, int lookups, int flightSets)
+    private static PastRun Past(DateTimeOffset startedUtc, DateTimeOffset? finishedUtc, int lookups, int flightSets)
     {
         return new PastRun
         (
             Guid.NewGuid(),
             "schedule",
             RunStatus.Complete,
-            Now,
+            startedUtc,
             ResumedUtc: null,
             finishedUtc,
             WorkedSecondsBeforeResume: 0,

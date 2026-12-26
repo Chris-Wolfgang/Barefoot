@@ -75,8 +75,8 @@ public sealed class InMemoryRunMonitorStore : IRunMonitorStore
 
     /// <inheritdoc />
     /// <remarks>
-    /// Gives the held runs that have a finish and did some work, in the order they were added, as
-    /// many as asked for.
+    /// Gives the held runs that have a finish and did some work, latest first by start and then by
+    /// id (as the real store orders them), as many as asked for.
     /// </remarks>
     public Task<IReadOnlyList<PastRun>> ListTimedAsync(int count, CancellationToken cancellationToken)
     {
@@ -87,6 +87,8 @@ public sealed class InMemoryRunMonitorStore : IRunMonitorStore
 
         IReadOnlyList<PastRun> timed = _history
             .Where(run => run.FinishedUtc is not null && run.Lookups.DoneCount + run.FlightSets.DoneCount > 0)
+            .OrderByDescending(run => run.StartedUtc)
+            .ThenByDescending(run => run.Id)
             .Take(count)
             .ToList();
 
