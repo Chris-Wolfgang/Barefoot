@@ -6,8 +6,10 @@ namespace Wolfgang.Barefoot.TestKit;
 
 /// <summary>
 /// A mail server for tests, on a loopback port of its own: it speaks just enough SMTP, in the clear,
-/// for a client to sign in with <c>AUTH PLAIN</c> and send, and keeps every message it took. A test
-/// can make it refuse the recipients or the sign-in, or drop the connection once a message is taken.
+/// for a client to sign in with <c>AUTH PLAIN</c> and send, and keeps every message it took. Each
+/// message carries only its own envelope: <c>MAIL</c>, <c>RSET</c> and the end of a message clear it,
+/// while the sign-in lasts for the connection. A test can make it refuse the recipients or the
+/// sign-in, or drop the connection once a message is taken.
 /// It serves one connection at a time. A fault that stops it serving is rethrown by
 /// <see cref="DisposeAsync"/>, so a test that hung waiting for a greeting fails with the cause.
 /// </summary>
@@ -146,6 +148,7 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
                     break;
                 case "MAIL":
                     sender = After(line);
+                    recipients.Clear();
                     await writer.WriteLineAsync("250 2.1.0 OK");
                     break;
                 case "RCPT" when RecipientRefusal is { } refusal:
@@ -158,6 +161,8 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
                 case "DATA":
                     await writer.WriteLineAsync("354 End data with <CR><LF>.<CR><LF>");
                     _received.Add(new ReceivedSmtpMessage(sender, recipients.ToList(), signIn, await DataAsync(reader, cancellationToken)));
+                    sender = string.Empty;
+                    recipients.Clear();
                     await writer.WriteLineAsync("250 2.0.0 OK");
 
                     if (DropsAfterMessage)
@@ -165,6 +170,11 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
                         return;
                     }
 
+                    break;
+                case "RSET":
+                    sender = string.Empty;
+                    recipients.Clear();
+                    await writer.WriteLineAsync("250 2.0.0 OK");
                     break;
                 case "QUIT":
                     await writer.WriteLineAsync("221 2.0.0 Bye");
