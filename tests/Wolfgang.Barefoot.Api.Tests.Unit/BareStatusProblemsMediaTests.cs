@@ -42,10 +42,10 @@ public sealed class BareStatusProblemsMediaTests
         httpContext.Response.Body = new MemoryStream();
         httpContext.Response.StatusCode = status;
 
-        await BareStatusProblems.WriteAsync
-        (
-            new StatusCodeContext(httpContext, new StatusCodePagesOptions(), _ => Task.CompletedTask)
-        );
+        var context = new StatusCodeContext(httpContext, new StatusCodePagesOptions(), _ => Task.CompletedTask);
+
+        await BareStatusProblems.WriteAsync(context);
+        await context.Next(httpContext);
         var problem = await ProblemBody.ReadAsync(httpContext);
 
         Assert.Equal(status, httpContext.Response.StatusCode);
