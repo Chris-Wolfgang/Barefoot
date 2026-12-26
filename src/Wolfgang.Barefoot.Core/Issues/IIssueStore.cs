@@ -38,6 +38,25 @@ public interface IIssueStore
 
 
     /// <summary>
+    /// Marks every open issue of a kind about any of the given things as put right, for every person
+    /// who has one, in one call: the same as <see cref="ResolveAsync"/> once per thing.
+    /// </summary>
+    /// <param name="kind">What the issues are about.</param>
+    /// <param name="targetIds">The things they are about. None resolves nothing.</param>
+    /// <param name="resolvedUtc">When they were put right.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <returns>How many issues were resolved.</returns>
+    Task<int> ResolveEachAsync
+    (
+        IssueKind kind,
+        IReadOnlyCollection<Guid> targetIds,
+        DateTimeOffset resolvedUtc,
+        CancellationToken cancellationToken
+    );
+
+
+
+    /// <summary>
     /// A person's issues of the given kinds that are not resolved, the newest first.
     /// </summary>
     /// <param name="userId">The person.</param>

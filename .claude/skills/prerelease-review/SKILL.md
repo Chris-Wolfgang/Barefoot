@@ -58,8 +58,9 @@ write "not applicable: phase N has not merged" in the summary. Do not skip it si
    semiweekly run, so the API and both hosts are released together.
 
 7. **Exit codes and the job gate** (from phase 5). `docs/EXIT-CODES.md` equals the `ExitCode` enum.
-   Each new code is on the right side of the semiweekly job's gate (stop on 5, 7, 8, 9; continue
-   past 2 and 3). stdout of each verb is still only the verb's output.
+   Each new code is on the right side of the semiweekly job's gate, as the "The scheduled job"
+   column of `docs/EXIT-CODES.md` gives it (stop on 5, 7, 8, 9, 10, 11; continue past 2 and 3).
+   stdout of each verb is still only the verb's output.
 
 8. **Scraper soak** (from phase 5). On the home machine, with the candidate build, run the job's
    steps once against the booking site:

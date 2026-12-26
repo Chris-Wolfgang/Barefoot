@@ -17,6 +17,11 @@ internal static class WebHost
 
 
 
+    /// <summary>The path of the Not found page, shown for any address no page has.</summary>
+    internal const string NotFoundPath = "/not-found";
+
+
+
     /// <summary>
     /// Builds the web host from a command line. The host is not started.
     /// </summary>
@@ -57,8 +62,29 @@ internal static class WebHost
 
         var app = builder.Build();
 
+        UsePipeline(app);
+
+        return app;
+    }
+
+
+
+    /// <summary>
+    /// Adds the middleware and endpoints to a built host, in the order requests pass through them.
+    /// </summary>
+    /// <param name="app">The built host.</param>
+    private static void UsePipeline(WebApplication app)
+    {
         // First: forwarded headers behind a proxy, then the security headers on every answer.
         app.UseWebHardening();
+
+        // An address no page has gets the Not found page in the shell, still answered with 404 (#926).
+        // The Router's NotFoundPage covers only navigation inside a circuit, not a request no endpoint matches.
+        app.UseStatusCodePagesWithReExecute
+        (
+            NotFoundPath,
+            createScopeForStatusCodePages: true
+        );
 
         if (!app.Environment.IsDevelopment())
         {
@@ -79,7 +105,5 @@ internal static class WebHost
         app
             .MapHealthChecks(HealthPath)
             .AllowAnonymous();
-
-        return app;
     }
 }
