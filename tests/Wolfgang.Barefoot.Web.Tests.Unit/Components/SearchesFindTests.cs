@@ -250,7 +250,7 @@ public sealed class SearchesFindTests : ShellContext
     private static List<string> Cells(IRenderedComponent<Searches> page)
     {
         return page
-            .FindAll("td")
+            .FindAll("td, td.searches-name a")
             .Select(cell => cell.TextContent.Trim())
             .ToList();
     }

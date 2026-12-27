@@ -13,6 +13,8 @@ public static class IssueKinds
     [
         IssueKind.AllDeliveriesFailed,
         IssueKind.AirportWithoutTimeZone,
+        IssueKind.NegativeFareStored,
+        IssueKind.PriceOverCap,
     ];
 
 
@@ -30,6 +32,18 @@ public static class IssueKinds
 
     /// <summary>The kinds an Admin sees: every kind.</summary>
     public static readonly IReadOnlyCollection<IssueKind> Admin = [.. Everyone, .. AdminOnly];
+
+
+
+    /// <summary>
+    /// The kinds an Admin may mark resolved by hand (Barefoot#1028): those that nothing resolves on
+    /// its own. Every other kind clears itself when what it is about is put right, and stays until then.
+    /// </summary>
+    public static readonly IReadOnlyCollection<IssueKind> ResolvableByHand =
+    [
+        IssueKind.NegativeFareStored,
+        IssueKind.PriceOverCap,
+    ];
 
 
 

@@ -5,7 +5,8 @@ namespace Wolfgang.Barefoot.TestKit;
 
 /// <summary>
 /// Open issues held in memory, for tests of code that raises or resolves them. Like the real
-/// store, it raises an issue once per person, kind and thing while it is open.
+/// store, it raises an issue once per person, kind and thing while it is open, and it holds an
+/// Admin's issues with everyone else's, so they are listed, acknowledged and resolved the same way.
 /// </summary>
 public sealed class InMemoryIssueStore : IIssueStore
 {
@@ -15,7 +16,7 @@ public sealed class InMemoryIssueStore : IIssueStore
 
     private readonly List<Guid> _admins = [];
 
-    private readonly List<NewIssue> _adminIssues = [];
+    private readonly List<HandResolve> _resolvedByHand = [];
 
 
 
@@ -24,16 +25,28 @@ public sealed class InMemoryIssueStore : IIssueStore
 
 
 
-    /// <summary>The issues that are open now.</summary>
-    public IReadOnlyList<NewIssue> Open => [.. _open.Select(held => held.Issue)];
+    /// <summary>
+    /// The issues raised by <see cref="RaiseAsync"/> that are open now. The Admin issues are in
+    /// <see cref="OpenForAdmins"/> instead.
+    /// </summary>
+    public IReadOnlyList<NewIssue> Open => [.. _open.Where(held => !held.ForAdmins).Select(held => held.Issue)];
 
 
 
     /// <summary>
-    /// The Admin-only issues that are open now, one per Admin, kept apart from <see cref="Open"/> and
-    /// <see cref="Raised"/>.
+    /// The issues raised by <see cref="RaiseForAdminsAsync"/> that are open now, one per Admin. They are
+    /// not in <see cref="Open"/> or <see cref="Raised"/>, but the store lists, acknowledges, resolves and
+    /// dedupes them with the others, as the real store does.
     /// </summary>
-    public IReadOnlyList<NewIssue> OpenForAdmins => _adminIssues;
+    public IReadOnlyList<NewIssue> OpenForAdmins => [.. _open.Where(held => held.ForAdmins).Select(held => held.Issue)];
+
+
+
+    /// <summary>
+    /// Every call of <see cref="ResolveByHandAsync"/>, in order: what was resolved, by whom, with what
+    /// note, when, and how many open issues it took.
+    /// </summary>
+    public IReadOnlyList<HandResolve> ResolvedByHand => _resolvedByHand;
 
 
 
@@ -55,12 +68,12 @@ public sealed class InMemoryIssueStore : IIssueStore
         ArgumentNullException.ThrowIfNull(issue);
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (_open.Exists(held => held.Issue.UserId == issue.UserId && held.Issue.Kind == issue.Kind && held.Issue.TargetId == issue.TargetId))
+        if (IsOpen(issue.UserId, issue))
         {
             return Task.FromResult(false);
         }
 
-        _open.Add(new Held(issue, Guid.NewGuid()));
+        _open.Add(new Held(issue, Guid.NewGuid(), forAdmins: false));
         _raised.Add(issue);
 
         return Task.FromResult(true);
@@ -82,7 +95,6 @@ public sealed class InMemoryIssueStore : IIssueStore
         return Task.FromResult
         (
             _open.RemoveAll(held => held.Issue.Kind == kind && held.Issue.TargetId == targetId)
-                + _adminIssues.RemoveAll(open => open.Kind == kind && open.TargetId == targetId)
         );
     }
 
@@ -172,13 +184,42 @@ public sealed class InMemoryIssueStore : IIssueStore
         cancellationToken.ThrowIfCancellationRequested();
 
         var raised = _admins
-            .Where(admin => !_adminIssues.Exists(open => open.UserId == admin && open.Kind == issue.Kind && open.TargetId == issue.TargetId))
-            .Select(admin => issue with { UserId = admin })
+            .Where(admin => !IsOpen(admin, issue))
+            .Select(admin => new Held(issue with { UserId = admin }, Guid.NewGuid(), forAdmins: true))
             .ToList();
 
-        _adminIssues.AddRange(raised);
+        _open.AddRange(raised);
 
         return Task.FromResult(raised.Count);
+    }
+
+
+
+    /// <inheritdoc />
+    public Task<int> ResolveByHandAsync
+    (
+        IssueKind kind,
+        Guid? targetId,
+        Guid resolvedByUserId,
+        string? note,
+        DateTimeOffset resolvedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var count = _open.RemoveAll(held => held.Issue.Kind == kind && held.Issue.TargetId == targetId);
+
+        _resolvedByHand.Add(new HandResolve(kind, targetId, resolvedByUserId, note, resolvedUtc, count));
+
+        return Task.FromResult(count);
+    }
+
+
+
+    private bool IsOpen(Guid userId, NewIssue issue)
+    {
+        return _open.Exists(held => held.Issue.UserId == userId && held.Issue.Kind == issue.Kind && held.Issue.TargetId == issue.TargetId);
     }
 
 
@@ -190,12 +231,38 @@ public sealed class InMemoryIssueStore : IIssueStore
 
 
 
-    /// <summary>An open issue with the id and acknowledgement the store gives it.</summary>
-    private sealed class Held(NewIssue issue, Guid id)
+    /// <summary>
+    /// One call of <see cref="ResolveByHandAsync"/>.
+    /// </summary>
+    /// <param name="Kind">What the issues are about.</param>
+    /// <param name="TargetId">The thing they are about.</param>
+    /// <param name="ResolvedByUserId">The Admin who resolved them.</param>
+    /// <param name="Note">The Admin's note, if any.</param>
+    /// <param name="ResolvedUtc">When they were resolved.</param>
+    /// <param name="Count">How many open issues it resolved.</param>
+    public sealed record HandResolve
+    (
+        IssueKind Kind,
+        Guid? TargetId,
+        Guid ResolvedByUserId,
+        string? Note,
+        DateTimeOffset ResolvedUtc,
+        int Count
+    );
+
+
+
+    /// <summary>
+    /// An open issue with the id and acknowledgement the store gives it, and whether it was raised for
+    /// the Admins.
+    /// </summary>
+    private sealed class Held(NewIssue issue, Guid id, bool forAdmins)
     {
         public NewIssue Issue { get; } = issue;
 
         public Guid Id { get; } = id;
+
+        public bool ForAdmins { get; } = forAdmins;
 
         public DateTimeOffset? AcknowledgedUtc { get; set; }
 

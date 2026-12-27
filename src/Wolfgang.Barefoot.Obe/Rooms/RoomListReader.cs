@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using Wolfgang.Barefoot.Contracts.Scraping;
+using Wolfgang.Barefoot.Obe.Text;
 
 namespace Wolfgang.Barefoot.Obe.Rooms;
 
@@ -12,7 +13,8 @@ namespace Wolfgang.Barefoot.Obe.Rooms;
 public static class RoomListReader
 {
     /// <summary>
-    /// Reads a room list.
+    /// Reads a room list. A card whose price is above <see cref="MoneyText.MaxAmount"/> is an error
+    /// for the lookup here; the overload with skipped prices skips it instead.
     /// </summary>
     /// <param name="cards">The texts of every card on the page, in page order.</param>
     /// <param name="rooms">The rooms, in page order, when the list was read.</param>
@@ -26,9 +28,49 @@ public static class RoomListReader
         [NotNullWhen(false)] out string? error
     )
     {
+        return TryRead(cards, isToSkip: false, out rooms, out _, out error);
+    }
+
+
+
+    /// <summary>
+    /// Reads a room list, skipping each card whose price is above <see cref="MoneyText.MaxAmount"/>
+    /// (Barefoot#916): the rest of the list is read as usual, and the skipped cards are named. A
+    /// skipped card still has to read otherwise, and its category code still counts towards the
+    /// repeat check.
+    /// </summary>
+    /// <param name="cards">The texts of every card on the page, in page order.</param>
+    /// <param name="rooms">The rooms, in page order, when the list was read.</param>
+    /// <param name="skipped">The cards skipped for their price, in page order; empty when none was.</param>
+    /// <param name="error">What could not be read, when the list was not.</param>
+    /// <returns><see langword="true"/> when the list was read.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="cards"/> is <see langword="null"/>.</exception>
+    public static bool TryRead
+    (
+        IReadOnlyList<RoomCardTexts> cards,
+        [NotNullWhen(true)] out IReadOnlyList<ScrapedRoom>? rooms,
+        out IReadOnlyList<SkippedPrice> skipped,
+        [NotNullWhen(false)] out string? error
+    )
+    {
+        return TryRead(cards, isToSkip: true, out rooms, out skipped, out error);
+    }
+
+
+
+    private static bool TryRead
+    (
+        IReadOnlyList<RoomCardTexts> cards,
+        bool isToSkip,
+        [NotNullWhen(true)] out IReadOnlyList<ScrapedRoom>? rooms,
+        out IReadOnlyList<SkippedPrice> skipped,
+        [NotNullWhen(false)] out string? error
+    )
+    {
         ArgumentNullException.ThrowIfNull(cards);
 
         rooms = null;
+        skipped = [];
 
         if (cards.Count == 0)
         {
@@ -37,26 +79,42 @@ public static class RoomListReader
         }
 
         var read = new List<ScrapedRoom>(cards.Count);
+        var left = new List<SkippedPrice>();
         var codes = new HashSet<string>(StringComparer.Ordinal);
 
         for (var index = 0; index < cards.Count; index++)
         {
-            if (!RoomCardReader.TryRead(cards[index], out var room, out var cardError))
+            if (!RoomCardReader.TryRead(cards[index], out var room, out var priceAboveCap, out var cardError))
             {
                 error = $"Card {index + 1}: {cardError}";
                 return false;
             }
 
-            if (!codes.Add(room.CategoryCode))
+            var code = cards[index].CodeText;
+
+            if (!codes.Add(code))
             {
-                error = $"Card {index + 1} repeats the category code {room.CategoryCode}.";
+                error = $"Card {index + 1} repeats the category code {code}.";
                 return false;
             }
 
-            read.Add(room);
+            if (priceAboveCap is not null)
+            {
+                if (!isToSkip)
+                {
+                    error = $"Card {index + 1}: {RoomCardReader.PriceAboveCapError}";
+                    return false;
+                }
+
+                left.Add(new SkippedPrice(index + 1, code, priceAboveCap));
+                continue;
+            }
+
+            read.Add(room!);
         }
 
         rooms = read;
+        skipped = left;
         error = null;
 
         return true;

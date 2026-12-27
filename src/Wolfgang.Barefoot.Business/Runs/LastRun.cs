@@ -20,5 +20,5 @@ public readonly record struct LastRun
 (
     RunStatus Status,
     DateTimeOffset? LatestLeaseExpiresUtc,
-    DateTimeOffset? LastClaimUtc = null
+    DateTimeOffset? LastClaimUtc
 );

@@ -159,6 +159,8 @@ internal static class SettingsCommand
                     client.Settings,
                     parsed.GetRequiredValue(key),
                     (settings, name) => settings.GetAsync(name, cancellation),
+                    // Stryker disable once Boolean : get names no version, so the API never answers it with 412.
+                    static _ => false,
                     cancellation
                 ),
                 cancellationToken
@@ -204,6 +206,7 @@ internal static class SettingsCommand
                             .SetAsync(name, read.Version, new SetSettingRequest(parsed.GetRequiredValue(value)), cancellation)
                             .ConfigureAwait(false);
                     },
+                    now => string.Equals(now.Value, parsed.GetRequiredValue(value), StringComparison.Ordinal),
                     cancellation
                 ),
                 cancellationToken
@@ -259,6 +262,7 @@ internal static class SettingsCommand
                             UpdatedBy = null,
                         };
                     },
+                    static now => now.Version == 0,
                     cancellation
                 ),
                 cancellationToken
@@ -288,10 +292,16 @@ internal static class SettingsCommand
     /// <param name="settings">The settings endpoints.</param>
     /// <param name="key">The setting's key.</param>
     /// <param name="step">The step, which returns the setting as it leaves it.</param>
+    /// <param name="asked">
+    /// Whether the setting read back after a 412 already is what the step asked for. The transport
+    /// sends a change again after a lost answer, and a repeat of a change that was applied is 412
+    /// (docs/API-CONVENTIONS.md), so a 412 alone does not mean someone else changed it.
+    /// </param>
     /// <param name="cancellationToken">Stops the calls.</param>
     /// <returns>
-    /// <see cref="ExitCode.Ok"/>; <see cref="ExitCode.Usage"/> for an unknown key (404) or a refused
-    /// value (422); <see cref="ExitCode.Refused"/> when someone else changed the setting meanwhile (412).
+    /// <see cref="ExitCode.Ok"/>, also after a 412 when the setting is now what the step asked for;
+    /// <see cref="ExitCode.Usage"/> for an unknown key (404) or a refused value (422);
+    /// <see cref="ExitCode.Refused"/> when someone else changed the setting meanwhile (412).
     /// </returns>
     private static async Task<int> AnsweredAsync
     (
@@ -299,6 +309,7 @@ internal static class SettingsCommand
         ISettingService settings,
         string key,
         Func<ISettingService, string, Task<SettingResponse>> step,
+        Func<SettingResponse, bool> asked,
         CancellationToken cancellationToken
     )
     {
@@ -327,6 +338,16 @@ internal static class SettingsCommand
             var now = await settings
                 .GetAsync(key, cancellationToken)
                 .ConfigureAwait(false);
+
+            if (asked(now))
+            {
+                await streams
+                    .Output
+                    .WriteLineAsync(Text(now))
+                    .ConfigureAwait(false);
+
+                return (int)ExitCode.Ok;
+            }
 
             await streams
                 .Error

@@ -80,7 +80,7 @@ internal static class WebSignIn
 
 
     /// <summary>
-    /// Maps <see cref="SignOutPath"/> and the sign-in page (<see cref="SignInPages"/>) in
+    /// Maps <see cref="SignOutPath"/>, <see cref="SessionActivity.ReportPath"/> and the sign-in page (<see cref="SignInPages"/>) in
     /// <see cref="WebSignInMode.Entra"/>. The host signs each request in from its session cookie and applies the mode's policy by itself: it adds the authentication and
     /// authorization middleware first in the pipeline, as the services <see cref="AddWebSignIn"/> adds
     /// are registered.
@@ -97,6 +97,10 @@ internal static class WebSignIn
                 .WithMetadata(new RequireAntiforgeryTokenAttribute());
 
             app.MapSignInPages();
+
+            // What an open page tells of its person. The cookie handler does the work (SessionActivity); the
+            // fallback policy refuses a session that is over. The cookie is SameSite=Lax, so no other site can post here.
+            app.MapMethods(SessionActivity.ReportPath, [HttpMethods.Post, HttpMethods.Head], () => TypedResults.NoContent());
         }
     }
 
