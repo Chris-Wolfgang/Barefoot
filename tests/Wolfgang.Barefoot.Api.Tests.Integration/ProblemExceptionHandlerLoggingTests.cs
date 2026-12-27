@@ -19,15 +19,23 @@ public sealed class ProblemExceptionHandlerLoggingTests
     [Fact]
     public async Task TryHandleAsync_when_nobody_foresaw_the_failure_logs_the_exception_with_the_trace_id_it_answers()
     {
-        using var provider = new RecordingLoggerProvider();
         var failure = new InvalidOperationException("the endpoint broke");
         await using var factory = new WebApplicationFactory<Program>();
         await using var failing = factory.WithWebHostBuilder
         (
             builder => builder
-                .ConfigureLogging(logging => logging.AddProvider(provider))
-                .ConfigureServices(services => services.AddSingleton<IStartupFilter>(new FailureAfterTheRoutes(failure)))
+                .ConfigureServices
+                (
+                    services => services
+                        .AddSingleton<ILoggerProvider, RecordingLoggerProvider>()
+                        .AddSingleton<IStartupFilter>(new FailureAfterTheRoutes(failure))
+                )
         );
+        var provider = failing
+            .Services
+            .GetServices<ILoggerProvider>()
+            .OfType<RecordingLoggerProvider>()
+            .Single();
         using var client = failing.CreateClient();
 
         using var response = await client.GetAsync(new Uri("/api/v0/no-such-route", UriKind.Relative));
