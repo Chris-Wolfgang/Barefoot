@@ -32,7 +32,9 @@ public sealed class InProcessSmtpServerFaultTests : IAsyncLifetime
         using var tcp = new TcpClient();
         await tcp.ConnectAsync(IPAddress.Loopback, _server.Port);
         using var reader = new StreamReader(tcp.GetStream(), Encoding.UTF8);
-        await using var writer = new StreamWriter(tcp.GetStream(), new UTF8Encoding(false)) { NewLine = "\r\n", AutoFlush = true };
+        await using var writer = new StreamWriter(tcp.GetStream(), new UTF8Encoding(false));
+        writer.NewLine = "\r\n";
+        writer.AutoFlush = true;
         await reader.ReadLineAsync();
 
         await writer.WriteLineAsync(auth);
@@ -51,7 +53,9 @@ public sealed class InProcessSmtpServerFaultTests : IAsyncLifetime
         {
             await first.ConnectAsync(IPAddress.Loopback, _server.Port);
             using var reader = new StreamReader(first.GetStream(), Encoding.UTF8);
-            await using var writer = new StreamWriter(first.GetStream(), new UTF8Encoding(false)) { NewLine = "\r\n", AutoFlush = true };
+            await using var writer = new StreamWriter(first.GetStream(), new UTF8Encoding(false));
+            writer.NewLine = "\r\n";
+            writer.AutoFlush = true;
             await reader.ReadLineAsync();
             await writer.WriteLineAsync("AUTH LOGIN");
             await reader.ReadLineAsync();

@@ -86,7 +86,9 @@ public sealed class InProcessSmtpServer : IAsyncDisposable
 
         try
         {
+#pragma warning disable VSTHRD003 // The serving loop is this server's own work, started by its constructor; awaiting it is how a fault that stopped it reaches the test.
             await _serving;
+#pragma warning restore VSTHRD003
         }
         finally
         {
