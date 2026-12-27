@@ -13,7 +13,7 @@ public enum RunStartDecision
 
     /// <summary>
     /// The earlier run was left in progress and no worker is working on it: it is closed as
-    /// incomplete, and the new run starts (ADR 0019 §6).
+    /// failed, and the new run starts (ADR 0019 §6).
     /// </summary>
     CloseEarlierAndStart = 2,
 
