@@ -79,7 +79,8 @@ public sealed class StoreSaveAuditPassTests
 
 
     /// <summary>
-    /// Fails the first command that inserts into one table with an error the strategy retries.
+    /// Fails the first command that inserts into one table with an error the strategy retries. SQLite
+    /// inserts read back the new key, so every insert goes through a reader.
     /// </summary>
     private sealed class FailsFirstInsertInto(string table) : DbCommandInterceptor
     {
@@ -92,21 +93,6 @@ public sealed class StoreSaveAuditPassTests
             DbCommand command,
             CommandEventData eventData,
             InterceptionResult<DbDataReader> result,
-            CancellationToken cancellationToken = default
-        )
-        {
-            Fail(command);
-
-            return ValueTask.FromResult(result);
-        }
-
-
-
-        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync
-        (
-            DbCommand command,
-            CommandEventData eventData,
-            InterceptionResult<int> result,
             CancellationToken cancellationToken = default
         )
         {
