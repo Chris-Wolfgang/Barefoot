@@ -62,7 +62,7 @@ public sealed class SearchesReadinessTests : ShellContext
 
 
     [Fact]
-    public void Render_when_the_allowance_is_used_up_names_when_the_site_comes_back_and_retry_opens_the_page()
+    public async Task Render_when_the_allowance_is_used_up_names_when_the_site_comes_back_and_retry_opens_the_page()
     {
         _answer = () => Problem("database.quota_exhausted");
 
@@ -73,6 +73,7 @@ public sealed class SearchesReadinessTests : ShellContext
 
         _answer = List;
         Button(page, "Retry").Click();
+        await UntilAsync(page, "td");
 
         Assert.NotEmpty(page.FindAll("td"));
     }
@@ -92,6 +93,7 @@ public sealed class SearchesReadinessTests : ShellContext
 
         _answer = List;
         Button(page, "Retry").Click();
+        await UntilAsync(page, "td");
 
         Assert.NotEmpty(page.FindAll("td"));
     }
@@ -99,7 +101,7 @@ public sealed class SearchesReadinessTests : ShellContext
 
 
     [Fact]
-    public void Next_when_the_allowance_runs_out_shows_it_and_retry_asks_for_the_same_page()
+    public async Task Next_when_the_allowance_runs_out_shows_it_and_retry_asks_for_the_same_page()
     {
         _answer = List;
         var page = Render<Searches>();
@@ -111,6 +113,7 @@ public sealed class SearchesReadinessTests : ShellContext
 
         _answer = List;
         Button(page, "Retry").Click();
+        await UntilAsync(page, "td");
 
         Assert.NotEmpty(page.FindAll("td"));
         Assert.Equal(["", "?after=n1", "?after=n1"], _handler.Requests.Select(request => request.Uri.Query));
