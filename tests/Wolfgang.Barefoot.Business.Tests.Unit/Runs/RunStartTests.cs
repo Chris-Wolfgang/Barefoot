@@ -27,7 +27,7 @@ public sealed class RunStartTests
     [InlineData(RunStatus.Failed)]
     public void Decide_when_the_earlier_run_is_finished_starts(RunStatus status)
     {
-        Assert.Equal(RunStartDecision.Start, RunStart.Decide(new LastRun(status, LatestLeaseExpiresUtc: null), Now, TimeSpan.Zero));
+        Assert.Equal(RunStartDecision.Start, RunStart.Decide(new LastRun(status, LatestLeaseExpiresUtc: null, LastClaimUtc: null), Now, TimeSpan.Zero));
     }
 
 
@@ -35,7 +35,7 @@ public sealed class RunStartTests
     [Fact]
     public void Decide_when_the_earlier_run_is_finished_ignores_a_lease_it_still_carries()
     {
-        var last = new LastRun(RunStatus.Incomplete, Now.AddMinutes(5));
+        var last = new LastRun(RunStatus.Incomplete, Now.AddMinutes(5), LastClaimUtc: null);
 
         Assert.Equal(RunStartDecision.Start, RunStart.Decide(last, Now, TimeSpan.Zero));
     }
@@ -45,7 +45,7 @@ public sealed class RunStartTests
     [Fact]
     public void Decide_when_the_earlier_run_is_in_progress_and_holds_no_lease_closes_it_and_starts()
     {
-        var last = new LastRun(RunStatus.InProgress, LatestLeaseExpiresUtc: null);
+        var last = new LastRun(RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null);
 
         Assert.Equal(RunStartDecision.CloseEarlierAndStart, RunStart.Decide(last, Now, TimeSpan.Zero));
     }
@@ -58,12 +58,12 @@ public sealed class RunStartTests
         Assert.Equal
         (
             RunStartDecision.CloseEarlierAndStart,
-            RunStart.Decide(new LastRun(RunStatus.InProgress, Now.AddTicks(-1)), Now, TimeSpan.Zero)
+            RunStart.Decide(new LastRun(RunStatus.InProgress, Now.AddTicks(-1), LastClaimUtc: null), Now, TimeSpan.Zero)
         );
         Assert.Equal
         (
             RunStartDecision.CloseEarlierAndStart,
-            RunStart.Decide(new LastRun(RunStatus.InProgress, Now), Now, TimeSpan.Zero)
+            RunStart.Decide(new LastRun(RunStatus.InProgress, Now, LastClaimUtc: null), Now, TimeSpan.Zero)
         );
     }
 
@@ -75,7 +75,7 @@ public sealed class RunStartTests
         Assert.Equal
         (
             RunStartDecision.Refuse,
-            RunStart.Decide(new LastRun(RunStatus.InProgress, Now.AddTicks(1)), Now, TimeSpan.Zero)
+            RunStart.Decide(new LastRun(RunStatus.InProgress, Now.AddTicks(1), LastClaimUtc: null), Now, TimeSpan.Zero)
         );
     }
 
