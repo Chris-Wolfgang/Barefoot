@@ -56,4 +56,12 @@ public sealed record FlightsToStore
 
     /// <summary>The round trips the site showed; empty unless the lookup succeeded.</summary>
     public IReadOnlyList<ScrapedItinerary> Options { get; init; } = [];
+
+
+
+    /// <summary>
+    /// The round trips the scraper skipped because their price was above $99,999.99; empty when none
+    /// was. Each Admin gets an Open issue about them (Barefoot#916).
+    /// </summary>
+    public IReadOnlyList<SkippedPrice> SkippedPrices { get; init; } = [];
 }

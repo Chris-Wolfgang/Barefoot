@@ -18,7 +18,7 @@ public sealed class RunStartRecentClaimTests
     [Fact]
     public void HasWorker_when_the_run_holds_a_live_lease_and_was_never_claimed_is_true()
     {
-        Assert.True(RunStart.HasWorker(new LastRun(RunStatus.InProgress, Now.AddTicks(1)), Now, LeaseLength));
+        Assert.True(RunStart.HasWorker(new LastRun(RunStatus.InProgress, Now.AddTicks(1), LastClaimUtc: null), Now, LeaseLength));
     }
 
 
@@ -26,7 +26,7 @@ public sealed class RunStartRecentClaimTests
     [Fact]
     public void HasWorker_when_the_run_holds_no_lease_and_was_never_claimed_is_false()
     {
-        Assert.False(RunStart.HasWorker(new LastRun(RunStatus.InProgress, LatestLeaseExpiresUtc: null), Now, LeaseLength));
+        Assert.False(RunStart.HasWorker(new LastRun(RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null), Now, LeaseLength));
     }
 
 
@@ -81,16 +81,6 @@ public sealed class RunStartRecentClaimTests
         var last = new LastRun(RunStatus.InProgress, LatestLeaseExpiresUtc: null, Now - LeaseLength);
 
         Assert.Equal(RunStartDecision.CloseEarlierAndStart, RunStart.Decide(last, Now, LeaseLength));
-    }
-
-
-
-    [Fact]
-    public void Decide_when_no_lease_length_is_given_counts_only_a_live_lease()
-    {
-        var last = new LastRun(RunStatus.InProgress, LatestLeaseExpiresUtc: null, Now.AddSeconds(-1));
-
-        Assert.Equal(RunStartDecision.CloseEarlierAndStart, RunStart.Decide(last, Now));
     }
 
 

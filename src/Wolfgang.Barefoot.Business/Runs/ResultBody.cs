@@ -20,7 +20,7 @@ public static class ResultBody
     {
         ArgumentNullException.ThrowIfNull(result);
 
-        return StatusOf(result.Rooms is not null, result.Error, result.NotAvailable);
+        return StatusOf(result.Rooms is not null, result.SkippedPrices, result.Error, result.NotAvailable);
     }
 
 
@@ -34,7 +34,7 @@ public static class ResultBody
     {
         ArgumentNullException.ThrowIfNull(result);
 
-        return StatusOf(result.Options is not null, result.Error, result.NotAvailable);
+        return StatusOf(result.Options is not null, result.SkippedPrices, result.Error, result.NotAvailable);
     }
 
 
@@ -65,9 +65,10 @@ public static class ResultBody
 
     /// <summary>
     /// A result says exactly one thing: what the site showed, why the lookup failed, or that the
-    /// site does not offer what was asked. An error or a "not available" without text says nothing.
+    /// site does not offer what was asked. An error or a "not available" without text says nothing,
+    /// and skipped prices come only with what the site showed (Barefoot#916).
     /// </summary>
-    private static WorkStatus? StatusOf(bool hasFindings, string? error, string? notAvailable)
+    private static WorkStatus? StatusOf(bool hasFindings, IReadOnlyList<SkippedPrice>? skipped, string? error, string? notAvailable)
     {
         var failed = error is not null;
         var notOffered = notAvailable is not null;
@@ -75,6 +76,11 @@ public static class ResultBody
         if (hasFindings)
         {
             return failed || notOffered ? null : WorkStatus.Succeeded;
+        }
+
+        if (skipped is not null)
+        {
+            return null;
         }
 
         if (failed == notOffered)
