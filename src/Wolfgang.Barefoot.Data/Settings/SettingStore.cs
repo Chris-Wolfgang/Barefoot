@@ -149,7 +149,7 @@ public sealed class SettingStore : ISettingStore
             row.UpdatedByUserId = updatedBy;
         }
 
-        return await TrySaveAsync(key, cancellationToken).ConfigureAwait(false);
+        return await TrySaveAsync(key, isFirstWrite: version == 0, cancellationToken).ConfigureAwait(false);
     }
 
 
@@ -180,7 +180,7 @@ public sealed class SettingStore : ISettingStore
 
         _context.Settings.Remove(row);
 
-        return await TrySaveAsync(key, cancellationToken).ConfigureAwait(false);
+        return await TrySaveAsync(key, isFirstWrite: false, cancellationToken).ConfigureAwait(false);
     }
 
 
@@ -198,9 +198,15 @@ public sealed class SettingStore : ISettingStore
     /// Saves the change put into the context. A change that lost a race to someone else's is not
     /// stored.
     /// </summary>
+    /// <param name="key">The key of the setting that changes.</param>
+    /// <param name="isFirstWrite">
+    /// <see langword="true"/> when the change adds the first value of <paramref name="key"/>: only
+    /// then can a refused save be another first write that won the race.
+    /// </param>
+    /// <param name="cancellationToken">Stops the save.</param>
     /// <returns><see langword="false"/> when the change lost a race.</returns>
     /// <exception cref="DbUpdateException">The save failed for a reason other than a lost race.</exception>
-    private async Task<bool> TrySaveAsync(string key, CancellationToken cancellationToken)
+    private async Task<bool> TrySaveAsync(string key, bool isFirstWrite, CancellationToken cancellationToken)
     {
         try
         {
@@ -215,11 +221,14 @@ public sealed class SettingStore : ISettingStore
             // Someone else changed or removed the row between this read and this write.
             return false;
         }
-        catch (DbUpdateException)
+        catch (DbUpdateException) when (isFirstWrite)
         {
             // Two first writes race on the primary key and the second is refused (ADR 0011 §5).
-            // Any other failure goes on. The row that was refused is still tracked until the finally
-            // below; the question that follows is a query and does not save it.
+            // Any other failure goes on. An update or a delete has a row that exists by
+            // construction, so the question below would always say "lost a race": there any
+            // failure that is not a concurrency one goes on as it is (Barefoot#907). The row that was
+            // refused is still tracked until the finally below; the question that follows is a query
+            // and does not save it.
             if (!await _context.Settings.AnyAsync(setting => setting.Key == key, cancellationToken).ConfigureAwait(false))
             {
                 throw;

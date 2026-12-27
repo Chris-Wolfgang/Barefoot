@@ -49,7 +49,7 @@ public sealed class SearchesPageTests : ShellContext
         var page = Render<Searches>();
 
         var cells = page
-            .FindAll("td")
+            .FindAll("td, td.searches-name a")
             .Select(cell => cell.TextContent.Trim())
             .ToList();
 
@@ -129,7 +129,7 @@ public sealed class SearchesPageTests : ShellContext
 
         Button(page, "Retry").Click();
 
-        Assert.Contains("Back again", page.FindAll("td").Select(cell => cell.TextContent.Trim()));
+        Assert.Contains("Back again", page.FindAll("td, td.searches-name a").Select(cell => cell.TextContent.Trim()));
         Assert.Empty(page.FindAll(".searches-failure"));
     }
 

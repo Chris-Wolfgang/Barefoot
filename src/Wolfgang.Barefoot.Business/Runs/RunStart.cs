@@ -15,9 +15,10 @@ public static class RunStart
     /// <param name="now">The present instant.</param>
     /// <param name="leaseLength">
     /// How long a lease lasts (<c>run.lease_seconds</c>): a run claimed less than this long ago
-    /// still has a worker. When it is not given, the window is empty.
+    /// still has a worker. It is required, so no caller can turn the recent-claim rule off by
+    /// leaving it out; <see cref="TimeSpan.Zero"/> makes the window empty.
     /// </param>
-    public static RunStartDecision Decide(LastRun? last, DateTimeOffset now, TimeSpan leaseLength = default)
+    public static RunStartDecision Decide(LastRun? last, DateTimeOffset now, TimeSpan leaseLength)
     {
         if (last is not { Status: RunStatus.InProgress } earlier)
         {

@@ -38,7 +38,7 @@ public sealed class RunClaimEndpointsTests
     public RunClaimEndpointsTests()
     {
         _claims = new RunClaims(_store, new InMemorySettings(), TestClock.At(Now));
-        _store.Hold(new RunState(RunId, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(RunId, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
     }
 
 

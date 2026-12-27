@@ -1,0 +1,10 @@
+@if (_left is { } left)
+{
+    @* It is open from the start, so it shows even if the script that makes it modal does not load. *@
+    <dialog open class="idle-dialog" role="alertdialog" aria-labelledby="idle-title" aria-describedby="idle-text" @ref="_dialog">
+        <h2 id="idle-title">Are you still there?</h2>
+        <p id="idle-text">You are about to be signed out because you have not used the site for a while. Anything you have not saved will be lost.</p>
+        <p>Signing out in <span class="idle-left">@TextOf(left)</span></p>
+        <FluentButton Appearance="ButtonAppearance.Primary" OnClick="() => Stay()" autofocus>Stay signed in</FluentButton>
+    </dialog>
+}

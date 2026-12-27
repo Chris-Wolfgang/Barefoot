@@ -21,6 +21,16 @@
         </FluentMessageBar>
         <FluentButton OnClick="ReloadAsync">Retry</FluentButton>
     }
+    else if (_ended is not null)
+    {
+        @* Nothing of the search stays on the page of a session that is over, so what was typed goes with it. *@
+        <div role="alert">
+            <FluentMessageBar AllowDismiss="false" Intent="MessageBarIntent.Warning" Title="Your session has ended.">
+                <span class="editor-ended">@_lost Sign in again to go on.</span>
+            </FluentMessageBar>
+        </div>
+        <FluentButton OnClick="SignInAgain">Sign in again</FluentButton>
+    }
     else if (_draft is null)
     {
         <p role="status">Opening the search…</p>
@@ -59,20 +69,25 @@
 
                 @if (_isStale)
                 {
-                    <FluentMessageBar AllowDismiss="false" Intent="MessageBarIntent.Warning" Title="The search was changed somewhere else since you opened it.">
-                        <span>Your changes were not saved. Reload shows the search as it is now, without them.</span>
-                        <FluentButton OnClick="ReloadAsync">Reload</FluentButton>
+                    <FluentMessageBar AllowDismiss="false" Intent="MessageBarIntent.Warning" Title="@ChangedElsewhere">
+                        <span>@(_wasUnanswered ? null : "Your changes were not saved. ")Reload shows the search as it is now, in place of what you entered.</span>
+                        <FluentButton Disabled="_isBusy" OnClick="ReopenAsync">Reload</FluentButton>
                     </FluentMessageBar>
                 }
-                else if (_refusal is not null)
+
+                @if (_refusal is not null)
                 {
-                    <FluentMessageBar AllowDismiss="false" Intent="MessageBarIntent.Error" Title="@NotDone">
+                    <FluentMessageBar AllowDismiss="false" Intent="MessageBarIntent.Error" Title="@Failed">
                         <EditorProblem Failure="_refusal" />
                     </FluentMessageBar>
                 }
                 else if (errors.Count > 0)
                 {
                     <EditorError Text="@(NotDone + " Correct the fields that are marked.")" />
+                    @if (_refusedField is not null && _wasUnanswered)
+                    {
+                        <p class="editor-maybe-saved">Your last try got no answer and may have saved this search. Look for it under <NavLink href="/searches" Match="NavLinkMatch.All">Searches</NavLink> before you save it under another name.</p>
+                    }
                 }
             </div>
             <p role="status">@_notice</p>

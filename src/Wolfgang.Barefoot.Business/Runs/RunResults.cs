@@ -84,6 +84,7 @@ public sealed class RunResults
                     CapturedUtc = now,
                     Note = NoteOf(status == WorkStatus.Failed ? result.Error : result.NotAvailable),
                     Rooms = status == WorkStatus.Succeeded ? result.Rooms! : [],
+                    SkippedPrices = result.SkippedPrices ?? [],
                 },
                 cancellationToken
             )
@@ -153,6 +154,7 @@ public sealed class RunResults
                     CapturedUtc = now,
                     Note = NoteOf(status == WorkStatus.Failed ? result.Error : result.NotAvailable),
                     Options = status == WorkStatus.Succeeded ? result.Options! : [],
+                    SkippedPrices = result.SkippedPrices ?? [],
                 },
                 cancellationToken
             )
