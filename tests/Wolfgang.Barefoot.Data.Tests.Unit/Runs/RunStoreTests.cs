@@ -391,7 +391,7 @@ public sealed class RunStoreTests
 
         var last = await new RunStore(context).ReadLastRunAsync(CancellationToken.None);
 
-        Assert.Equal(new RunState(SecondRun, RunStatus.InProgress, LatestLeaseExpiresUtc: null), last);
+        Assert.Equal(new RunState(SecondRun, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null), last);
     }
 
 

@@ -168,11 +168,19 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     target_id = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
                     raised_utc = table.Column<DateTime>(type: "datetime2(3)", precision: 3, nullable: false),
                     acknowledged_utc = table.Column<DateTime>(type: "datetime2(3)", precision: 3, nullable: true),
-                    resolved_utc = table.Column<DateTime>(type: "datetime2(3)", precision: 3, nullable: true)
+                    resolved_utc = table.Column<DateTime>(type: "datetime2(3)", precision: 3, nullable: true),
+                    resolved_by_user_id = table.Column<Guid>(type: "uniqueidentifier", nullable: true),
+                    resolution_note = table.Column<string>(type: "nvarchar(500)", maxLength: 500, nullable: true)
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_open_issue", x => x.id);
+                    table.ForeignKey(
+                        name: "fk_open_issue_resolved_by_user_id",
+                        column: x => x.resolved_by_user_id,
+                        principalTable: "app_user",
+                        principalColumn: "oid",
+                        onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
                         name: "fk_open_issue_user_id",
                         column: x => x.user_id,
@@ -889,6 +897,11 @@ namespace Wolfgang.Barefoot.Data.Migrations
                 table: "matrix_run",
                 columns: new[] { "run_id", "search_matrix_id" },
                 unique: true);
+
+            migrationBuilder.CreateIndex(
+                name: "ix_open_issue_resolved_by_user_id",
+                table: "open_issue",
+                column: "resolved_by_user_id");
 
             migrationBuilder.CreateIndex(
                 name: "ix_open_issue_user_id_resolved_utc",

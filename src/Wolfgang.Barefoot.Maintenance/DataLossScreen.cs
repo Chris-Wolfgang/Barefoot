@@ -5,8 +5,8 @@ namespace Wolfgang.Barefoot.Maintenance;
 /// <summary>
 /// Screens the operations of a migration's rollback for data loss (ADR 0001 §4, docs/MIGRATE.md).
 /// These count: a dropped table, a dropped column, a narrowing column change, deleted seeded rows,
-/// and raw SQL. It reads no database, so it says what a rollback would do, not whether the table
-/// holds rows.
+/// raw SQL, and any operation the screen does not know to be harmless. It reads no database, so it
+/// says what a rollback would do, not whether the table holds rows.
 /// </summary>
 internal static class DataLossScreen
 {
@@ -15,6 +15,7 @@ internal static class DataLossScreen
     /// </summary>
     /// <param name="migrationId">The id of the migration whose rollback <paramref name="operations"/> are.</param>
     /// <param name="operations">The operations of the rollback.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="migrationId"/> or <paramref name="operations"/> is null.</exception>
     public static IReadOnlyList<DataLossStep> Find(string migrationId, IEnumerable<MigrationOperation> operations)
     {
         ArgumentNullException.ThrowIfNull(migrationId);
@@ -37,38 +38,81 @@ internal static class DataLossScreen
         {
             DropTableOperation table => $"drops table {table.Name}",
             DropColumnOperation column => $"drops column {column.Table}.{column.Name}",
-            AlterColumnOperation column when Narrows(column) => $"narrows column {column.Table}.{column.Name}",
+            AlterColumnOperation column => Narrows(column) ? $"narrows column {column.Table}.{column.Name}" : null,
             DeleteDataOperation rows => $"deletes seeded rows from {rows.Table}",
             // The tool does not inspect raw SQL, so it treats it as data-losing.
             SqlOperation => "runs raw SQL",
-            _ => null,
+            _ when IsHarmless(operation) => null,
+            // An operation the screen does not know fails closed (I7).
+            _ => $"runs an operation the screen does not know: {operation.GetType().Name}",
         };
     }
 
 
 
     /// <summary>
+    /// Whether <paramref name="operation"/> is one that holds no rows itself and removes none: it
+    /// creates, adds, renames, or drops an index, a key or a constraint.
+    /// </summary>
+    private static bool IsHarmless(MigrationOperation operation)
+    {
+        return operation is CreateTableOperation
+            or AddColumnOperation
+            or RenameTableOperation
+            or RenameColumnOperation
+            or RenameIndexOperation
+            or CreateIndexOperation
+            or DropIndexOperation
+            or AddPrimaryKeyOperation
+            or DropPrimaryKeyOperation
+            or AddForeignKeyOperation
+            or DropForeignKeyOperation
+            or AddUniqueConstraintOperation
+            or DropUniqueConstraintOperation
+            or AddCheckConstraintOperation
+            or DropCheckConstraintOperation
+            or InsertDataOperation
+            or EnsureSchemaOperation
+            or CreateSequenceOperation
+            or RenameSequenceOperation;
+    }
+
+
+
+    /// <summary>
     /// Whether the change can hold less than the column held before: a size that shrinks or becomes
-    /// limited, another CLR type, or another column type where no size says which way it went.
+    /// limited, another CLR type, another column type family, a change to non-Unicode text, or a
+    /// nullable column made required with a default that replaces its nulls.
     /// </summary>
     private static bool Narrows(AlterColumnOperation column)
     {
         var old = column.OldColumn;
 
-        if (Shrinks(old.MaxLength, column.MaxLength)
+        return Shrinks(old.MaxLength, column.MaxLength)
             || Shrinks(old.Precision, column.Precision)
             || Shrinks(old.Scale, column.Scale)
-            || old.ClrType != column.ClrType)
+            || old.ClrType != column.ClrType
+            || !string.Equals(Family(old.ColumnType), Family(column.ColumnType), StringComparison.OrdinalIgnoreCase)
+            || (column.IsUnicode == false && old.IsUnicode != false)
+            || (old.IsNullable && !column.IsNullable && (column.DefaultValue is not null || column.DefaultValueSql is not null));
+    }
+
+
+
+    /// <summary>
+    /// The name of a store type without its size, e.g. <c>nvarchar</c> for <c>nvarchar(320)</c>.
+    /// </summary>
+    private static string? Family(string? columnType)
+    {
+        if (columnType is null)
         {
-            return true;
+            return null;
         }
 
-        var sized = old.MaxLength.HasValue
-            || column.MaxLength.HasValue
-            || old.Precision.HasValue
-            || column.Precision.HasValue;
+        var open = columnType.IndexOf('(', StringComparison.Ordinal);
 
-        return !sized && !string.Equals(old.ColumnType, column.ColumnType, StringComparison.OrdinalIgnoreCase);
+        // Stryker disable once Equality : open is 0 only for a store type that starts with '(', which no provider names.
+        return (open < 0 ? columnType : columnType[..open]).Trim();
     }
 
 

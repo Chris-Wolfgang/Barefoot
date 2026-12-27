@@ -34,6 +34,11 @@
         }
         @if (_run is not null)
         {
+            @* Nothing is asked while a person types: every request keeps the database awake (ADR 0001 §5). *@
+            <form class="results-find" role="search" aria-label="Room options" @onsubmit="FindAsync">
+                <FluentTextInput Label="Find by resort or room" TextInputType="TextInputType.Search" Width="100%" @bind-Value="_text" />
+                <FluentButton Type="ButtonType.Submit">Find</FluentButton>
+            </form>
             <FluentSelect TOption="string" TValue="string" Label="Sort" Width="100%" Items="ResultText.Sorts" OptionText="ResultText.Sort"
                           Value="@_sort" ValueChanged="SortAsync" />
         }
@@ -70,7 +75,12 @@
     {
         <p role="status">Loading the results…</p>
     }
-    else if (_page.TotalCount == 0 && _offlineResorts.Count == 0)
+    else if (_page.TotalCount == 0 && _find is not null && !OfflineFound.Any())
+    {
+        <p class="results-no-match">Nothing this run found matches “@_find”.</p>
+        <FluentButton OnClick="ClearAsync">Clear the text</FluentButton>
+    }
+    else if (_page.TotalCount == 0 && !OfflineFound.Any())
     {
         <p class="results-empty">This run found no rooms.</p>
     }
@@ -130,7 +140,7 @@
                     @* An offline resort has no price to sort by, so it follows the last room option. *@
                     @if (_page.NextCursor is null)
                     {
-                        @foreach (var resort in _offlineResorts)
+                        @foreach (var resort in OfflineFound)
                         {
                             <tr class="results-offline">
                                 <td>
@@ -180,6 +190,12 @@
 
     private IReadOnlyList<string> _offlineResorts = [];
 
+    /// <summary>The text in the find box, which narrows the rows once it is submitted.</summary>
+    private string? _text;
+
+    /// <summary>The text the rows are narrowed to, or <see langword="null"/> for all of them.</summary>
+    private string? _find;
+
     private Page<ResultRowResponse>? _page;
 
     private ApiCallException? _failure;
@@ -220,6 +236,11 @@
 
 
 
+    /// <summary>The offline resorts the text finds, as the API compares it with a room option's resort.</summary>
+    private IEnumerable<string> OfflineFound => _offlineResorts.Where(resort => resort.Contains(_find ?? "", StringComparison.OrdinalIgnoreCase));
+
+
+
     /// <inheritdoc />
     protected override Task OnParametersSetAsync()
     {
@@ -230,7 +251,10 @@
 
         if (_shown.SearchId != SearchId)
         {
+            // The text is kept from one run to another, to compare them, but it belongs to the search.
             _runs = null;
+            _text = null;
+            _find = null;
         }
 
         _shown = (SearchId, Run);
@@ -283,6 +307,28 @@
     private Task NextAsync()
     {
         return ShowAsync(new PageRequest(After: _page!.NextCursor, Sort: _sort));
+    }
+
+
+
+    /// <summary>Shows the first page of what the text finds: a cursor belongs to the text it was issued under.</summary>
+    private Task FindAsync()
+    {
+        var text = _text?.Trim();
+        _find = string.IsNullOrEmpty(text)
+            ? null
+            : text;
+
+        return ShowAsync(new PageRequest(Sort: _sort));
+    }
+
+
+
+    private Task ClearAsync()
+    {
+        _text = null;
+
+        return FindAsync();
     }
 
 
@@ -357,7 +403,7 @@
         var offlineResorts = _offlineOf == searchRunId
             ? _offlineResorts
             : (await Api.Results.GetSummaryAsync(searchRunId, cancellationToken)).OfflineResorts;
-        var page = await Api.Results.ListAsync(searchRunId, Scope, find: null, _request, cancellationToken);
+        var page = await Api.Results.ListAsync(searchRunId, Scope, _find, _request, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         _offlineOf = searchRunId;
         _offlineResorts = offlineResorts;

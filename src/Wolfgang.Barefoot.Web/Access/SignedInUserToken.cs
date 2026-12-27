@@ -21,7 +21,7 @@ namespace Wolfgang.Barefoot.Web.Access;
 internal sealed class SignedInUserToken(AuthenticationStateProvider authentication, ITokenAcquisition tokens, string scope, WebSessions? sessions = null) : ITokenProvider
 {
     /// <inheritdoc />
-    /// <exception cref="SessionOverException">The session was ended or reached its absolute lifetime.</exception>
+    /// <exception cref="SessionOverException">The session was ended or reached its idle or absolute lifetime.</exception>
     /// <exception cref="MicrosoftIdentityWebChallengeUserException">No token can be had without a prompt.</exception>
     public async ValueTask<string> GetTokenAsync(CancellationToken cancellationToken)
     {

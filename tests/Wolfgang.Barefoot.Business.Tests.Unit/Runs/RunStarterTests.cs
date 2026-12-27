@@ -190,7 +190,7 @@ public sealed class RunStarterTests
         var byDefault = await _starter.StartAsync(Scheduled, CancellationToken.None);
         _settings.Set(RunSettings.PolitenessDelayMs, 4000);
         _settings.Set(RunSettings.PolitenessJitterMs, 100);
-        _store.Hold(new RunState(byDefault.Id, RunStatus.Complete, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(byDefault.Id, RunStatus.Complete, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
 
         var changed = await _starter.StartAsync(Scheduled, CancellationToken.None);
 
@@ -219,7 +219,7 @@ public sealed class RunStarterTests
     [InlineData(RunStatus.Failed)]
     public async Task StartAsync_when_the_earlier_run_is_finished_starts_and_closes_nothing(RunStatus status)
     {
-        _store.Hold(new RunState(Earlier, status, Now.AddMinutes(5)));
+        _store.Hold(new RunState(Earlier, status, Now.AddMinutes(5), LastClaimUtc: null));
 
         await _starter.StartAsync(Scheduled, CancellationToken.None);
 
@@ -231,7 +231,7 @@ public sealed class RunStarterTests
     [Fact]
     public async Task StartAsync_when_the_earlier_run_was_left_in_progress_names_it_to_be_closed()
     {
-        _store.Hold(new RunState(Earlier, RunStatus.InProgress, Now));
+        _store.Hold(new RunState(Earlier, RunStatus.InProgress, Now, LastClaimUtc: null));
 
         var response = await _starter.StartAsync(Scheduled, CancellationToken.None);
 
@@ -244,7 +244,7 @@ public sealed class RunStarterTests
     [Fact]
     public async Task StartAsync_when_a_worker_holds_a_lease_on_the_earlier_run_is_refused_and_creates_nothing()
     {
-        _store.Hold(new RunState(Earlier, RunStatus.InProgress, Now.AddTicks(1)));
+        _store.Hold(new RunState(Earlier, RunStatus.InProgress, Now.AddTicks(1), LastClaimUtc: null));
 
         var exception = await Assert.ThrowsAsync<ErrorCodeException>(() => _starter.StartAsync(Scheduled, CancellationToken.None));
 
@@ -267,7 +267,7 @@ public sealed class RunStarterTests
     [Fact]
     public async Task ResumeAsync_when_the_last_run_succeeded_returns_null_and_reopens_nothing()
     {
-        _store.Hold(new RunState(Earlier, RunStatus.Complete, LatestLeaseExpiresUtc: null));
+        _store.Hold(new RunState(Earlier, RunStatus.Complete, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
 
         Assert.Null(await _starter.ResumeAsync(CancellationToken.None));
         Assert.Empty(_store.Reopened);
@@ -281,7 +281,7 @@ public sealed class RunStarterTests
     [InlineData(RunStatus.Failed)]
     public async Task ResumeAsync_when_the_last_run_did_not_succeed_puts_it_back_in_progress(RunStatus status)
     {
-        _store.Hold(new RunState(Earlier, status, Now.AddMinutes(5)));
+        _store.Hold(new RunState(Earlier, status, Now.AddMinutes(5), LastClaimUtc: null));
         _store.SetWork(Earlier, new RunWork([Theirs, Mine], [Passed], [], []));
         _settings.Set(RunSettings.PolitenessDelayMs, 4000);
 
@@ -304,7 +304,7 @@ public sealed class RunStarterTests
     public async Task ResumeAsync_when_the_last_run_was_left_in_progress_and_nobody_holds_it_resumes_it(int? leaseTicksFromNow)
     {
         DateTimeOffset? lease = leaseTicksFromNow is { } ticks ? Now.AddTicks(ticks) : null;
-        _store.Hold(new RunState(Earlier, RunStatus.InProgress, lease));
+        _store.Hold(new RunState(Earlier, RunStatus.InProgress, lease, LastClaimUtc: null));
 
         var response = await _starter.ResumeAsync(CancellationToken.None);
 
@@ -317,7 +317,7 @@ public sealed class RunStarterTests
     [Fact]
     public async Task ResumeAsync_when_a_worker_holds_a_lease_on_the_run_is_refused_and_reopens_nothing()
     {
-        _store.Hold(new RunState(Earlier, RunStatus.InProgress, Now.AddTicks(1)));
+        _store.Hold(new RunState(Earlier, RunStatus.InProgress, Now.AddTicks(1), LastClaimUtc: null));
 
         var exception = await Assert.ThrowsAsync<ErrorCodeException>(() => _starter.ResumeAsync(CancellationToken.None));
 
@@ -382,7 +382,7 @@ public sealed class RunStarterTests
     {
         _names.Hold(Passed, new SearchOwner(Id(900), "Last autumn"));
         _store.Hold(Search(Passed) with { Window = new OneTimeWindow(Today.AddDays(-9), Today.AddDays(3)) });
-        _store.Hold(new RunState(Earlier, RunStatus.InProgress, Now.AddMinutes(1)));
+        _store.Hold(new RunState(Earlier, RunStatus.InProgress, Now.AddMinutes(1), LastClaimUtc: null));
 
         await Assert.ThrowsAsync<ErrorCodeException>(() => _starter.StartAsync(Scheduled, CancellationToken.None));
 

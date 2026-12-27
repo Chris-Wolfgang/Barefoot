@@ -1,5 +1,6 @@
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Core.Entities;
+using Wolfgang.Barefoot.Core.Runs;
 
 namespace Wolfgang.Barefoot.Business.Runs;
 
@@ -68,6 +69,27 @@ public static class RunOutcome
         return wanted
             .GroupBy(lookup => lookup.SearchId, lookup => lookup.Status)
             .ToDictionary(search => search.Key, Of);
+    }
+
+
+
+    /// <summary>
+    /// The outcome of every search of a run that is being ended, from where its work stands. A
+    /// search with nothing done, which includes a search the run left out, is Failed.
+    /// </summary>
+    /// <param name="work">Where the work of the run stands.</param>
+    /// <returns>The outcome by search, for each search the run covers or left out.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">A lookup has a status no row is stored with.</exception>
+    public static IReadOnlyDictionary<Guid, RunStatus> ForEverySearch(RunWork work)
+    {
+        ArgumentNullException.ThrowIfNull(work);
+
+        var derived = BySearch(work.Wanted.Select(wanted => new WantedLookup(wanted.SearchId, wanted.Status)));
+
+        return work
+            .CoveredSearchIds
+            .Concat(work.SkippedSearchIds)
+            .ToDictionary(search => search, search => derived.GetValueOrDefault(search, RunStatus.Failed));
     }
 
 

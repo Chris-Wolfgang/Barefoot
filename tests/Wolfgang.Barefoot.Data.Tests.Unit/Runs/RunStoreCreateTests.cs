@@ -198,17 +198,24 @@ public sealed class RunStoreCreateTests
 
 
     [Fact]
-    public async Task CreateAsync_when_it_names_an_earlier_run_in_progress_closes_it_as_incomplete()
+    public async Task CreateAsync_when_it_names_an_earlier_run_in_progress_closes_it_as_failed()
     {
         await using var database = await SeededAsync();
         await AddRunAsync(database, RunStatus.InProgress, finished: null);
-        var run = NewRun([Expand(Mine)]) with { EarlierRunToClose = Earlier, StartedUtc = Instant.AddDays(3) };
+        var closure = new RunClosure
+        {
+            RunId = Earlier,
+            Status = RunStatus.Failed,
+            FinishedUtc = Instant.AddDays(3),
+            Outcomes = new Dictionary<Guid, RunStatus>(),
+        };
+        var run = NewRun([Expand(Mine)]) with { EarlierRunToClose = Earlier, EarlierRunClosure = closure, StartedUtc = Instant.AddDays(3) };
 
         var id = await CreateAsync(database, run);
 
         await using var context = database.NewContext();
         var earlier = await context.Runs.SingleAsync(stored => stored.Id == Earlier);
-        Assert.Equal(RunStatus.Incomplete, earlier.Status);
+        Assert.Equal(RunStatus.Failed, earlier.Status);
         Assert.Equal(Instant.AddDays(3), earlier.FinishedUtc);
         Assert.Equal(RunStatus.InProgress, (await context.Runs.SingleAsync(stored => stored.Id == id)).Status);
     }

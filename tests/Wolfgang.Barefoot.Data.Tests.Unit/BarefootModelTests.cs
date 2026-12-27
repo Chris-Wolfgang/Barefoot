@@ -138,6 +138,7 @@ public sealed class BarefootModelTests
                 "flight_set.leased_by: 200",
                 "flight_set.result_sha256: 64",
                 "matrix_run.skip_reason: 500",
+                "open_issue.resolution_note: 500",
                 "open_issue.resolves_when: 500",
                 "open_issue.subject: 200",
                 "recipient.address: 320",
@@ -194,6 +195,7 @@ public sealed class BarefootModelTests
                 "flight_set.run_id -> run",
                 "matrix_run.run_id -> run",
                 "matrix_run.search_matrix_id -> search_matrix",
+                "open_issue.resolved_by_user_id -> app_user",
                 "open_issue.user_id -> app_user",
                 "recipient.owner_id -> app_user",
                 "resort.gateway_airport_id -> airport",
@@ -245,7 +247,7 @@ public sealed class BarefootModelTests
         await using var context = database.NewContext();
         var indexes = context.Model.GetEntityTypes().SelectMany(entity => entity.GetIndexes()).ToList();
 
-        Assert.Equal(54, indexes.Count);
+        Assert.Equal(55, indexes.Count);
         Assert.All
         (
             indexes,
@@ -290,7 +292,7 @@ public sealed class BarefootModelTests
             .Concat(entities.SelectMany(entity => entity.GetKeys()).Select(key => key.GetName()!))
             .ToList();
 
-        Assert.Equal(122, names.Count);
+        Assert.Equal(124, names.Count);
         Assert.All(names, name => Assert.InRange(name.Length, 1, 128));
     }
 

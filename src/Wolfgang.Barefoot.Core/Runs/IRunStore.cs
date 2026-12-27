@@ -29,11 +29,16 @@ public interface IRunStore
 
     /// <summary>
     /// Creates a run in progress with its whole work list, and closes the earlier run it names, in
-    /// one transaction.
+    /// one transaction. An earlier run that is still in progress ends as
+    /// <see cref="NewRun.EarlierRunClosure"/> says, as <see cref="CloseAsync"/> would end it; one
+    /// that is finished stays as it is.
     /// </summary>
     /// <param name="run">What the run is created from.</param>
     /// <param name="cancellationToken">Stops the call.</param>
     /// <returns>The id of the new run.</returns>
+    /// <exception cref="ArgumentException">
+    /// The closure of the earlier run is missing while that run is in progress, or it names another run.
+    /// </exception>
     Task<Guid> CreateAsync(NewRun run, CancellationToken cancellationToken);
 
 

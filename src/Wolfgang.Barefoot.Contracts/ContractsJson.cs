@@ -68,6 +68,7 @@ namespace Wolfgang.Barefoot.Contracts;
 [JsonSerializable(typeof(RoomsResult))]
 [JsonSerializable(typeof(IReadOnlyList<OpenIssueResponse>))]
 [JsonSerializable(typeof(OpenIssueResponse))]
+[JsonSerializable(typeof(ResolveIssueRequest))]
 [JsonSerializable(typeof(IReadOnlyList<RecentResultResponse>))]
 [JsonSerializable(typeof(IReadOnlyList<RecipientResponse>))]
 [JsonSerializable(typeof(RecipientResponse))]

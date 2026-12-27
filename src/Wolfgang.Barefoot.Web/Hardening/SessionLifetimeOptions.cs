@@ -28,8 +28,8 @@ internal sealed class SessionLifetimeOptions
 
 
     /// <summary>
-    /// How many minutes a session lasts without a request; 30 by default. At least 1, and no longer
-    /// than <see cref="AbsoluteHours"/>.
+    /// How many minutes a session lasts without its person using the site; 30 by default. A page left open
+    /// is signed out too. At least 1, and no longer than <see cref="AbsoluteHours"/>.
     /// </summary>
     public int IdleMinutes { get; set; } = 30;
 
