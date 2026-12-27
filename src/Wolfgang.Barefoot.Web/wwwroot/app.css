@@ -69,6 +69,16 @@
     margin-block: 0;
 }
 
+.results-find {
+    display: flex;
+    align-items: end;
+    gap: 0.75rem;
+}
+
+.results-find fluent-field {
+    flex: 1;
+}
+
 .results-table {
     overflow-x: auto;
 }
@@ -290,6 +300,44 @@
     margin-inline-end: auto;
 }
 
+/* The warning before a page left idle is signed out, and what takes the page's place (IdleSignOut). */
+.idle-dialog {
+    box-sizing: border-box;
+    width: min(26rem, calc(100vw - 1.5rem));
+    padding: 1rem 1.125rem;
+    border: 1px solid var(--colorNeutralStroke1);
+    border-radius: 0.75rem;
+    background: var(--colorNeutralBackground1);
+    color: var(--colorNeutralForeground1);
+}
+
+/* Over the page also where the script that makes it modal does not run. */
+.idle-dialog[open] {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    margin: auto;
+    height: fit-content;
+}
+
+.idle-dialog::backdrop {
+    background: rgb(10 14 20 / 45%);
+}
+
+.idle-dialog h2 {
+    margin: 0;
+    font-size: 1.0625rem;
+}
+
+.idle-left {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.idle-ended {
+    padding: 1rem;
+}
+
 /* The list of searches (DESIGN §12). Its colours are the theme's, so they follow light and dark; every
    colour repeats what the words of the cell say. */
 .searches-list {
@@ -306,8 +354,34 @@
 }
 
 .searches-list td.searches-name {
-    font-weight: 600;
     min-width: 7rem;
+}
+
+.searches-list td.searches-name a {
+    font-weight: 600;
+}
+
+.searches-list .searches-stay {
+    font-size: 0.8125rem;
+    margin-top: 2px;
+}
+
+.searches-new {
+    background: var(--colorBrandBackground);
+    border-radius: 4px;
+    color: var(--colorNeutralForegroundOnBrand);
+    font-weight: 600;
+    padding: 5px 12px;
+    text-decoration: none;
+}
+
+.searches-new:hover {
+    background: var(--colorBrandBackgroundHover);
+}
+
+.searches-new:focus-visible {
+    outline: 2px solid var(--colorStrokeFocus2);
+    outline-offset: 2px;
 }
 
 .searches-list td.searches-window,
@@ -363,7 +437,7 @@
 
 .searches-neutral,
 .searches-unchanged,
-.searches-list td.searches-stay {
+.searches-list .searches-stay {
     color: var(--colorNeutralForeground2);
 }
 
@@ -385,7 +459,8 @@
     width: fit-content;
 }
 
-.searches-action {
+.searches-action,
+.searches-edit {
     align-items: center;
     background: none;
     border: 1px solid transparent;
@@ -399,11 +474,13 @@
     width: 30px;
 }
 
-.searches-action:hover {
+.searches-action:hover,
+.searches-edit:hover {
     border-color: var(--colorNeutralStroke1);
 }
 
 .searches-action:focus-visible,
+.searches-edit:focus-visible,
 .searches-confirm:focus-visible {
     outline: 2px solid var(--colorStrokeFocus2);
     outline-offset: 1px;
@@ -447,7 +524,7 @@
 }
 
 /* A narrow window drops the Last run column, then the Window column (Barefoot#73); a phone keeps what
-   the mockup keeps: the name, the money and the status. */
+   the mockup keeps: the name with its stay, the money and the status. */
 @media (max-width: 1280px) {
     .searches-list .searches-last-run {
         display: none;
@@ -461,7 +538,6 @@
 }
 
 @media (max-width: 640px) {
-    .searches-list .searches-stay,
     .searches-list .searches-places {
         display: none;
     }

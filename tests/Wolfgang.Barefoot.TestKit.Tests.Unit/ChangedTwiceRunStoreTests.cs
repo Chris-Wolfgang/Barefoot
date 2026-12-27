@@ -35,7 +35,7 @@ public sealed class ChangedTwiceRunStoreTests
     [Fact]
     public async Task ReadLastRunAsync_when_the_inner_store_holds_a_run_gives_it()
     {
-        var run = new RunState(Mine, RunStatus.InProgress, Instant);
+        var run = new RunState(Mine, RunStatus.InProgress, Instant, LastClaimUtc: null);
         _store.Inner.Hold(run);
 
         Assert.Same(run, await _store.ReadLastRunAsync(CancellationToken.None));
@@ -59,7 +59,7 @@ public sealed class ChangedTwiceRunStoreTests
     [Fact]
     public async Task ReadStatusAsync_when_the_inner_store_holds_the_run_gives_its_status()
     {
-        _store.Inner.Hold(new RunState(Mine, RunStatus.Incomplete, Instant));
+        _store.Inner.Hold(new RunState(Mine, RunStatus.Incomplete, Instant, LastClaimUtc: null));
 
         Assert.Equal(RunStatus.Incomplete, await _store.ReadStatusAsync(Mine, CancellationToken.None));
     }
@@ -70,7 +70,7 @@ public sealed class ChangedTwiceRunStoreTests
     public async Task ClaimLookupAsync_when_a_lookup_waits_in_the_inner_store_hands_it_out()
     {
         var lookup = Lookup();
-        _store.Inner.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        _store.Inner.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
         _store.Inner.Hold(Mine, lookup);
         var claim = new WorkClaim(Mine, "worker-1", Instant, Instant.AddMinutes(5));
 
@@ -86,7 +86,7 @@ public sealed class ChangedTwiceRunStoreTests
     public async Task ClaimFlightSetAsync_when_a_flight_set_waits_in_the_inner_store_hands_it_out()
     {
         var flightSet = FlightSet();
-        _store.Inner.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        _store.Inner.Hold(new RunState(Mine, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
         _store.Inner.Hold(Mine, flightSet);
         var claim = new WorkClaim(Mine, "worker-1", Instant, Instant.AddMinutes(5));
 
@@ -112,7 +112,7 @@ public sealed class ChangedTwiceRunStoreTests
     [Fact]
     public async Task CloseAsync_when_given_an_ending_writes_it_to_the_inner_store()
     {
-        _store.Inner.Hold(new RunState(Mine, RunStatus.InProgress, Instant));
+        _store.Inner.Hold(new RunState(Mine, RunStatus.InProgress, Instant, LastClaimUtc: null));
         var closure = new RunClosure
         {
             RunId = Mine,
@@ -131,7 +131,7 @@ public sealed class ChangedTwiceRunStoreTests
     [Fact]
     public async Task ReopenAsync_when_the_inner_store_holds_the_run_puts_it_back_in_progress()
     {
-        _store.Inner.Hold(new RunState(Mine, RunStatus.Incomplete, Instant));
+        _store.Inner.Hold(new RunState(Mine, RunStatus.Incomplete, Instant, LastClaimUtc: null));
 
         await _store.ReopenAsync(Mine, Instant.AddDays(1), CancellationToken.None);
 

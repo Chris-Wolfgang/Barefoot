@@ -35,7 +35,7 @@ public sealed class RunEndEndpointsTests
     public RunEndEndpointsTests()
     {
         _ending = new RunEnding(_store, new InMemorySettings(), TestClock.At(Now));
-        _store.Hold(new RunState(RunId, RunStatus.InProgress, Now.AddMinutes(3)));
+        _store.Hold(new RunState(RunId, RunStatus.InProgress, Now.AddMinutes(3), LastClaimUtc: null));
     }
 
 

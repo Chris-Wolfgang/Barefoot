@@ -36,7 +36,10 @@ public static class FlightLookupResults
     /// <param name="flightSet">The claimed flight set.</param>
     /// <param name="roomCategoryCode">The room chosen to reach the step.</param>
     /// <param name="texts">The step's texts.</param>
-    /// <returns>The round trips, or the error that stopped them being read.</returns>
+    /// <returns>
+    /// The round trips, with any card skipped for a total above $99,999.99 named (Barefoot#916), or
+    /// the error that stopped them being read.
+    /// </returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     public static FlightsResult Read(ClaimedFlightSet flightSet, string roomCategoryCode, ItineraryListTexts texts)
     {
@@ -46,17 +49,23 @@ public static class FlightLookupResults
         // Stryker disable once Statement : ItineraryListReader.TryRead throws the same ArgumentNullException for texts, so removing the check changes nothing a test can see.
         ArgumentNullException.ThrowIfNull(texts);
 
-        return ItineraryListReader.TryRead
-        (
-            texts,
-            flightSet.DepartureAirportCode,
-            flightSet.GatewayAirportCode,
-            roomCategoryCode,
-            out var itineraries,
-            out var error
-        )
+        if (!ItineraryListReader.TryRead
+            (
+                texts,
+                flightSet.DepartureAirportCode,
+                flightSet.GatewayAirportCode,
+                roomCategoryCode,
+                out var itineraries,
+                out var skipped,
+                out var error
+            ))
+        {
+            return new FlightsResult(flightSet.Attempt, Options: null, error);
+        }
+
+        return skipped.Count == 0
             ? new FlightsResult(flightSet.Attempt, itineraries, Error: null)
-            : new FlightsResult(flightSet.Attempt, Options: null, error);
+            : new FlightsResult(flightSet.Attempt, itineraries, Error: null, SkippedPrices: skipped);
     }
 
 

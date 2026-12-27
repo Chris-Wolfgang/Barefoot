@@ -206,7 +206,7 @@ public sealed class DigestSendingTests
     public async Task SendPendingAsync_when_the_run_was_left_in_progress_finishes_it_with_the_outcome_of_its_work()
     {
         var search = Guid.Parse("40000000-0000-4000-8000-000000000001");
-        _runs.Hold(new RunState(RunId, RunStatus.InProgress, LatestLeaseExpiresUtc: null));
+        _runs.Hold(new RunState(RunId, RunStatus.InProgress, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
         _runs.SetWork(RunId, new RunWork([search], [], [WorkStatus.Succeeded, WorkStatus.Failed], [new SearchWork(search, WorkStatus.Succeeded), new SearchWork(search, WorkStatus.Failed)]));
         _store.Hold(RunId, Delivery(ToLee, "lee@example.com"));
 
@@ -227,7 +227,7 @@ public sealed class DigestSendingTests
     [InlineData(RunStatus.Failed)]
     public async Task SendPendingAsync_when_the_run_is_already_finished_leaves_it_as_it_is(RunStatus status)
     {
-        _runs.Hold(new RunState(RunId, status, LatestLeaseExpiresUtc: null));
+        _runs.Hold(new RunState(RunId, status, LatestLeaseExpiresUtc: null, LastClaimUtc: null));
         _store.Hold(RunId, Delivery(ToLee, "lee@example.com"));
 
         await _sending.SendPendingAsync(RunId, CancellationToken.None);

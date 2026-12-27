@@ -3,8 +3,10 @@ using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Scraping;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Entities;
+using Wolfgang.Barefoot.Core.Issues;
 using Wolfgang.Barefoot.Core.Runs;
 using Wolfgang.Barefoot.Core.Searches;
+using Wolfgang.Barefoot.Data.Issues;
 
 namespace Wolfgang.Barefoot.Data.Runs;
 
@@ -132,10 +134,18 @@ public sealed class RunStore : IRunStore
     /// The rows are stored by one <c>SaveChanges</c>: all of them or none. A lookup is stored
     /// waiting, and nothing is leased.
     /// </remarks>
+    /// <exception cref="ArgumentException">
+    /// The closure of the earlier run is missing while that run is in progress, or it names another run.
+    /// </exception>
     /// <exception cref="InvalidOperationException">The earlier run to close is not in the database.</exception>
     public async Task<Guid> CreateAsync(NewRun run, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(run);
+
+        if (run.EarlierRunClosure is { } named && named.RunId != run.EarlierRunToClose)
+        {
+            throw new ArgumentException($"The closure names the run {named.RunId}, not the earlier run to close.", nameof(run));
+        }
 
         if (run.EarlierRunToClose is { } earlierId)
         {
@@ -145,7 +155,14 @@ public sealed class RunStore : IRunStore
                 .ConfigureAwait(false)
                 ?? throw new InvalidOperationException($"The run {earlierId} to close is not in the database.");
 
-            Close(earlier, run.StartedUtc);
+            // A run that is finished stays as it is.
+            if (earlier.Status == RunStatus.InProgress)
+            {
+                var closure = run.EarlierRunClosure
+                    ?? throw new ArgumentException($"The run {earlierId} is in progress and needs a closure.", nameof(run));
+
+                await EndAsync(earlier, closure, cancellationToken).ConfigureAwait(false);
+            }
         }
 
         var id = Add(run);
@@ -494,28 +511,46 @@ public sealed class RunStore : IRunStore
             .SingleOrDefaultAsync(stored => stored.Id == closure.RunId, cancellationToken)
             .ConfigureAwait(false)
             ?? throw new InvalidOperationException($"The run {closure.RunId} is not in the database.");
+
+        await EndAsync(run, closure, cancellationToken).ConfigureAwait(false);
+
+        await _context
+            .SaveAsync(cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+
+
+    /// <summary>
+    /// Ends a run as the closure says: its status, the outcome of each of its searches, and every
+    /// lease still held in it given back. Nothing is saved: the caller saves it with the rest of
+    /// its change.
+    /// </summary>
+    private async Task EndAsync
+    (
+        Run run,
+        RunClosure closure,
+        CancellationToken cancellationToken
+    )
+    {
         var parts = await _context
             .MatrixRuns
-            .Where(part => part.RunId == closure.RunId)
+            .Where(part => part.RunId == run.Id)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         var leasedRequests = await _context
             .SearchRequests
-            .Where(request => request.RunId == closure.RunId && request.LeaseExpiresUtc != null)
+            .Where(request => request.RunId == run.Id && request.LeaseExpiresUtc != null)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
         var leasedFlightSets = await _context
             .FlightSets
-            .Where(flights => flights.RunId == closure.RunId && flights.LeaseExpiresUtc != null)
+            .Where(flights => flights.RunId == run.Id && flights.LeaseExpiresUtc != null)
             .ToListAsync(cancellationToken)
             .ConfigureAwait(false);
 
         End(run, parts, closure);
         Release(leasedRequests, leasedFlightSets);
-
-        await _context
-            .SaveAsync(cancellationToken)
-            .ConfigureAwait(false);
     }
 
 
@@ -643,7 +678,8 @@ public sealed class RunStore : IRunStore
     /// <remarks>
     /// A room category is found by the resort and its code, a vocabulary value by its vocabulary
     /// and its text; one that is not known yet is added, and one that is known is marked as seen
-    /// again. Everything is stored by one <c>SaveChanges</c>.
+    /// again. Everything is stored by one <c>SaveChanges</c>. When the scraper skipped cards for a
+    /// price above $99,999.99, each Admin gets an Open issue about the run (Barefoot#916).
     /// </remarks>
     /// <exception cref="InvalidOperationException">The run has no such room lookup.</exception>
     public async Task<bool> StoreRoomsAsync(RoomsToStore rooms, CancellationToken cancellationToken)
@@ -667,13 +703,40 @@ public sealed class RunStore : IRunStore
 
         Settle(request, rooms);
 
-        return await SaveUnlessOvertakenAsync
+        var isStored = await SaveUnlessOvertakenAsync
             (
                 async () => await ReadLookupAttemptAsync(rooms.RunId, rooms.RequestId, cancellationToken).ConfigureAwait(false),
                 rooms.Attempt,
                 cancellationToken
             )
             .ConfigureAwait(false);
+
+        if (isStored && rooms.SkippedPrices.Count > 0)
+        {
+            await RaiseOverCapAsync(rooms.RunId, "room", rooms.SkippedPrices, rooms.CapturedUtc, cancellationToken).ConfigureAwait(false);
+        }
+
+        return isStored;
+    }
+
+
+
+    /// <summary>
+    /// Tells each Admin that the run's scraper skipped cards for a price above $99,999.99. The rest
+    /// of the lookup is already stored: the issue only asks for the skipped cards to be looked into.
+    /// </summary>
+    private Task<int> RaiseOverCapAsync
+    (
+        Guid runId,
+        string what,
+        IReadOnlyList<SkippedPrice> skipped,
+        DateTimeOffset capturedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        var issue = PriceOverCapIssue.Of(runId, what, skipped, capturedUtc);
+
+        return new IssueStore(_context).RaiseForAdminsAsync(issue, cancellationToken);
     }
 
 
@@ -745,7 +808,9 @@ public sealed class RunStore : IRunStore
     /// the total includes (DESIGN §6): the room with that category code at the resort the claim
     /// named. A round trip whose room has no price there is not stored: a room without a price is
     /// not available, and there is no airfare for a stay that cannot be booked. Everything is
-    /// stored by one <c>SaveChanges</c>.
+    /// stored by one <c>SaveChanges</c>. An airfare below zero, a total less than the room alone, is
+    /// stored as it is, and each Admin gets an Open issue about the run (Barefoot#897); so do round
+    /// trips the scraper skipped for a total above $99,999.99 (Barefoot#916).
     /// </remarks>
     /// <exception cref="InvalidOperationException">The run has no such flight set.</exception>
     public async Task<bool> StoreFlightsAsync(FlightsToStore flights, CancellationToken cancellationToken)
@@ -764,12 +829,18 @@ public sealed class RunStore : IRunStore
         }
 
         var roomPrices = await RoomPricesOfAsync(flightSet.Id, cancellationToken).ConfigureAwait(false);
+        var belowZero = new List<(ScrapedItinerary Option, decimal RoomAmount)>();
 
         foreach (var option in flights.Options)
         {
             if (roomPrices.TryGetValue(option.RoomCategoryCode.Trim(), out var roomAmount))
             {
                 AddOption(flightSet.Id, option, roomAmount);
+
+                if (option.TotalAmount < roomAmount)
+                {
+                    belowZero.Add((option, roomAmount));
+                }
             }
         }
 
@@ -780,13 +851,54 @@ public sealed class RunStore : IRunStore
         flightSet.LeasedBy = null;
         flightSet.LeaseExpiresUtc = null;
 
-        return await SaveUnlessOvertakenAsync
+        var isStored = await SaveUnlessOvertakenAsync
             (
                 async () => await ReadFlightSetAttemptAsync(flights.RunId, flights.FlightSetId, cancellationToken).ConfigureAwait(false),
                 flights.Attempt,
                 cancellationToken
             )
             .ConfigureAwait(false);
+
+        if (isStored && belowZero.Count > 0)
+        {
+            await RaiseBelowZeroAsync(flights, belowZero, cancellationToken).ConfigureAwait(false);
+        }
+
+        if (isStored && flights.SkippedPrices.Count > 0)
+        {
+            await RaiseOverCapAsync(flights.RunId, "flight", flights.SkippedPrices, flights.CapturedUtc, cancellationToken).ConfigureAwait(false);
+        }
+
+        return isStored;
+    }
+
+
+
+    /// <summary>
+    /// Tells each Admin that the run stored airfares below zero, naming the lowest of them. The
+    /// round trips are already stored: the issue only asks for them to be looked into.
+    /// </summary>
+    private Task<int> RaiseBelowZeroAsync
+    (
+        FlightsToStore flights,
+        List<(ScrapedItinerary Option, decimal RoomAmount)> belowZero,
+        CancellationToken cancellationToken
+    )
+    {
+        var lowest = belowZero
+            .OrderBy(pair => pair.Option.TotalAmount - pair.RoomAmount)
+            .First();
+        var issue = NegativeFareIssue.Of
+        (
+            flights.RunId,
+            lowest.Option.RoomCategoryCode,
+            lowest.Option.TotalAmount,
+            lowest.RoomAmount,
+            belowZero.Count,
+            flights.CapturedUtc
+        );
+
+        return new IssueStore(_context).RaiseForAdminsAsync(issue, cancellationToken);
     }
 
 
@@ -928,22 +1040,6 @@ public sealed class RunStore : IRunStore
         run.LastClaimUtc = claim.NowUtc;
 
         return attempt;
-    }
-
-
-
-    /// <summary>
-    /// Ends a run that was left in progress as incomplete. A run that is finished stays as it is.
-    /// </summary>
-    private static void Close(Run earlier, DateTimeOffset closedUtc)
-    {
-        if (earlier.Status != RunStatus.InProgress)
-        {
-            return;
-        }
-
-        earlier.Status = RunStatus.Incomplete;
-        earlier.FinishedUtc = closedUtc;
     }
 
 

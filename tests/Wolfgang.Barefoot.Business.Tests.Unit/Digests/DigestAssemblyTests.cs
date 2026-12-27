@@ -226,6 +226,7 @@ public sealed class DigestAssemblyTests
         return new DigestSearch
         {
             SearchId = SearchId,
+            SearchRunId = RunId,
             Name = "Winter week",
             OwnerId = Guid.Parse("40000000-0000-4000-8000-000000000002"),
             OwnerAddress = "lee@example.com",

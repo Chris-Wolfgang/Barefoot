@@ -21,6 +21,12 @@ public static class RoomCardReader
     /// </summary>
     internal const string SoldOutText = "SOLD OUT for your dates";
 
+    /// <summary>
+    /// The error of a card whose price is above <see cref="MoneyText.MaxAmount"/>, where the card
+    /// cannot be skipped.
+    /// </summary>
+    internal const string PriceAboveCapError = "The price is above $99,999.99, more than any price the site shows.";
+
     private const string PricePrefix = "Room All\u2013Inclusive Price: ";
 
     private static readonly ExactPattern NamePattern = new(@"\A[^\s](?:[^\r\n]*[^\s])?\z");
@@ -32,7 +38,9 @@ public static class RoomCardReader
 
 
     /// <summary>
-    /// Reads a room card.
+    /// Reads a room card. A card whose price is above <see cref="MoneyText.MaxAmount"/> is an error
+    /// here; <see cref="TryRead(RoomCardTexts, out ScrapedRoom?, out string?, out string?)"/> tells
+    /// it apart instead.
     /// </summary>
     /// <param name="texts">The card's texts.</param>
     /// <param name="room">The room, when the card was read.</param>
@@ -46,9 +54,52 @@ public static class RoomCardReader
         [NotNullWhen(false)] out string? error
     )
     {
+        if (!TryRead(texts, out room, out var priceAboveCap, out error))
+        {
+            return false;
+        }
+
+        // A card read without a price above the cap always has its room.
+        if (priceAboveCap is not null || room is null)
+        {
+            error = PriceAboveCapError;
+            return false;
+        }
+
+        return true;
+    }
+
+
+
+    /// <summary>
+    /// Reads a room card, and tells a card whose price is above <see cref="MoneyText.MaxAmount"/>
+    /// apart from one that does not read: such a card is skipped, not an error (Barefoot#916). The
+    /// rest of the card still has to read.
+    /// </summary>
+    /// <param name="texts">The card's texts.</param>
+    /// <param name="room">The room, when the card was read and its price is believed.</param>
+    /// <param name="priceAboveCap">
+    /// The price text, without its label, when the card read but its price is above the cap; the
+    /// card is then to be skipped and <paramref name="room"/> is <see langword="null"/>.
+    /// </param>
+    /// <param name="error">What could not be read, when the card was not.</param>
+    /// <returns>
+    /// <see langword="true"/> when the card was read: exactly one of <paramref name="room"/> and
+    /// <paramref name="priceAboveCap"/> is set.
+    /// </returns>
+    /// <exception cref="ArgumentNullException"><paramref name="texts"/> is <see langword="null"/>.</exception>
+    public static bool TryRead
+    (
+        RoomCardTexts texts,
+        out ScrapedRoom? room,
+        out string? priceAboveCap,
+        [NotNullWhen(false)] out string? error
+    )
+    {
         ArgumentNullException.ThrowIfNull(texts);
 
         room = null;
+        priceAboveCap = null;
 
         if (!NamePattern.TryMatch(texts.Name, out _))
         {
@@ -68,9 +119,14 @@ public static class RoomCardReader
             return false;
         }
 
-        if (!TryReadAvailability(texts, out var amount, out var soldOut, out var roomsLeft, out error))
+        if (!TryReadAvailability(texts, out var amount, out var soldOut, out var roomsLeft, out priceAboveCap, out error))
         {
             return false;
+        }
+
+        if (priceAboveCap is not null)
+        {
+            return true;
         }
 
         room = new ScrapedRoom
@@ -97,10 +153,12 @@ public static class RoomCardReader
         out decimal? amount,
         out bool soldOut,
         out int? roomsLeft,
+        out string? priceAboveCap,
         [NotNullWhen(false)] out string? error
     )
     {
         amount = null;
+        priceAboveCap = null;
         soldOut = string.Equals(texts.StatusText, SoldOutText, StringComparison.Ordinal);
         roomsLeft = null;
 
@@ -139,6 +197,13 @@ public static class RoomCardReader
 
         if (!MoneyText.TryParse(money, out var read))
         {
+            if (MoneyText.IsAboveMaxAmount(money))
+            {
+                priceAboveCap = money;
+                error = null;
+                return true;
+            }
+
             error = "The price is not one amount in dollars.";
             return false;
         }

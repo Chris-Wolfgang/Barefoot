@@ -51,7 +51,7 @@ public sealed class SearchesColumnsTests : ShellContext
 
         Assert.Equal
         (
-            ["Name", "Stay", "Window", "Resorts \u00b7 from", "Last run", "Cheapest", "Vs last", "Status", "Actions"],
+            ["Name", "Window", "Resorts \u00b7 from", "Last run", "Cheapest", "Vs last", "Status", "Actions"],
             page.FindAll("th").Select(Text)
         );
     }
@@ -63,7 +63,7 @@ public sealed class SearchesColumnsTests : ShellContext
     {
         var page = Show(Search(Recurring));
 
-        Assert.Equal("7 nights \u00b7 2 adults \u00b7 flights", Text(page.Find("td.searches-stay")));
+        Assert.Equal("7 nights \u00b7 2 adults \u00b7 flights", Text(page.Find("td.searches-name .searches-stay")));
         var lines = page.FindAll("td.searches-window > div > div");
         Assert.Equal(["Feb 15 \u2013", "Mar 16"], lines.Select(Text));
         Assert.Equal("Feb 15 \u2013 Mar 16, every year", page.Find("td.searches-window > div").GetAttribute("title"));

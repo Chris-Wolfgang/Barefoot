@@ -44,7 +44,7 @@ public sealed class DigestSendEndpointsTests
         var runs = new InMemoryRunStore();
         var searches = new InMemoryRunNoticeStore();
 
-        runs.Hold(new RunState(RunId, RunStatus.Complete, Now));
+        runs.Hold(new RunState(RunId, RunStatus.Complete, Now, LastClaimUtc: null));
         searches.Hold(SearchId, new SearchOwner(Owner, "Winter week"));
         _sending = new DigestSending
         (

@@ -9,7 +9,7 @@ namespace Wolfgang.Barefoot.Web.Tests.Unit.Components;
 public sealed class NavMenuTests : ShellContext
 {
     [Fact]
-    public void Render_when_shown_links_the_start_page_and_the_searches()
+    public void Render_when_shown_links_every_screen_that_exists()
     {
         var menu = Render<NavMenu>();
 
@@ -19,6 +19,6 @@ public sealed class NavMenuTests : ShellContext
             .ToList();
 
         Assert.Equal("Main", menu.Find("nav").GetAttribute("aria-label"));
-        Assert.Equal([("Home", "/"), ("Searches", "/searches")], links);
+        Assert.Equal([("Home", "/"), ("Searches", "/searches"), ("Results", "/results")], links);
     }
 }

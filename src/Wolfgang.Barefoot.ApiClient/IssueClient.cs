@@ -1,3 +1,4 @@
+using System.Net.Http.Json;
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Issues;
 using Wolfgang.Barefoot.Core.Issues;
@@ -9,8 +10,8 @@ namespace Wolfgang.Barefoot.ApiClient;
 /// <see cref="ApiCallException"/>.
 /// </summary>
 /// <remarks>
-/// An acknowledgement names no version, so the transport sends it again only when it provably never
-/// reached the API.
+/// An acknowledgement or a resolve by hand names no version, so the transport sends it again only when
+/// it provably never reached the API.
 /// </remarks>
 public sealed class IssueClient : IIssueService
 {
@@ -48,5 +49,16 @@ public sealed class IssueClient : IIssueService
     public Task<IReadOnlyList<OpenIssueResponse>> AcknowledgeAllAsync(CancellationToken cancellationToken)
     {
         return _transport.SendAsync(HttpMethod.Post, "issues/acknowledge", body: null, version: null, ContractsJson.Default.IReadOnlyListOpenIssueResponse, cancellationToken);
+    }
+
+
+
+    /// <inheritdoc />
+    [Operation("resolveIssue")]
+    public Task<IReadOnlyList<OpenIssueResponse>> ResolveAsync(Guid id, ResolveIssueRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        return _transport.SendAsync(HttpMethod.Post, "issues/" + id.ToString() + "/resolve", () => JsonContent.Create(request, ContractsJson.Default.ResolveIssueRequest), version: null, ContractsJson.Default.IReadOnlyListOpenIssueResponse, cancellationToken);
     }
 }
