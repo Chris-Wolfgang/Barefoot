@@ -22,7 +22,7 @@ public sealed class RecordingLoggerProviderTests
     public void Logger_when_a_factory_logs_through_the_provider_keeps_the_entry()
     {
         using var provider = new RecordingLoggerProvider();
-        using var factory = LoggerFactory.Create(logging => logging.AddProvider(provider));
+        using var factory = new LoggerFactory([provider]);
 
         factory
             .CreateLogger("Category")

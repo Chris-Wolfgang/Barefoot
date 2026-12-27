@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
 using Wolfgang.Barefoot.Core.Concurrency;
 using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.TestKit;
@@ -102,7 +101,7 @@ public sealed class ProblemExceptionHandlerLoggingTests
     public async Task TryHandleAsync_when_made_for_the_host_logs_through_the_typed_logger()
     {
         using var provider = new RecordingLoggerProvider();
-        using var factory = LoggerFactory.Create(logging => logging.AddProvider(provider));
+        using var factory = new LoggerFactory([provider]);
         var failure = new InvalidOperationException("down");
 
         await new ProblemExceptionHandler(factory.CreateLogger<ProblemExceptionHandler>()).TryHandleAsync
