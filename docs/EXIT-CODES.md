@@ -8,7 +8,7 @@ The three command-line tools share one numbering (ADR 0007), so a code never mea
 | Code | Name | Meaning | Used by | The scheduled job |
 |---|---|---|---|---|
 | 0 | `Ok` | Done. | `bf-scraper`, `bf`, `bf-maint` | continues |
-| 1 | `Failed` | The verb failed: a migration failed, or an exception nothing handled. | `bf-scraper`, `bf`, `bf-maint` | continues |
+| 1 | `Failed` | The verb failed: a migration failed, the schema differs from what this build expects, the API answered a request with an error such as 401, or an exception nothing handled. | `bf-scraper`, `bf`, `bf-maint` | continues |
 | 2 | `Partial` | Finished with warnings; some items did not complete. | `bf-scraper`, `bf` | continues |
 | 3 | `BreakerTripped` | The scraper stopped the run because the site was unhappy; resume later. | `bf-scraper` | continues |
 | 4 | `Usage` | Bad arguments or configuration. | `bf-scraper`, `bf`, `bf-maint` | continues |
@@ -17,7 +17,7 @@ The three command-line tools share one numbering (ADR 0007), so a code never mea
 | 7 | `ApiUnavailable` | The API could not be reached within the retry budget. | `bf-scraper`, `bf` | stops |
 | 8 | `DatabaseUnavailable` | The database could not be reached within the retry budget. | `bf-scraper`, `bf`, `bf-maint` | stops |
 | 9 | `QuotaExhausted` | The monthly free database allowance is used up. | `bf-scraper`, `bf`, `bf-maint` | stops |
-| 10 | `Refused` | The tool will not act: the database is newer than this build, or the API refused a catalog snapshot. | `bf-scraper`, `bf`, `bf-maint` | stops |
+| 10 | `Refused` | The tool will not act on what it found: the database is newer than this build or its migration history has a gap, the API refused a catalog snapshot, a setting changed since it was read (412), or an owner could not be assigned. | `bf-scraper`, `bf`, `bf-maint` | stops |
 | 11 | `MissingMigration` | The database is behind this build: a migration is not applied. Run `bf-maint migrate`. | `bf-scraper`, `bf`, `bf-maint` | stops |
 
 The scheduled job runs its steps in order and reads each step's exit code. It stops on a code

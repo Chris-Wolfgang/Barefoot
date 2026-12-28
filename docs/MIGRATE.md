@@ -133,7 +133,7 @@ Exit codes come from the one `ExitCode` enum in `Core`, compiled into all three 
 | Code | Name | Meaning | Used by |
 |---|---|---|---|
 | 0 | `Ok` | done | all |
-| 1 | `Failed` | the verb failed (a migration failed, an unhandled exception) | all |
+| 1 | `Failed` | the verb failed (a migration failed, schema drift, an error answer from the API, an unhandled exception) | all |
 | 2 | `Partial` | finished with warnings; some items did not complete | `bf-scraper`, `bf` |
 | 3 | `BreakerTripped` | the scraper stopped the run; resume later | `bf-scraper` |
 | 4 | `Usage` | bad arguments or configuration | all |
@@ -142,7 +142,7 @@ Exit codes come from the one `ExitCode` enum in `Core`, compiled into all three 
 | 7 | `ApiUnavailable` | the API could not be reached within the retry budget | `bf-scraper`, `bf` |
 | 8 | `DatabaseUnavailable` | the database could not be reached within the retry budget | all |
 | 9 | `QuotaExhausted` | the monthly free allowance is used up (ADR 0001 §3) | all |
-| 10 | `Refused` | the tool will not act (a schema newer than the build, ADR 0001 §4 and ADR 0018) | all |
+| 10 | `Refused` | the tool will not act on what it found (a schema newer than the build or a gap in its migration history, ADR 0001 §4 and ADR 0018; a refused catalog snapshot, a setting changed since it was read, an owner that could not be assigned) | all |
 | 11 | `MissingMigration` | the database is behind this build: `migrate --status` found it so, or another verb or tool will not work on it (ADR 0014, ADR 0018) | all |
 
 `bf-maint` uses 0, 1, 4, 6, 8, 9, 10 and 11.
