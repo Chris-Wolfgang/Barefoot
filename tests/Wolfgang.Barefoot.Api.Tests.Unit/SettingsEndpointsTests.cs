@@ -133,9 +133,22 @@ public sealed class SettingsEndpointsTests : IDisposable
 
 
     [Theory]
-    [InlineData("\"0\"")]
     [InlineData("W/\"1\"")]
     [InlineData("*")]
+    public async Task GetAsync_when_If_None_Match_is_the_weak_tag_or_any_answers_304(string ifNoneMatch)
+    {
+        _store.Set(Lease, "120", TestClock.DefaultStart);
+
+        var result = await GetAsync(ifNoneMatch);
+
+        var status = Assert.IsType<StatusCodeHttpResult>(result.Result);
+        Assert.Equal(StatusCodes.Status304NotModified, status.StatusCode);
+    }
+
+
+
+    [Theory]
+    [InlineData("\"0\"")]
     public async Task GetAsync_when_If_None_Match_names_another_version_gives_the_setting(string ifNoneMatch)
     {
         _store.Set(Lease, "120", TestClock.DefaultStart);
