@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
-using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Core.Keys;
 
 namespace Wolfgang.Barefoot.Api.Tests.Unit;
