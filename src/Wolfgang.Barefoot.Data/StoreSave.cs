@@ -37,11 +37,12 @@ internal static class StoreSave
     /// </summary>
     /// <remarks>
     /// The audit trail has the session accept its changes when they are written, before the commit.
-    /// An attempt that fails while writing is tried again and writes them. One that fails at the
-    /// commit has nothing left to write, so a second attempt would report a save that stored
-    /// nothing; it is refused instead, and the caller hears that the save failed.
+    /// An attempt that fails while writing the changes is tried again and writes them. One that fails
+    /// after the session let go of them has nothing left to write: at the commit, or in the audit
+    /// pass, which clears the session when it fails (Barefoot#900). A second attempt would report a
+    /// save that stored nothing; it is refused instead, and the caller hears that the save failed.
     /// </remarks>
-    /// <exception cref="DbUpdateException">The changes were written and their commit failed.</exception>
+    /// <exception cref="DbUpdateException">The changes were written and their audit rows or their commit failed.</exception>
     private static async Task<int> SaveInTransactionAsync
     (
         BarefootDbContext context,
@@ -61,9 +62,22 @@ internal static class StoreSave
 
         await using (transaction.ConfigureAwait(false))
         {
-            var rows = await context
-                .SaveChangesAsync(cancellationToken)
-                .ConfigureAwait(false);
+            int rows;
+
+            try
+            {
+                rows = await context
+                    .SaveChangesAsync(cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch
+            {
+                // The session still holds its changes when writing them failed; it holds none when
+                // the audit pass failed after they were accepted, and the transaction is rolled back.
+                written.IsSet = !context.ChangeTracker.HasChanges();
+
+                throw;
+            }
 
             written.IsSet = true;
 
