@@ -1,5 +1,9 @@
 #!/usr/bin/env pwsh
-#Requires -Version 7.0
+#Requires -Version 7.6
+# 7.6 is the first PowerShell that runs on .NET 10. The script loads the net10.0 build of
+# Wolfgang.Barefoot.Core into this process, which on an older PowerShell (.NET 8 or 9) fails with
+# "Could not load file or assembly 'System.Runtime, Version=10.0.0.0'" - an error that does not say
+# the PowerShell version is the cause.
 
 <#
 .SYNOPSIS
