@@ -35,7 +35,7 @@ public sealed class SearchCompletionTests
 
     public SearchCompletionTests()
     {
-        _completion = new SearchCompletion(_source, _store, new TestDigestLinks(), Layout, TestClock.At(Now));
+        _completion = new SearchCompletion(_source, _store, new TestDigestLinks(), Layout, TestClock.At(Now), new InMemoryIssueStore());
     }
 
 
@@ -245,12 +245,13 @@ public sealed class SearchCompletionTests
     {
         var links = new TestDigestLinks();
         var clock = TestClock.At(Now);
+        var issues = new InMemoryIssueStore();
 
-        Assert.Throws<ArgumentNullException>("source", () => new SearchCompletion(null!, _store, links, Layout, clock));
-        Assert.Throws<ArgumentNullException>("store", () => new SearchCompletion(_source, null!, links, Layout, clock));
-        Assert.Throws<ArgumentNullException>("links", () => new SearchCompletion(_source, _store, null!, Layout, clock));
-        Assert.Throws<ArgumentNullException>("layout", () => new SearchCompletion(_source, _store, links, null!, clock));
-        Assert.Throws<ArgumentNullException>("clock", () => new SearchCompletion(_source, _store, links, Layout, null!));
+        Assert.Throws<ArgumentNullException>("source", () => new SearchCompletion(null!, _store, links, Layout, clock, issues));
+        Assert.Throws<ArgumentNullException>("store", () => new SearchCompletion(_source, null!, links, Layout, clock, issues));
+        Assert.Throws<ArgumentNullException>("links", () => new SearchCompletion(_source, _store, null!, Layout, clock, issues));
+        Assert.Throws<ArgumentNullException>("layout", () => new SearchCompletion(_source, _store, links, null!, clock, issues));
+        Assert.Throws<ArgumentNullException>("clock", () => new SearchCompletion(_source, _store, links, Layout, null!, issues));
     }
 
 

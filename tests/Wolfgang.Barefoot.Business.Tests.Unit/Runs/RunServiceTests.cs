@@ -55,7 +55,8 @@ public sealed class RunServiceTests
             new InMemoryDigestStore(),
             new TestDigestLinks(),
             new DigestLayout("Example Trips", "for example resorts", MaxRoomsPerResort: 3),
-            clock
+            clock,
+            new InMemoryIssueStore()
         );
         _ending = new RunEnding(_store, settings, clock);
         _service = new RunService(_starter, _claims, _results, _completion, _ending);

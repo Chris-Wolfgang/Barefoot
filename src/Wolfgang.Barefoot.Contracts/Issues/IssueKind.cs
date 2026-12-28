@@ -32,4 +32,10 @@ public enum IssueKind
     /// than any price the site shows. An Admin looks into it; nothing resolves it on its own.
     /// </summary>
     PriceOverCap = 6,
+
+    /// <summary>
+    /// The owner of a search has no sign-in address, so its digests go to its extra addresses only.
+    /// Resolved when a digest of the search is stored with the owner's address.
+    /// </summary>
+    OwnerWithoutAddress = 7,
 }

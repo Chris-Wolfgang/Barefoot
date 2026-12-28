@@ -108,6 +108,37 @@ public static class RunIssues
 
 
     /// <summary>
+    /// The issue for a search whose owner has no sign-in address, so its digest goes to its extra
+    /// addresses only (Barefoot#889).
+    /// </summary>
+    /// <param name="ownerId">The owner of the search.</param>
+    /// <param name="searchId">The search; the issue's action opens it.</param>
+    /// <param name="searchName">The search's name.</param>
+    /// <param name="raisedUtc">When the digest was stored.</param>
+    public static NewIssue OwnerWithoutAddress
+    (
+        Guid ownerId,
+        Guid searchId,
+        string searchName,
+        DateTimeOffset raisedUtc
+    )
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(searchName);
+
+        return new NewIssue
+        {
+            UserId = ownerId,
+            Kind = IssueKind.OwnerWithoutAddress,
+            Subject = Clip($"Digests of \"{searchName.Trim()}\" are not e-mailed to you: your account has no e-mail address."),
+            ResolvesWhen = "A digest of the search is made while your account has an e-mail address.",
+            TargetId = searchId,
+            RaisedUtc = raisedUtc,
+        };
+    }
+
+
+
+    /// <summary>
     /// The Admin-only issue: every digest of a send failed, so mail is likely failing for every user
     /// (DESIGN §12; Barefoot#116). It is about no single thing, so any later delivery puts it right.
     /// </summary>

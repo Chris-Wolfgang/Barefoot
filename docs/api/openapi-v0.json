@@ -6413,7 +6413,8 @@
           "AllDeliveriesFailed",
           "AirportWithoutTimeZone",
           "NegativeFareStored",
-          "PriceOverCap"
+          "PriceOverCap",
+          "OwnerWithoutAddress"
         ],
         "description": "What an Open issue is about (DESIGN §12, \"First sign-in and attention\"). The kind decides what\nresolves the issue and which action the screen offers."
       },
