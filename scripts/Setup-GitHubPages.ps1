@@ -10,11 +10,9 @@
     It performs the following tasks:
     1. Prompts if you want to set up GitHub Pages for documentation
     2. Reads repository-specific information automatically where possible
-    3. Prompts for any missing information needed for DocFX configuration
-    4. Replaces placeholders in docfx.json and documentation markdown files
-    5. Creates a gh-pages branch if it doesn't already exist
-    6. Configures GitHub Pages settings to serve from the gh-pages branch
-    7. Verifies the DocFX workflow is reachable via workflow_call from release.yaml
+    3. Creates a gh-pages branch if it doesn't already exist
+    4. Configures GitHub Pages settings to serve from the gh-pages branch
+    5. Verifies the DocFX workflow is reachable via workflow_call from release.yaml
     
     Run this script locally after creating a new repository from the template.
 
@@ -49,7 +47,7 @@
 [CmdletBinding()]
 param(
     [Parameter()]
-    [string]$Repository = "Chris-Wolfgang/barefoot",
+    [string]$Repository = "",
     
     [Parameter()]
     [switch]$EnablePages,
@@ -211,19 +209,15 @@ try {
 }
 
 # Determine repository
-if ($Repository -eq "Chris-Wolfgang/barefoot" -or -not $Repository) {
-    # Placeholders not replaced or no repository specified - auto-detect
+if (-not $Repository) {
+    # No repository specified - auto-detect
     Write-Info "Detecting current repository..."
     try {
         $repoInfo = gh repo view --json nameWithOwner | ConvertFrom-Json
         $Repository = $repoInfo.nameWithOwner
         Write-Success "Using repository: $Repository"
     } catch {
-        if ($Repository -eq "Chris-Wolfgang/barefoot") {
-            Write-Error-Custom "Could not detect repository. Please run the setup script (pwsh ./scripts/setup.ps1) first to replace placeholders, or specify -Repository parameter."
-        } else {
-            Write-Error-Custom "Could not detect repository. Please run from within a git repository or specify -Repository parameter."
-        }
+        Write-Error-Custom "Could not detect repository. Please run from within a git repository or specify -Repository parameter."
         exit 1
     }
 } else {
@@ -231,151 +225,6 @@ if ($Repository -eq "Chris-Wolfgang/barefoot" -or -not $Repository) {
 }
 
 Write-Host "`n📚 Setting up GitHub Pages for: $Repository" -ForegroundColor Cyan
-
-# Configure DocFX files
-Write-Step "Configuring DocFX documentation files..."
-
-# Check if docfx.json has placeholders that need to be replaced
-$docfxJsonPath = "docfx_project/docfx.json"
-$needsDocFxConfig = $false
-
-if (Test-Path $docfxJsonPath) {
-    $docfxContent = Get-Content $docfxJsonPath -Raw
-    if ($docfxContent -match '{{[^}]+}}') {
-        $needsDocFxConfig = $true
-        Write-Info "DocFX configuration files contain placeholders that need to be replaced"
-    } else {
-        Write-Success "DocFX configuration files are already configured"
-    }
-} else {
-    Write-Warning-Custom "docfx.json not found at $docfxJsonPath"
-    Write-Info "Skipping DocFX configuration"
-}
-
-if ($needsDocFxConfig) {
-    Write-Host ""
-    Write-Host "📝 Gathering project information for DocFX configuration..." -ForegroundColor Cyan
-    Write-Host ""
-    
-    # Parse repository information
-    $repoOwner = $Repository -split '/' | Select-Object -First 1
-    $repoName = $Repository -split '/' | Select-Object -Last 1
-    $githubRepoUrl = "https://github.com/$Repository"
-    
-    # Try to get repository description from GitHub
-    try {
-        $repoFullInfo = gh repo view --json description,nameWithOwner | ConvertFrom-Json
-        $autoDescription = $repoFullInfo.description
-        if ([string]::IsNullOrWhiteSpace($autoDescription)) {
-            $autoDescription = "A .NET library/application"
-        }
-    } catch {
-        $autoDescription = "A .NET library/application"
-    }
-    
-    # Calculate default documentation URL
-    $defaultDocsUrl = "https://$repoOwner.github.io/$repoName/"
-    
-    # Prompt for project information
-    $projectName = Read-Input `
-        -Prompt "Project Name" `
-        -Default $repoName `
-        -Example $repoName `
-        -Required
-    
-    $projectDescription = Read-Input `
-        -Prompt "Project Description" `
-        -Default $autoDescription `
-        -Example $autoDescription
-    
-    $packageName = Read-Input `
-        -Prompt "NuGet Package Name (if publishing to NuGet)" `
-        -Default $projectName `
-        -Example $projectName
-    
-    $docsUrl = Read-Input `
-        -Prompt "Documentation URL (GitHub Pages)" `
-        -Default $defaultDocsUrl `
-        -Example $defaultDocsUrl
-    
-    # Ensure docsUrl ends with /
-    if (-not $docsUrl.EndsWith('/')) {
-        $docsUrl += '/'
-    }
-    
-    # Summary
-    Write-Host ""
-    Write-Host "Configuration Summary:" -ForegroundColor Cyan
-    Write-Host "  Project Name:        $projectName" -ForegroundColor Gray
-    Write-Host "  Description:         $projectDescription" -ForegroundColor Gray
-    Write-Host "  Package Name:        $packageName" -ForegroundColor Gray
-    Write-Host "  Repository URL:      $githubRepoUrl" -ForegroundColor Gray
-    Write-Host "  Documentation URL:   $docsUrl" -ForegroundColor Gray
-    Write-Host ""
-    
-    $confirm = Read-Host "Proceed with this configuration? (Y/n)"
-    if ($confirm -and $confirm -ne 'Y' -and $confirm -ne 'y') {
-        Write-Warning-Custom "Configuration cancelled."
-        exit 0
-    }
-    
-    # Create replacements hashtable
-    $replacements = @{
-        'Wolfgang.Barefoot' = $projectName
-        'Flexible-date room and flight price search for Sandals & Beaches resorts' = $projectDescription
-        'Wolfgang.Barefoot' = $packageName
-        'https://github.com/Chris-Wolfgang/barefoot' = $githubRepoUrl
-        'https://Chris-Wolfgang.github.io/barefoot/' = $docsUrl
-    }
-    
-    # Files to update
-    $filesToUpdate = @(
-        'docfx_project/docfx.json',
-        'docfx_project/index.md',
-        'docfx_project/api/index.md',
-        'docfx_project/api/README.md',
-        'docfx_project/docs/toc.yml',
-        'docfx_project/docs/introduction.md',
-        'docfx_project/docs/getting-started.md'
-    )
-    
-    # Replace placeholders in files
-    Write-Host ""
-    Write-Info "Replacing placeholders in DocFX files..."
-    $filesUpdated = 0
-    
-    foreach ($file in $filesToUpdate) {
-        if (Test-Path $file) {
-            $content = Get-Content $file -Raw -ErrorAction SilentlyContinue
-            if ($content) {
-                $originalContent = $content
-                
-                foreach ($placeholder in $replacements.Keys) {
-                    $pattern = [regex]::Escape($placeholder)
-                    $content = [regex]::Replace(
-                        $content,
-                        $pattern,
-                        [System.Text.RegularExpressions.MatchEvaluator]{ param($m) $replacements[$placeholder] }
-                    )
-                }
-                
-                if ($content -ne $originalContent) {
-                    Set-Content -Path $file -Value $content -NoNewline -Encoding UTF8
-                    Write-Success "  Updated: $file"
-                    $filesUpdated++
-                }
-            }
-        }
-    }
-    
-    if ($filesUpdated -gt 0) {
-        Write-Success "Successfully updated $filesUpdated DocFX file(s)"
-    } else {
-        Write-Info "No files needed updating"
-    }
-    
-    Write-Host ""
-}
 
 # Check if gh-pages branch exists
 Write-Step "Checking for gh-pages branch..."
@@ -675,9 +524,6 @@ Write-Host "📋 Setup Summary" -ForegroundColor Cyan
 Write-Host ("=" * 70) -ForegroundColor Cyan
 
 Write-Host "`n✅ Completed Tasks:" -ForegroundColor Green
-if ($needsDocFxConfig -and $filesUpdated -gt 0) {
-    Write-Host "   • Configured DocFX files with project information" -ForegroundColor Gray
-}
 Write-Host "   • Verified/Created gh-pages branch" -ForegroundColor Gray
 if ($EnablePages) {
     Write-Host "   • Configured GitHub Pages settings" -ForegroundColor Gray
@@ -685,17 +531,9 @@ if ($EnablePages) {
 Write-Host "   • Verified DocFX workflow configuration" -ForegroundColor Gray
 
 Write-Host "`n📝 Next Steps:" -ForegroundColor Yellow
-if ($needsDocFxConfig -and $filesUpdated -gt 0) {
-    Write-Host "   1. Review and customize the generated documentation in docfx_project/" -ForegroundColor Gray
-    Write-Host "   2. Publish a GitHub Release to trigger documentation deployment" -ForegroundColor Gray
-    Write-Host "   3. Check the Actions tab to see the documentation build" -ForegroundColor Gray
-    Write-Host "   4. Visit your documentation site once published" -ForegroundColor Gray
-} else {
-    Write-Host "   1. Ensure docfx_project/docfx.json is configured for your project" -ForegroundColor Gray
-    Write-Host "   2. Ensure .github/workflows/docfx.yaml has workflow_call in its 'on:' triggers and is called by release.yaml" -ForegroundColor Gray
-    Write-Host "   3. Publish a GitHub Release to trigger documentation deployment" -ForegroundColor Gray
-    Write-Host "   4. Check the Actions tab to see the documentation build" -ForegroundColor Gray
-}
+Write-Host "   1. Ensure .github/workflows/docfx.yaml has workflow_call in its 'on:' triggers and is called by release.yaml" -ForegroundColor Gray
+Write-Host "   2. Publish a GitHub Release to trigger documentation deployment" -ForegroundColor Gray
+Write-Host "   3. Check the Actions tab to see the documentation build" -ForegroundColor Gray
 
 Write-Host "`n🔗 Useful Links:" -ForegroundColor Cyan
 Write-Host "   • Repository: https://github.com/$Repository" -ForegroundColor Blue
