@@ -76,6 +76,13 @@ public static class SearchErrors
     public static readonly ErrorCode WindowDatesReversed =
         new("search.window_dates_reversed", Refused, "The last check-in date, {1:yyyy-MM-dd}, is before the first, {0:yyyy-MM-dd}.", ErrorSeverity.Warning);
 
+    /// <summary>
+    /// A one-time window's last check-in is further ahead than a search may look. Its arguments are
+    /// the last check-in date, the most years ahead and the latest date that is allowed today.
+    /// </summary>
+    public static readonly ErrorCode WindowTooFarAhead =
+        new("search.window_too_far_ahead", Refused, "A check-in date is at most {1} years ahead; the last one, {0:yyyy-MM-dd}, is after {2:yyyy-MM-dd}.", ErrorSeverity.Warning);
+
     /// <summary>Flights are included and no departure airport is chosen.</summary>
     public static readonly ErrorCode AirportsRequired =
         new("search.airports_required", Refused, "Choose at least one departure airport, or turn flights off.", ErrorSeverity.Warning);

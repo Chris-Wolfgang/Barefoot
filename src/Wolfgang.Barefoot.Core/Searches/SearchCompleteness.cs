@@ -21,12 +21,13 @@ public static class SearchCompleteness
     /// </summary>
     /// <param name="definition">The definition.</param>
     /// <param name="status">The status of the search it is for: a new search is a Draft.</param>
+    /// <param name="today">Today's date, as the caller's clock gives it in UTC (<see cref="SearchValidator.Validate"/>).</param>
     /// <returns>The failures, in the order <see cref="SearchValidator"/> reports them; empty when it can be stored.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="definition"/> is <see langword="null"/>.</exception>
-    public static IReadOnlyList<ValidationFailure> RefusalsOf(SearchDefinition definition, SearchStatus status)
+    public static IReadOnlyList<ValidationFailure> RefusalsOf(SearchDefinition definition, SearchStatus status, DateOnly today)
     {
         return SearchValidator
-            .Validate(definition)
+            .Validate(definition, today)
             .Where(failure => status != SearchStatus.Draft || !IsLeftOut(failure, definition))
             .ToList();
     }
@@ -42,7 +43,7 @@ public static class SearchCompleteness
     public static IReadOnlyList<ValidationFailure> LeftOutOf(SearchDefinition definition)
     {
         return SearchValidator
-            .Validate(definition)
+            .ValidateUndated(definition)
             .Where(failure => IsLeftOut(failure, definition))
             .ToList();
     }

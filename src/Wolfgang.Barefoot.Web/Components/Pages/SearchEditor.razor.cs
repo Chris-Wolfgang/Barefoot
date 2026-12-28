@@ -92,6 +92,11 @@ public sealed partial class SearchEditor
 
 
 
+    [Inject]
+    private TimeProvider Clock { get; set; } = null!;
+
+
+
     private string Heading => Id is null
         ? "New search"
         : "Edit search";
@@ -103,6 +108,11 @@ public sealed partial class SearchEditor
 
 
     private bool HasChanges => _draft?.HasChanges == true;
+
+
+
+    /// <summary>Today's date in UTC, as the API counts how far ahead a check-in may be.</summary>
+    private DateOnly Today => DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime);
 
 
 
@@ -170,7 +180,7 @@ public sealed partial class SearchEditor
 
         if (_checkedFor is { } status)
         {
-            foreach (var failure in draft.RefusalsFor(status))
+            foreach (var failure in draft.RefusalsFor(status, Today))
             {
                 errors.TryAdd(failure.Field, failure.Message);
             }
@@ -313,7 +323,7 @@ public sealed partial class SearchEditor
         ClearAnswer();
         _checkedFor = status;
 
-        if (draft.RefusalsFor(status).Count > 0)
+        if (draft.RefusalsFor(status, Today).Count > 0)
         {
             return;
         }

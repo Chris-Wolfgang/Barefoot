@@ -51,7 +51,7 @@ public sealed class SearchForOwnerEndpointsTests
         _searches = new SearchService
         (
             new SearchBook(_store, _users, TestClock.Create()),
-            new SearchLifecycle(_store, new InMemorySettings()),
+            new SearchLifecycle(_store, new InMemorySettings(), TestClock.Create()),
             new TestCaller { PersonId = Admin, Roles = [AppRoles.Admin] }
         );
     }
