@@ -219,13 +219,25 @@ jobs:
     permissions:
       contents: read
     steps:
+      # Two checkouts, one per kind of event. A pull request checks out what the event gives (its
+      # merge commit) and never a ref taken from a step's output, so the job that builds PR code
+      # cannot be pointed at another ref. The named branch (main or develop) is checked out only
+      # on the nightly run, which no pull request can start.
+      - name: Check out repo (pull request)
+        if: github.event_name == 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+          # A pull-request run compares with its base branch, so it needs the history.
+          fetch-depth: 0
+
       - name: Check out repo
+        if: github.event_name != 'pull_request'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ matrix.ref }}
-          # A pull-request run compares with its base branch, so it needs the history.
-          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          fetch-depth: 1
 
       - name: Setup .NET
         # Install every SDK in the canonical test matrix (.NET Core 3.1 through
