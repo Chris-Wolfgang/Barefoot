@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.InteropServices;
 
 namespace Wolfgang.Barefoot.Core.Searches;
@@ -19,7 +20,15 @@ public readonly record struct ResolvedWindow
     {
         if (last < first)
         {
-            throw new ArgumentException($"The last check-in date {last:yyyy-MM-dd} is before the first, {first:yyyy-MM-dd}.", nameof(last));
+            throw new ArgumentException
+            (
+                string.Create
+                (
+                    CultureInfo.InvariantCulture,
+                    $"The last check-in date {last:yyyy-MM-dd} is before the first, {first:yyyy-MM-dd}."
+                ),
+                nameof(last)
+            );
         }
 
         First = first;
