@@ -9,6 +9,12 @@ namespace Wolfgang.Barefoot.Core.Paging;
 /// <remarks>
 /// A store fetches one row more than the page holds, from the cursor onwards in the direction the
 /// cursor points. The extra row is not shown: it says that the list goes on.
+/// <para>
+/// An <c>after</c> cursor carries the position of the first row of the page it opens. A
+/// <c>before</c> cursor carries the position of the row it continues from (its anchor): the page it
+/// opens ends just before that row, so the page starts that many rows back as it returns, whatever
+/// the size of the page that issued the cursor.
+/// </para>
 /// </remarks>
 public static class PageSlice
 {
@@ -51,7 +57,7 @@ public static class PageSlice
         }
 
         var total = cursor?.TotalCount ?? countedTotal;
-        var firstIndex = isBefore && !goesOn ? 0 : cursor?.FirstItemIndex ?? 0;
+        var firstIndex = FirstIndexOf(cursor, goesOn, items.Count);
 
         if (items.Count == 0)
         {
@@ -65,10 +71,28 @@ public static class PageSlice
         (
             items,
             hasNext ? Neighbour(query, keyOf(items[^1]), isBefore: false, After(firstIndex, items.Count), total) : null,
-            hasPrevious ? Neighbour(query, keyOf(items[0]), isBefore: true, Math.Max(0, firstIndex - query.Size), total) : null,
+            hasPrevious ? Neighbour(query, keyOf(items[0]), isBefore: true, firstIndex, total) : null,
             firstIndex,
             total
         );
+    }
+
+
+
+    /// <summary>
+    /// The position in the whole list of the first row of the page. A <c>before</c> page that does
+    /// not go on starts the list; one that does starts as many rows before the anchor as it returns.
+    /// </summary>
+    private static int FirstIndexOf(PageCursor? cursor, bool goesOn, int returnedCount)
+    {
+        if (cursor is not { IsBefore: true })
+        {
+            return cursor?.FirstItemIndex ?? 0;
+        }
+
+        return goesOn
+            ? (int)Math.Max(0, (long)cursor.FirstItemIndex - returnedCount)
+            : 0;
     }
 
 
