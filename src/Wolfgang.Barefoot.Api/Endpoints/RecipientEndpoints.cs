@@ -41,18 +41,29 @@ internal static class RecipientEndpoints
             .MapGet("/recipients", ListOwnAsync)
             .WithName(ListOwnOperationId)
             .WithTags(Tag)
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.ReadOwn);
 
         routes
             .MapGet("/users/{userId:guid}/recipients", ListOfUserAsync)
             .WithName(ListOfUserOperationId)
             .WithTags(Tag)
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.ManageAnyUser);
 
         routes
             .MapPost("/users/{userId:guid}/recipients", CreateAsync)
             .WithName(CreateOperationId)
             .WithTags(Tag)
+            .ProducesProblems
+            (
+                StatusCodes.Status400BadRequest,
+                StatusCodes.Status401Unauthorized,
+                StatusCodes.Status403Forbidden,
+                StatusCodes.Status404NotFound,
+                StatusCodes.Status409Conflict,
+                StatusCodes.Status422UnprocessableEntity
+            )
             .RequirePermission(Permissions.ManageAnyUser);
 
         return routes.MapRecipientChanges();

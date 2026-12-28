@@ -31,12 +31,14 @@ internal static class RunsEndpoints
             .MapGet("/runs", ListAsync)
             .WithName(ListOperationId)
             .WithTags("Runs")
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.ReadRuns);
 
         routes
             .MapGet("/runs/current", CurrentAsync)
             .WithName(CurrentOperationId)
             .WithTags("Runs")
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.ReadRuns);
 
         return routes;

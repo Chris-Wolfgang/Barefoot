@@ -47,6 +47,7 @@ internal static class SearchLifecycleEndpoints
             .Produces<ProblemResponse>(StatusCodes.Status412PreconditionFailed, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status422UnprocessableEntity, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status428PreconditionRequired, ProblemType)
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.EditOwnSearches);
 
         routes
@@ -57,6 +58,7 @@ internal static class SearchLifecycleEndpoints
             .Produces<ProblemResponse>(StatusCodes.Status409Conflict, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status412PreconditionFailed, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status428PreconditionRequired, ProblemType)
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.EditOwnSearches);
 
         routes
@@ -67,6 +69,7 @@ internal static class SearchLifecycleEndpoints
             .Produces<ProblemResponse>(StatusCodes.Status409Conflict, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status412PreconditionFailed, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status428PreconditionRequired, ProblemType)
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.EditOwnSearches);
 
         return routes;

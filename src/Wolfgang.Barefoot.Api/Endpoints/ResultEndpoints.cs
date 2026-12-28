@@ -57,6 +57,7 @@ internal static class ResultEndpoints
             .WithTags(Tag)
             .Produces<ProblemResponse>(StatusCodes.Status400BadRequest, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemType)
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.ReadOwn);
 
         routes
@@ -64,6 +65,7 @@ internal static class ResultEndpoints
             .WithName(SummaryOperationId)
             .WithTags(Tag)
             .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemType)
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.ReadOwn);
 
         routes
@@ -72,6 +74,7 @@ internal static class ResultEndpoints
             .WithTags(Tag)
             .Produces<ProblemResponse>(StatusCodes.Status400BadRequest, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemType)
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.ReadOwn);
 
         routes
@@ -80,6 +83,7 @@ internal static class ResultEndpoints
             .WithTags(Tag)
             .Produces<ProblemResponse>(StatusCodes.Status400BadRequest, ProblemType)
             .Produces<ProblemResponse>(StatusCodes.Status404NotFound, ProblemType)
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.ReadOwn);
 
         return routes;
