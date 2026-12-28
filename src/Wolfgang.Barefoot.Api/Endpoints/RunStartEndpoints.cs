@@ -61,7 +61,7 @@ internal static class RunStartEndpoints
             )
             .WithName(ResumeOperationId)
             .WithTags(Tag)
-            .WithSummary("Puts the last unfinished run back in progress; 404 when there is none.")
+            .WithSummary("Puts the last unfinished run back in progress; 404 when there is none, 409 while a worker holds a lease or claimed work within one lease length.")
             .ProducesProblems
             (
                 StatusCodes.Status401Unauthorized,
