@@ -200,7 +200,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
   stryker:
-    name: Run Stryker${{ matrix.ref != '' && format(' ({0})', matrix.ref) || '' }}
+    name: Run Stryker${{ matrix.target != '' && format(' ({0})', matrix.target) || '' }}
     needs: detect
     if: needs.detect.outputs.run == 'true'
     runs-on: ${{ needs.detect.outputs.runner }}
@@ -210,8 +210,12 @@ jobs:
       # One branch at a time, so a night that mutates both branches does not hold two
       # runners for an hour each.
       max-parallel: 1
+      # The branch to mutate: "" on a pull request or dispatch (the event's own checkout), or
+      # the literal names main / develop the detect job picks on a nightly run. Named `target`,
+      # not `ref`: CodeQL actions/untrusted-checkout guesses from the name alone that a field
+      # called *ref*, *head* or *branch* passed to actions/checkout is a pull request's head.
       matrix:
-        ref: ${{ fromJSON(needs.detect.outputs.refs) }}
+        target: ${{ fromJSON(needs.detect.outputs.refs) }}
     # Read-only, on every event: this job builds and tests the code it checks out, and on a
     # pull request that is the PR's code (docs/WORKFLOW_SECURITY.md: no write scope in any
     # job that builds PR code). Permissions are per job, not per step, so the publishing
@@ -236,7 +240,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ matrix.ref }}
+          ref: ${{ matrix.target }}
           fetch-depth: 1
 
       - name: Setup .NET
@@ -380,7 +384,7 @@ jobs:
         if: always() && steps.run.outputs.runs != ''
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
-          name: stryker-report-${{ github.run_id }}${{ matrix.ref != '' && format('-{0}', matrix.ref) || '' }}
+          name: stryker-report-${{ github.run_id }}${{ matrix.target != '' && format('-{0}', matrix.target) || '' }}
           # mutation-score.json and stryker-logs/ sit at the workspace root, so the
           # artifact keeps every path relative to it and the publish job can unpack it
           # over its own checkout.
@@ -392,7 +396,7 @@ jobs:
           retention-days: 30
 
   publish:
-    name: Publish Stryker results${{ matrix.ref != '' && format(' ({0})', matrix.ref) || '' }}
+    name: Publish Stryker results${{ matrix.target != '' && format(' ({0})', matrix.target) || '' }}
     needs: [detect, stryker]
     # Full runs only (schedule, dispatch): a pull-request run publishes nothing, so no job
     # with a write token ever starts for one. always(): publish and track even when the
@@ -408,7 +412,7 @@ jobs:
       # pushes at once would race.
       max-parallel: 1
       matrix:
-        ref: ${{ fromJSON(needs.detect.outputs.refs) }}
+        target: ${{ fromJSON(needs.detect.outputs.refs) }}
     # This job runs no code from the repository: it checks the branch out for its
     # stryker-config.json floors and for the git repository the chart action pushes from,
     # and unpacks the report the mutation job made.
@@ -417,18 +421,18 @@ jobs:
       issues: write     # upsert the survivors tracking issue
     env:
       # The branch the full run mutated.
-      RUN_BRANCH: ${{ matrix.ref != '' && matrix.ref || github.ref_name }}
+      RUN_BRANCH: ${{ matrix.target != '' && matrix.target || github.ref_name }}
     steps:
       - name: Check out repo
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-          ref: ${{ matrix.ref }}
+          ref: ${{ matrix.target }}
 
       - name: Download the Stryker report
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
-          name: stryker-report-${{ github.run_id }}${{ matrix.ref != '' && format('-{0}', matrix.ref) || '' }}
+          name: stryker-report-${{ github.run_id }}${{ matrix.target != '' && format('-{0}', matrix.target) || '' }}
           path: .
 
       - name: Read the lowest mutation score
