@@ -12,7 +12,8 @@ namespace Wolfgang.Barefoot.Api.Mail;
 /// <summary>
 /// Hands each message to the mail server of <see cref="SmtpOptions"/> over SMTP (DESIGN §9; Barefoot#111),
 /// with MailKit, each from <see cref="MailOptions.FromAddress"/>. One connection per message: connect, sign in when a user name is set, send, quit. A
-/// message the server refuses, or a server that cannot be reached, is a failed outcome; nothing is logged,
+/// message the server refuses, a server that cannot be reached, or any other failure short of cancellation
+/// is a failed outcome; nothing is logged,
 /// so no address or body reaches a log (Barefoot#106).
 /// </summary>
 internal sealed class SmtpMailClient : IMailClient
@@ -153,6 +154,13 @@ internal sealed class SmtpMailClient : IMailClient
         catch (Exception exception) when (exception is IOException or SocketException or SmtpProtocolException or SslHandshakeException)
         {
             return MailOutcome.Failed($"The mail server could not be reached: {exception.Message}");
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Anything else MailKit throws (no STARTTLS or no AUTH offered, a sign-in the server wants
+            // before MAIL FROM, a time-out) is this one message failing too, never the whole send
+            // (Barefoot#881). The type and MailKit's own text name the cause without the password.
+            return MailOutcome.Failed($"The mail server could not take the message: {exception.GetType().Name}: {exception.Message}");
         }
 
         // The server has taken the message, so it is sent whatever happens to the connection now (MailKit
