@@ -37,6 +37,9 @@ Codes the ADRs name:
 | `request.malformed` | 400 | the request could not be read |
 | `request.no_such_route` | 404 | no route answers at the address |
 | `request.method_not_allowed` | 405 | the address does not take the method |
+| `request.not_acceptable` | 406 | the address cannot answer in a media type the request accepts |
+| `request.too_large` | 413 | the request body is larger than the host takes |
+| `request.unsupported_media_type` | 415 | the address does not take a body of the request's content type |
 | `search.name_taken` | 409 | a search with that name already exists for the owner |
 | `search.active_limit_reached` | 422 | the owner is at `run.max_active_searches_per_user` |
 | `catalog.snapshot_refused` | 422 | the safety rule refused a whole catalog snapshot; nothing was changed (ADR 0017 §6) |

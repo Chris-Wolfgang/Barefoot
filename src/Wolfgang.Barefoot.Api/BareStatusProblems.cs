@@ -7,7 +7,9 @@ namespace Wolfgang.Barefoot.Api;
 /// Gives a problem detail to an answer that would leave with a status and no body: the <c>400</c> of
 /// a request body the host could not read, the <c>401</c> of
 /// a request nobody is signed in for, the <c>403</c> of a caller the endpoint does not allow, the
-/// <c>404</c> of an address no route answers at, and the <c>405</c> of a method the address does not
+/// <c>404</c> of an address no route answers at, the <c>405</c> of a method the address does not
+/// take, the <c>406</c> of an answer in no media type the caller accepts, the <c>413</c> of a body
+/// larger than the host takes, and the <c>415</c> of a body of a content type the address does not
 /// take. None is an exception, so <see cref="ProblemExceptionHandler"/> never sees them.
 /// </summary>
 internal static class BareStatusProblems
@@ -26,6 +28,9 @@ internal static class BareStatusProblems
             StatusCodes.Status403Forbidden => GeneralErrors.Forbidden,
             StatusCodes.Status404NotFound => GeneralErrors.NoSuchRoute,
             StatusCodes.Status405MethodNotAllowed => GeneralErrors.MethodNotAllowed,
+            StatusCodes.Status406NotAcceptable => GeneralErrors.NotAcceptable,
+            StatusCodes.Status413PayloadTooLarge => GeneralErrors.TooLarge,
+            StatusCodes.Status415UnsupportedMediaType => GeneralErrors.UnsupportedMediaType,
             _ => null,
         };
     }
