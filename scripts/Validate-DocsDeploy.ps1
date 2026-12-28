@@ -6,8 +6,8 @@
 .DESCRIPTION
     Checks that the root of origin/gh-pages contains index.html, versions.json and
     .nojekyll, that versions.json is correctly structured, that every referenced
-    version folder exists with an index.html, and that no known stale DocFX root
-    artifacts remain.
+    version folder exists with an index.html, and that the version picker
+    (public/version-picker.js) is served from the root.
 
     Inspects a detached temporary worktree of origin/gh-pages so it validates what
     is actually deployed, not a stale local branch.
@@ -278,25 +278,21 @@ try {
     }
 
     # ------------------------------------------------------------------
-    # 5. Check for known stale DocFX root artifacts
+    # 5. Check the version picker is served from the gh-pages root
     # ------------------------------------------------------------------
     Write-Host ""
-    Write-Host "5. Checking for stale DocFX root artifacts..."
+    Write-Host "5. Checking the root version picker..."
 
-    # 'public/' is a DocFX build artifact that should never appear at the
-    # gh-pages root; its presence means a previous deploy did not clean up.
-    # A hard failure (the .sh this replaced only warned): a botched deploy
-    # must not validate as good.
-    $stalePatterns = @('public')
-    $foundStale = $false
-    foreach ($p in $stalePatterns) {
-        if (Test-Path (Join-Path $workDir $p)) {
-            Write-Fail "Stale DocFX artifact at the gh-pages root: '$p' - a previous deploy did not clean up"
-            $foundStale = $true
-        }
+    # docfx.yaml copies the whole built site to the gh-pages root as well as
+    # to versions/<tag>/, so a root public/ folder is expected: every page's
+    # footer loads public/version-picker.js from the site root, and the picker
+    # cannot load without it.
+    $picker = Join-Path $workDir 'public/version-picker.js'
+    if (Test-Path -LiteralPath $picker -PathType Leaf) {
+        Write-Pass "public/version-picker.js is present at the gh-pages root"
     }
-    if (-not $foundStale) {
-        Write-Pass "No known stale DocFX artifacts found at root"
+    else {
+        Write-Fail "public/version-picker.js is missing at the gh-pages root - the version picker cannot load"
     }
 }
 finally {
