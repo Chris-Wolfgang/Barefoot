@@ -4,6 +4,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <IsPackable>false</IsPackable>
+    <!-- Needs no container (an in-memory test server over SQLite), so Stage 2 (Windows) and Stage 3
+         (macOS) run it too instead of skipping it as an integration project (pr.yaml). -->
+    <RunOnEveryCiStage>true</RunOnEveryCiStage>
   </PropertyGroup>
 
   <ItemGroup>
