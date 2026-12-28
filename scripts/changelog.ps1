@@ -340,14 +340,27 @@ function Invoke-Check
     # Only files ADDED by this PR count as its fragment; editing or deleting an existing fragment does not.
     $added = @(& git diff --name-only --diff-filter=A "$BaseRef...HEAD")
     if ($LASTEXITCODE -ne 0) { throw "git diff --diff-filter=A against $BaseRef failed" }
-    $addedFragments = @($added | Where-Object { $_ -match "^$([regex]::Escape($FragmentDir))/" -and $_ -notmatch '/README\.md$' })
+    # A fragment is a top-level *.md file in the fragment directory - the only files Get-Fragments
+    # reads, validates and assembles. Any other file added under the directory (a .txt, a file in a
+    # subfolder) would pass as "a fragment was added" and then be left out of the release silently,
+    # so it fails the check instead.
+    $fragmentRoot = "^$([regex]::Escape($FragmentDir))/"
+    $addedUnderDir = @($added | Where-Object { $_ -match $fragmentRoot -and $_ -ne "$FragmentDir/README.md" })
+    $addedFragments = @($addedUnderDir | Where-Object { $_ -match "$fragmentRoot[^/]+\.md$" })
+    $strays = @($addedUnderDir | Where-Object { $addedFragments -notcontains $_ })
+    foreach ($stray in $strays)
+    {
+        Write-Host "::error file=$stray::$stray is not a fragment: a fragment is a .md file directly in $FragmentDir/ (see $FragmentDir/README.md)."
+    }
     $waived = ($Labels -split ',' | ForEach-Object { $_.Trim() }) -contains 'no-changelog'
 
     # A release PR assembles the fragments rather than adding one: it deletes every file
     # under the fragment directory and writes them into CHANGELOG.md. It also necessarily
     # touches src/ (the csproj <Version>), so without this it fails the gate and the only
     # way through is the 'no-changelog' label - which exists for changes that never needed
-    # a note, not for the one PR that carries all of them.
+    # a note, not for the one PR that carries all of them. It counts as one only when it
+    # leaves no fragment behind: a PR that edits CHANGELOG.md and deletes one fragment of
+    # someone else's is not a release and still needs its own.
     $deleted = @(& git diff --name-only --diff-filter=D "$BaseRef...HEAD")
     if ($LASTEXITCODE -ne 0) { throw "git diff --diff-filter=D against $BaseRef failed" }
     $deletedFragments = @($deleted | Where-Object { $_ -match "^$([regex]::Escape($FragmentDir))/" -and $_ -notmatch '/README\.md$' })
@@ -355,12 +368,12 @@ function Invoke-Check
     # repo-relative with forward slashes, so normalise before comparing.
     $changelogRel = $ChangelogPath.Replace('\', '/')
     if ($changelogRel.StartsWith('./')) { $changelogRel = $changelogRel.Substring(2) }
-    $assembled = ($changed -contains $changelogRel) -and $deletedFragments.Count -gt 0
+    $assembled = ($changed -contains $changelogRel) -and $deletedFragments.Count -gt 0 -and $fragments.Count -eq 0
 
     $srcConfigChanged = @($changed | Where-Object { $_ -match '^src/' -and $_ -match $configOnlyUnderSrc })
     Write-Host "src/ files changed: $($srcChanged.Count) (plus $($srcConfigChanged.Count) analyzer-config/PublicAPI file(s), which never need a fragment); fragments added: $($addedFragments.Count); fragments deleted: $($deletedFragments.Count) (assembles $changelogRel : $assembled); no-changelog label: $waived"
 
-    $failed = $bad.Count -gt 0
+    $failed = $bad.Count -gt 0 -or $strays.Count -gt 0
     if ($srcChanged.Count -gt 0 -and $addedFragments.Count -eq 0 -and -not $waived -and -not $assembled)
     {
         Write-Host "::error::This PR changes src/ but adds no changelog fragment. Add $FragmentDir/<change-name>.md (see $FragmentDir/README.md) or apply the 'no-changelog' label."
