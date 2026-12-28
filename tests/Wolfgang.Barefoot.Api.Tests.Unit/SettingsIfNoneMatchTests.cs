@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Wolfgang.Barefoot.Api.Endpoints;
 using Wolfgang.Barefoot.Business.Settings;
 using Wolfgang.Barefoot.Contracts.Settings;
-using Wolfgang.Barefoot.Core.Settings;
 using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Api.Tests.Unit;
