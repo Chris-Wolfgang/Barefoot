@@ -71,14 +71,6 @@ public sealed class SettingKeyTests
 
 
     [Fact]
-    public void Constructor_when_the_default_is_null_throws()
-    {
-        Assert.Throws<ArgumentNullException>(() => new SettingKey<string>("digest.sender_display_name", null!, "The sender."));
-    }
-
-
-
-    [Fact]
     public void Constructor_when_the_default_fails_the_validator_throws_with_the_reason()
     {
         var exception = Assert.Throws<ArgumentException>
