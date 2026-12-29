@@ -242,8 +242,11 @@ jobs:
   # ============================================================================
   # INSPECTCODE: JetBrains ReSharper InspectCode parallel to the test stages.
   # Runs concurrently with Stage 1 / 2 / 3 (no `needs:` on a test job) so it
-  # doesn't extend wall-clock. A full run took 13-15 min of the 20-min limit
-  # by 2026-12, which is why pull requests inspect only what they change.
+  # doesn't extend wall-clock. A full run took 13-15 min by 2026-12, which is
+  # why pull requests inspect only what they change. The job's limit is 60 min,
+  # as in inspectcode-full.yaml, because some runs still inspect everything
+  # (a push to main, the release PR, a PR that changes a .props file); a
+  # partial run ends in a few minutes either way.
   # SARIF uploads to GitHub Code Scanning (Security tab + inline PR
   # annotations). `error`-severity findings fail the job; `warning`-severity
   # surfaces in Code Scanning but doesn't fail (gated by --severity=WARNING
@@ -294,7 +297,7 @@ jobs:
         shell: bash
     needs: detect-projects
     if: github.repository != 'Chris-Wolfgang/repo-template' && needs.detect-projects.outputs.has-projects == 'true'
-    timeout-minutes: 20
+    timeout-minutes: 60
     permissions:
       contents: read
     outputs:
