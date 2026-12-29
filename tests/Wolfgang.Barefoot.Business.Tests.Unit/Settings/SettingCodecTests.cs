@@ -261,7 +261,7 @@ public sealed class SettingCodecTests
     {
         var exception = Assert.Throws<NotSupportedException>(() => SettingCodec.For<decimal>());
 
-        Assert.Equal("A setting cannot be a Decimal.", exception.Message);
+        Assert.Equal("A setting cannot be of type Decimal.", exception.Message);
     }
 
 

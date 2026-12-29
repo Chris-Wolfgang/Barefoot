@@ -67,7 +67,7 @@ public sealed class SettingEntry
 
                 return ok
                     ? key.Validate(value)
-                    : $"'{text}' is not a {codec.TypeName}.";
+                    : $"'{text}' is not a valid {codec.TypeName}.";
             }
         );
     }
