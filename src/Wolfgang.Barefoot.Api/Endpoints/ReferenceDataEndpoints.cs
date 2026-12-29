@@ -53,24 +53,28 @@ internal static class ReferenceDataEndpoints
             .MapGet("/catalog/status", GetStatusAsync)
             .WithName(StatusOperationId)
             .WithTags(Tag)
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.ReadOwn);
 
         routes
             .MapGet("/airports", ListAirportsAsync)
             .WithName(AirportsOperationId)
             .WithTags(Tag)
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.ReadOwn);
 
         routes
             .MapGet("/resorts", ListResortsAsync)
             .WithName(ResortsOperationId)
             .WithTags(Tag)
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.ReadOwn);
 
         routes
             .MapGet("/vocabulary", ListVocabularyAsync)
             .WithName(VocabularyOperationId)
             .WithTags(Tag)
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.ReadOwn);
 
         return routes.MapReferenceDataChanges();

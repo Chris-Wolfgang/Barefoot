@@ -30,6 +30,7 @@ internal static class SystemSchemaEndpoint
             .MapGet("/system/schema", Get)
             .WithName(OperationId)
             .WithTags("System")
+            .ProducesProblems(StatusCodes.Status401Unauthorized, StatusCodes.Status403Forbidden)
             .RequirePermission(Permissions.ManageSettings);
     }
 
