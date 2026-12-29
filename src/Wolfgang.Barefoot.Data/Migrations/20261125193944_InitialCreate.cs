@@ -12,6 +12,9 @@ namespace Wolfgang.Barefoot.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.CreateSequence(
+                name: "audit_header_AuditSeq");
+
             migrationBuilder.CreateTable(
                 name: "airport",
                 columns: table => new
@@ -61,8 +64,11 @@ namespace Wolfgang.Barefoot.Data.Migrations
                 columns: table => new
                 {
                     header_id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    audit_seq = table.Column<long>(type: "bigint", nullable: false, defaultValueSql: "NEXT VALUE FOR [audit_header_AuditSeq]"),
                     transaction_id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    ordinal = table.Column<int>(type: "int", nullable: false, defaultValue: 0),
                     audited_at_utc = table.Column<DateTime>(type: "datetime2(6)", precision: 6, nullable: false),
+                    occurred_at_utc = table.Column<DateTime>(type: "datetime2(6)", precision: 6, nullable: true),
                     user_id = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false),
                     on_behalf_of_user_id = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: true),
                     entity_type = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false),
@@ -72,7 +78,8 @@ namespace Wolfgang.Barefoot.Data.Migrations
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("pk_audit_header", x => x.header_id);
+                    table.PrimaryKey("pk_audit_header", x => x.header_id)
+                        .Annotation("SqlServer:Clustered", false);
                 });
 
             migrationBuilder.CreateTable(
@@ -283,7 +290,7 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     header_id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     column_name = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false),
                     value_text = table.Column<string>(type: "nvarchar(max)", nullable: true),
-                    value_type = table.Column<string>(type: "nvarchar(256)", maxLength: 256, nullable: false)
+                    value_type = table.Column<string>(type: "nvarchar(1024)", maxLength: 1024, nullable: false)
                 },
                 constraints: table =>
                 {
@@ -830,6 +837,19 @@ namespace Wolfgang.Barefoot.Data.Migrations
                 column: "transaction_id");
 
             migrationBuilder.CreateIndex(
+                name: "ix_audit_header_transaction_id_ordinal",
+                table: "audit_header",
+                columns: new[] { "transaction_id", "ordinal" });
+
+            migrationBuilder.CreateIndex(
+                name: "ux_audit_header_audit_seq",
+                table: "audit_header",
+                column: "audit_seq",
+                unique: true)
+                .Annotation("SqlServer:Clustered", true)
+                .Annotation("SqlServer:FillFactor", 100);
+
+            migrationBuilder.CreateIndex(
                 name: "ix_catalog_refresh_kind_received_utc",
                 table: "catalog_refresh",
                 columns: new[] { "kind", "received_utc" });
@@ -1178,6 +1198,9 @@ namespace Wolfgang.Barefoot.Data.Migrations
 
             migrationBuilder.DropTable(
                 name: "airport");
+
+            migrationBuilder.DropSequence(
+                name: "audit_header_AuditSeq");
         }
     }
 }

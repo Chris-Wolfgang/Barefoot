@@ -19,7 +19,7 @@
     <!-- Range checks read as what they mean: IsInRange (bounds included), IsBetween (bounds excluded). -->
     <PackageReference Include="Wolfgang.Extensions.IComparable" Version="1.1.2" />
     <!-- Only the attribute that marks an entity or a column as not audited (ADR 0017 §8). Nothing here opens a database. -->
-    <PackageReference Include="Wolfgang.AuditTrail.Abstractions" Version="0.4.1" />
+    <PackageReference Include="Wolfgang.AuditTrail.Abstractions" Version="0.6.0" />
   </ItemGroup>
 
   <ItemGroup>

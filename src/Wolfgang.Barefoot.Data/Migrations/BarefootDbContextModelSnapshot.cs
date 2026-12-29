@@ -22,6 +22,8 @@ namespace Wolfgang.Barefoot.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.HasSequence("audit_header_AuditSeq");
+
             modelBuilder.Entity("Wolfgang.AuditTrail.Entities.AuditDetail", b =>
                 {
                     b.Property<long>("DetailId")
@@ -47,8 +49,8 @@ namespace Wolfgang.Barefoot.Data.Migrations
 
                     b.Property<string>("ValueType")
                         .IsRequired()
-                        .HasMaxLength(256)
-                        .HasColumnType("nvarchar(256)")
+                        .HasMaxLength(1024)
+                        .HasColumnType("nvarchar(1024)")
                         .HasColumnName("value_type");
 
                     b.HasKey("DetailId")
@@ -68,6 +70,12 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     b.Property<Guid>("HeaderId")
                         .HasColumnType("uniqueidentifier")
                         .HasColumnName("header_id");
+
+                    b.Property<long>("AuditSeq")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("audit_seq")
+                        .HasDefaultValueSql("NEXT VALUE FOR [audit_header_AuditSeq]");
 
                     b.Property<DateTime>("AuditedAtUtc")
                         .HasPrecision(6)
@@ -92,6 +100,11 @@ namespace Wolfgang.Barefoot.Data.Migrations
                         .HasColumnType("nvarchar(256)")
                         .HasColumnName("entity_type");
 
+                    b.Property<DateTime?>("OccurredAtUtc")
+                        .HasPrecision(6)
+                        .HasColumnType("datetime2(6)")
+                        .HasColumnName("occurred_at_utc");
+
                     b.Property<string>("OnBehalfOfUserId")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)")
@@ -102,6 +115,12 @@ namespace Wolfgang.Barefoot.Data.Migrations
                         .HasMaxLength(1)
                         .HasColumnType("nvarchar(1)")
                         .HasColumnName("operation");
+
+                    b.Property<int>("Ordinal")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0)
+                        .HasColumnName("ordinal");
 
                     b.Property<Guid>("TransactionId")
                         .HasColumnType("uniqueidentifier")
@@ -116,6 +135,15 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     b.HasKey("HeaderId")
                         .HasName("pk_audit_header");
 
+                    SqlServerKeyBuilderExtensions.IsClustered(b.HasKey("HeaderId"), false);
+
+                    b.HasIndex("AuditSeq")
+                        .IsUnique()
+                        .HasDatabaseName("ux_audit_header_audit_seq");
+
+                    SqlServerIndexBuilderExtensions.IsClustered(b.HasIndex("AuditSeq"));
+                    SqlServerIndexBuilderExtensions.HasFillFactor(b.HasIndex("AuditSeq"), 100);
+
                     b.HasIndex("AuditedAtUtc")
                         .HasDatabaseName("ix_audit_header_audited_at_utc");
 
@@ -124,6 +152,9 @@ namespace Wolfgang.Barefoot.Data.Migrations
 
                     b.HasIndex("EntityType", "EntityKey")
                         .HasDatabaseName("ix_audit_header_entity_type_entity_key");
+
+                    b.HasIndex("TransactionId", "Ordinal")
+                        .HasDatabaseName("ix_audit_header_transaction_id_ordinal");
 
                     b.ToTable("audit_header", (string)null);
                 });
@@ -389,14 +420,14 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_digest_delivery");
 
-                    b.HasIndex("CreatedUtc", "Id")
-                        .HasDatabaseName("ix_digest_delivery_created_utc_id");
-
                     b.HasIndex("MatrixRunId")
                         .HasDatabaseName("ix_digest_delivery_matrix_run_id");
 
                     b.HasIndex("RecipientUserId")
                         .HasDatabaseName("ix_digest_delivery_recipient_user_id");
+
+                    b.HasIndex("CreatedUtc", "Id")
+                        .HasDatabaseName("ix_digest_delivery_created_utc_id");
 
                     b.HasIndex("Status", "CreatedUtc")
                         .HasDatabaseName("ix_digest_delivery_status_created_utc");
@@ -1095,13 +1126,13 @@ namespace Wolfgang.Barefoot.Data.Migrations
                     b.HasKey("Id")
                         .HasName("pk_run");
 
-                    b.HasIndex("StartedUtc", "Id")
-                        .HasDatabaseName("ix_run_started_utc_id");
-
                     b.HasIndex("Status")
                         .IsUnique()
                         .HasDatabaseName("ux_run_status")
                         .HasFilter("status = 0");
+
+                    b.HasIndex("StartedUtc", "Id")
+                        .HasDatabaseName("ix_run_started_utc_id");
 
                     b.ToTable("run");
                 });
