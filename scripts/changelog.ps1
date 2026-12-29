@@ -297,14 +297,25 @@ function Get-DependabotBackstopLines
 {
     # Dependabot PRs merged since the previous release that no fragment mentions: Dependabot cannot write a
     # fragment and is exempt from the check, so the release lists them from the merge history instead.
+    # The search bound is a whole day and inclusive, so a PR merged on the previous release's day comes
+    # back again; one already listed in CHANGELOG.md is skipped. The first release (no dated heading yet)
+    # looks back to the repository's first commit.
     param([object[]]$Fragments)
     if (-not (Test-GhAvailable)) { Write-Warning 'gh not available; Dependabot merges without a fragment are not listed'; return @() }
     $since = Get-PreviousReleaseDate
-    if (-not $since) { return @() }
+    if (-not $since)
+    {
+        $since = @(& git log --reverse --max-parents=0 --format=%cs HEAD 2>$null)[0]
+        if ($LASTEXITCODE -ne 0 -or -not $since) { Write-Warning 'could not find the first commit date; Dependabot merges without a fragment are not listed'; return @() }
+    }
     $prs = @()
     try { $prs = @(Get-DependabotPrs -State merged -MergedSince $since) }
     catch { Write-Warning "could not list merged Dependabot PRs: $_"; return @() }
     $covered = @($Fragments | Where-Object { $_.Name -match '^dependabot-(\d+)\.md$' } | ForEach-Object { [int]$Matches[1] })
+    if (Test-Path $ChangelogPath)
+    {
+        $covered += @([regex]::Matches((Get-Content $ChangelogPath -Raw), '\(#(\d+)\)') | ForEach-Object { [int]$_.Groups[1].Value })
+    }
     $lines = @()
     foreach ($pr in $prs)
     {
