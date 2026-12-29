@@ -17,7 +17,7 @@ using Wolfgang.Barefoot.TestKit;
 namespace Wolfgang.Barefoot.Api.Tests.Unit;
 
 /// <summary>
-/// The Results reads: three routes for a caller who may read their own data, each answering with
+/// The Results reads: four routes for a caller who may read their own data, each answering with
 /// what <see cref="IResultService"/> gives.
 /// </summary>
 public sealed class ResultEndpointsTests
