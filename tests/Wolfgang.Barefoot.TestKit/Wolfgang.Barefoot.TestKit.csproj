@@ -10,7 +10,11 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
-  <!-- The kit holds doubles of Core interfaces, so it references Core and nothing above it. -->
+  <!-- The kit holds doubles of Core's ports, so it references Core, and FixedTokenProvider stands
+       in for ApiClient's ITokenProvider, so it references ApiClient too. The ASP.NET Core shared
+       framework (used by RecordingTokenAcquisition and RecordingErrorBoundaryLogger) comes in
+       through Microsoft.Identity.Web.TokenAcquisition below, so a project that takes the kit
+       takes ApiClient and ASP.NET Core with it. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\Wolfgang.Barefoot.ApiClient\Wolfgang.Barefoot.ApiClient.csproj" />
     <ProjectReference Include="..\..\src\Wolfgang.Barefoot.Core\Wolfgang.Barefoot.Core.csproj" />
