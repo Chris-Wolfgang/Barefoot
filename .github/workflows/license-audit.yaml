@@ -44,6 +44,10 @@ on:
       - '.github/license-audit/**'
       - 'THIRD-PARTY-NOTICES.md'
       - 'scripts/Generate-ThirdPartyNotices.ps1'
+      # The 'Generate third-party notices' step runs it (-Strict); it decides the exclusions and the table.
+      - 'scripts/third-party-notices.ps1'
+      # The SDK version decides how packages restore and resolve.
+      - 'global.json'
       - '.github/workflows/license-audit.yaml'
   push:
     branches: [main, develop]
