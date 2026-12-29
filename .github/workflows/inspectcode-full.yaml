@@ -8,9 +8,13 @@
 # Triggers:
 # - schedule (weekly): runs only when something InspectCode reads (C# files, project and solution
 #   files, analyzer and ReSharper settings, the tool manifest) changed on develop since the commit
-#   of the last full scan of develop in Code Scanning. A week with no such change runs nothing.
-#   When the last scan cannot be read (none yet, the API failed, or its commit is no longer in
-#   develop's history) the scan runs: a scan too many, never one too few.
+#   of the last full scan of develop in Code Scanning. A week with no such change runs nothing,
+#   unless the previous run of this workflow did not succeed: the analysis is uploaded after a
+#   failed gate too, so "unchanged since the last scan" can mean "unchanged since the last
+#   failure", and a skipped run concludes success and would close the failure issue
+#   (report-scheduled.yaml) with the finding still on develop.
+#   When the last scan or the previous run cannot be read (none yet, the API failed, or its
+#   commit is no longer in develop's history) the scan runs: a scan too many, never one too few.
 # - workflow_dispatch: the same check, and `force` scans even when nothing changed.
 #
 # A failed scheduled run becomes an issue through report-scheduled.yaml
@@ -51,6 +55,7 @@ jobs:
     permissions:
       contents: read
       security-events: read   # the commit of the last full scan, from Code Scanning
+      actions: read           # the conclusion of this workflow's previous run
     outputs:
       scan: ${{ steps.decide.outputs.scan }}
       sha: ${{ steps.decide.outputs.sha }}
@@ -83,6 +88,19 @@ jobs:
 
           if [ "$FORCE" = "true" ]; then
             decide true "forced - scan"
+            exit 0
+          fi
+
+          # A skip is safe only after a run that succeeded: the last analysis is uploaded after a
+          # failed gate too, so skipping after a failure would report success over a finding that
+          # is still there.
+          # On an HTTP error gh still prints the response body, so a failed call is cleared, not kept.
+          if ! previous=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/inspectcode-full.yaml/runs?status=completed&per_page=5" \
+                            --jq "[.workflow_runs[] | select(.id != $GITHUB_RUN_ID)][0].conclusion // \"\"" 2> /dev/null); then
+            previous=""
+          fi
+          if [ "$previous" != "success" ]; then
+            decide true "the previous run concluded '${previous:-unknown}' - scan"
             exit 0
           fi
 
