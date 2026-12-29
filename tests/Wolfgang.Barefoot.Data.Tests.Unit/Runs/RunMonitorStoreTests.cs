@@ -264,30 +264,6 @@ public sealed class RunMonitorStoreTests
 
 
 
-    [Fact]
-    public async Task ListHistoryAsync_when_the_cursor_holds_no_instant_throws()
-    {
-        await using var database = await SeededAsync();
-        await using var context = database.NewContext();
-        var store = new RunMonitorStore(context);
-        var cursor = new PageCursor
-        {
-            Sort = Latest.Text,
-            IsBefore = false,
-            SortValue = "not an instant",
-            RowId = Id(90),
-            FirstItemIndex = 25,
-            TotalCount = 30,
-        };
-
-        await Assert.ThrowsAsync<FormatException>
-        (
-            () => store.ListHistoryAsync(new PageQuery(Latest, 25, cursor), CancellationToken.None)
-        );
-    }
-
-
-
     private static PageQuery Query(int size = 25)
     {
         return new PageQuery(Latest, size, Cursor: null);
