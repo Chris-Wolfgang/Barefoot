@@ -1,4 +1,4 @@
-# Sequential PR validation workflow with coverage gating
+# PR validation workflow with coverage gating (Stage 1 and Stage 2 run side by side)
 # Stage 1: Linux tests with the coverage gate (CODECOV_MINIMUM for src/, CODECOV_TEST_MINIMUM for tests/)
 # Stage 2: Windows .NET (5.0-10.0) and .NET Framework (4.6.2-4.8.1) tests, side by side with Stage 1
 # Stage 3: macOS tests (only if Stage 2 passes)
@@ -1120,7 +1120,7 @@ jobs:
             echo "For test assemblies: write a test first; if that isn't possible, refactor"
             echo "to make the code testable; use [ExcludeFromCodeCoverage] only as a last resort."
             echo ""
-            echo "Stage 1 failed. Windows, macOS, and .NET Framework tests will NOT run."
+            echo "Stage 1 failed."
             exit 1
           else
             echo ""
@@ -1128,7 +1128,6 @@ jobs:
             echo "✅ COVERAGE GATE PASSED"
             echo "=========================================="
             echo "src assemblies meet ${threshold}%; test assemblies meet ${test_threshold}%."
-            echo "Proceeding to Stage 2 (Windows and macOS tests)."
           fi
 
       - name: Upload Linux coverage results
@@ -1141,7 +1140,7 @@ jobs:
             CoverageReport/
 
   # ============================================================================
-  # STAGE 2: Windows - All .NET Tests (Gated by Stage 1)
+  # STAGE 2: Windows - All .NET Tests (side by side with Stage 1)
   # ============================================================================
   test-windows:
     name: "Stage 2: Windows Tests"
@@ -1795,8 +1794,8 @@ jobs:
           done < <(find ./tests -type f \( -name "*.csproj" -o -name "*.vbproj" -o -name "*.fsproj" \) -not -name "*.Tests.Integration.*" -print0)
 
           # Report any integration test projects deliberately excluded from the
-          # coverage gate, so the skip is visible rather than silent (they are
-          # expected to run in a separate workflow).
+          # coverage gate, so the skip is visible rather than silent (they run and
+          # are coverage-gated in Stage 1 on Linux).
           #
           # Opt-in, as on Stage 2: an integration project that needs no container sets
           # <RunOnEveryCiStage>true</RunOnEveryCiStage> in its project file and runs
@@ -1810,7 +1809,7 @@ jobs:
             fi
           done < <(find ./tests -type f \( -name "*.csproj" -o -name "*.vbproj" -o -name "*.fsproj" \) -name "*.Tests.Integration.*" -print0)
           if [ ${#excluded_integration[@]} -gt 0 ]; then
-            echo "::notice::Excluded ${#excluded_integration[@]} integration test project(s) from the coverage gate (expected to run in a separate workflow): ${excluded_integration[*]}"
+            echo "::notice::Excluded ${#excluded_integration[@]} integration test project(s) from the coverage gate on macOS (they run and are coverage-gated in Stage 1): ${excluded_integration[*]}"
           fi
 
           if [ ${#test_projects[@]} -eq 0 ]; then
@@ -2069,13 +2068,12 @@ jobs:
       - name: Summarize pipeline result
         run: |
           echo "=========================================="
-          echo "✅ ALL STAGES PASSED"
+          echo "✅ STAGES 2 AND 3 PASSED"
           echo "=========================================="
-          echo "Stage 1: Linux tests + coverage gate ✅"
           echo "Stage 2: Windows .NET Core & .NET Framework tests ✅"
           echo "Stage 3: macOS tests ✅"
           echo ""
-          echo "PR is ready to merge! 🎉"
+          echo "Stage 1 (Linux tests + coverage gate) runs as a separate job; see its own result."
 
   # ============================================================================
   # Security Scan (Runs in parallel, independently of .NET jobs)
