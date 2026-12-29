@@ -22,8 +22,8 @@ name: License Audit
 #    License, so it imposes no obligation on consumers of the package.
 #
 # On pull requests the four policy files are taken from main (fail closed), so a
-# PR cannot allow a licence or ignore a package for its own audit; pr.yaml's
-# protected-file guard makes such a PR configuration-only (see WORKFLOW_SECURITY.md).
+# PR cannot allow a licence or ignore a package for its own audit; the protected-files
+# guard (protected-files.yaml) makes such a PR configuration-only (see WORKFLOW_SECURITY.md).
 #
 # Skips automatically when the repo has no src/ project (e.g. the template repo).
 #
@@ -79,8 +79,8 @@ jobs:
           persist-credentials: false
 
       # The policy files decide what passes, so a PR must not be able to bring its own:
-      # take them from main (fail closed), the way pr.yaml takes its trusted config.
-      # pr.yaml's protected-file guard lists .github/license-audit/*.json, so a PR that
+      # take them from main (fail closed).
+      # The protected-files guard (protected-files.yaml) lists .github/license-audit/*.json, so a PR that
       # changes them is either configuration-only (merges on review, audited with the
       # OLD policy) or fails the guard until the policy change is split out.
       - name: Fetch license policy from main
