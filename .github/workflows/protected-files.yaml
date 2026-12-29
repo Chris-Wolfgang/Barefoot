@@ -1,6 +1,7 @@
 # Protected-files guard: the one workflow that still runs on pull_request_target, and the
-# reason it may — it never checks out or executes anything from the PR. It runs from main
-# (so a PR cannot edit it), lists the PR's changed files through the API, and classifies
+# reason it may — it never checks out or executes anything from the PR. It runs the copy on
+# the PR's base branch, main or develop (so a PR cannot edit the copy that judges it), lists
+# the PR's changed files through the API, and classifies
 # the PR:
 #   - no protected file changed      -> pass; pr.yaml validated everything
 #   - only protected files changed   -> pass with a notice; a maintainer reviews the diff
