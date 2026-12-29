@@ -40,6 +40,7 @@ public sealed class GeneralErrorsTests
     }
 
 
+
     [Theory]
     [InlineData("request.malformed", 400, "The request could not be read. Check what was sent.")]
     [InlineData("request.no_such_route", 404, "There is nothing at this address.")]

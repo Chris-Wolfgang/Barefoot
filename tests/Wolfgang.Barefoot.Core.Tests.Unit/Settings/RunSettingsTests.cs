@@ -89,7 +89,6 @@ public sealed class RunSettingsTests
 
 
 
-
     [Fact]
     public void MaxActiveSearchesPerUser_when_read_is_five_and_refuses_less_than_one()
     {
