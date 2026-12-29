@@ -202,13 +202,17 @@ jobs:
             exit 1
           }
 
-          # Overlay current docfx_project and build-support files (same as versioned builds)
+          # Overlay current docfx_project, tool manifest and build-support files (same as versioned builds)
           if (Test-Path 'docfx_project') {
             if (Test-Path "$latestWorkDir/docfx_project") {
               Remove-Item "$latestWorkDir/docfx_project" -Recurse -Force
             }
             Copy-Item 'docfx_project' "$latestWorkDir/docfx_project" -Recurse -Force
           }
+          # Same for the tool manifest: 'latest' is built with today's docfx too, not the
+          # version the tag pinned (which no step restores), or none if it pinned nothing.
+          New-Item -ItemType Directory -Force -Path "$latestWorkDir/.config" | Out-Null
+          Copy-Item '.config/dotnet-tools.json' "$latestWorkDir/.config/dotnet-tools.json" -Force -ErrorAction Stop
           foreach ($f in @('Directory.Build.props', '.globalconfig', 'BannedSymbols.txt')) {
             if ((Test-Path $f) -and -not (Test-Path "$latestWorkDir/$f")) {
               Copy-Item $f "$latestWorkDir/$f" -Force -ErrorAction Stop
@@ -217,6 +221,12 @@ jobs:
 
           Push-Location $latestWorkDir
           try {
+            dotnet tool restore 2>&1 | Out-Host
+            if ($LASTEXITCODE -ne 0) {
+              Write-Error "❌ dotnet tool restore failed for latest (exit $LASTEXITCODE)."
+              exit $LASTEXITCODE
+            }
+
             $slnFile = Get-ChildItem -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.sln','.slnx' } |
                        Select-Object -First 1
             if ($slnFile) {
