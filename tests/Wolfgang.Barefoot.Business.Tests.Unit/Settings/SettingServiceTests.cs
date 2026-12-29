@@ -213,7 +213,7 @@ public sealed class SettingServiceTests : IDisposable
 
     [Theory]
     [InlineData("59", "The value of sample.lease_seconds is refused. A lease lasts at least 60 seconds.")]
-    [InlineData("soon", "The value of sample.lease_seconds is refused. 'soon' is not a integer.")]
+    [InlineData("soon", "The value of sample.lease_seconds is refused. 'soon' is not a valid integer.")]
     public async Task SetAsync_when_the_value_is_refused_throws_value_invalid_and_stores_nothing(string value, string message)
     {
         var thrown = await Assert.ThrowsAsync<ErrorCodeException>

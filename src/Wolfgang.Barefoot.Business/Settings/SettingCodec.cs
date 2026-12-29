@@ -139,7 +139,7 @@ public static class SettingCodec
         };
 
         return codec as SettingCodec<T>
-            ?? throw new NotSupportedException($"A setting cannot be a {typeof(T).Name}.");
+            ?? throw new NotSupportedException($"A setting cannot be of type {typeof(T).Name}.");
     }
 
 

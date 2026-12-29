@@ -21,6 +21,13 @@ public sealed class SettingRegistryTests
 
     private static readonly SettingKey<bool> Switch = new("sample.enabled", true, "Whether the sample is on.");
 
+    private static readonly SettingKey<DateTimeOffset> After = new
+    (
+        "sample.after",
+        DateTimeOffset.UnixEpoch,
+        "When the sample starts."
+    );
+
 
 
     [Fact]
@@ -67,8 +74,9 @@ public sealed class SettingRegistryTests
     [Fact]
     public void Problem_when_the_text_is_not_a_value_of_the_type_says_so()
     {
-        Assert.Equal("'soon' is not a integer.", SettingEntry.For(Lease).Problem("soon"));
-        Assert.Equal("'yes' is not a boolean.", SettingEntry.For(Switch).Problem("yes"));
+        Assert.Equal("'soon' is not a valid integer.", SettingEntry.For(Lease).Problem("soon"));
+        Assert.Equal("'yes' is not a valid boolean.", SettingEntry.For(Switch).Problem("yes"));
+        Assert.Equal("'soon' is not a valid instant.", SettingEntry.For(After).Problem("soon"));
     }
 
 
