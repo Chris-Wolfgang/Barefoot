@@ -62,7 +62,12 @@
     Applies the safe files and stamps the new template commit; commit the result as a PR.
 .NOTES
     Requires gh (authenticated) and git. Run from the repository root. Remember that workflow and
-    Directory.Build.props changes trip the protected-file guard in pr.yaml and need the admin bypass.
+    Directory.Build.props changes trip the Protected Files Guard check (protected-files.yaml) and
+    need the admin bypass.
+
+    This script never updates itself (it is in the template-only list below), so a fix to its own
+    file list never arrives through it. Before running it, copy the template's current
+    scripts/upgrade.ps1 over this one by hand.
 #>
 [CmdletBinding()]
 param
