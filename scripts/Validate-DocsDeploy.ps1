@@ -221,7 +221,10 @@ try {
         Write-Skip "Skipped - versions.json failed validation in step 3"
     }
     else {
-        $realRoot = [System.IO.Path]::GetFullPath($workDir)
+        # Resolve the root through links the same way as each folder below, or a
+        # temp path that crosses a link (macOS /var -> /private/var) puts every
+        # folder "outside" the root.
+        $realRoot = Resolve-RealPath $workDir
         $missing = @()
         foreach ($v in $versions) {
             $ver = Get-ExactProperty $v 'version'
