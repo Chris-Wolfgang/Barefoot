@@ -19,7 +19,7 @@ public sealed class AuthorizationStatusesTests
     {
         await using var factory = new WebApplicationFactory<Program>();
 
-        var missing = factory
+        var gated = factory
             .Services
             .GetRequiredService<EndpointDataSource>()
             .Endpoints
@@ -28,13 +28,18 @@ public sealed class AuthorizationStatusesTests
             (
                 endpoint => endpoint.Metadata.GetOrderedMetadata<IAuthorizeData>().Count > 0
                     && endpoint.Metadata.GetMetadata<IAllowAnonymous>() is null
-                    && (!Lists(endpoint, StatusCodes.Status401Unauthorized) || !Lists(endpoint, StatusCodes.Status403Forbidden))
             )
-            .Select(endpoint => $"{string.Join(',', endpoint.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods)} {endpoint.RoutePattern.RawText}")
-            .Order(StringComparer.Ordinal)
             .ToList();
 
-        Assert.Empty(missing);
+        Assert.All
+        (
+            gated,
+            endpoint => Assert.True
+            (
+                Lists(endpoint, StatusCodes.Status401Unauthorized) && Lists(endpoint, StatusCodes.Status403Forbidden),
+                $"{string.Join(',', endpoint.Metadata.GetRequiredMetadata<IHttpMethodMetadata>().HttpMethods)} {endpoint.RoutePattern.RawText} does not list both 401 and 403"
+            )
+        );
     }
 
 
