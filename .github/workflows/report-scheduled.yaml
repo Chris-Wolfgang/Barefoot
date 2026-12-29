@@ -64,11 +64,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           WORKFLOW_PATH: ${{ github.event.workflow_run.path }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           RUN_URL: ${{ github.event.workflow_run.html_url }}
         run: |
           # The key is the workflow's file name without its extension: codeql, stryker, ...
           $key = [System.IO.Path]::GetFileNameWithoutExtension($env:WORKFLOW_PATH)
+          # A run after a merge checks that branch, while a scheduled run checks the default branch,
+          # and License Audit has both. A success closes every issue under its key, so each source
+          # needs its own key: license-audit for the schedule, license-audit-develop after a merge.
+          # Otherwise a green run on one branch closes the failure the other branch still has.
+          if ($env:RUN_EVENT -eq 'push') { $key = "$key-$env:HEAD_BRANCH" }
 
           # A run that timed out or never started did not do its job: that is a failure.
           # Anything else that is neither a success nor a failure proves nothing either way.
