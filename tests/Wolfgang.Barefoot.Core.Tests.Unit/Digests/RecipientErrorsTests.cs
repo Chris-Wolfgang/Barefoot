@@ -55,6 +55,7 @@ public sealed class RecipientErrorsTests
     }
 
 
+
     [Fact]
     public void AddressTaken_when_formatted_is_the_409_of_ADR_0006_and_names_the_address()
     {

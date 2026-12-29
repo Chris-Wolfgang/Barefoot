@@ -95,6 +95,7 @@ public sealed class RunErrorsTests
     }
 
 
+
     [Fact]
     public void SearchNotFound_when_formatted_names_the_search_and_the_run()
     {
