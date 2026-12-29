@@ -15,6 +15,11 @@
     hand stays closed. Secret-scanning alerts whose push
     protection was bypassed get a second, separate issue so the bypass itself is reviewed.
 
+    Code-scanning alerts are listed for the default branch and for each branch in -Branches (develop by
+    default): without a ref the API returns the default branch's alerts only, and work lands on develop
+    long before it reaches main. Alert numbers are repository-wide, so an alert open on both branches is
+    one alert and one issue; the issue names the branch of the alert's most recent instance.
+
     -WeeklySummary opens (or comments on) one summary issue listing alerts open longer than -StaleDays.
     -RequestAutofix asks GitHub for a Copilot Autofix on the listed code-scanning alerts (needs
     security-events: write) and records the outcome on the alert's issue.
@@ -34,6 +39,9 @@
     other than a 403 or 404 skip, so a broken run is visible.
 .PARAMETER Repository
     owner/name. Defaults to GITHUB_REPOSITORY.
+.PARAMETER Branches
+    Branches besides the default branch whose open code-scanning alerts are also triaged. Default develop.
+    A branch that does not exist or has no analyses (HTTP 404) is skipped with a notice.
 .PARAMETER WeeklySummary
     Produce the "open longer than N days" summary issue.
 .PARAMETER StaleDays
@@ -50,6 +58,7 @@
 param
 (
     [string]$Repository = $env:GITHUB_REPOSITORY,
+    [string[]]$Branches = @('develop'),
     [switch]$WeeklySummary,
     [int]$StaleDays = 7,
     [switch]$RequestAutofix,
@@ -110,11 +119,13 @@ function Get-AlertReadToken
 function Get-Alerts
 {
     # Normalises the three alert kinds to: kind, number, tool, rule, path, severity, url, created, extra
-    param([string]$Kind)
+    # -Ref (code-scanning only) lists that branch's alerts; without it the API answers for the default branch.
+    param([string]$Kind, [string]$Ref)
 
+    $refQuery = if ($Ref) { "&ref=$([uri]::EscapeDataString($Ref))" } else { '' }
     $path = switch ($Kind)
     {
-        'code-scanning'   { "repos/$Repository/code-scanning/alerts?state=open&per_page=100" }
+        'code-scanning'   { "repos/$Repository/code-scanning/alerts?state=open&per_page=100$refQuery" }
         'secret-scanning' { "repos/$Repository/secret-scanning/alerts?state=open&per_page=100" }
         'dependabot'      { "repos/$Repository/dependabot/alerts?state=open&per_page=100" }
     }
@@ -173,6 +184,7 @@ function Get-Alerts
                     kind = $Kind; number = $a.number; tool = $a.tool.name; rule = $a.rule.id
                     path = $a.most_recent_instance.location.path; severity = $sev; url = $a.html_url
                     created = [datetime]$a.created_at; extra = $a.rule.description; bypass = $false
+                    branch = ([string]$a.most_recent_instance.ref) -replace '^refs/heads/', ''
                 }
             }
             'secret-scanning'
@@ -188,7 +200,7 @@ function Get-Alerts
                     kind = $Kind; number = $a.number; tool = 'Secret scanning'; rule = $a.secret_type_display_name
                     path = $p; severity = 'critical'; url = $a.html_url
                     created = [datetime]$a.created_at; extra = "validity: $($a.validity)"
-                    bypass = [bool]$a.push_protection_bypassed
+                    bypass = [bool]$a.push_protection_bypassed; branch = ''
                 }
             }
             'dependabot'
@@ -197,7 +209,7 @@ function Get-Alerts
                     kind = $Kind; number = $a.number; tool = 'Dependabot'
                     rule = "$($a.security_advisory.ghsa_id) ($($a.dependency.package.name))"
                     path = $a.dependency.manifest_path; severity = $a.security_advisory.severity; url = $a.html_url
-                    created = [datetime]$a.created_at; extra = $a.security_advisory.summary; bypass = $false
+                    created = [datetime]$a.created_at; extra = $a.security_advisory.summary; bypass = $false; branch = ''
                 }
             }
         }
@@ -256,7 +268,7 @@ function New-AlertIssue
 | **Rule** | $($Alert.rule) |
 | **Severity** | $($Alert.severity) |
 | **Path** | ``$($Alert.path)`` |
-| **Alert opened** | $($Alert.created.ToString('yyyy-MM-dd')) |
+$(if ($Alert.branch) { "| **Branch** | ``$($Alert.branch)`` |`n" })| **Alert opened** | $($Alert.created.ToString('yyyy-MM-dd')) |
 | **Link** | $($Alert.url) |
 
 $(if ($Bypass) { "**Push protection was bypassed** for this secret. Review who bypassed it and why, rotate the secret if it is real, and dismiss the alert only after that.`n`n" })$($Alert.extra)
@@ -365,10 +377,31 @@ $tracked = Get-TrackedIssues
 $openByKind = @{}
 $allOpen = @()
 $unavailable = @()
+$keepOpen = $false
 foreach ($kind in @('code-scanning', 'secret-scanning', 'dependabot'))
 {
     $alerts = Get-Alerts $kind
     if ($null -eq $alerts) { $unavailable += $kind; continue }          # listing failed → do not touch this kind
+    if ($kind -eq 'code-scanning')
+    {
+        # The default branch's listing alone misses alerts that exist only on develop. Numbers are
+        # repository-wide: an alert already listed is the same alert, so keep the first copy.
+        foreach ($branch in @($Branches | Where-Object { $_ }))
+        {
+            $failuresBefore = $script:failures
+            $more = Get-Alerts $kind -Ref "refs/heads/$branch"
+            if ($null -eq $more)
+            {
+                # A 404 (no such branch, or nothing analysed there) is a notice and leaves nothing out.
+                # A failed listing may hide an alert open only on that branch, and the alert's own state may
+                # reflect the default branch only, so no code-scanning issue is closed this run.
+                if ($script:failures -gt $failuresBefore) { $keepOpen = $true }
+                continue
+            }
+            $known = @($alerts | ForEach-Object { $_.number })
+            $alerts = @($alerts) + @($more | Where-Object { $_.number -notin $known })
+        }
+    }
     $openByKind[$kind] = @($alerts)
     $allOpen += @($alerts)
     Write-Host "${kind}: $(@($alerts).Count) open alert(s)"
@@ -408,6 +441,7 @@ foreach ($marker in @($tracked.Keys))
     if ($issue.state -ne 'OPEN') { continue }
     $kind, $rest = $marker -split '#', 2
     if (-not $openByKind.ContainsKey($kind)) { continue }
+    if ($kind -eq 'code-scanning' -and $keepOpen) { continue }
     $number = [int]($rest -replace '-bypass$', '')
     if ($openByKind[$kind] | Where-Object { $_.number -eq $number }) { continue }
     $detail = Invoke-Api "repos/$Repository/$kind/alerts/$number" -Token (Get-AlertReadToken $kind)
