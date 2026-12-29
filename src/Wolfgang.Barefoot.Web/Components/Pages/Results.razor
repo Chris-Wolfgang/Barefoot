@@ -381,7 +381,7 @@
     /// </summary>
     private async Task ReadAsync(CancellationToken cancellationToken)
     {
-        _searches ??= await AllPages.ReadAsync(page => Api.Searches.ListAsync(new SearchFilter(), page, cancellationToken));
+        _searches ??= await WholeList.ReadAsync(page => Api.Searches.ListAsync(new SearchFilter(), page, cancellationToken));
 
         if (SearchId is not { } searchId)
         {
@@ -390,7 +390,7 @@
 
         _zone ??= await ReadZoneAsync(cancellationToken);
 
-        var runs = _runs ?? await AllPages.ReadAsync(page => Api.Results.ListRunsAsync(searchId, page, cancellationToken));
+        var runs = _runs ?? await WholeList.ReadAsync(page => Api.Results.ListRunsAsync(searchId, page, cancellationToken));
         cancellationToken.ThrowIfCancellationRequested();
         _runs = runs;
         _run = ChosenOf(runs);
