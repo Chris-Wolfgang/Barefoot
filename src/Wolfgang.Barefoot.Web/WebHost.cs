@@ -75,7 +75,7 @@ internal static class WebHost
     /// <param name="app">The built host.</param>
     private static void UsePipeline(WebApplication app)
     {
-        // First: forwarded headers behind a proxy, then the security headers on every answer.
+        // First: forwarded headers behind a proxy, then the security headers on every answer, before sign-in.
         app.UseWebHardening();
 
         // An address no page has gets the Not found page in the shell, still answered with 404 (#926).
