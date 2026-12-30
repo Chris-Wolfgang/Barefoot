@@ -165,17 +165,17 @@ public sealed class SearchStore : ISearchStore
 
         if (search.Version != version)
         {
-            return new SearchWrite(SearchWriteOutcome.Stale);
+            return Refuse(new SearchWrite(SearchWriteOutcome.Stale));
         }
 
         if (await UnknownChoiceAsync(search.OwnerId, stored, cancellationToken).ConfigureAwait(false) is { } unknown)
         {
-            return unknown;
+            return Refuse(unknown);
         }
 
         if (await IsNameTakenAsync(search.OwnerId, normalizedName, searchId, cancellationToken).ConfigureAwait(false))
         {
-            return new SearchWrite(SearchWriteOutcome.NameTaken);
+            return Refuse(new SearchWrite(SearchWriteOutcome.NameTaken));
         }
 
         search.Name = stored.Name;
@@ -227,7 +227,7 @@ public sealed class SearchStore : ISearchStore
 
         if (search.Version != version)
         {
-            return new SearchWrite(SearchWriteOutcome.Stale);
+            return Refuse(new SearchWrite(SearchWriteOutcome.Stale));
         }
 
         search.Status = status;
@@ -255,12 +255,12 @@ public sealed class SearchStore : ISearchStore
 
         if (search.Version != version)
         {
-            return SearchWriteOutcome.Stale;
+            return Refuse(SearchWriteOutcome.Stale);
         }
 
         if (search.Status != SearchStatus.Draft || await HasRunAsync(searchId, cancellationToken).ConfigureAwait(false))
         {
-            return SearchWriteOutcome.StatusConflict;
+            return Refuse(SearchWriteOutcome.StatusConflict);
         }
 
         var links = await LinksOfAsync(searchId, cancellationToken).ConfigureAwait(false);
@@ -327,6 +327,19 @@ public sealed class SearchStore : ISearchStore
         return _context
             .MatrixRuns
             .AnyAsync(part => part.SearchMatrixId == searchId, cancellationToken);
+    }
+
+
+
+    /// <summary>
+    /// Forgets the search read to be changed and gives back the answer that refuses the change, so
+    /// that the next write on the context reads the search again and not the copy it holds.
+    /// </summary>
+    private T Refuse<T>(T answer)
+    {
+        _context.ChangeTracker.Clear();
+
+        return answer;
     }
 
 
