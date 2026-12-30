@@ -3,6 +3,7 @@ using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Entities;
+using Wolfgang.Barefoot.Data.Configurations;
 using Wolfgang.Barefoot.Data.Digests;
 
 namespace Wolfgang.Barefoot.Data.Tests.Unit.Digests;
@@ -44,13 +45,13 @@ public sealed class DeliveryStoreOrderTests
         await using var database = await SeededAsync();
         await using (var context = database.NewContext())
         {
-            await new DeliveryStore(context).RecordFailedAsync(Id(70), new string('x', 2001), CancellationToken.None);
+            await new DeliveryStore(context).RecordFailedAsync(Id(70), new string('x', ColumnLengths.ErrorText + 1), CancellationToken.None);
         }
 
         await using var check = database.NewContext();
         var stored = await check.DigestDeliveries.SingleAsync(delivery => delivery.Id == Id(70));
 
-        Assert.Equal(new string('x', 2000), stored.LastError);
+        Assert.Equal(new string('x', ColumnLengths.ErrorText), stored.LastError);
     }
 
 
@@ -61,13 +62,13 @@ public sealed class DeliveryStoreOrderTests
         await using var database = await SeededAsync();
         await using (var context = database.NewContext())
         {
-            await new DeliveryStore(context).RecordFailedAsync(Id(70), new string('y', 2000), CancellationToken.None);
+            await new DeliveryStore(context).RecordFailedAsync(Id(70), new string('y', ColumnLengths.ErrorText), CancellationToken.None);
         }
 
         await using var check = database.NewContext();
         var stored = await check.DigestDeliveries.SingleAsync(delivery => delivery.Id == Id(70));
 
-        Assert.Equal(new string('y', 2000), stored.LastError);
+        Assert.Equal(new string('y', ColumnLengths.ErrorText), stored.LastError);
     }
 
 

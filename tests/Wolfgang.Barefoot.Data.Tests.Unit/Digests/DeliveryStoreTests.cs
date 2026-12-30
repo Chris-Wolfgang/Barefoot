@@ -4,6 +4,7 @@ using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Entities;
+using Wolfgang.Barefoot.Data.Configurations;
 using Wolfgang.Barefoot.Data.Digests;
 
 namespace Wolfgang.Barefoot.Data.Tests.Unit.Digests;
@@ -197,8 +198,8 @@ public sealed class DeliveryStoreTests
 
 
     [Theory]
-    [InlineData(2000, 2000)]
-    [InlineData(2001, 2000)]
+    [InlineData(ColumnLengths.ErrorText, ColumnLengths.ErrorText)]
+    [InlineData(ColumnLengths.ErrorText + 1, ColumnLengths.ErrorText)]
     public async Task RecordFailedAsync_when_the_error_is_at_or_over_the_stored_length_keeps_what_fits(int length, int kept)
     {
         await using var database = await SeededAsync();
@@ -209,7 +210,9 @@ public sealed class DeliveryStoreTests
         }
 
         await using var check = database.NewContext();
-        Assert.Equal(kept, (await check.DigestDeliveries.SingleAsync(row => row.Id == Id(60))).LastError!.Length);
+        var stored = await check.DigestDeliveries.SingleAsync(row => row.Id == Id(60));
+
+        Assert.Equal(new string('x', kept), stored.LastError);
     }
 
 
