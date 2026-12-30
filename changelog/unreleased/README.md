@@ -11,19 +11,24 @@ Create `changelog/unreleased/<short-change-name>.md` (kebab-case, named for the 
 ```
 type: feature
 
-Add `IsDryRun` to every loader options record so pipelines can be rehearsed without writing.
+An Admin can set an airport's time zone with `PUT /api/v0/airports/{id}/time-zone`, at the version `If-Match` names.
 ```
 
 - **Line 1** is `type: <kind>` where `<kind>` is one of:
 
   | Kind | Use for | Assembles under |
   |------|---------|-----------------|
-  | `breaking` | Any change that breaks source or binary compatibility | Breaking changes |
+  | `breaking` | A break in the HTTP contract (say which endpoint or record changed) | Breaking changes |
   | `feature` | New public surface or behaviour | Added |
   | `fix` | Bug fix with no new surface | Fixed |
   | `docs` | User-facing documentation only | Documentation |
   | `internal` | Refactors, CI, tests with no user-visible effect | Internal |
   | `dependencies` | Package, action and tool version bumps | Dependencies |
+
+  In Barefoot `breaking` means a break in the HTTP contract, as `.claude/skills/pr-gate/SKILL.md` and
+  `docs/DELIVERY-PROCESS.md` define it. A change to the C# surface of `Core` or `ApiClient` that leaves the
+  HTTP contract as it was is not `breaking`. A `breaking` fragment goes with a raised contract revision
+  (ADR 0010).
 
 - **The rest** is a one-sentence, user-facing description. Say what changed for the consumer, not how.
   Markdown inline code is fine. The PR number is appended automatically at assembly time when it can be
@@ -78,9 +83,14 @@ It also validates every fragment in this directory: a recognised `type:` on line
 description.
 
 ```powershell
-pwsh ./scripts/changelog.ps1 check                     # against origin/main
-pwsh ./scripts/changelog.ps1 check -BaseRef origin/vNext
+pwsh ./scripts/changelog.ps1 check -BaseRef origin/develop       # a branch cut from develop
+pwsh ./scripts/changelog.ps1 check -BaseRef origin/<parent>      # a branch stacked on another branch
 ```
+
+Pass `-BaseRef` every time. Its default is `origin/main`, and a branch cut from `develop` already
+carries every fragment `develop` added since `main`, so against `origin/main` the check counts those
+and passes even when your own change has no fragment. CI passes the pull request's base, so compare
+against the branch your pull request targets.
 
 ## Assembling a release
 
