@@ -79,7 +79,7 @@ public sealed class DatabaseReadiness
 
 
 
-    /// <summary>How long the last probe took, or has taken so far.</summary>
+    /// <summary>How long the last probe that ended took; zero while a probe is in flight.</summary>
     public TimeSpan Elapsed { get; private set; }
 
 

@@ -8,7 +8,7 @@ namespace Wolfgang.Barefoot.Contracts.SystemStatus;
 /// <param name="Code">The <c>503</c> code of the state; <see langword="null"/> when ready.</param>
 /// <param name="Message">What the caller is told; <see langword="null"/> when ready.</param>
 /// <param name="Attempts">How many probes have started since the API did.</param>
-/// <param name="ElapsedSeconds">How long the last probe took, or has taken so far.</param>
+/// <param name="ElapsedSeconds">How long the last probe that ended took; zero while a probe is in flight.</param>
 /// <param name="ResetsAtUtc">When the free allowance comes back; set only when it is used up.</param>
 /// <param name="PendingMigrations">The migrations the database lacks; empty unless one is missing.</param>
 public sealed record ReadinessResponse
