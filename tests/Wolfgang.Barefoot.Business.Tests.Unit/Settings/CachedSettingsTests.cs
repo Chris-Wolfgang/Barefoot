@@ -27,6 +27,12 @@ public sealed class CachedSettingsTests : IDisposable
 
     private readonly SettingCache _cache = new();
 
+    /// <summary>
+    /// How long a held probe waits to be let go. A probe that is never let go then ends the test
+    /// with a failed assertion instead of hanging the run.
+    /// </summary>
+    private static readonly TimeSpan HoldLimit = TimeSpan.FromSeconds(5);
+
     private readonly SemaphoreSlim _held = new(0);
 
     private readonly CachedSettings _settings;
@@ -261,7 +267,7 @@ public sealed class CachedSettingsTests : IDisposable
         await GetAsync(Lease);
         _clock.Advance(SettingCache.ProbeInterval);
 
-        _store.WhileProbing = () => _held.WaitAsync();
+        _store.WhileProbing = () => _held.WaitAsync(HoldLimit);
         var other = new CachedSettings(_cache, _store, _clock);
 
         var first = GetAsync(Lease);
