@@ -60,9 +60,9 @@ public sealed class RunStarter
     /// save, as failed (<see cref="UnfinishedRun"/>), unless a worker is working on it at this moment.
     /// </summary>
     /// <remarks>
-    /// Before the run is created, the owners of the searches it cannot run in full are told, and a
+    /// Once the run is created, the owners of the searches it cannot run in full are told, and a
     /// search whose one-time window has passed is made inactive (DESIGN §4). Such a search is
-    /// still listed in this run, as skipped.
+    /// listed in this run, as skipped. A start that is refused or fails tells nobody.
     /// </remarks>
     /// <param name="request">What started the run.</param>
     /// <param name="cancellationToken">Stops the call.</param>
@@ -103,12 +103,14 @@ public sealed class RunStarter
             ? await ClosureOfAsync(last!, now, cancellationToken).ConfigureAwait(false)
             : null;
 
-        await _notices
-            .TellOwnersAsync(searches, plan, now, cancellationToken)
-            .ConfigureAwait(false);
-
         var id = await _store
             .CreateAsync(NewRunOf(request, now, plan, earlierClosure), cancellationToken)
+            .ConfigureAwait(false);
+
+        // Only once the run is created: a start the store refuses (another start won the race) or
+        // fails tells nobody and leaves every search active, so the next start still lists them.
+        await _notices
+            .TellOwnersAsync(searches, plan, now, cancellationToken)
             .ConfigureAwait(false);
 
         return new RunResponse
