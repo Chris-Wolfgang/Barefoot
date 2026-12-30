@@ -60,7 +60,7 @@ public sealed class HostLog : IDisposable
     /// never throws for that. When the old files cannot be removed it says so in one warning and
     /// the run still logs to the file.
     /// </summary>
-    /// <param name="options">The host's name, its log folder, its stderr and its clock.</param>
+    /// <param name="options">The host's name, its log folder and its clock.</param>
     public static HostLog Start(HostLogOptions options)
     {
         return StartListing(options, Directory.EnumerateFiles);
