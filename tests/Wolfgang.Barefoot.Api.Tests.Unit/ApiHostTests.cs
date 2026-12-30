@@ -83,7 +83,8 @@ public sealed class ApiHostTests
     public async Task Create_when_the_version_route_is_called_writes_the_current_version()
     {
         await using var app = ApiHost.Create([]);
-        var httpContext = CallTo(app);
+        await using var scope = app.Services.CreateAsyncScope();
+        var httpContext = CallTo(scope.ServiceProvider);
 
         await VersionRouteOf(app).RequestDelegate!(httpContext);
         httpContext.Response.Body.Position = 0;
@@ -99,7 +100,8 @@ public sealed class ApiHostTests
     public async Task Create_when_nothing_in_the_pipeline_answers_writes_the_problem_of_404()
     {
         await using var app = ApiHost.Create([]);
-        var httpContext = CallTo(app);
+        await using var scope = app.Services.CreateAsyncScope();
+        var httpContext = CallTo(scope.ServiceProvider);
 
         await ((IApplicationBuilder)app).Build()(httpContext);
         var problem = await ProblemBody.ReadAsync(httpContext);
@@ -119,7 +121,8 @@ public sealed class ApiHostTests
     {
         await using var app = ApiHost.Create([]);
         app.Run(_ => throw new InvalidOperationException("the connection string is Server=db1"));
-        var httpContext = CallTo(app);
+        await using var scope = app.Services.CreateAsyncScope();
+        var httpContext = CallTo(scope.ServiceProvider);
 
         await ((IApplicationBuilder)app).Build()(httpContext);
         var problem = await ProblemBody.ReadAsync(httpContext);
@@ -148,11 +151,12 @@ public sealed class ApiHostTests
 
     /// <summary>
     /// A <c>GET</c> to an address no route answers at, with its response body held in memory. It has a
-    /// scope of its own, as a request served by the host has: the sign-in resolves scoped services.
+    /// scope of its own, as a request served by the host has: the sign-in resolves scoped services. The
+    /// caller owns that scope and disposes it.
     /// </summary>
-    private static DefaultHttpContext CallTo(WebApplication app)
+    private static DefaultHttpContext CallTo(IServiceProvider requestServices)
     {
-        var httpContext = new DefaultHttpContext { RequestServices = app.Services.CreateScope().ServiceProvider, TraceIdentifier = "call-1" };
+        var httpContext = new DefaultHttpContext { RequestServices = requestServices, TraceIdentifier = "call-1" };
         httpContext.Request.Method = HttpMethods.Get;
         httpContext.Request.Path = ApiHost.RoutePrefix + "/no-such-route";
         httpContext.Response.Body = new MemoryStream();
