@@ -7,6 +7,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Validators;
 using Wolfgang.Barefoot.Api.Access;
 using Wolfgang.Barefoot.Core.Keys;
 
@@ -140,6 +142,22 @@ public sealed class EntraSignInTests
 
         Assert.Equal(SignInHandler.SchemeName, scheme?.Name);
         Assert.Equal(typeof(JwtBearerHandler), scheme?.HandlerType);
+    }
+
+
+
+    [Fact]
+    public async Task AddEntraSignIn_when_added_checks_the_tenant_of_every_token_with_the_Entra_issuer_validator()
+    {
+        await using var app = EntraTokens.BuildAsAdded();
+
+        var options = app
+            .Services
+            .GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(SignInHandler.SchemeName);
+
+        Assert.True(options.TokenValidationParameters.ValidateIssuer);
+        Assert.IsType<AadIssuerValidator>(options.TokenValidationParameters.IssuerValidator?.Target);
     }
 
 

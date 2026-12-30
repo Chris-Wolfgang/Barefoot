@@ -92,6 +92,20 @@ public sealed class EntraTokenSignInTests
 
 
     [Fact]
+    public async Task Authenticate_when_the_token_is_from_another_tenant_signs_nobody_in()
+    {
+        await using var app = EntraTokens.Build();
+        var token = EntraTokens.Create(PersonClaims(AppRoles.Admin), IssuedAt, tenantId: Guid.Parse("70000000-0000-4000-8000-000000000001"));
+
+        var (result, _) = await AuthenticateAsync(app, token);
+
+        Assert.False(result.Succeeded);
+        Assert.IsType<SecurityTokenInvalidIssuerException>(result.Failure);
+    }
+
+
+
+    [Fact]
     public async Task Authenticate_when_the_token_has_expired_signs_nobody_in()
     {
         await using var app = EntraTokens.Build();
