@@ -39,8 +39,8 @@ public sealed partial class SearchEditor
     /// <summary>The search the page shows or is loading.</summary>
     private Guid? _shownId;
 
-    /// <summary>Why the search could not be opened.</summary>
-    private ApiCallException? _failure;
+    /// <summary>Why the search could not be opened: the API's answer, or that none came (Barefoot#921).</summary>
+    private Exception? _failure;
 
     /// <summary>The status whose rules the fields are checked against, from a save that was refused on.</summary>
     private SearchStatus? _checkedFor;
@@ -225,10 +225,10 @@ public sealed partial class SearchEditor
             _airports = await airports.ConfigureAwait(true);
             (_search, _draft) = await opened.ConfigureAwait(true);
         }
-        catch (ApiCallException answer) when (answer.Status != HttpStatusCode.Unauthorized && !ApiLoad.Handles(answer))
+        catch (Exception failure) when (CallFailure.IsOfTheCall(failure, cancellationToken) && !CallFailure.IsReadiness(failure))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            _failure = answer;
+            _failure = failure;
         }
     }
 
