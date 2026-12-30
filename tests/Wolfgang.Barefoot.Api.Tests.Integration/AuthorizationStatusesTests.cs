@@ -17,7 +17,7 @@ public sealed class AuthorizationStatusesTests
     [Fact]
     public async Task Endpoints_when_they_require_authorization_list_401_and_403()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
 
         var gated = factory
             .Services
@@ -47,7 +47,7 @@ public sealed class AuthorizationStatusesTests
     [Fact]
     public async Task Endpoints_when_listed_include_some_that_require_authorization()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
 
         var gated = factory
             .Services

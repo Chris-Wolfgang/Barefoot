@@ -65,7 +65,7 @@ public sealed class EntraBehindProxyTests
     {
         var authorize = new Uri("https://login.example.com/tenant/oauth2/v2.0/authorize");
 
-        return new WebApplicationFactory<Program>()
+        return new WebTestHost()
             .WithWebHostBuilder
             (
                 builder => builder

@@ -80,7 +80,7 @@ public sealed class RequestNullabilityTests
     [Fact]
     public async Task HostJsonOptions_when_a_constructor_parameter_is_missing_refuse_the_body()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
 
         var options = factory
             .Services
@@ -95,7 +95,7 @@ public sealed class RequestNullabilityTests
 
     private static WebApplicationFactory<Program> SignedIn()
     {
-        return new WebApplicationFactory<Program>()
+        return new ApiTestHost()
             .WithWebHostBuilder(builder => builder.UseSetting(SignIn.ModeKey, nameof(SignInMode.Local)));
     }
 

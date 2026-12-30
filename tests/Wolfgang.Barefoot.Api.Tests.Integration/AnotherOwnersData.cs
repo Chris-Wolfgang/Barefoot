@@ -110,7 +110,7 @@ public sealed class AnotherOwnersData : IAsyncLifetime, IDisposable
         );
         await readiness.WaitUntilReadyAsync(CancellationToken.None);
 
-        _factory = new WebApplicationFactory<Program>()
+        _factory = new ApiTestHost()
             .WithWebHostBuilder
             (
                 builder =>

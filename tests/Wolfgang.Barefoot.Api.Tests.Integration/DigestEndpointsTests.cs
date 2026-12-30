@@ -11,7 +11,7 @@ public sealed class DigestEndpointsTests
     [Fact]
     public async Task Get_when_the_caller_sends_no_token_answers_401_not_signed_in()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync(new Uri($"/api/v0/digests/{Guid.NewGuid()}", UriKind.Relative));

@@ -176,7 +176,7 @@ public sealed class SearchesReadinessTests : ShellContext
     public async Task Prerender_when_the_page_is_asked_for_does_not_query_the_API()
     {
         _answer = List;
-        await using var app = new WebApplicationFactory<Program>();
+        await using var app = new WebTestHost();
         await using var host = app.WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddScoped(_ => Client())));
         using var browser = host.CreateClient();
 

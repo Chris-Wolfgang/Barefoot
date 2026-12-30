@@ -229,7 +229,7 @@ public sealed class SignInPagesTests
     [Fact]
     public async Task Get_when_the_mode_signs_nobody_in_has_no_sign_in_page()
     {
-        await using var host = new WebApplicationFactory<Program>();
+        await using var host = new WebTestHost();
         using var client = Browser(host);
 
         using var page = await client.GetAsync(Relative(SignInPages.PagePath));
@@ -326,7 +326,7 @@ public sealed class SignInPagesTests
 
     private static WebApplicationFactory<Program> Entra(ITokenAcquisition? tokens = null)
     {
-        return new WebApplicationFactory<Program>()
+        return new WebTestHost()
             .WithWebHostBuilder
             (
                 builder => builder

@@ -23,7 +23,7 @@ public sealed class WebHostTests
     [InlineData("/not-found", "Not found | Barefoot Vacation")]
     public async Task Get_when_a_page_is_asked_for_renders_it_in_the_shell(string path, string title)
     {
-        await using var host = new WebApplicationFactory<Program>();
+        await using var host = new WebTestHost();
         using var client = host.CreateClient();
 
         var html = await client.GetStringAsync(new Uri(path, UriKind.Relative));
@@ -38,7 +38,7 @@ public sealed class WebHostTests
     [Fact]
     public async Task Get_when_the_stylesheet_is_asked_for_serves_it()
     {
-        await using var host = new WebApplicationFactory<Program>();
+        await using var host = new WebTestHost();
         using var client = host.CreateClient();
 
         var css = await client.GetStringAsync(new Uri("/app.css", UriKind.Relative));
@@ -51,7 +51,7 @@ public sealed class WebHostTests
     [Fact]
     public async Task Get_when_the_health_probe_asks_answers_healthy()
     {
-        await using var host = new WebApplicationFactory<Program>();
+        await using var host = new WebTestHost();
         using var client = host.CreateClient();
 
         using var answer = await client.GetAsync(new Uri(WebHost.HealthPath, UriKind.Relative));
@@ -78,7 +78,7 @@ public sealed class WebHostTests
     [Fact]
     public async Task Get_when_the_host_runs_in_development_leaves_https_to_the_developer()
     {
-        await using var host = new WebApplicationFactory<Program>();
+        await using var host = new WebTestHost();
         using var client = host.CreateClient(new WebApplicationFactoryClientOptions { BaseAddress = Secure });
 
         using var answer = await client.GetAsync(new Uri(WebHost.HealthPath, UriKind.Relative));
@@ -91,7 +91,7 @@ public sealed class WebHostTests
     [Fact]
     public async Task Post_when_a_form_carries_no_antiforgery_token_is_refused()
     {
-        await using var host = new WebApplicationFactory<Program>();
+        await using var host = new WebTestHost();
         using var client = host.CreateClient();
         using var form = new FormUrlEncodedContent([]);
 
@@ -130,7 +130,7 @@ public sealed class WebHostTests
 
     private static WebApplicationFactory<Program> Production(string? baseUrl)
     {
-        return new WebApplicationFactory<Program>()
+        return new WebTestHost()
             .WithWebHostBuilder
             (
                 builder => builder

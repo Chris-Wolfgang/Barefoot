@@ -21,7 +21,7 @@ public sealed class SearchPreviewEndpointsTests
     [Fact]
     public async Task Post_when_nobody_is_signed_in_answers_401_not_signed_in()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
         using var client = factory.CreateClient();
 
         using var response = await client.PostAsync(new Uri(Route, UriKind.Relative), Json("""{"name":"Winter","brand":"Sandals","nightCount":7,"adultCount":2,"windowKind":"NotSet"}"""));
@@ -46,7 +46,7 @@ public sealed class SearchPreviewEndpointsTests
 
     private static WebApplicationFactory<Program> SignedIn()
     {
-        return new WebApplicationFactory<Program>()
+        return new ApiTestHost()
             .WithWebHostBuilder(builder => builder.UseSetting(SignIn.ModeKey, nameof(SignInMode.Local)));
     }
 

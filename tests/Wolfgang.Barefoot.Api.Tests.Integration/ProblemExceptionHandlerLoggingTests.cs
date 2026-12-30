@@ -20,7 +20,7 @@ public sealed class ProblemExceptionHandlerLoggingTests
     public async Task TryHandleAsync_when_nobody_foresaw_the_failure_logs_the_exception_with_the_trace_id_it_answers()
     {
         var failure = new InvalidOperationException("the endpoint broke");
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
         await using var failing = factory.WithWebHostBuilder
         (
             builder => builder

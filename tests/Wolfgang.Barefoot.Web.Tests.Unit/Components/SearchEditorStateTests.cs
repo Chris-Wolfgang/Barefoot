@@ -114,7 +114,7 @@ public sealed class SearchEditorStateTests : EditorContext
     [Fact]
     public async Task Prerender_when_the_page_is_asked_for_does_not_query_the_API()
     {
-        await using var app = new WebApplicationFactory<Program>();
+        await using var app = new WebTestHost();
         await using var host = app.WithWebHostBuilder
         (
             builder => builder.ConfigureTestServices

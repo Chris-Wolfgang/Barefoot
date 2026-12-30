@@ -65,7 +65,7 @@ internal sealed class EntraSession : IAsyncDisposable
         _tokenTenant = tokenTenant;
         Api = new RecordingHttpHandler(api);
         _entra = new RecordingHttpHandler(AnswerOfEntra);
-        _host = new WebApplicationFactory<Program>()
+        _host = new WebTestHost()
             .WithWebHostBuilder
             (
                 builder => builder

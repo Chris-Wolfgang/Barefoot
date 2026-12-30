@@ -11,7 +11,7 @@ public sealed class BareStatusProblemsTests
     [Fact]
     public async Task WriteAsync_when_no_route_answers_at_the_address_answers_404_no_such_route()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync(new Uri("/api/v0/no-such-route", UriKind.Relative));
@@ -33,7 +33,7 @@ public sealed class BareStatusProblemsTests
     [Fact]
     public async Task WriteAsync_when_the_address_does_not_take_the_method_answers_405_method_not_allowed()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
         using var client = factory.CreateClient();
 
         using var response = await client.DeleteAsync(new Uri("/api/v0/version", UriKind.Relative));

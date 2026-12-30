@@ -68,7 +68,7 @@ public sealed class WebSignInWiringTests
     [Fact]
     public async Task UseWebSignIn_when_nobody_signs_in_maps_no_sign_out()
     {
-        await using var host = new WebApplicationFactory<Program>();
+        await using var host = new WebTestHost();
 
         Assert.DoesNotContain(Endpoints(host), endpoint => string.Equals(endpoint.RoutePattern.RawText, WebSignIn.SignOutPath, StringComparison.Ordinal));
     }
@@ -119,7 +119,7 @@ public sealed class WebSignInWiringTests
 
     private static WebApplicationFactory<Program> Entra()
     {
-        return new WebApplicationFactory<Program>()
+        return new WebTestHost()
             .WithWebHostBuilder
             (
                 builder => builder

@@ -63,7 +63,7 @@ public sealed class WebSignInHostTests
     [Fact]
     public async Task Services_when_no_sign_in_is_named_sends_no_token()
     {
-        await using var host = new WebApplicationFactory<Program>();
+        await using var host = new WebTestHost();
         using var scope = host
             .Services
             .CreateScope();
@@ -76,7 +76,7 @@ public sealed class WebSignInHostTests
     [Fact]
     public async Task Start_when_entra_lacks_a_key_refuses_naming_it()
     {
-        await using var host = new WebApplicationFactory<Program>()
+        await using var host = new WebTestHost()
             .WithWebHostBuilder
             (
                 builder => builder.UseSetting(WebSignIn.ModeKey, nameof(WebSignInMode.Entra))
@@ -91,7 +91,7 @@ public sealed class WebSignInHostTests
 
     private static WebApplicationFactory<Program> Entra()
     {
-        return new WebApplicationFactory<Program>()
+        return new WebTestHost()
             .WithWebHostBuilder
             (
                 builder => builder
