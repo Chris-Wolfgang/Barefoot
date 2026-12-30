@@ -96,6 +96,48 @@ public sealed class IssueStore : IIssueStore
 
 
     /// <inheritdoc />
+    public async Task<int> ResolveEachAsync
+    (
+        IssueKind kind,
+        IReadOnlyCollection<Guid> targetIds,
+        DateTimeOffset resolvedUtc,
+        CancellationToken cancellationToken
+    )
+    {
+        ArgumentNullException.ThrowIfNull(targetIds);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (targetIds.Count == 0)
+        {
+            return 0;
+        }
+
+        var ids = targetIds
+            .Select(id => (Guid?)id)
+            .Distinct()
+            .ToList();
+
+        var open = await _context
+            .OpenIssues
+            .Where(stored => stored.Kind == kind && stored.ResolvedUtc == null && ids.Contains(stored.TargetId))
+            .ToListAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        foreach (var issue in open)
+        {
+            issue.ResolvedUtc = resolvedUtc;
+        }
+
+        await _context
+            .SaveAsync(cancellationToken)
+            .ConfigureAwait(false);
+
+        return open.Count;
+    }
+
+
+
+    /// <inheritdoc />
     public async Task<IReadOnlyList<OpenIssueResponse>> ListOpenAsync
     (
         Guid userId,
