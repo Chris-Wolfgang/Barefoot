@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Microsoft.Extensions.Time.Testing;
 
 namespace Wolfgang.Barefoot.TestKit;
@@ -17,6 +18,11 @@ public static class TestClock
     /// Midweek and midday, so neither a date boundary nor a weekend is one tick away.
     /// </summary>
     public static readonly DateTimeOffset DefaultStart = new(2026, 1, 14, 12, 0, 0, TimeSpan.Zero);
+
+    /// <summary>
+    /// The most real time <see cref="AdvanceUntilCompletedAsync(FakeTimeProvider, Task, TimeSpan)"/> waits for a call.
+    /// </summary>
+    public static readonly TimeSpan DriveLimit = TimeSpan.FromSeconds(30);
 
 
 
@@ -61,4 +67,65 @@ public static class TestClock
     {
         return new FakeTimeProvider(new DateTimeOffset(year, month, day, hour, minute, 0, TimeSpan.Zero));
     }
+
+
+
+    /// <summary>
+    /// Moves <paramref name="clock"/> on by <paramref name="step"/> until <paramref name="call"/> is done,
+    /// so each wait of the call on the clock passes. Gives up after <see cref="DriveLimit"/> of real time.
+    /// </summary>
+    /// <param name="clock">The clock the call waits on.</param>
+    /// <param name="call">The call to drive. It is not awaited: the caller reads how it ended.</param>
+    /// <param name="step">How far to move the clock each turn.</param>
+    /// <exception cref="TimeoutException">The call is still running after <see cref="DriveLimit"/>.</exception>
+    public static Task AdvanceUntilCompletedAsync
+    (
+        this FakeTimeProvider clock,
+        Task call,
+        TimeSpan step
+    )
+    {
+        return clock.AdvanceUntilCompletedAsync(call, step, DriveLimit);
+    }
+
+
+
+    /// <summary>
+    /// Moves <paramref name="clock"/> on by <paramref name="step"/> until <paramref name="call"/> is done,
+    /// so each wait of the call on the clock passes. Gives up after <paramref name="limit"/> of real time,
+    /// so a call that never ends fails the test instead of spinning until the job times out.
+    /// </summary>
+    /// <param name="clock">The clock the call waits on.</param>
+    /// <param name="call">The call to drive. It is not awaited: the caller reads how it ended.</param>
+    /// <param name="step">How far to move the clock each turn.</param>
+    /// <param name="limit">The most real (not fake) time to wait for the call.</param>
+    /// <exception cref="TimeoutException">The call is still running after <paramref name="limit"/>.</exception>
+    public static async Task AdvanceUntilCompletedAsync
+    (
+        this FakeTimeProvider clock,
+        Task call,
+        TimeSpan step,
+        TimeSpan limit
+    )
+    {
+        ArgumentNullException.ThrowIfNull(clock);
+        ArgumentNullException.ThrowIfNull(call);
+
+        var watch = Stopwatch.StartNew();
+
+        while (!call.IsCompleted)
+        {
+            if (watch.Elapsed > limit)
+            {
+                throw new TimeoutException
+                (
+                    $"The call was still running after {limit} of real time and the clock moved to {clock.GetUtcNow():O}."
+                );
+            }
+
+            clock.Advance(step);
+            await Task.Yield();
+        }
+    }
+
 }

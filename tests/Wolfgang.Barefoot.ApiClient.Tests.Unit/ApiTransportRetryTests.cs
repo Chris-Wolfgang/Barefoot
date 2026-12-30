@@ -197,11 +197,7 @@ public sealed class ApiTransportRetryTests
     {
         var call = start();
 
-        while (!call.IsCompleted)
-        {
-            _clock.Advance(RetryPolicy.MaxDelay);
-            await Task.Yield();
-        }
+        await _clock.AdvanceUntilCompletedAsync(call, RetryPolicy.MaxDelay);
 
         return await call;
     }
@@ -223,11 +219,7 @@ public sealed class ApiTransportRetryTests
     {
         var call = start();
 
-        while (!call.IsCompleted)
-        {
-            _clock.Advance(RetryPolicy.MaxDelay);
-            await Task.Yield();
-        }
+        await _clock.AdvanceUntilCompletedAsync(call, RetryPolicy.MaxDelay);
 
         return call;
     }
