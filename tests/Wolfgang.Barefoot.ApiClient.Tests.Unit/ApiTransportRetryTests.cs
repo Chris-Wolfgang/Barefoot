@@ -147,16 +147,30 @@ public sealed class ApiTransportRetryTests
     [Fact]
     public async Task GetAsync_when_the_budget_is_spent_throws_the_last_answer_after_one_send_and_eight_repeats()
     {
-        using var handler = new RecordingHttpHandler(_ => Readiness("database.waking")());
-        using var http = handler.Client(Root);
-        var started = _clock.GetUtcNow();
+        var sentAt = new List<DateTimeOffset>();
+        using var handler = new RecordingHttpHandler
+        (
+            _ =>
+            {
+                sentAt.Add(_clock.GetUtcNow());
 
-        var settled = await SettledAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
+                return Readiness("database.waking")();
+            }
+        );
+        using var http = handler.Client(Root);
+
+        // One second per turn, the shortest wait, so the clock stops at each send rather than
+        // jumping past it: the gaps between sends are then the waits the transport chose.
+        var settled = await SettledAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None), TimeSpan.FromSeconds(1));
 
         var failed = Assert.IsType<ApiCallException>(Assert.IsType<AggregateException>(settled.Exception).InnerException);
         Assert.Equal("database.waking", Assert.IsType<ProblemResponse>(failed.Problem).Code);
         Assert.Equal(1 + RetryPolicy.MaxRetryCount, handler.Requests.Count);
-        Assert.True(_clock.GetUtcNow() - started >= TimeSpan.FromSeconds(1 + 2 + 4 + 8 + 16 + 20 + 20 + 20));
+        Assert.Equal
+        (
+            new[] { 1, 2, 4, 8, 16, 20, 20, 20 }.Select(seconds => TimeSpan.FromSeconds(seconds)),
+            sentAt.Zip(sentAt.Skip(1), (before, after) => after - before)
+        );
     }
 
 
@@ -215,11 +229,13 @@ public sealed class ApiTransportRetryTests
     /// Starts the call and moves the clock on until it is done, and gives it back done, without
     /// awaiting it: the test reads how it ended.
     /// </summary>
-    private async Task<Task> SettledAsync(Func<Task> start)
+    /// <param name="start">Starts the call.</param>
+    /// <param name="step">How far the clock moves each turn; <see cref="RetryPolicy.MaxDelay"/> when not given.</param>
+    private async Task<Task> SettledAsync(Func<Task> start, TimeSpan? step = null)
     {
         var call = start();
 
-        await _clock.AdvanceUntilCompletedAsync(call, RetryPolicy.MaxDelay);
+        await _clock.AdvanceUntilCompletedAsync(call, step ?? RetryPolicy.MaxDelay);
 
         return call;
     }
