@@ -63,7 +63,9 @@ public sealed class DatabaseReadinessSnapshotTests
                     return Task.FromException<SchemaStatus>(new InvalidOperationException("monthly free allowance"));
                 }
 
+#pragma warning disable VSTHRD003 // The test owns this answer and completes it below; handing it out as the probe's result is how the probe is held in flight.
                 return answer.Task;
+#pragma warning restore VSTHRD003
             }
         );
         await readiness.WaitUntilReadyAsync(CancellationToken.None);
