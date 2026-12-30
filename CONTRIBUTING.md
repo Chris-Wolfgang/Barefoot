@@ -17,6 +17,11 @@ You can contribute in several ways:
 
 ## Getting Started
 
+Work lands on **`develop`**, not `main`. `main` is the release branch: every commit on it is a
+release, a Dependabot update or a configuration change, and it does not even hold the code under
+`src/`. GitHub offers `main` as the default base of a pull request, so change it to `develop`.
+[docs/DELIVERY-PROCESS.md](docs/DELIVERY-PROCESS.md) explains the branches and gates in full.
+
 1. **Fork the repository** and clone it locally.
 2. **Enable the pre-commit secret scan** (once per clone). The repository ships a
    [gitleaks](https://github.com/gitleaks/gitleaks) hook in `.githooks/pre-commit` that blocks
@@ -28,9 +33,10 @@ You can contribute in several ways:
    Install the `gitleaks` CLI: `winget install gitleaks` (Windows), `brew install gitleaks` (macOS), or a
    binary from the [releases page](https://github.com/gitleaks/gitleaks/releases) (Linux). Without it, the
    hook prints a warning and lets the commit through. `git commit --no-verify` skips it for one commit.
-3. **Create a new branch** for your feature or bug fix:
+3. **Create a new branch from `develop`** for your feature or bug fix:
    ```sh
-   git checkout -b your-feature-name
+   git fetch origin
+   git checkout -b your-feature-name origin/develop
    ```
 4. **Make your changes** and commit them with clear messages:
    ```sh
@@ -40,7 +46,8 @@ You can contribute in several ways:
    ```sh
    git push origin your-feature-name
    ```
-6. **Open a pull request** describing your changes.
+6. **Open a pull request against `develop`** describing your changes. Only release and
+   configuration-only pull requests target `main`.
 
 7. **PR Checks:**
    Opening a pull request runs these checks (`.github/workflows/pr.yaml` unless noted):
@@ -57,17 +64,25 @@ You can contribute in several ways:
    - **Detect .NET Projects** — decides whether the build and test stages run at all.
    - **Changelog Fragment Check** — a PR that touches `src/` must add a fragment (see below).
    - **ReSharper InspectCode** — error-severity findings fail; warnings go to the Security tab.
-   - **Stage 1 (Linux), Stage 2 (Windows), Stage 3 (macOS)** — build and test every target framework
+   - **Stage 1 (Linux), Stage 2 (Windows)** — build and test every target framework
      of every test project, with coverage gates of **95 % line coverage for `src/`** and
-     **100 % for `tests/`**. A framework on which zero tests ran fails the stage.
-   - **Security Scan (DevSkim)** and **Security Scan (CodeQL)** (`codeql.yaml`).
+     **100 % for `tests/`**. A framework on which zero tests ran fails the stage. Stage 3 (macOS)
+     runs only when the repository variable `PR_PLATFORMS` names it; here it is `linux,windows`.
+   - **Security Scan (DevSkim)** and **Security Scan (CodeQL)** (`codeql.yaml`), and
+     **Semgrep** (`semgrep.yaml`).
+   - **Migration Check** (`migration-check.yaml`) — applies the migrations up, down and up again
+     on SQL Server.
+   - **Third-Party Notices** (`third-party-notices.yaml`) — fails when `THIRD-PARTY-NOTICES.md` is
+     stale for the pull request's package references; it runs only when those can have changed.
    - **actionlint** and **zizmor** (`actions-audit.yaml`) on the workflow files themselves.
    - License audit and SBOM generation for the dependency closure (`license-audit.yaml`, `sbom.yaml`).
 
-   The branch ruleset **requires** the Protected Files Guard, Detect .NET Projects, the two test
+   The `main` ruleset **requires** the Protected Files Guard, Detect .NET Projects, the two test
    stages (Linux and Windows), DevSkim, CodeQL, gitleaks and the Changelog Fragment Check to pass before merging. InspectCode, actionlint/zizmor,
-   the license audit and the SBOM are advisory — they annotate the PR and the Security tab but do
-   not block the merge on their own. If a check fails, read its log, fix, and push.
+   Semgrep, the migration check, the third-party notices check, the license audit and the SBOM are
+   advisory there — they annotate the PR and the Security tab but do not block the merge on their
+   own. `develop` has no ruleset, so no check is required by GitHub there; a pull request into
+   `develop` is merged only when every check is green. If a check fails, read its log, fix, and push.
    `pwsh ./scripts/build-pr.ps1` reproduces the Windows stage locally (see *Build and Test* below).
 
 8. **Add a changelog fragment** if the PR changes anything under `src/`:
