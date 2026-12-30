@@ -188,6 +188,6 @@ public sealed class ResortOpenSpanTests
 
         Assert.True(PageQuery.TryResolve(request, ReferenceLists.ResortFields, ReferenceLists.ByCode, out var query));
 
-        return query!;
+        return query;
     }
 }
