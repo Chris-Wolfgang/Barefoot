@@ -80,11 +80,20 @@ public sealed class DigestListTests
     [Fact]
     public async Task ListMineAsync_when_the_filter_is_set_passes_it_to_the_store()
     {
+        // Each part of the filter excludes a digest the other part keeps: the sent one matches the
+        // text, the spring one is undelivered. Only PatsDigest matches both, so dropping either part
+        // on the way to the store lets one more digest through.
+        var sentDigest = Guid.Parse("9da4b5c6-d7e8-4f90-8a1b-2c3d4e5f6071");
+        var springDigest = Guid.Parse("aeb5c6d7-e8f9-4a01-9b2c-3d4e5f607182");
+        _store.Hold(RunId, Delivery(sentDigest, "pat@example.com"), Pat, Now.AddDays(-2));
+        _store.Hold(RunId, Delivery(springDigest, "pat@example.com") with { Subject = "Spring week: 2 matches from $3,900" }, Pat, Now.AddDays(-3));
+        await _store.RecordSentAsync(sentDigest, Now, CancellationToken.None);
         var list = new DigestList(_store, new TestCaller { PersonId = Pat, Roles = [AppRoles.Editor] });
 
-        var page = await list.ListMineAsync(new DigestFilter(UndeliveredOnly: true, Text: "nobody"), new PageRequest(), CancellationToken.None);
+        var page = await list.ListMineAsync(new DigestFilter(UndeliveredOnly: true, Text: "winter"), new PageRequest(), CancellationToken.None);
 
-        Assert.Empty(page.Items);
+        Assert.Equal([PatsDigest], page.Items.Select(item => item.Id));
+        Assert.Equal(1, page.TotalCount);
     }
 
 
