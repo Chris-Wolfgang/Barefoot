@@ -91,6 +91,21 @@ public sealed class FirstPageCountTests
 
 
     [Fact]
+    public async Task VocabularyList_when_a_later_page_is_asked_for_does_not_count_again()
+    {
+        var saved = await CountsSavedAsync
+        (
+            ReferenceLists.ByValue,
+            "Club",
+            (context, query) => new VocabularyStore(context).ListValuesAsync(kind: null, find: null, query, CancellationToken.None)
+        );
+
+        Assert.Equal(1, saved);
+    }
+
+
+
+    [Fact]
     public async Task RunHistory_when_a_later_page_is_asked_for_does_not_count_again()
     {
         var saved = await CountsSavedAsync
