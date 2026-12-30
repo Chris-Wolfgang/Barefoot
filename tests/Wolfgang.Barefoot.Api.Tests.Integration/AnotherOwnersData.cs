@@ -49,6 +49,8 @@ public sealed class AnotherOwnersData : IAsyncLifetime, IDisposable
 
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
 
+    private readonly string _pickupFolder = Path.Combine(Path.GetTempPath(), "barefoot-owners-" + Guid.NewGuid().ToString("N"));
+
     private WebApplicationFactory<Program>? _factory;
 
 
@@ -114,7 +116,7 @@ public sealed class AnotherOwnersData : IAsyncLifetime, IDisposable
                 builder =>
                 {
                     builder.UseSetting(DigestOptions.WebUiBaseUrlKey, "https://web.example.test/");
-                    builder.UseSetting(MailOptions.PickupFolderKey, Path.Combine(AppContext.BaseDirectory, "mail-pickup"));
+                    builder.UseSetting(MailOptions.PickupFolderKey, _pickupFolder);
                     builder.UseSetting(SignIn.ModeKey, nameof(SignInMode.Local));
                     builder.ConfigureTestServices
                     (
@@ -168,6 +170,11 @@ public sealed class AnotherOwnersData : IAsyncLifetime, IDisposable
     public void Dispose()
     {
         _connection.Dispose();
+
+        if (Directory.Exists(_pickupFolder))
+        {
+            Directory.Delete(_pickupFolder, recursive: true);
+        }
     }
 
 
