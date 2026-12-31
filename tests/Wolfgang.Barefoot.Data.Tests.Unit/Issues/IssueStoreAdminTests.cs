@@ -52,6 +52,33 @@ public sealed class IssueStoreAdminTests
 
 
     [Fact]
+    public async Task RaiseForAdminsAsync_when_the_Unassigned_user_is_an_Admin_still_does_not_raise_it_for_them()
+    {
+        await using var database = await SeededAsync();
+
+        await using (var promote = database.NewContext())
+        {
+            var unassigned = await promote.AppUsers.SingleAsync(user => user.Oid == AppUser.UnassignedOid);
+            unassigned.Role = UserRole.Admin;
+            await promote.SaveChangesAsync();
+        }
+
+        int raised;
+
+        await using (var context = database.NewContext())
+        {
+            raised = await new IssueStore(context).RaiseForAdminsAsync(Issue(), CancellationToken.None);
+        }
+
+        await using var read = database.NewContext();
+        var stored = await read.OpenIssues.OrderBy(issue => issue.UserId).ToListAsync();
+        Assert.Equal(2, raised);
+        Assert.Equal([Alex, Robin], stored.Select(issue => issue.UserId));
+    }
+
+
+
+    [Fact]
     public async Task RaiseForAdminsAsync_when_an_Admin_has_it_open_raises_it_only_for_the_others()
     {
         await using var database = await SeededAsync();
