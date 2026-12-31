@@ -1,5 +1,6 @@
 using Wolfgang.Barefoot.ApiClient;
 using Wolfgang.Barefoot.Core.Hosting;
+using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Api.Tests.Contract;
 
@@ -21,11 +22,7 @@ public sealed class ExitCodeContractTests
         var client = host.Client();
         var call = client.Settings.ListAsync(CancellationToken.None);
 
-        while (!call.IsCompleted)
-        {
-            host.Clock.Advance(LongestWait);
-            await Task.Yield();
-        }
+        await host.Clock.AdvanceUntilCompletedAsync(call, LongestWait);
 
         var failure = Assert.IsType<ApiCallException>(Assert.IsType<AggregateException>(call.Exception).InnerException);
         Assert.Equal(ExitCode.DatabaseUnavailable, ApiExitCodes.Of(failure));

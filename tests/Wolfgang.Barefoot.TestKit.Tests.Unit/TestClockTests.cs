@@ -112,4 +112,70 @@ public sealed class TestClockTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => TestClock.AtUtc(2026, 2, 30));
     }
+
+
+
+    [Fact]
+    public async Task AdvanceUntilCompletedAsync_when_the_call_waits_on_the_clock_moves_it_on_until_the_call_is_done()
+    {
+        var clock = TestClock.Create();
+        var call = Task.Delay(TimeSpan.FromMinutes(5), clock);
+
+        await clock.AdvanceUntilCompletedAsync(call, TimeSpan.FromMinutes(1));
+
+        Assert.True(call.IsCompletedSuccessfully);
+        Assert.Equal(TestClock.DefaultStart.AddMinutes(5), clock.GetUtcNow());
+    }
+
+
+
+    [Fact]
+    public async Task AdvanceUntilCompletedAsync_when_the_call_is_already_done_leaves_the_clock_alone()
+    {
+        var clock = TestClock.Create();
+
+        await clock.AdvanceUntilCompletedAsync(Task.CompletedTask, TimeSpan.FromMinutes(1));
+
+        Assert.Equal(TestClock.DefaultStart, clock.GetUtcNow());
+    }
+
+
+
+    [Fact]
+    public async Task AdvanceUntilCompletedAsync_when_the_call_never_ends_throws_after_the_limit()
+    {
+        var clock = TestClock.Create();
+        var never = new TaskCompletionSource();
+
+        await Assert.ThrowsAsync<TimeoutException>
+        (
+#pragma warning disable VSTHRD003 // The test owns this never-ending call; handing it to the helper is what is under test.
+            () => clock.AdvanceUntilCompletedAsync(never.Task, TimeSpan.FromMinutes(1), TimeSpan.FromMilliseconds(50))
+#pragma warning restore VSTHRD003
+        );
+    }
+
+
+
+    [Fact]
+    public async Task AdvanceUntilCompletedAsync_when_given_no_clock_throws()
+    {
+        await Assert.ThrowsAsync<ArgumentNullException>
+        (
+            () => TestClock.AdvanceUntilCompletedAsync(null!, Task.CompletedTask, TimeSpan.FromMinutes(1))
+        );
+    }
+
+
+
+    [Fact]
+    public async Task AdvanceUntilCompletedAsync_when_given_no_call_throws()
+    {
+        var clock = TestClock.Create();
+
+        await Assert.ThrowsAsync<ArgumentNullException>
+        (
+            () => clock.AdvanceUntilCompletedAsync(null!, TimeSpan.FromMinutes(1))
+        );
+    }
 }

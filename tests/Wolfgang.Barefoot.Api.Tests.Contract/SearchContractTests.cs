@@ -5,6 +5,7 @@ using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Concurrency;
 using Wolfgang.Barefoot.Core.Keys;
+using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Api.Tests.Contract;
 
@@ -188,11 +189,7 @@ public sealed class SearchContractTests
 
         var call = client.Searches.GetAsync(Guid.NewGuid(), CancellationToken.None);
 
-        while (!call.IsCompleted)
-        {
-            host.Clock.Advance(LongestWait);
-            await Task.Yield();
-        }
+        await host.Clock.AdvanceUntilCompletedAsync(call, LongestWait);
 
         var failure = Assert.IsType<ApiCallException>(Assert.IsType<AggregateException>(call.Exception).InnerException);
         Assert.Equal(HttpStatusCode.ServiceUnavailable, failure.Status);
