@@ -10,7 +10,9 @@ namespace Wolfgang.Barefoot.Data.Tests.Unit.Searches;
 
 /// <summary>
 /// Whatever a write of a search ends in, the store's context is left tracking nothing, so the next
-/// write on it reads every row again (ADR 0004 §5). On SQLite.
+/// write on it reads every row again (ADR 0004 §10). A write refused before its save, on an old
+/// version, a choice the owner cannot name, a name the owner has or a search that cannot be deleted,
+/// forgets the search it read too. On SQLite.
 /// </summary>
 public sealed class SearchStoreForgetsTests
 {
@@ -141,6 +143,113 @@ public sealed class SearchStoreForgetsTests
 
         Assert.Equal(SearchWriteOutcome.Stale, outcome);
         Assert.Empty(overtaken.ChangeTracker.Entries());
+    }
+
+
+
+    [Fact]
+    public async Task UpdateAsync_when_the_version_is_old_tracks_nothing()
+    {
+        await using var database = await CreateAsync();
+        await using var context = database.NewContext();
+        var definition = Definition("Winter trip") with { RecipientIds = [] };
+
+        var written = await new SearchStore(context).UpdateAsync(PatsWinter, 99, definition, Visibility.OnlyOf(Pat), CancellationToken.None);
+
+        Assert.Equal(SearchWriteOutcome.Stale, written.Outcome);
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+
+
+    [Fact]
+    public async Task UpdateAsync_when_the_definition_names_a_choice_the_owner_cannot_name_tracks_nothing()
+    {
+        await using var database = await CreateAsync();
+        await using var context = database.NewContext();
+
+        // Kim's recipient is not one Pat can name.
+        var written = await new SearchStore(context).UpdateAsync(PatsWinter, 1, Definition("Winter trip"), Visibility.OnlyOf(Pat), CancellationToken.None);
+
+        Assert.Equal(SearchWriteOutcome.ChoiceUnknown, written.Outcome);
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+
+
+    [Fact]
+    public async Task UpdateAsync_when_the_owner_has_the_name_already_tracks_nothing()
+    {
+        await using var database = await CreateAsync();
+        await using var context = database.NewContext();
+        var definition = Definition("Spring") with { RecipientIds = [] };
+
+        var written = await new SearchStore(context).UpdateAsync(PatsWinter, 1, definition, Visibility.OnlyOf(Pat), CancellationToken.None);
+
+        Assert.Equal(SearchWriteOutcome.NameTaken, written.Outcome);
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+
+
+    [Fact]
+    public async Task SetStatusAsync_when_the_version_is_old_tracks_nothing()
+    {
+        await using var database = await CreateAsync();
+        await using var context = database.NewContext();
+
+        var written = await new SearchStore(context).SetStatusAsync(PatsWinter, 99, SearchStatus.Inactive, Visibility.OnlyOf(Pat), CancellationToken.None);
+
+        Assert.Equal(SearchWriteOutcome.Stale, written.Outcome);
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+
+
+    [Fact]
+    public async Task DeleteAsync_when_the_version_is_old_tracks_nothing()
+    {
+        await using var database = await CreateAsync();
+        await using var context = database.NewContext();
+
+        var outcome = await new SearchStore(context).DeleteAsync(PatsAutumn, 99, Visibility.OnlyOf(Pat), CancellationToken.None);
+
+        Assert.Equal(SearchWriteOutcome.Stale, outcome);
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+
+
+    [Fact]
+    public async Task DeleteAsync_when_the_search_is_not_a_Draft_tracks_nothing()
+    {
+        await using var database = await CreateAsync();
+        await using var context = database.NewContext();
+
+        var outcome = await new SearchStore(context).DeleteAsync(PatsWinter, 1, Visibility.OnlyOf(Pat), CancellationToken.None);
+
+        Assert.Equal(SearchWriteOutcome.StatusConflict, outcome);
+        Assert.Empty(context.ChangeTracker.Entries());
+    }
+
+
+
+    [Fact]
+    public async Task UpdateAsync_when_a_write_on_the_same_context_was_refused_reads_the_version_stored_since()
+    {
+        await using var database = await CreateAsync();
+        await using var context = database.NewContext();
+        var store = new SearchStore(context);
+        var refused = await store.SetStatusAsync(PatsWinter, 99, SearchStatus.Inactive, Visibility.OnlyOf(Pat), CancellationToken.None);
+        await using (var other = database.NewContext())
+        {
+            await new SearchStore(other).SetStatusAsync(PatsWinter, 1, SearchStatus.Inactive, Visibility.OnlyOf(Pat), CancellationToken.None);
+        }
+
+        var written = await store.SetStatusAsync(PatsWinter, 2, SearchStatus.Active, Visibility.OnlyOf(Pat), CancellationToken.None);
+
+        Assert.Equal(SearchWriteOutcome.Stale, refused.Outcome);
+        Assert.Equal(SearchWriteOutcome.Stored, written.Outcome);
     }
 
 
