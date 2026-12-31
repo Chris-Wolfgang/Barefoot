@@ -16,7 +16,8 @@ public sealed class InMemoryDeliveryStore : IDeliveryStore
 {
     /// <summary>
     /// The most characters of an error that are kept, as the column of the real store holds
-    /// (<c>ColumnLengths.ErrorText</c> in <c>Data</c>, which the kit does not reference).
+    /// (<c>ColumnLengths.ErrorText</c> in <c>Data</c>, which the kit does not reference). A test in
+    /// <c>Data.Tests.Unit</c>, which references both, holds the two equal.
     /// </summary>
     public const int MaxErrorLength = 2000;
 

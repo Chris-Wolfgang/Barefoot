@@ -2,7 +2,9 @@ using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Entities;
+using Wolfgang.Barefoot.Data.Configurations;
 using Wolfgang.Barefoot.Data.Digests;
+using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.Data.Tests.Unit.Digests;
 
@@ -33,6 +35,14 @@ public sealed class DeliveryStoreOrderTests
             [Id(70), Id(71)],
             pending.Select(delivery => delivery.Id)
         );
+    }
+
+
+
+    [Fact]
+    public void MaxErrorLength_when_compared_with_the_error_column_is_the_same_length()
+    {
+        Assert.Equal(ColumnLengths.ErrorText, InMemoryDeliveryStore.MaxErrorLength);
     }
 
 
