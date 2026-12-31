@@ -85,7 +85,9 @@ public static class TestClock
         TimeSpan step
     )
     {
+#pragma warning disable VSTHRD003 // Driving the caller's call to its end is what this helper is for; it never awaits it.
         return clock.AdvanceUntilCompletedAsync(call, step, DriveLimit);
+#pragma warning restore VSTHRD003
     }
 
 
