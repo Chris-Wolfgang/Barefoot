@@ -152,4 +152,182 @@ public sealed class VocabularyDeletionTests
 
         Assert.Empty(VocabularySourceRules.VocabularyDeletesIn(sources));
     }
+
+
+
+    [Fact]
+    public void VocabularyDeletesIn_when_a_variable_holds_the_vocabulary_set_reports_each_delete_through_it()
+    {
+        var sources = new[]
+        {
+            new SourceFile
+            (
+                "src/Wolfgang.Barefoot.Data/Catalog/Pruner.cs",
+                """
+                internal sealed class Pruner
+                {
+                    private readonly DbSet<VocabularyValue> _values;
+
+                    public async Task PruneAsync(BarefootDbContext context, DbSet<VocabularyValue> rows, IQueryable<VocabularyValue> query, VocabularyValue value)
+                    {
+                        var values = context.VocabularyValues;
+                        values.RemoveRange(value);
+                        rows.Remove(value);
+                        await query.Where(row => row.Id == value.Id).ExecuteDeleteAsync();
+                        _values.Remove(value);
+                    }
+                }
+                """
+            ),
+        };
+
+        Assert.Equal
+        (
+            [
+                "src/Wolfgang.Barefoot.Data/Catalog/Pruner.cs(8): RemoveRange",
+                "src/Wolfgang.Barefoot.Data/Catalog/Pruner.cs(9): Remove",
+                "src/Wolfgang.Barefoot.Data/Catalog/Pruner.cs(10): ExecuteDeleteAsync",
+                "src/Wolfgang.Barefoot.Data/Catalog/Pruner.cs(11): Remove",
+            ],
+            VocabularySourceRules.VocabularyDeletesIn(sources)
+        );
+    }
+
+
+
+    [Fact]
+    public void VocabularyDeletesIn_when_the_context_removes_vocabulary_values_reports_each_place()
+    {
+        var sources = new[]
+        {
+            new SourceFile
+            (
+                "src/Wolfgang.Barefoot.Data/Catalog/Pruner.cs",
+                """
+                internal sealed class Pruner
+                {
+                    private readonly BarefootDbContext _context;
+
+                    public void Prune(BarefootDbContext db, VocabularyValue value, List<VocabularyValue> stale, DateTimeOffset before)
+                    {
+                        _context.Remove(value);
+                        this._context.RemoveRange(stale);
+                        db.RemoveRange(db.VocabularyValues.Where(row => row.LastSeenUtc < before));
+                        var made = new VocabularyValue();
+                        _context.Remove(made);
+                    }
+                }
+                """
+            ),
+        };
+
+        Assert.Equal
+        (
+            [
+                "src/Wolfgang.Barefoot.Data/Catalog/Pruner.cs(7): Remove",
+                "src/Wolfgang.Barefoot.Data/Catalog/Pruner.cs(8): RemoveRange",
+                "src/Wolfgang.Barefoot.Data/Catalog/Pruner.cs(9): RemoveRange",
+                "src/Wolfgang.Barefoot.Data/Catalog/Pruner.cs(11): Remove",
+            ],
+            VocabularySourceRules.VocabularyDeletesIn(sources)
+        );
+    }
+
+
+
+    [Fact]
+    public void VocabularyDeletesIn_when_the_vocabulary_set_is_handed_to_a_method_that_deletes_through_it_reports_the_call()
+    {
+        var sources = new[]
+        {
+            new SourceFile
+            (
+                "src/Wolfgang.Barefoot.Data/Searches/Store.cs",
+                """
+                internal sealed class Store
+                {
+                    public void Save(BarefootDbContext context, List<VocabularyValue> held, List<SearchRecipient> recipients)
+                    {
+                        Sync(context.SearchRecipients, recipients);
+                        Sync
+                        (
+                            context.VocabularyValues,
+                            held
+                        );
+                        Links.Sync(held: held, rows: context.Set<VocabularyValue>());
+                    }
+                }
+                """
+            ),
+            new SourceFile
+            (
+                "src/Wolfgang.Barefoot.Data/Searches/Links.cs",
+                """
+                internal static class Links
+                {
+                    public static void Sync<TLink>(DbSet<TLink> rows, List<TLink> held)
+                        where TLink : class
+                    {
+                        rows.RemoveRange(held);
+                    }
+                }
+                """
+            ),
+        };
+
+        Assert.Equal
+        (
+            [
+                "src/Wolfgang.Barefoot.Data/Searches/Store.cs(6): Sync (RemoveRange)",
+                "src/Wolfgang.Barefoot.Data/Searches/Store.cs(11): Sync (RemoveRange)",
+            ],
+            VocabularySourceRules.VocabularyDeletesIn(sources)
+        );
+    }
+
+
+
+    [Fact]
+    public void VocabularyDeletesIn_when_a_variable_or_the_context_deletes_other_rows_reports_nothing()
+    {
+        var sources = new[]
+        {
+            new SourceFile
+            (
+                "src/Wolfgang.Barefoot.Data/Searches/Store.cs",
+                """
+                internal sealed class Store
+                {
+                    private readonly BarefootDbContext _context;
+
+                    public void Change(SearchRoomFilter link, List<VocabularyValue> known, VocabularyValue value, List<SearchRecipient> recipients)
+                    {
+                        var values = _context.VocabularyValues;
+                        values.Add(value);
+                        var filters = _context.SearchRoomFilters;
+                        filters.Remove(link);
+                        known.Remove(value);
+                        _context.Remove(link);
+                        _context.RemoveRange(recipients);
+                        Sync(_context.SearchRecipients, recipients);
+                        Read(_context.VocabularyValues);
+                    }
+
+                    private static void Sync<TLink>(DbSet<TLink> rows, List<TLink> held)
+                        where TLink : class
+                    {
+                        rows.RemoveRange(held);
+                    }
+
+                    private static void Read(IQueryable<VocabularyValue> rows)
+                    {
+                        rows.ToList();
+                    }
+                }
+                """
+            ),
+        };
+
+        Assert.Empty(VocabularySourceRules.VocabularyDeletesIn(sources));
+    }
 }
