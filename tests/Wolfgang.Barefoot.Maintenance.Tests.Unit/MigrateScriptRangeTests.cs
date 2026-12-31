@@ -221,7 +221,7 @@ public sealed class MigrateScriptRangeTests : IDisposable
         var run = await RunAsync(SqlServerDatabase.Offline, "--from", "InitialCreate", "--to", "0");
 
         Assert.Equal(ExitCode.DataLossNotConfirmed, run.ExitCode);
-        Assert.Contains($"  {TestSchema.Shipped}: drops table app_user\n", run.Error, StringComparison.Ordinal);
+        Assert.Contains($"  {TestSchema.Initial}: drops table app_user\n", run.Error, StringComparison.Ordinal);
         Assert.False(File.Exists(_output));
     }
 
@@ -233,11 +233,11 @@ public sealed class MigrateScriptRangeTests : IDisposable
         var run = await RunAsync(SqlServerDatabase.Offline, "--from", "InitialCreate", "--to", "0", "--confirm-data-loss");
 
         Assert.Equal(ExitCode.Ok, run.ExitCode);
-        Assert.Equal($"script: {_output}\ndirection: down\nmigrations: {TestSchema.Shipped}{Environment.NewLine}", run.Output);
+        Assert.Equal($"script: {_output}\ndirection: down\nmigrations: {TestSchema.Initial}{Environment.NewLine}", run.Output);
 
         var sql = await File.ReadAllTextAsync(_output);
-        Assert.StartsWith($"-- Downgrade from {TestSchema.Shipped} to 0.\n-- Steps that lose data:\n", sql, StringComparison.Ordinal);
-        Assert.Contains($"--   {TestSchema.Shipped}: drops table app_user\n", sql, StringComparison.Ordinal);
+        Assert.StartsWith($"-- Downgrade from {TestSchema.Initial} to 0.\n-- Steps that lose data:\n", sql, StringComparison.Ordinal);
+        Assert.Contains($"--   {TestSchema.Initial}: drops table app_user\n", sql, StringComparison.Ordinal);
         Assert.Contains("DROP TABLE [app_user];", sql, StringComparison.Ordinal);
     }
 

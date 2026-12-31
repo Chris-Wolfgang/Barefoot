@@ -25,7 +25,7 @@ public sealed class MigratePasswordTests
     [InlineData("assign-owner", "11111111-1111-1111-1111-111111111111")]
     public async Task RunAsync_when_the_password_is_for_another_machine_exits_Usage_without_quoting_it(params string[] args)
     {
-        await using var schema = await TestSchema.CreateAsync(TestSchema.Shipped);
+        await using var schema = await TestSchema.CreateAsync([.. TestSchema.ShippedAll]);
 
         var run = await RunAsync(args, schema.Open, Remote);
 
@@ -48,7 +48,7 @@ public sealed class MigratePasswordTests
     {
         // The shape scripts/check-migration.sh gives its throwaway SQL Server container.
         var local = $"Server={IPAddress.Loopback},14330;Database=barefoot;User Id=sa;Password=hunter2-secret";
-        await using var schema = await TestSchema.CreateAsync(TestSchema.Shipped);
+        await using var schema = await TestSchema.CreateAsync([.. TestSchema.ShippedAll]);
 
         var run = await RunAsync(Status, schema.Open, local);
 
