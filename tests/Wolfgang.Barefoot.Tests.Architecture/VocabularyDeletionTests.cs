@@ -288,6 +288,69 @@ public sealed class VocabularyDeletionTests
 
 
     [Fact]
+    public void VocabularyDeletesIn_when_the_set_is_reached_through_a_property_a_loop_an_assignment_or_a_local_function_reports_each_place()
+    {
+        var sources = new[]
+        {
+            new SourceFile
+            (
+                "src/Wolfgang.Barefoot.Data/Catalog/Sweeper.cs",
+                """
+                internal sealed class Sweeper
+                {
+                    private readonly BarefootDbContext _db;
+
+                    private DbSet<VocabularyValue> Values => _db.VocabularyValues;
+
+                    public void Sweep(Wolfgang.Barefoot.Data.BarefootDbContext store, VocabularyValue value, string note, List<DbSet<VocabularyValue>> sets)
+                    {
+                        Values.Remove(value);
+                        this.Values.Remove(value);
+                        Values.Where(row => row.Id == value.Id).ExecuteDelete();
+                        DbSet<VocabularyValue>? chosen;
+                        chosen = store.VocabularyValues;
+                        (chosen).Remove(value);
+                        chosen!.Remove(value);
+                        store.Remove(value);
+                        note.Remove(0);
+                        new List<VocabularyValue>().Remove(value);
+                        foreach (DbSet<VocabularyValue> set in sets)
+                        {
+                            set.Remove(value);
+                        }
+
+                        Prune(store.VocabularyValues, value);
+
+                        static void Prune(DbSet<VocabularyValue> rows, VocabularyValue gone)
+                        {
+                            rows.Remove(gone);
+                        }
+                    }
+                }
+                """
+            ),
+        };
+
+        Assert.Equal
+        (
+            [
+                "src/Wolfgang.Barefoot.Data/Catalog/Sweeper.cs(9): Remove",
+                "src/Wolfgang.Barefoot.Data/Catalog/Sweeper.cs(10): Remove",
+                "src/Wolfgang.Barefoot.Data/Catalog/Sweeper.cs(11): ExecuteDelete",
+                "src/Wolfgang.Barefoot.Data/Catalog/Sweeper.cs(14): Remove",
+                "src/Wolfgang.Barefoot.Data/Catalog/Sweeper.cs(15): Remove",
+                "src/Wolfgang.Barefoot.Data/Catalog/Sweeper.cs(16): Remove",
+                "src/Wolfgang.Barefoot.Data/Catalog/Sweeper.cs(21): Remove",
+                "src/Wolfgang.Barefoot.Data/Catalog/Sweeper.cs(24): Prune (Remove)",
+                "src/Wolfgang.Barefoot.Data/Catalog/Sweeper.cs(28): Remove",
+            ],
+            VocabularySourceRules.VocabularyDeletesIn(sources)
+        );
+    }
+
+
+
+    [Fact]
     public void VocabularyDeletesIn_when_a_variable_or_the_context_deletes_other_rows_reports_nothing()
     {
         var sources = new[]
