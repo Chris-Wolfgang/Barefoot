@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Wolfgang.Barefoot.Api.Access;
 using Wolfgang.Barefoot.Core.Access;
+using Wolfgang.Barefoot.Core.Keys;
 
 namespace Wolfgang.Barefoot.Api.Tests.Integration;
 
@@ -51,6 +52,9 @@ public sealed class AnotherOwnersDataTests : IClassFixture<AnotherOwnersData>
         var forOwned = await _data.AnswerAsync(ownedRequest, ownedId);
 
         Assert.StartsWith("404 application/problem+json ", forUnknown, StringComparison.Ordinal);
+
+        // A request no route answers is also a 404, so the route must have answered it, not the host.
+        Assert.DoesNotContain(GeneralErrors.NoSuchRoute.Name, forUnknown, StringComparison.Ordinal);
         Assert.Equal(forUnknown, forOwned);
     }
 
