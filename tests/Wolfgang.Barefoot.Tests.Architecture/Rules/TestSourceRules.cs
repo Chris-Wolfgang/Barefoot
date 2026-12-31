@@ -91,22 +91,27 @@ internal static class TestSourceRules
 
     /// <summary>
     /// One line per class that changes process-wide state without being in a collection that runs alone,
-    /// as <c>path: class changes what</c>, sorted.
+    /// as <c>path: class changes what</c>, sorted. A collection definition applies only to its own
+    /// assembly, so a class is matched only against the definitions in its own test project
+    /// (<see cref="ProjectOf"/>).
     /// </summary>
     public static IReadOnlyList<string> UnserializedStateChangesIn(IReadOnlyCollection<SourceFile> sources)
     {
         var serialized = sources
-            .SelectMany(ClassesIn)
-            .SelectMany(type => AttributesOf(type, "CollectionDefinition"))
-            .Where(attribute => attribute.ToString().Replace(" ", string.Empty, StringComparison.Ordinal).Contains("DisableParallelization=true", StringComparison.Ordinal))
-            .Select(FirstArgument)
+            .SelectMany
+            (
+                source => ClassesIn(source)
+                    .SelectMany(type => AttributesOf(type, "CollectionDefinition"))
+                    .Where(attribute => attribute.ToString().Replace(" ", string.Empty, StringComparison.Ordinal).Contains("DisableParallelization=true", StringComparison.Ordinal))
+                    .Select(attribute => ProjectOf(source.Path) + "|" + FirstArgument(attribute))
+            )
             .ToHashSet(StringComparer.Ordinal);
 
         return sources
             .SelectMany
             (
                 source => ClassesIn(source)
-                    .Where(type => !AttributesOf(type, "Collection").Select(FirstArgument).Any(serialized.Contains))
+                    .Where(type => !AttributesOf(type, "Collection").Select(FirstArgument).Any(name => serialized.Contains(ProjectOf(source.Path) + "|" + name)))
                     .SelectMany(type => StateChangesIn(type).Select(change => $"{source.Path}: {type.Identifier.ValueText} changes {change}"))
             )
             .Distinct(StringComparer.Ordinal)
@@ -164,6 +169,17 @@ internal static class TestSourceRules
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToList();
+    }
+
+
+
+    /// <summary>
+    /// The test project a repository-relative path belongs to: its first two segments, for example
+    /// <c>tests/Wolfgang.Barefoot.Admin.Tests.Unit</c>.
+    /// </summary>
+    private static string ProjectOf(string path)
+    {
+        return string.Join('/', path.Split('/').Take(2));
     }
 
 
