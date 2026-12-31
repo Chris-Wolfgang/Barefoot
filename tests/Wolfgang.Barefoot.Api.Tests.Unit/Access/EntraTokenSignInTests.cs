@@ -100,7 +100,10 @@ public sealed class EntraTokenSignInTests
         var (result, _) = await AuthenticateAsync(app, token);
 
         Assert.False(result.Succeeded);
-        Assert.IsType<SecurityTokenInvalidIssuerException>(result.Failure);
+        // The handler can hand back the issuer failure alone or wrapped with the other validation attempts.
+        var failures = result.Failure is AggregateException all ? all.InnerExceptions.ToList() : [result.Failure!];
+
+        Assert.Contains(failures, failure => failure is SecurityTokenInvalidIssuerException);
     }
 
 
