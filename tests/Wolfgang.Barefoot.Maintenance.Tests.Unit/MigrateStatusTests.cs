@@ -26,14 +26,14 @@ public sealed class MigrateStatusTests
     [Fact]
     public async Task RunAsync_when_the_database_is_at_the_expected_version_reports_it_and_exits_Ok()
     {
-        await using var schema = await TestSchema.CreateAsync(TestSchema.Shipped);
+        await using var schema = await TestSchema.CreateAsync([.. TestSchema.ShippedAll]);
 
         var run = await RunAsync(Status, schema.Open);
 
         Assert.Equal(ExitCode.Ok, run.ExitCode);
         Assert.Equal
         (
-            $"current: {TestSchema.Shipped}\nexpected: {TestSchema.Shipped}\nstate: UpToDate\npending: none\nunknown: none{Environment.NewLine}",
+            $"current: {TestSchema.Latest}\nexpected: {TestSchema.Latest}\nstate: UpToDate\npending: none\nunknown: none{Environment.NewLine}",
             run.Output
         );
         Assert.Empty(run.Error);
@@ -51,10 +51,10 @@ public sealed class MigrateStatusTests
         Assert.Equal(ExitCode.MissingMigration, run.ExitCode);
         Assert.Equal
         (
-            $"current: none\nexpected: {TestSchema.Shipped}\nstate: MissingMigration\npending: {TestSchema.Shipped}\nunknown: none{Environment.NewLine}",
+            $"current: none\nexpected: {TestSchema.Latest}\nstate: MissingMigration\npending: {TestSchema.ShippedListed}\nunknown: none{Environment.NewLine}",
             run.Output
         );
-        Assert.Equal($"Missing migration: {TestSchema.Shipped}. Run `bf-maint migrate`.{Environment.NewLine}", run.Error);
+        Assert.Equal($"Missing migration: {TestSchema.ShippedListed}. Run `bf-maint migrate`.{Environment.NewLine}", run.Error);
     }
 
 
@@ -62,14 +62,14 @@ public sealed class MigrateStatusTests
     [Fact]
     public async Task RunAsync_when_the_database_is_newer_than_the_build_exits_Refused()
     {
-        await using var schema = await TestSchema.CreateAsync(TestSchema.Shipped, Later, "99990201000000_Latest");
+        await using var schema = await TestSchema.CreateAsync([.. TestSchema.ShippedAll, Later, "99990201000000_Latest"]);
 
         var run = await RunAsync(Status, schema.Open);
 
         Assert.Equal(ExitCode.Refused, run.ExitCode);
         Assert.Equal
         (
-            $"current: 99990201000000_Latest\nexpected: {TestSchema.Shipped}\nstate: NewerSchema\npending: none\nunknown: {Later}, 99990201000000_Latest{Environment.NewLine}",
+            $"current: 99990201000000_Latest\nexpected: {TestSchema.Latest}\nstate: NewerSchema\npending: none\nunknown: {Later}, 99990201000000_Latest{Environment.NewLine}",
             run.Output
         );
         Assert.Equal($"The database is newer than this build. Deploy the matching build.{Environment.NewLine}", run.Error);
@@ -80,7 +80,7 @@ public sealed class MigrateStatusTests
     [Fact]
     public async Task RunAsync_when_given_a_connection_string_opens_the_database_it_names()
     {
-        await using var schema = await TestSchema.CreateAsync(TestSchema.Shipped);
+        await using var schema = await TestSchema.CreateAsync([.. TestSchema.ShippedAll]);
 
         await RunAsync(Status, schema.Open);
 
@@ -95,7 +95,7 @@ public sealed class MigrateStatusTests
     [InlineData("   ")]
     public async Task RunAsync_when_no_connection_string_is_configured_exits_Usage_and_opens_nothing(string? connectionString)
     {
-        await using var schema = await TestSchema.CreateAsync(TestSchema.Shipped);
+        await using var schema = await TestSchema.CreateAsync([.. TestSchema.ShippedAll]);
 
         var run = await RunAsync(Status, schema.Open, connectionString);
 
@@ -151,7 +151,7 @@ public sealed class MigrateStatusTests
     [Fact]
     public async Task RunAsync_when_cancelled_before_it_starts_exits_Failed()
     {
-        await using var schema = await TestSchema.CreateAsync(TestSchema.Shipped);
+        await using var schema = await TestSchema.CreateAsync([.. TestSchema.ShippedAll]);
         using var cancellation = new CancellationTokenSource();
         await cancellation.CancelAsync();
 

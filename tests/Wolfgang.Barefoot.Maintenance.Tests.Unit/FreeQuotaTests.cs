@@ -144,7 +144,7 @@ public sealed class FreeQuotaTests
     [InlineData(FreeQuota.MessagePatternKey, "(?=free)limit")]
     public async Task RunAsync_when_a_setting_is_not_valid_exits_Usage_and_opens_nothing(string key, string value)
     {
-        await using var schema = await TestSchema.CreateAsync(TestSchema.Shipped);
+        await using var schema = await TestSchema.CreateAsync([.. TestSchema.ShippedAll]);
 
         var run = await HostRun.StartAsync(Status, Configuration((key, value)), schema.Open);
 
