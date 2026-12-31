@@ -72,13 +72,26 @@ public sealed class MigrateScriptTests : IDisposable
     [Fact]
     public async Task RunAsync_when_the_output_is_a_relative_path_reports_the_full_path()
     {
-        var relative = Path.GetRelativePath(Directory.GetCurrentDirectory(), _output);
+        // The folder sits under the working directory so the path is relative by construction.
+        // A temp folder on another drive would make Path.GetRelativePath return an absolute path.
+        var folder = $"barefoot-{Guid.NewGuid():N}";
+        var relative = Path.Combine(folder, "upgrade.sql");
+        var expected = Path.Combine(Directory.GetCurrentDirectory(), relative);
+        Assert.False(Path.IsPathRooted(relative));
 
-        var run = await RunAsync("migrate", "--script", "--output", relative);
+        Directory.CreateDirectory(folder);
+        try
+        {
+            var run = await RunAsync("migrate", "--script", "--output", relative);
 
-        Assert.Equal(ExitCode.Ok, run.ExitCode);
-        Assert.StartsWith($"script: {_output}\n", run.Output, StringComparison.Ordinal);
-        Assert.True(File.Exists(_output));
+            Assert.Equal(ExitCode.Ok, run.ExitCode);
+            Assert.StartsWith($"script: {expected}\n", run.Output, StringComparison.Ordinal);
+            Assert.True(File.Exists(expected));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
 
