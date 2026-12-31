@@ -39,8 +39,8 @@ internal sealed class TestSchema : IAsyncDisposable
 
 
 
-    /// <summary>The id of the one migration this build ships.</summary>
-    public static string Shipped
+    /// <summary>The ids of every migration this build ships, oldest first.</summary>
+    public static IReadOnlyList<string> ShippedAll
     {
         get
         {
@@ -51,9 +51,27 @@ internal sealed class TestSchema : IAsyncDisposable
                     .Options
             );
 
-            return Assert.Single(context.Database.GetMigrations());
+            var ids = context.Database.GetMigrations().ToList();
+            Assert.NotEmpty(ids);
+
+            return ids;
         }
     }
+
+
+
+    /// <summary>The id of the first migration this build ships, <c>InitialCreate</c>.</summary>
+    public static string Initial => ShippedAll[0];
+
+
+
+    /// <summary>The id of the last migration this build ships: the one a database must be at.</summary>
+    public static string Latest => ShippedAll[^1];
+
+
+
+    /// <summary>Every migration this build ships, listed as <c>bf-maint</c> lists them.</summary>
+    public static string ShippedListed => string.Join(", ", ShippedAll);
 
 
 
@@ -121,7 +139,7 @@ internal sealed class TestSchema : IAsyncDisposable
 
     /// <summary>
     /// Opens a database that holds every table of the model, made from the model and not by a
-    /// migration, and whose history says the shipped migration was applied. So the tool finds it up
+    /// migration, and whose history says every shipped migration was applied. So the tool finds it up
     /// to date, and rows can be stored in it.
     /// </summary>
     public static async Task<TestSchema> CreateModelAsync()
@@ -133,7 +151,10 @@ internal sealed class TestSchema : IAsyncDisposable
 
         var history = context.GetService<IHistoryRepository>();
         await context.Database.ExecuteSqlRawAsync(history.GetCreateScript());
-        await context.Database.ExecuteSqlRawAsync(history.GetInsertScript(new HistoryRow(Shipped, "10.0.15")));
+        foreach (var id in ShippedAll)
+        {
+            await context.Database.ExecuteSqlRawAsync(history.GetInsertScript(new HistoryRow(id, "10.0.15")));
+        }
 
         return schema;
     }

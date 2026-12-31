@@ -162,7 +162,7 @@ public sealed class InitialCreateTests
     public void GenerateScript_when_going_down_drops_every_table_of_the_model()
     {
         using var context = NewContext();
-        var migration = context.Database.GetMigrations().Single();
+        var migration = context.Database.GetMigrations().Last();
 
         var script = context
             .GetService<IMigrator>()
