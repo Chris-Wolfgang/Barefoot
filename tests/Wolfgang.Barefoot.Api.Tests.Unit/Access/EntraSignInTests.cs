@@ -18,6 +18,7 @@ namespace Wolfgang.Barefoot.Api.Tests.Unit.Access;
 /// <c>Auth:Mode</c> <c>Entra</c> is a mode any environment may use, and it needs the keys of the API's
 /// app registration: without one the API does not start, and says which (ADR 0005; Barefoot#58).
 /// </summary>
+[Collection(EntraSignInCollection.Name)]
 public sealed class EntraSignInTests
 {
     [Theory]
