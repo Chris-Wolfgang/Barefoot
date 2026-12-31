@@ -83,8 +83,8 @@ public sealed class InMemoryReferenceDataStoreTests
     [Fact]
     public async Task ListResortsAsync_when_listed_gives_the_resorts_in_code_order_with_counts_only_when_asked()
     {
-        var with = await _store.ListResortsAsync(find: null, Query(size: 1), withSearchCounts: true, CancellationToken.None);
-        var next = await _store.ListResortsAsync(find: null, Query(size: 1, after: with.NextCursor), withSearchCounts: false, CancellationToken.None);
+        var with = await _store.ListResortsAsync(find: null, ResortQuery(size: 1), withSearchCounts: true, CancellationToken.None);
+        var next = await _store.ListResortsAsync(find: null, ResortQuery(size: 1, after: with.NextCursor), withSearchCounts: false, CancellationToken.None);
 
         Assert.Equal("RES1", Assert.Single(with.Items).Code);
         Assert.Equal(0, with.Items[0].SearchCount);
@@ -104,7 +104,7 @@ public sealed class InMemoryReferenceDataStoreTests
     [InlineData("cOVE", "RES2")]
     public async Task ListResortsAsync_when_text_is_given_lists_the_resorts_whose_code_names_or_island_hold_it(string find, string code)
     {
-        var page = await _store.ListResortsAsync(find, Query(size: 5), withSearchCounts: false, CancellationToken.None);
+        var page = await _store.ListResortsAsync(find, ResortQuery(size: 5), withSearchCounts: false, CancellationToken.None);
 
         Assert.Equal(code, Assert.Single(page.Items).Code);
     }
@@ -134,7 +134,7 @@ public sealed class InMemoryReferenceDataStoreTests
         await Assert.ThrowsAsync<ArgumentNullException>("query", () => _store.ListAirportsAsync(find: null, null!, withSearchCounts: false, CancellationToken.None));
         await Assert.ThrowsAsync<ArgumentNullException>("query", () => _store.ListResortsAsync(find: null, null!, withSearchCounts: false, CancellationToken.None));
         await Assert.ThrowsAsync<OperationCanceledException>(() => _store.ListAirportsAsync(find: null, Query(size: 2), withSearchCounts: false, cancelled.Token));
-        await Assert.ThrowsAsync<OperationCanceledException>(() => _store.ListResortsAsync(find: null, Query(size: 2), withSearchCounts: false, cancelled.Token));
+        await Assert.ThrowsAsync<OperationCanceledException>(() => _store.ListResortsAsync(find: null, ResortQuery(size: 2), withSearchCounts: false, cancelled.Token));
         await Assert.ThrowsAsync<OperationCanceledException>(() => _store.ReadLastRefreshAsync(cancelled.Token));
     }
 
@@ -148,9 +148,36 @@ public sealed class InMemoryReferenceDataStoreTests
         string? before = null
     )
     {
+        return Resolve(ReferenceLists.AirportFields, size, sort, after, before);
+    }
+
+
+
+    private static PageQuery ResortQuery
+    (
+        int size,
+        string? sort = null,
+        string? after = null,
+        string? before = null
+    )
+    {
+        return Resolve(ReferenceLists.ResortFields, size, sort, after, before);
+    }
+
+
+
+    private static PageQuery Resolve
+    (
+        IReadOnlyList<string> fields,
+        int size,
+        string? sort,
+        string? after,
+        string? before
+    )
+    {
         var request = new PageRequest(after, before, sort, size);
 
-        Assert.True(PageQuery.TryResolve(request, ReferenceLists.AirportFields, ReferenceLists.ByCode, out var query));
+        Assert.True(PageQuery.TryResolve(request, fields, ReferenceLists.ByCode, out var query));
         Assert.NotNull(query);
 
         return query;
