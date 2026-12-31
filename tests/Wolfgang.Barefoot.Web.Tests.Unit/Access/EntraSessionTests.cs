@@ -34,6 +34,21 @@ public sealed class EntraSessionTests
 
 
     [Fact]
+    public async Task SignIn_when_the_id_token_is_from_another_tenant_signs_nobody_in()
+    {
+        await using var session = new EntraSession(_ => ApiAnswers.Recorded(), EntraSession.AnotherTenant);
+
+        using var answer = await session.ReturnFromEntraAsync("/");
+
+        Assert.NotEqual(HttpStatusCode.Redirect, answer.StatusCode);
+        Assert.Null(session.Person);
+        Assert.Empty(session.Api.Requests);
+        Assert.Equal(HttpStatusCode.Redirect, await StatusAsync(session));
+    }
+
+
+
+    [Fact]
     public async Task SignIn_when_the_api_fails_lets_the_person_in_and_a_later_request_records_them()
     {
         var up = new StrongBox<bool>();

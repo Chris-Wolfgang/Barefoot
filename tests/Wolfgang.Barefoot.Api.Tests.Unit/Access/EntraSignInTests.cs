@@ -7,6 +7,8 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Hosting.Internal;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Validators;
 using Wolfgang.Barefoot.Api.Access;
 using Wolfgang.Barefoot.Core.Keys;
 
@@ -16,6 +18,7 @@ namespace Wolfgang.Barefoot.Api.Tests.Unit.Access;
 /// <c>Auth:Mode</c> <c>Entra</c> is a mode any environment may use, and it needs the keys of the API's
 /// app registration: without one the API does not start, and says which (ADR 0005; Barefoot#58).
 /// </summary>
+[Collection(EntraSignInCollection.Name)]
 public sealed class EntraSignInTests
 {
     [Theory]
@@ -140,6 +143,22 @@ public sealed class EntraSignInTests
 
         Assert.Equal(SignInHandler.SchemeName, scheme?.Name);
         Assert.Equal(typeof(JwtBearerHandler), scheme?.HandlerType);
+    }
+
+
+
+    [Fact]
+    public async Task AddEntraSignIn_when_added_checks_the_tenant_of_every_token_with_the_Entra_issuer_validator()
+    {
+        await using var app = EntraTokens.BuildAsAdded();
+
+        var options = app
+            .Services
+            .GetRequiredService<IOptionsMonitor<JwtBearerOptions>>()
+            .Get(SignInHandler.SchemeName);
+
+        Assert.True(options.TokenValidationParameters.ValidateIssuer);
+        Assert.IsType<AadIssuerValidator>(options.TokenValidationParameters.IssuerValidator?.Target);
     }
 
 

@@ -13,6 +13,7 @@ using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.IdentityModel.Validators;
 using Wolfgang.Barefoot.TestKit;
 using Wolfgang.Barefoot.Web.Access;
 using Wolfgang.Barefoot.Web.ApiAccess;
@@ -36,6 +37,9 @@ internal sealed class EntraSession : IAsyncDisposable
 
     private const string Issuer = "https://login.microsoftonline.com/" + Tenant + "/v2.0";
 
+    /// <summary>A tenant other than the web host's.</summary>
+    internal const string AnotherTenant = "33333333-3333-3333-3333-333333333333";
+
     // The browser's cookies expire by the machine's clock, so the host's clock runs ahead of it.
     private static readonly DateTimeOffset Start = new(2099, 1, 14, 12, 0, 0, TimeSpan.Zero);
 
@@ -47,14 +51,18 @@ internal sealed class EntraSession : IAsyncDisposable
 
     private readonly RecordingHttpHandler _entra;
 
+    private readonly string _tokenTenant;
+
     private string _nonce = string.Empty;
 
 
 
     /// <summary>Starts the host.</summary>
     /// <param name="api">Answers the web host's calls to the API.</param>
-    internal EntraSession(Func<HttpRequestMessage, HttpResponseMessage> api)
+    /// <param name="tokenTenant">The tenant that issues the ID token Entra answers with (the web host's when not given).</param>
+    internal EntraSession(Func<HttpRequestMessage, HttpResponseMessage> api, string tokenTenant = Tenant)
     {
+        _tokenTenant = tokenTenant;
         Api = new RecordingHttpHandler(api);
         _entra = new RecordingHttpHandler(AnswerOfEntra);
         _host = new WebApplicationFactory<Program>()
@@ -104,6 +112,23 @@ internal sealed class EntraSession : IAsyncDisposable
     /// <returns>Where the browser is sent once the person is signed in.</returns>
     internal async Task<Uri?> SignInAsync(string path)
     {
+        using var answer = await ReturnFromEntraAsync(path);
+
+        Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
+
+        return answer.Headers.Location;
+    }
+
+
+
+    /// <summary>
+    /// Asks for a page, starts the sign-in from the site's own sign-in page, and comes back from Entra with a
+    /// code, as a browser does, whether or not the web host accepts what Entra answers.
+    /// </summary>
+    /// <param name="path">The address of the page.</param>
+    /// <returns>The web host's answer to the browser's return from Entra.</returns>
+    internal async Task<HttpResponseMessage> ReturnFromEntraAsync(string path)
+    {
         using var page = await GetAsync(path);
         Assert.Equal(SignInPages.PagePath, page.Headers.Location?.AbsolutePath);
 
@@ -118,11 +143,8 @@ internal sealed class EntraSession : IAsyncDisposable
                 new KeyValuePair<string, string>("state", asked["state"].ToString()),
             ]
         );
-        using var answer = await _browser.PostAsync(new Uri("/signin-oidc", UriKind.Relative), form);
 
-        Assert.Equal(HttpStatusCode.Redirect, answer.StatusCode);
-
-        return answer.Headers.Location;
+        return await _browser.PostAsync(new Uri("/signin-oidc", UriKind.Relative), form);
     }
 
 
@@ -162,17 +184,26 @@ internal sealed class EntraSession : IAsyncDisposable
 
         var configuration = new OpenIdConnectConfiguration { Issuer = Issuer, AuthorizationEndpoint = "https://login.example.com/authorize" };
         configuration.SigningKeys.Add(new RsaSecurityKey(_key));
+        var configurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
 
         services.PostConfigure<OpenIdConnectOptions>
         (
             OpenIdConnectDefaults.AuthenticationScheme,
             options =>
             {
-                options.ConfigurationManager = new StaticConfigurationManager<OpenIdConnectConfiguration>(configuration);
+                options.ConfigurationManager = configurationManager;
 
-                // The library's own check of the issuer asks Entra for its metadata.
-                options.TokenValidationParameters.IssuerValidator = null;
-                options.TokenValidationParameters.ValidIssuer = Issuer;
+                // The library's own check of the tenant, an AadIssuerValidator kept once per authority for
+                // the whole process, asks Entra for its metadata; this one, for the same authority, reads it
+                // from the configuration made here.
+                options.TokenValidationParameters.IssuerValidator = AadIssuerValidator
+                    .GetAadIssuerValidator
+                    (
+                        options.Authority,
+                        httpClient: null,
+                        _ => configurationManager
+                    )
+                    .Validate;
             }
         );
     }
@@ -210,7 +241,7 @@ internal sealed class EntraSession : IAsyncDisposable
         (
             new SecurityTokenDescriptor
             {
-                Issuer = Issuer,
+                Issuer = "https://login.microsoftonline.com/" + _tokenTenant + "/v2.0",
                 Audience = "web-client",
                 NotBefore = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc),
                 IssuedAt = new DateTime(2020, 1, 1, 0, 0, 0, DateTimeKind.Utc),
@@ -219,7 +250,7 @@ internal sealed class EntraSession : IAsyncDisposable
                 Claims = new Dictionary<string, object>(StringComparer.Ordinal)
                 {
                     ["oid"] = ObjectId,
-                    ["tid"] = Tenant,
+                    ["tid"] = _tokenTenant,
                     ["sub"] = "subject",
                     ["name"] = "Ada Lovelace",
                     ["preferred_username"] = "ada@example.com",

@@ -16,6 +16,7 @@ namespace Wolfgang.Barefoot.Api.Tests.Unit.Access;
 /// is its <c>oid</c>, their roles its <c>roles</c>, and a token the API cannot trust signs nobody in
 /// (ADR 0005; Barefoot#58). The tokens are signed by a key made for the test run.
 /// </summary>
+[Collection(EntraSignInCollection.Name)]
 public sealed class EntraTokenSignInTests
 {
     private static readonly Guid Pat = Guid.Parse("40000000-0000-4000-8000-000000000001");
@@ -87,6 +88,23 @@ public sealed class EntraTokenSignInTests
         var (result, _) = await AuthenticateAsync(app, token);
 
         Assert.False(result.Succeeded);
+    }
+
+
+
+    [Fact]
+    public async Task Authenticate_when_the_token_is_from_another_tenant_signs_nobody_in()
+    {
+        await using var app = EntraTokens.Build();
+        var token = EntraTokens.Create(PersonClaims(AppRoles.Admin), IssuedAt, tenantId: Guid.Parse("70000000-0000-4000-8000-000000000001"));
+
+        var (result, _) = await AuthenticateAsync(app, token);
+
+        Assert.False(result.Succeeded);
+        // The handler can hand back the issuer failure alone or wrapped with the other validation attempts.
+        var failures = result.Failure is AggregateException all ? all.InnerExceptions.ToList() : [result.Failure!];
+
+        Assert.Contains(failures, failure => failure is SecurityTokenInvalidIssuerException);
     }
 
 
