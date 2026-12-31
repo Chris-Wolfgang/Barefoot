@@ -174,7 +174,8 @@ public sealed class ApiResponseCompressionTests
     public async Task Create_when_a_caller_accepts_gzip_compresses_the_answer_of_the_pipeline()
     {
         await using var app = ApiHost.Create([]);
-        var context = HttpsCall(app.Services.CreateScope().ServiceProvider, "gzip");
+        await using var scope = app.Services.CreateAsyncScope();
+        var context = HttpsCall(scope.ServiceProvider, "gzip");
         context.Request.Method = HttpMethods.Get;
         context.Request.Path = ApiHost.RoutePrefix + "/no-such-route";
         context.Response.Body = new MemoryStream();
