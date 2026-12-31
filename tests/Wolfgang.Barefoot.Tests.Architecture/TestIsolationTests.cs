@@ -83,4 +83,52 @@ public sealed class TestIsolationTests
             TestSourceRules.UnserializedStateChangesIn(sources)
         );
     }
+
+
+
+    [Fact]
+    public void UnserializedStateChangesIn_when_the_serial_collection_is_defined_only_in_another_test_project_reports_it()
+    {
+        var sources = new[]
+        {
+            new SourceFile
+            (
+                "tests/Hosting.Tests.Unit/ProcessConsoleCollection.cs",
+                """
+                [CollectionDefinition("Process console", DisableParallelization = true)]
+                public sealed class ProcessConsoleCollection;
+                """
+            ),
+            new SourceFile
+            (
+                "tests/Hosting.Tests.Unit/HostingConsoleTests.cs",
+                """
+                [Collection("Process console")]
+                public sealed class HostingConsoleTests
+                {
+                    public void Run() => Console.SetOut(writer);
+                }
+                """
+            ),
+            new SourceFile
+            (
+                "tests/Admin.Tests.Unit/AdminConsoleTests.cs",
+                """
+                [Collection("Process console")]
+                public sealed class AdminConsoleTests
+                {
+                    public void Run() => Console.SetOut(writer);
+                }
+                """
+            ),
+        };
+
+        Assert.Equal
+        (
+            [
+                "tests/Admin.Tests.Unit/AdminConsoleTests.cs: AdminConsoleTests changes Console.SetOut",
+            ],
+            TestSourceRules.UnserializedStateChangesIn(sources)
+        );
+    }
 }
