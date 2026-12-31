@@ -267,7 +267,8 @@ public sealed class CachedSettingsTests : IDisposable
         await GetAsync(Lease);
         _clock.Advance(SettingCache.ProbeInterval);
 
-        _store.WhileProbing = () => _held.WaitAsync(HoldLimit);
+        // A wait that runs out fails the read, rather than letting the probe through as though released.
+        _store.WhileProbing = async () => Assert.True(await _held.WaitAsync(HoldLimit), "The probe was never released.");
         var other = new CachedSettings(_cache, _store, _clock);
 
         var first = GetAsync(Lease);
