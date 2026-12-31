@@ -137,7 +137,12 @@ public sealed class MaintenanceHostTests
         }
         finally
         {
-            Directory.Delete(folder, recursive: true);
+            // The folder is missing when RunAsync never created it; deleting it then would
+            // throw and hide the assertion that failed.
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
         }
     }
 
@@ -162,7 +167,12 @@ public sealed class MaintenanceHostTests
         }
         finally
         {
-            Directory.Delete(folder, recursive: true);
+            // The folder is missing when RunAsync never created it; deleting it then would
+            // throw and hide the assertion that failed.
+            if (Directory.Exists(folder))
+            {
+                Directory.Delete(folder, recursive: true);
+            }
         }
     }
 
