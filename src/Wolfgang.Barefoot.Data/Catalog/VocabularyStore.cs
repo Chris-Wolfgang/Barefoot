@@ -76,7 +76,6 @@ public sealed class VocabularyStore : IVocabularyStore
         }
 
         // The total is counted once, for the first page; later pages carry it in their cursor.
-        // Stryker disable once Conditional : PageSlice reads the total from the cursor whenever there is one, so counting on every page costs a query and changes nothing a test can see.
         var total = query.Cursor is null
             ? await matching.CountAsync(cancellationToken).ConfigureAwait(false)
             : 0;
