@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using Microsoft.Extensions.Time.Testing;
 using Wolfgang.Barefoot.Contracts;
 using Wolfgang.Barefoot.TestKit;
 
@@ -16,7 +15,7 @@ public sealed class ApiTransportRetryTests
 
     private const string Version = """{"buildVersion":"1.2.3","contractVersion":"v0","revision":1}""";
 
-    private readonly FakeTimeProvider _clock = TestClock.Create();
+    private readonly WaitRecordingClock _clock = TestClock.Recording();
 
     private readonly FixedTokenProvider _tokens = new("token");
 
@@ -147,33 +146,22 @@ public sealed class ApiTransportRetryTests
     [Fact]
     public async Task GetAsync_when_the_budget_is_spent_throws_the_last_answer_after_one_send_and_eight_repeats()
     {
-        var sentAt = new List<DateTimeOffset>();
-        using var handler = new RecordingHttpHandler
-        (
-            _ =>
-            {
-                sentAt.Add(_clock.GetUtcNow());
-
-                return Readiness("database.waking")();
-            }
-        );
+        using var handler = Answers(Enumerable.Repeat(Readiness("database.waking"), 1 + RetryPolicy.MaxRetryCount).ToArray());
         using var http = handler.Client(Root);
 
-        // One second per turn, the shortest wait, so the clock stops at each send rather than
-        // jumping past it: the gaps between sends are then the waits the transport chose.
-        var step = TimeSpan.FromSeconds(1);
-        var settled = await SettledAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None), step);
+        var settled = await SettledAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
 
         var failed = Assert.IsType<ApiCallException>(Assert.IsType<AggregateException>(settled.Exception).InnerException);
         Assert.Equal("database.waking", Assert.IsType<ProblemResponse>(failed.Problem).Code);
         Assert.Equal(1 + RetryPolicy.MaxRetryCount, handler.Requests.Count);
-        var gaps = sentAt.Zip(sentAt.Skip(1), (before, after) => after - before).ToList();
-        var waits = new[] { 1, 2, 4, 8, 16, 20, 20, 20 }.Select(seconds => TimeSpan.FromSeconds(seconds)).ToList();
-        Assert.Equal(waits.Count, gaps.Count);
 
-        // The clock can move one step before the transport has started a wait, so a gap may run one
-        // step long; a wrong backoff is off by at least a whole wait.
-        Assert.All(gaps.Zip(waits), pair => Assert.InRange(pair.First, pair.Second, pair.Second + step));
+        // The waits the transport asked the clock for, read as it asked: timing the gaps between sends
+        // depends on how far the test moved the clock before the transport started each wait.
+        Assert.Equal
+        (
+            new[] { 1, 2, 4, 8, 16, 20, 20, 20 }.Select(seconds => TimeSpan.FromSeconds(seconds)),
+            _clock.Waits
+        );
     }
 
 
