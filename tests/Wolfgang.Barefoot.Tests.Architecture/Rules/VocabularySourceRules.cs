@@ -298,11 +298,11 @@ internal static class VocabularySourceRules
                 (
                     node => node switch
                     {
-                        ParameterSyntax parameter when Is(parameter.Identifier, text) => [(parameter.Type, (ExpressionSyntax?)null)],
+                        ParameterSyntax parameter when Is(parameter.Identifier, text) => [(parameter.Type, null)],
                         VariableDeclaratorSyntax variable when Is(variable.Identifier, text) && variable.Parent is VariableDeclarationSyntax declaration =>
                             [(declaration.Type.IsVar ? null : declaration.Type, variable.Initializer?.Value)],
                         ForEachStatementSyntax loop when Is(loop.Identifier, text) => [(loop.Type.IsVar ? null : loop.Type, loop.Expression)],
-                        AssignmentExpressionSyntax { Left: IdentifierNameSyntax left } assignment when Is(left.Identifier, text) => [((TypeSyntax?)null, assignment.Right)],
+                        AssignmentExpressionSyntax { Left: IdentifierNameSyntax left } assignment when Is(left.Identifier, text) => [(null, assignment.Right)],
                         _ => Array.Empty<(TypeSyntax?, ExpressionSyntax?)>(),
                     }
                 );
