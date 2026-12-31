@@ -33,7 +33,7 @@ public sealed partial class SecurityHeadersTests
     [InlineData("/app.css")]
     public async Task Get_when_anything_is_asked_for_sends_the_security_headers(string path)
     {
-        await using var host = new WebApplicationFactory<Program>();
+        await using var host = new WebTestHost();
         using var client = host.CreateClient();
 
         using var answer = await client.GetAsync(new Uri(path, UriKind.Relative));
@@ -50,7 +50,7 @@ public sealed partial class SecurityHeadersTests
     [Fact]
     public async Task Get_when_a_page_is_asked_for_admits_its_import_map_by_the_nonce_of_the_request()
     {
-        await using var host = new WebApplicationFactory<Program>();
+        await using var host = new WebTestHost();
         using var client = host.CreateClient();
 
         using var first = await client.GetAsync(new Uri("/", UriKind.Relative));
@@ -80,7 +80,7 @@ public sealed partial class SecurityHeadersTests
     [Fact]
     public async Task Services_when_the_host_is_built_register_no_response_compression()
     {
-        await using var host = new WebApplicationFactory<Program>();
+        await using var host = new WebTestHost();
 
         Assert.Null(host.Services.GetService<IResponseCompressionProvider>());
     }
@@ -108,7 +108,7 @@ public sealed partial class SecurityHeadersTests
     [Fact]
     public async Task Services_when_the_host_is_built_trust_the_forwarded_scheme_and_caller_from_any_proxy()
     {
-        await using var host = new WebApplicationFactory<Program>();
+        await using var host = new WebTestHost();
 
         var options = host
             .Services
@@ -180,7 +180,7 @@ public sealed partial class SecurityHeadersTests
 
     private static WebApplicationFactory<Program> Production(Action<IWebHostBuilder> configure)
     {
-        return new WebApplicationFactory<Program>()
+        return new WebTestHost()
             .WithWebHostBuilder
             (
                 builder =>

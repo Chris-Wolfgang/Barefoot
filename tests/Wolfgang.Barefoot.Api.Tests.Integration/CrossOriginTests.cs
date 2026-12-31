@@ -55,7 +55,7 @@ public sealed class CrossOriginTests
 
     private static WebApplicationFactory<Program> Factory()
     {
-        return new WebApplicationFactory<Program>()
+        return new ApiTestHost()
             .WithWebHostBuilder(builder => builder.UseSetting("Cors:AllowedOrigins:0", Allowed));
     }
 

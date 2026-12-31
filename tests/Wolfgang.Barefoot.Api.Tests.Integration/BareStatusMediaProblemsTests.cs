@@ -17,7 +17,7 @@ public sealed class BareStatusMediaProblemsTests
     [Fact]
     public async Task Post_when_the_body_is_plain_text_answers_415_unsupported_media_type()
     {
-        await using var factory = new WebApplicationFactory<Program>()
+        await using var factory = new ApiTestHost()
             .WithWebHostBuilder(builder => builder.UseSetting(SignIn.ModeKey, nameof(SignInMode.Local)));
         using var client = factory.CreateClient();
 

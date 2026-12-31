@@ -14,7 +14,7 @@ public sealed class VersionEndpointTests
     [Fact]
     public async Task Get_when_the_caller_sends_no_token_returns_the_contract_this_build_serves()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
         using var client = factory.CreateClient();
 
         var version = await client.GetFromJsonAsync(Route, ContractsJson.Default.VersionResponse);
@@ -31,7 +31,7 @@ public sealed class VersionEndpointTests
     [Fact]
     public async Task Get_when_called_writes_camelCase_json()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
         using var client = factory.CreateClient();
 
         var body = await client.GetStringAsync(Route);

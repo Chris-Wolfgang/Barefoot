@@ -10,7 +10,7 @@ public sealed class SearchEndpointsTests
     [InlineData("/api/v0/searches/40000000-0000-4000-8000-000000000001")]
     public async Task Get_when_the_caller_sends_no_token_answers_the_problem_of_401(string route)
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
         using var client = factory.CreateClient();
 
         using var response = await client.GetAsync(new Uri(route, UriKind.Relative));

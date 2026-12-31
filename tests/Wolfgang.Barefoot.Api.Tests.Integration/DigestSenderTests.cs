@@ -84,7 +84,7 @@ public sealed class DigestSenderTests : IDisposable
         var searches = new InMemoryRunNoticeStore();
         searches.Hold(Search, new SearchOwner(Guid.NewGuid(), "Winter week"));
 
-        return new WebApplicationFactory<Program>()
+        return new ApiTestHost()
             .WithWebHostBuilder
             (
                 builder =>

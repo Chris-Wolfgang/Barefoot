@@ -49,7 +49,7 @@ public sealed class TermsHostTests
     [Fact]
     public async Task Prerender_when_nobody_signs_in_shows_the_page()
     {
-        await using var host = new WebApplicationFactory<Program>();
+        await using var host = new WebTestHost();
         using var browser = host.CreateClient();
 
         Assert.Contains("Go to your searches", await browser.GetStringAsync(new Uri("/", UriKind.Relative), CancellationToken.None), StringComparison.Ordinal);

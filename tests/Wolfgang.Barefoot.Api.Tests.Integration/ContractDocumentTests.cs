@@ -21,7 +21,7 @@ public sealed class ContractDocumentTests
     [Fact]
     public async Task Get_when_compared_with_the_committed_document_is_identical()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
         using var client = factory.CreateClient();
         var path = Path.Combine(RootAbove(AppContext.BaseDirectory), CommittedPath);
 
@@ -36,7 +36,7 @@ public sealed class ContractDocumentTests
     [Fact]
     public async Task Get_when_read_names_the_contract_version_its_revision_and_no_server()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
         using var client = factory.CreateClient();
 
         var served = await client.GetStringAsync(new Uri(ContractDocument.Route, UriKind.Relative));

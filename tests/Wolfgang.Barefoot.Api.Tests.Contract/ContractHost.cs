@@ -73,7 +73,7 @@ internal sealed class ContractHost : IAsyncDisposable
         var readiness = await ReadinessAsync(ready, clock);
         var pickupFolder = Path.Combine(Path.GetTempPath(), "barefoot-contract-" + Guid.NewGuid().ToString("N"));
 
-        var factory = new WebApplicationFactory<Program>()
+        var factory = new ApiTestHost()
             .WithWebHostBuilder
             (
                 builder =>

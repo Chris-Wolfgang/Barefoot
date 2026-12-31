@@ -20,7 +20,7 @@ public sealed class ProblemExceptionHandlerTests
     [Fact]
     public async Task TryHandleAsync_when_a_service_refused_answers_with_the_problem_of_its_code()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
         await using var failing = FailingWith(factory, new ErrorCodeException(PreconditionErrors.Failed));
         using var client = failing.CreateClient();
 
@@ -43,7 +43,7 @@ public sealed class ProblemExceptionHandlerTests
     [Fact]
     public async Task TryHandleAsync_when_nobody_foresaw_the_failure_answers_500_with_the_trace_id_and_nothing_of_the_exception()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
         await using var failing = FailingWith(factory, new InvalidOperationException("the connection string is Server=sql-server-only"));
         using var client = failing.CreateClient();
 
@@ -67,7 +67,7 @@ public sealed class ProblemExceptionHandlerTests
     [Fact]
     public async Task TryHandleAsync_when_the_host_could_not_read_the_request_answers_400_malformed()
     {
-        await using var factory = new WebApplicationFactory<Program>();
+        await using var factory = new ApiTestHost();
         await using var failing = FailingWith(factory, new BadHttpRequestException("Failed to read parameter \"long id\" from route value \"abc\"."));
         using var client = failing.CreateClient();
 

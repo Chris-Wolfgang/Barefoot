@@ -15,7 +15,7 @@ public sealed class NotFoundPageTests
     [InlineData("/a/b/c")]
     public async Task Get_when_no_page_has_the_address_shows_the_not_found_page_with_404(string path)
     {
-        await using var host = new WebApplicationFactory<Program>();
+        await using var host = new WebTestHost();
         using var client = host.CreateClient();
 
         using var answer = await client.GetAsync(new Uri(path, UriKind.Relative));
@@ -32,7 +32,7 @@ public sealed class NotFoundPageTests
     [Fact]
     public async Task Get_when_the_not_found_page_is_asked_for_by_its_own_address_answers_ok()
     {
-        await using var host = new WebApplicationFactory<Program>();
+        await using var host = new WebTestHost();
         using var client = host.CreateClient();
 
         using var answer = await client.GetAsync(new Uri(WebHost.NotFoundPath, UriKind.Relative));
