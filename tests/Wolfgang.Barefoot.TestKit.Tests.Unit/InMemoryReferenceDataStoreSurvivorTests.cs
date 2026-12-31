@@ -35,7 +35,7 @@ public sealed class InMemoryReferenceDataStoreSurvivorTests
                 Version: 1
             )
         );
-        Assert.True(PageQuery.TryResolve(new PageRequest(Size: 5), ReferenceLists.AirportFields, ReferenceLists.ByCode, out var query));
+        Assert.True(PageQuery.TryResolve(new PageRequest(Size: 5), ReferenceLists.ResortFields, ReferenceLists.ByCode, out var query));
 
         var page = await _store.ListResortsAsync(find: null, query, withSearchCounts: true, CancellationToken.None);
 
