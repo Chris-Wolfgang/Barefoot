@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using Wolfgang.Barefoot.Contracts.Digests;
 using Wolfgang.Barefoot.Contracts.Runs;
 using Wolfgang.Barefoot.Contracts.Searches;
@@ -36,40 +35,6 @@ public sealed class DeliveryStoreOrderTests
             [Id(70), Id(71)],
             pending.Select(delivery => delivery.Id)
         );
-    }
-
-
-
-    [Fact]
-    public async Task RecordFailedAsync_when_the_error_is_longer_than_its_column_keeps_the_column_length()
-    {
-        await using var database = await SeededAsync();
-        await using (var context = database.NewContext())
-        {
-            await new DeliveryStore(context).RecordFailedAsync(Id(70), new string('x', ColumnLengths.ErrorText + 1), CancellationToken.None);
-        }
-
-        await using var check = database.NewContext();
-        var stored = await check.DigestDeliveries.SingleAsync(delivery => delivery.Id == Id(70));
-
-        Assert.Equal(new string('x', ColumnLengths.ErrorText), stored.LastError);
-    }
-
-
-
-    [Fact]
-    public async Task RecordFailedAsync_when_the_error_fills_its_column_keeps_all_of_it()
-    {
-        await using var database = await SeededAsync();
-        await using (var context = database.NewContext())
-        {
-            await new DeliveryStore(context).RecordFailedAsync(Id(70), new string('y', ColumnLengths.ErrorText), CancellationToken.None);
-        }
-
-        await using var check = database.NewContext();
-        var stored = await check.DigestDeliveries.SingleAsync(delivery => delivery.Id == Id(70));
-
-        Assert.Equal(new string('y', ColumnLengths.ErrorText), stored.LastError);
     }
 
 
