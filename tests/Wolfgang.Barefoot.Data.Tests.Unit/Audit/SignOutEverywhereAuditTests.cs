@@ -53,7 +53,7 @@ public sealed class SignOutEverywhereAuditTests
         Assert.Equal(Admin.ToString(), header.OnBehalfOfUserId);
         Assert.Equal(Now.AddMinutes(5).UtcDateTime, header.AuditedAtUtc);
         Assert.Equal(["sessions_valid_after_utc", "version"], details.Keys.Order(StringComparer.Ordinal));
-        Assert.NotNull(details["sessions_valid_after_utc"]);
+        Assert.Equal("2026-11-04T06:45:00.0000000+00:00", details["sessions_valid_after_utc"]);
         Assert.Equal("2", details["version"]);
     }
 }
