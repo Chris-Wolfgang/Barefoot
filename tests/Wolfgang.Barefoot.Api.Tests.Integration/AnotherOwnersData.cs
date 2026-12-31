@@ -98,6 +98,9 @@ public sealed class AnotherOwnersData : IAsyncLifetime, IDisposable
     /// <inheritdoc />
     public async Task InitializeAsync()
     {
+        // Made here so the clean-up in Dispose always has a folder to delete.
+        Directory.CreateDirectory(_pickupFolder);
+
         await _connection.OpenAsync();
 
         var clock = TestClock.At(Today);
@@ -171,10 +174,7 @@ public sealed class AnotherOwnersData : IAsyncLifetime, IDisposable
     {
         _connection.Dispose();
 
-        if (Directory.Exists(_pickupFolder))
-        {
-            Directory.Delete(_pickupFolder, recursive: true);
-        }
+        Directory.Delete(_pickupFolder, recursive: true);
     }
 
 
