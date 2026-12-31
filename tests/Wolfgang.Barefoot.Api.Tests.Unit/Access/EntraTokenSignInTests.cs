@@ -16,6 +16,7 @@ namespace Wolfgang.Barefoot.Api.Tests.Unit.Access;
 /// is its <c>oid</c>, their roles its <c>roles</c>, and a token the API cannot trust signs nobody in
 /// (ADR 0005; Barefoot#58). The tokens are signed by a key made for the test run.
 /// </summary>
+[Collection(EntraSignInCollection.Name)]
 public sealed class EntraTokenSignInTests
 {
     private static readonly Guid Pat = Guid.Parse("40000000-0000-4000-8000-000000000001");
