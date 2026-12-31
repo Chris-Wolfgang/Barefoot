@@ -232,6 +232,24 @@ public sealed class ApiTransportRetryTests
     /// Starts the call and moves the clock on until it is done, and gives it back done, without
     /// awaiting it: the test reads how it ended.
     /// </summary>
+    /// <typeparam name="T">What the call answers.</typeparam>
+    /// <param name="start">Starts the call.</param>
+    /// <param name="step">How far the clock moves each turn; <see cref="RetryPolicy.MaxDelay"/> when not given.</param>
+    private async Task<Task<T>> SettledAsync<T>(Func<Task<T>> start, TimeSpan? step = null)
+    {
+        var call = start();
+
+        await _clock.AdvanceUntilCompletedAsync(call, step ?? RetryPolicy.MaxDelay);
+
+        return call;
+    }
+
+
+
+    /// <summary>
+    /// Starts the call and moves the clock on until it is done, and gives it back done, without
+    /// awaiting it: the test reads how it ended.
+    /// </summary>
     /// <param name="start">Starts the call.</param>
     /// <param name="step">How far the clock moves each turn; <see cref="RetryPolicy.MaxDelay"/> when not given.</param>
     private async Task<Task> SettledAsync(Func<Task> start, TimeSpan? step = null)
