@@ -41,7 +41,11 @@ public sealed class MigrateScriptTests : IDisposable
 
         var sql = await File.ReadAllTextAsync(_output);
         Assert.Contains("CREATE TABLE [app_user] (", sql, StringComparison.Ordinal);
-        Assert.Contains($"VALUES (N'{TestSchema.Shipped}', N'", sql, StringComparison.Ordinal);
+        Assert.All
+        (
+            TestSchema.ShippedAll,
+            id => Assert.Contains($"VALUES (N'{id}', N'", sql, StringComparison.Ordinal)
+        );
     }
 
 
@@ -52,7 +56,7 @@ public sealed class MigrateScriptTests : IDisposable
         var run = await RunAsync("migrate", "--script", "--output", _output);
 
         Assert.Equal(ExitCode.Ok, run.ExitCode);
-        Assert.Equal($"script: {_output}\ndirection: up\nmigrations: {TestSchema.Shipped}{Environment.NewLine}", run.Output);
+        Assert.Equal($"script: {_output}\ndirection: up\nmigrations: {TestSchema.ShippedListed}{Environment.NewLine}", run.Output);
         Assert.Empty(run.Error);
     }
 

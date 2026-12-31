@@ -178,4 +178,31 @@ public sealed class TestClockTests
             () => clock.AdvanceUntilCompletedAsync(null!, TimeSpan.FromMinutes(1))
         );
     }
+
+
+
+    [Fact]
+    public void Recording_when_called_starts_at_the_default_instant_with_no_waits()
+    {
+        var clock = TestClock.Recording();
+
+        Assert.Equal(TestClock.DefaultStart, clock.GetUtcNow());
+        Assert.Empty(clock.Waits);
+    }
+
+
+
+    [Fact]
+    public async Task Recording_when_timers_are_asked_for_lists_each_due_time_in_order_and_still_fires_them()
+    {
+        var clock = TestClock.Recording();
+
+        var delay = Task.Delay(TimeSpan.FromSeconds(3), clock);
+        using var stop = new CancellationTokenSource(TimeSpan.FromMilliseconds(500), clock);
+        clock.Advance(TimeSpan.FromSeconds(3));
+        await delay;
+
+        Assert.Equal([TimeSpan.FromSeconds(3), TimeSpan.FromMilliseconds(500)], clock.Waits);
+        Assert.True(stop.IsCancellationRequested);
+    }
 }

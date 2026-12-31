@@ -37,6 +37,17 @@ public static class TestClock
 
 
     /// <summary>
+    /// A clock that starts at <see cref="DefaultStart"/> and records the due time of every timer asked
+    /// of it (<see cref="WaitRecordingClock.Waits"/>).
+    /// </summary>
+    public static WaitRecordingClock Recording()
+    {
+        return new WaitRecordingClock(DefaultStart);
+    }
+
+
+
+    /// <summary>
     /// A clock that starts at <paramref name="start"/>.
     /// </summary>
     /// <param name="start">The instant the clock first reports. Any offset is accepted; the clock reports it in UTC.</param>

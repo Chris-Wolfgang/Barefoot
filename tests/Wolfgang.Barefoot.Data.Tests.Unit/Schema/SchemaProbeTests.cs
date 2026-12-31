@@ -143,8 +143,8 @@ public sealed class SchemaProbeTests
 
         Assert.Equal(SchemaState.MissingMigration, status.State);
         Assert.Null(status.Current);
-        Assert.Equal(Shipped(context), status.Expected);
-        Assert.Equal([Shipped(context)], status.Pending);
+        Assert.Equal(Latest(context), status.Expected);
+        Assert.Equal(ShippedAll(context), status.Pending);
     }
 
 
@@ -154,13 +154,13 @@ public sealed class SchemaProbeTests
     {
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.NewContext();
-        await WriteHistoryAsync(context, Shipped(context));
+        await WriteHistoryAsync(context, [.. ShippedAll(context)]);
 
         var status = await SchemaProbe.ReadAsync(context);
 
         Assert.Equal(SchemaState.UpToDate, status.State);
-        Assert.Equal(Shipped(context), status.Current);
-        Assert.Equal(Shipped(context), status.Expected);
+        Assert.Equal(Latest(context), status.Current);
+        Assert.Equal(Latest(context), status.Expected);
     }
 
 
@@ -172,13 +172,13 @@ public sealed class SchemaProbeTests
 
         await using var database = await TestDatabase.CreateAsync();
         await using var context = database.NewContext();
-        await WriteHistoryAsync(context, Shipped(context), Later);
+        await WriteHistoryAsync(context, [.. ShippedAll(context), Later]);
 
         var status = await SchemaProbe.ReadAsync(context);
 
         Assert.Equal(SchemaState.NewerSchema, status.State);
         Assert.Equal(Later, status.Current);
-        Assert.Equal(Shipped(context), status.Expected);
+        Assert.Equal(Latest(context), status.Expected);
         Assert.Equal([Later], status.Unknown);
     }
 
@@ -197,9 +197,21 @@ public sealed class SchemaProbeTests
 
 
 
-    private static string Shipped(BarefootDbContext context)
+    /// <summary>The ids of every migration this build ships, oldest first.</summary>
+    private static List<string> ShippedAll(BarefootDbContext context)
     {
-        return Assert.Single(context.Database.GetMigrations());
+        var ids = context.Database.GetMigrations().ToList();
+        Assert.NotEmpty(ids);
+
+        return ids;
+    }
+
+
+
+    /// <summary>The id of the last migration this build ships: the one a database must be at.</summary>
+    private static string Latest(BarefootDbContext context)
+    {
+        return ShippedAll(context)[^1];
     }
 
 

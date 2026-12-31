@@ -387,7 +387,7 @@ public sealed class AssignOwnerTests
 
         Assert.Equal(ExitCode.MissingMigration, run.ExitCode);
         Assert.Empty(run.Output);
-        Assert.Equal($"Missing migration: {TestSchema.Shipped}. Run `bf-maint migrate`.{Environment.NewLine}", run.Error);
+        Assert.Equal($"Missing migration: {TestSchema.ShippedListed}. Run `bf-maint migrate`.{Environment.NewLine}", run.Error);
     }
 
 
@@ -395,7 +395,7 @@ public sealed class AssignOwnerTests
     [Fact]
     public async Task RunAsync_when_the_database_is_newer_than_the_build_exits_Refused_before_reading_a_row()
     {
-        await using var schema = await TestSchema.CreateAsync(TestSchema.Shipped, "99990101000000_Later");
+        await using var schema = await TestSchema.CreateAsync([.. TestSchema.ShippedAll, "99990101000000_Later"]);
 
         var run = await RunAsync(schema, Target.ToString());
 
