@@ -149,7 +149,9 @@ public sealed class TestClockTests
 
         await Assert.ThrowsAsync<TimeoutException>
         (
+#pragma warning disable VSTHRD003 // The test owns this never-ending call; handing it to the helper is what is under test.
             () => clock.AdvanceUntilCompletedAsync(never.Task, TimeSpan.FromMinutes(1), TimeSpan.FromMilliseconds(50))
+#pragma warning restore VSTHRD003
         );
     }
 
