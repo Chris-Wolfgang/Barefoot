@@ -111,14 +111,20 @@ public sealed class MigrateStatusTests
 
 
 
-    [Fact]
-    public async Task RunAsync_when_the_connection_string_is_not_valid_exits_Usage_without_quoting_it()
+    [Theory]
+    [InlineData("migrate", "--status")]
+    [InlineData("migrate")]
+    [InlineData("grant-roles")]
+    [InlineData("verify-schema")]
+    [InlineData("assign-owner", "11111111-1111-1111-1111-111111111111")]
+    public async Task RunAsync_when_the_connection_string_is_not_valid_exits_Usage_without_quoting_it(params string[] args)
     {
-        var run = await RunAsync(Status, NotAConnectionString);
+        var run = await RunAsync(args, NotAConnectionString);
 
         Assert.Equal(ExitCode.Usage, run.ExitCode);
         Assert.Empty(run.Output);
         Assert.Equal($"The connection string ConnectionStrings:Barefoot is not a valid connection string.{Environment.NewLine}", run.Error);
+        Assert.DoesNotContain(run.Logged, line => $"{line.Message}{line.Exception}".Contains(ConnectionString, StringComparison.Ordinal));
     }
 
 
