@@ -1,0 +1,80 @@
+# Close the issues a change resolves when it lands on develop.
+#
+# GitHub acts on "Closes #N" only when a change reaches the default branch (main). Work here
+# lands on develop first, so without this an issue stays open until the next develop -> main
+# merge. On every push to develop this reads the messages of the commits that arrived and
+# closes each open issue one of them names with a closing keyword (close, closes, closed,
+# fix, fixes, fixed, resolve, resolves, resolved). "Part of #N" closes nothing. A pull request
+# number in a message is skipped. Each closed issue gets a comment naming the commit, and loses
+# the "in progress" label.
+
+name: Close Landed Issues
+
+on:
+  push:
+    branches: [develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  close:
+    name: "Close issues named by the commits that landed"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Close the issues
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.event.after }}
+        run: |
+          set -euo pipefail
+
+          if [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "develop was created by this push; nothing to compare."
+            exit 0
+          fi
+
+          # The commits this push brought (the compare API lists up to 250).
+          gh api "repos/$REPO/compare/$BEFORE...$AFTER" \
+            --jq '.commits[] | {sha, message: .commit.message} | @json' > commits.jsonl
+
+          : > closes.txt
+          while IFS= read -r line; do
+            sha=$(jq -r .sha <<< "$line")
+            jq -r .message <<< "$line" \
+              | grep -oiE '(^|[^[:alnum:]_])(close[sd]?|fix(e[sd])?|resolve[sd]?):? +#[0-9]+' \
+              | grep -oE '[0-9]+$' \
+              | while IFS= read -r number; do echo "$number $sha"; done >> closes.txt || true
+          done < commits.jsonl
+
+          # One line per issue: the first commit that named it.
+          sort -n -k1,1 -s closes.txt | awk '!seen[$1]++' > first.txt
+          if [ ! -s first.txt ]; then
+            echo "No commit in this push names an issue to close."
+            exit 0
+          fi
+
+          while read -r number sha; do
+            info=$(gh api "repos/$REPO/issues/$number" \
+              --jq '{state, pr: (.pull_request != null)} | "\(.state) \(.pr)"' 2>/dev/null || echo "missing false")
+            read -r state is_pr <<< "$info"
+            if [ "$is_pr" = "true" ] || [ "$state" != "open" ]; then
+              echo "#$number: skipped ($state, pull request: $is_pr)"
+              continue
+            fi
+            gh issue close "$number" -R "$REPO" --comment \
+              "Closed by $sha, which reached \`develop\` in $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID. GitHub closes issues by keyword only on the default branch, so this workflow does it on \`develop\`."
+            gh issue edit "$number" -R "$REPO" --remove-label "in progress" > /dev/null 2>&1 || true
+            echo "#$number: closed (named by $sha)"
+          done < first.txt
