@@ -19,7 +19,10 @@ public sealed class MigratePasswordTests
 
     [Theory]
     [InlineData("migrate", "--status")]
+    [InlineData("migrate")]
+    [InlineData("grant-roles")]
     [InlineData("verify-schema")]
+    [InlineData("assign-owner", "11111111-1111-1111-1111-111111111111")]
     public async Task RunAsync_when_the_password_is_for_another_machine_exits_Usage_without_quoting_it(params string[] args)
     {
         await using var schema = await TestSchema.CreateAsync(TestSchema.Shipped);
@@ -34,6 +37,7 @@ public sealed class MigratePasswordTests
             run.Error
         );
         Assert.DoesNotContain("hunter2", run.Error, StringComparison.Ordinal);
+        Assert.DoesNotContain(run.Logged, line => $"{line.Message}{line.Exception}".Contains("hunter2", StringComparison.Ordinal));
         Assert.Empty(schema.ConnectionStrings);
     }
 
