@@ -39,13 +39,16 @@ internal sealed class ContractHost : IAsyncDisposable
 
     private readonly WebApplicationFactory<Program> _factory;
 
+    private readonly string _pickupFolder;
 
 
-    private ContractHost(SqliteConnection connection, WebApplicationFactory<Program> factory, FakeTimeProvider clock)
+
+    private ContractHost(SqliteConnection connection, WebApplicationFactory<Program> factory, FakeTimeProvider clock, string pickupFolder)
     {
         _connection = connection;
         _factory = factory;
         Clock = clock;
+        _pickupFolder = pickupFolder;
     }
 
 
@@ -68,6 +71,7 @@ internal sealed class ContractHost : IAsyncDisposable
 
         var clock = TestClock.At(Today);
         var readiness = await ReadinessAsync(ready, clock);
+        var pickupFolder = Path.Combine(Path.GetTempPath(), "barefoot-contract-" + Guid.NewGuid().ToString("N"));
 
         var factory = new WebApplicationFactory<Program>()
             .WithWebHostBuilder
@@ -77,8 +81,8 @@ internal sealed class ContractHost : IAsyncDisposable
                     // A finished search's digest links to the web UI.
                     builder.UseSetting(DigestOptions.WebUiBaseUrlKey, "https://web.example.test/");
 
-                    // Sent digests land as files beside the tests, where the build output is.
-                    builder.UseSetting(MailOptions.PickupFolderKey, Path.Combine(AppContext.BaseDirectory, "mail-pickup"));
+                    // Sent digests land as files in a folder of this host's own, deleted with the host.
+                    builder.UseSetting(MailOptions.PickupFolderKey, pickupFolder);
 
                     if (signedIn)
                     {
@@ -108,7 +112,7 @@ internal sealed class ContractHost : IAsyncDisposable
                 }
             );
 
-        var host = new ContractHost(connection, factory, clock);
+        var host = new ContractHost(connection, factory, clock, pickupFolder);
         await host.CreateTablesAsync();
 
         return host;
@@ -145,6 +149,11 @@ internal sealed class ContractHost : IAsyncDisposable
     {
         await _factory.DisposeAsync();
         await _connection.DisposeAsync();
+
+        if (Directory.Exists(_pickupFolder))
+        {
+            Directory.Delete(_pickupFolder, recursive: true);
+        }
     }
 
 

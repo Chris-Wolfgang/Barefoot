@@ -49,6 +49,8 @@ public sealed class AnotherOwnersData : IAsyncLifetime, IDisposable
 
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
 
+    private readonly string _pickupFolder = Path.Combine(Path.GetTempPath(), "barefoot-owners-" + Guid.NewGuid().ToString("N"));
+
     private WebApplicationFactory<Program>? _factory;
 
 
@@ -96,6 +98,9 @@ public sealed class AnotherOwnersData : IAsyncLifetime, IDisposable
     /// <inheritdoc />
     public async Task InitializeAsync()
     {
+        // Made here so the clean-up in Dispose always has a folder to delete.
+        Directory.CreateDirectory(_pickupFolder);
+
         await _connection.OpenAsync();
 
         var clock = TestClock.At(Today);
@@ -114,7 +119,7 @@ public sealed class AnotherOwnersData : IAsyncLifetime, IDisposable
                 builder =>
                 {
                     builder.UseSetting(DigestOptions.WebUiBaseUrlKey, "https://web.example.test/");
-                    builder.UseSetting(MailOptions.PickupFolderKey, Path.Combine(AppContext.BaseDirectory, "mail-pickup"));
+                    builder.UseSetting(MailOptions.PickupFolderKey, _pickupFolder);
                     builder.UseSetting(SignIn.ModeKey, nameof(SignInMode.Local));
                     builder.ConfigureTestServices
                     (
@@ -168,6 +173,8 @@ public sealed class AnotherOwnersData : IAsyncLifetime, IDisposable
     public void Dispose()
     {
         _connection.Dispose();
+
+        Directory.Delete(_pickupFolder, recursive: true);
     }
 
 
