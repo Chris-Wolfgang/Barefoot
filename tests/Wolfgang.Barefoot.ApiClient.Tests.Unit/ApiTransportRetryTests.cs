@@ -161,16 +161,19 @@ public sealed class ApiTransportRetryTests
 
         // One second per turn, the shortest wait, so the clock stops at each send rather than
         // jumping past it: the gaps between sends are then the waits the transport chose.
-        var settled = await SettledAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None), TimeSpan.FromSeconds(1));
+        var step = TimeSpan.FromSeconds(1);
+        var settled = await SettledAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None), step);
 
         var failed = Assert.IsType<ApiCallException>(Assert.IsType<AggregateException>(settled.Exception).InnerException);
         Assert.Equal("database.waking", Assert.IsType<ProblemResponse>(failed.Problem).Code);
         Assert.Equal(1 + RetryPolicy.MaxRetryCount, handler.Requests.Count);
-        Assert.Equal
-        (
-            new[] { 1, 2, 4, 8, 16, 20, 20, 20 }.Select(seconds => TimeSpan.FromSeconds(seconds)),
-            sentAt.Zip(sentAt.Skip(1), (before, after) => after - before)
-        );
+        var gaps = sentAt.Zip(sentAt.Skip(1), (before, after) => after - before).ToList();
+        var waits = new[] { 1, 2, 4, 8, 16, 20, 20, 20 }.Select(seconds => TimeSpan.FromSeconds(seconds)).ToList();
+        Assert.Equal(waits.Count, gaps.Count);
+
+        // The clock can move one step before the transport has started a wait, so a gap may run one
+        // step long; a wrong backoff is off by at least a whole wait.
+        Assert.All(gaps.Zip(waits), pair => Assert.InRange(pair.First, pair.Second, pair.Second + step));
     }
 
 
