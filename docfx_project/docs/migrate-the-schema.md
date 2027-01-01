@@ -89,7 +89,7 @@ and it sets `QUOTED_IDENTIFIER` on itself, which the schema's filtered indexes n
 | Command | Does |
 |---|---|
 | `bf-maint grant-roles` | creates the API's database user, `barefoot-api`, with read and write roles. Changes nothing when already done. Skipped on a server that is not Azure SQL Database |
-| `bf-maint verify-schema` | compares the live tables, columns, keys, indexes and foreign keys with what this build expects, prints `differences: <n>` and one line per difference on stderr. Changes nothing. Exits 0 when they match, 1 when they do not |
+| `bf-maint verify-schema` | compares the live tables, columns, keys, indexes and foreign keys with what this build expects, including the binary collation of the case-sensitive columns, prints `differences: <n>` and one line per difference on stderr. Changes nothing. Exits 0 when they match, 1 when they do not |
 | `bf-maint assign-owner <oid>` | run once, after sign-in works: moves everything created before then by the placeholder "Unassigned" user to the user `<oid>`, who must have signed in once |
 
 ## Exit codes

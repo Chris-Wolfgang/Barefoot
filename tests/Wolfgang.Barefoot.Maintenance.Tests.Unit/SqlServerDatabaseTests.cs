@@ -69,6 +69,22 @@ public sealed class SqlServerDatabaseTests
 
 
 
+    [Fact]
+    public void CatalogQuery_when_read_names_the_binary_collation_of_a_column_that_has_it_and_no_other()
+    {
+        var query = SqlServerDatabase.CatalogQuery;
+
+        Assert.Contains
+        (
+            "CASE WHEN c.collation_name = N'Latin1_General_100_BIN2' THEN N' collate Latin1_General_100_BIN2' ELSE N'' END",
+            query,
+            StringComparison.Ordinal
+        );
+        Assert.Equal(1, Count(query, "collation_name"));
+    }
+
+
+
     private static int Count(string text, string part)
     {
         return text.Split(part).Length - 1;

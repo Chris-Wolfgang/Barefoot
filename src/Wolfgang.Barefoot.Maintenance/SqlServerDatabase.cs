@@ -2,6 +2,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Wolfgang.Barefoot.Data;
 using Wolfgang.Barefoot.Data.Audit;
+using Wolfgang.Barefoot.Data.Migrations;
 using Wolfgang.Barefoot.Data.Readiness;
 
 namespace Wolfgang.Barefoot.Maintenance;
@@ -51,10 +52,11 @@ internal static class SqlServerDatabase
     /// <summary>
     /// Reads the schema of the database as the lines <see cref="SchemaLines"/> describes, one per
     /// table, column, key, index and foreign key, in a column named <c>Value</c>. The migrations
-    /// history table is left out: it is not part of the model.
+    /// history table is left out: it is not part of the model. A column names its collation only when it
+    /// is <see cref="OrdinalCollation.Name"/>, as the model's lines do.
     /// </summary>
     public const string CatalogQuery =
-        """
+        $"""
         SELECT CAST(N'table ' + t.name + N'|' AS nvarchar(max)) AS [Value]
         FROM sys.tables t
         WHERE t.is_ms_shipped = 0 AND t.name <> N'__EFMigrationsHistory'
@@ -67,6 +69,7 @@ internal static class SqlServerDatabase
                 WHEN ty.name IN (N'datetime2', N'datetimeoffset', N'time') AND c.scale <> 7 THEN ty.name + N'(' + CAST(c.scale AS nvarchar(10)) + N')'
                 ELSE ty.name
               END
+            + CASE WHEN c.collation_name = N'{OrdinalCollation.Name}' THEN N'{SchemaLines.CollationMark}{OrdinalCollation.Name}' ELSE N'' END
             + CASE WHEN c.is_nullable = 1 THEN N' null' ELSE N' not null' END
         FROM sys.columns c
         JOIN sys.tables t ON t.object_id = c.object_id
