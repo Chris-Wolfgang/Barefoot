@@ -28,6 +28,25 @@ public sealed class ApiHostTests
 
         var endpoint = VersionRouteOf(app);
 
+        // The copy for the clients built before the route moved to the root (Barefoot#913): anonymous,
+        // and not in the document, whose operation is the root route.
+        Assert.NotNull(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
+        Assert.NotNull(endpoint.Metadata.GetMetadata<IExcludeFromDescriptionMetadata>());
+        Assert.Null(endpoint.Metadata.GetMetadata<IEndpointNameMetadata>());
+        Assert.Contains("Version", endpoint.Metadata.GetMetadata<ITagsMetadata>()?.Tags ?? []);
+    }
+
+
+
+    [Fact]
+    public async Task Create_when_called_maps_the_version_operation_at_the_root_for_anyone()
+    {
+        await using var app = ApiHost.Create([]);
+
+        var endpoint = RouteOf(app, "/version");
+
+        Assert.NotNull(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
+        Assert.Null(endpoint.Metadata.GetMetadata<IExcludeFromDescriptionMetadata>());
         Assert.Equal(VersionEndpoint.OperationId, endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()?.EndpointName);
         Assert.Contains("Version", endpoint.Metadata.GetMetadata<ITagsMetadata>()?.Tags ?? []);
     }
@@ -137,14 +156,22 @@ public sealed class ApiHostTests
 
 
 
-    /// <summary>The endpoint the version route maps to.</summary>
+    /// <summary>The endpoint the version route under the prefix maps to.</summary>
     private static RouteEndpoint VersionRouteOf(WebApplication app)
+    {
+        return RouteOf(app, ApiHost.RoutePrefix + "/version");
+    }
+
+
+
+    /// <summary>The one endpoint whose route is <paramref name="route"/>.</summary>
+    private static RouteEndpoint RouteOf(WebApplication app, string route)
     {
         return ((IEndpointRouteBuilder)app)
             .DataSources
             .SelectMany(source => source.Endpoints)
             .OfType<RouteEndpoint>()
-            .Single(candidate => string.Equals(candidate.RoutePattern.RawText, ApiHost.RoutePrefix + "/version", StringComparison.Ordinal));
+            .Single(candidate => string.Equals(candidate.RoutePattern.RawText, route, StringComparison.Ordinal));
     }
 
 

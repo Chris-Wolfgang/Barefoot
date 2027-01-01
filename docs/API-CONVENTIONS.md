@@ -127,6 +127,9 @@ an operation returns and is reviewed with the PR (phase 4).
   has one authorization policy, named `permission:<name>`. A bare `RequireAuthorization()`, a role check or
   any other policy does not count as a declaration.
 - `GET /version` is anonymous and never touches the database.
+- `GET /version` and `GET /readiness` are at the root, outside the version prefix (ADR 0017 §10). Their
+  `/api/v0/` copies answer the same for clients built before they moved, are not in the OpenAPI document,
+  and are dropped with `v0`.
 - Authentication endpoints are never response-compressed (BREACH).
 
 **Enforced by:** `EndpointAccessTests` in `Wolfgang.Barefoot.Api.Tests.Unit`, which fails any endpoint of
@@ -149,7 +152,8 @@ readiness state of ADR 0001 and answers `503` with one of these codes until the 
 - `Retry-After` is set when it is known *(open: gap A-3)*. Today that is `database.quota_exhausted` alone,
   at the instant the allowance resets.
 - Data endpoints map on the gated group of `ApiHost` (made by `ReadinessGate.MapGated`). Only
-  `GET /version`, `GET /readiness`, `GET /system/schema` and the OpenAPI document map outside it.
+  `GET /version`, `GET /readiness` (both at the root, with their `/api/v0/` copies), `GET /api/v0/system/schema`
+  and the OpenAPI document map outside it.
 - A connection that cannot be opened sends a `Ready` host back to `Unknown`, so the next request probes again.
 - `Unavailable` is re-probed only when a request arrives, at most once every 30 seconds, never from a timer.
 - `GET /system/schema` answers `{current, expected, upToDate}` from the same code path `bf-maint` uses.
@@ -301,7 +305,9 @@ serialize the same way; the committed OpenAPI document (`docs/api/openapi-v0.jso
 
 ## Versioning
 
-- The API is versioned by path: `/api/v{n}/…`. Every route lives under the version prefix.
+- The API is versioned by path: `/api/v{n}/…`. Every route lives under the version prefix, except
+  `GET /version` and `GET /readiness`, which are at the root so a client of any version can ask them
+  (ADR 0017 §10).
 - `/api/v0/…` is **unstable**. It may break. A breaking change carries a `breaking` changelog fragment.
 - `v1` **freezes at 1.0**. After that it changes only additively.
 - `docs/api/frozen.txt` lists the frozen versions.

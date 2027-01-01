@@ -110,16 +110,22 @@ internal static class ApiHost
 
 
     /// <summary>
-    /// Maps every route: under the version prefix, the ones answerable whatever the state of the
-    /// database, and the data endpoints behind <see cref="ReadinessGate"/>; and the OpenAPI document.
+    /// Maps every route: at the root, <c>GET /version</c> and <c>GET /readiness</c>; under the version
+    /// prefix, the ones answerable whatever the state of the database, and the data endpoints behind
+    /// <see cref="ReadinessGate"/>; and the OpenAPI document.
     /// </summary>
     /// <param name="app">The application.</param>
     private static void MapRoutes(WebApplication app)
     {
-        // Answerable whatever the state of the database (ADR 0001 §2, ADR 0017 §10).
+        // Outside the version prefix, so a client of any contract version can ask them (ADR 0017 §10).
+        app.MapVersion();
+        app.MapReadiness();
+
+        // Answerable whatever the state of the database (ADR 0001 §2). The copies of /version and
+        // /readiness serve the clients built before they moved to the root, and go with v0 (Barefoot#913).
         var open = app.MapGroup(RoutePrefix);
-        open.MapVersion();
-        open.MapReadiness();
+        open.MapVersionCopy();
+        open.MapReadinessCopy();
         open.MapSystemSchema();
 
         // Every data endpoint maps on this group: until the database is ready it answers the readiness 503.

@@ -49,7 +49,7 @@ public sealed class SettingsCommandTests
         Assert.Equal
         (
             [
-                new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/version"), null),
+                new RecordedRequest(HttpMethod.Get, new Uri(Root, "version"), null),
                 new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/settings"), "Bearer"),
             ],
             network.Requests

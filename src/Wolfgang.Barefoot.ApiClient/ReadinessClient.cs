@@ -21,7 +21,8 @@ public sealed class ReadinessClient
 
 
     /// <summary>
-    /// Where the database stands. Anyone may ask, signed in or not, and the API always answers.
+    /// Where the database stands. Anyone may ask, signed in or not, and the API always answers. The
+    /// route is at the API's root, outside the version prefix (ADR 0017 §10).
     /// </summary>
     /// <param name="cancellationToken">Stops the call.</param>
     /// <returns>The readiness state, with how long and how often it has tried.</returns>
@@ -29,7 +30,7 @@ public sealed class ReadinessClient
     [Operation("getReadiness")]
     public Task<ReadinessResponse> GetAsync(CancellationToken cancellationToken)
     {
-        return _transport.GetAsync("readiness", ContractsJson.Default.ReadinessResponse, signedIn: false, cancellationToken);
+        return _transport.GetAtRootAsync("readiness", ContractsJson.Default.ReadinessResponse, cancellationToken);
     }
 
 

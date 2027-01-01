@@ -35,7 +35,7 @@ public sealed class SendDigestsCommandTests
         Assert.Equal
         (
             [
-                new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/version"), null),
+                new RecordedRequest(HttpMethod.Get, new Uri(Root, "version"), null),
                 new RecordedRequest(HttpMethod.Post, new Uri(Root, $"api/v0/runs/{Run}/digests/send"), "Bearer"),
             ],
             network.Requests

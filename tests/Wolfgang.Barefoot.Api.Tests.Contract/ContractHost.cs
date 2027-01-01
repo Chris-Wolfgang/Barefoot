@@ -120,6 +120,14 @@ internal sealed class ContractHost : IAsyncDisposable
 
 
 
+    /// <summary>A bare HTTP client of the host, for a route no <see cref="ApiClient.ApiClient"/> method calls.</summary>
+    public HttpClient Http()
+    {
+        return _factory.CreateClient();
+    }
+
+
+
     /// <summary>A client of the host, signed in with a fixed token.</summary>
     public ApiClient.ApiClient Client()
     {

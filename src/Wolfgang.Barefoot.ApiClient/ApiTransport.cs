@@ -59,6 +59,23 @@ internal sealed class ApiTransport
 
 
     /// <summary>
+    /// Reads one record with an anonymous <c>GET</c> of a route at the API's root, outside the version
+    /// prefix: <c>version</c> and <c>readiness</c> (ADR 0017 §10).
+    /// </summary>
+    /// <typeparam name="T">The record the operation answers with.</typeparam>
+    /// <param name="path">The route below the API's root, such as <c>version</c>.</param>
+    /// <param name="type">How the record is read; from <see cref="ContractsJson"/>.</param>
+    /// <param name="cancellationToken">Stops the call.</param>
+    /// <exception cref="ApiCallException">The API answered with a status that is not a success.</exception>
+    /// <exception cref="JsonException">A success came with no record.</exception>
+    internal Task<T> GetAtRootAsync<T>(string path, JsonTypeInfo<T> type, CancellationToken cancellationToken)
+    {
+        return ReadAsync(() => new HttpRequestMessage(HttpMethod.Get, path), type, signedIn: false, repeatSafe: true, cancellationToken);
+    }
+
+
+
+    /// <summary>
     /// Reads a signed-in <c>GET</c> whose operation answers <c>204</c> when there is nothing to read.
     /// </summary>
     /// <typeparam name="T">The record the operation answers.</typeparam>
