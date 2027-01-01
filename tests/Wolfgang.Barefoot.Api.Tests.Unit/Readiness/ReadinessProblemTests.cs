@@ -60,7 +60,7 @@ public sealed class ReadinessProblemTests
         var failures = new Queue<Exception>([new InvalidOperationException("monthly free allowance"), new InvalidOperationException("no route to host")]);
         var readiness = await Readinesses.AfterAsync(_ => Task.FromException<SchemaStatus>(failures.Dequeue()), clock);
         clock.Advance(TimeSpan.FromDays(31));
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        await Readinesses.SettledAsync(readiness);
         var httpContext = NewContext();
 
         await ReadinessProblem.Of(readiness)!.ExecuteAsync(httpContext);

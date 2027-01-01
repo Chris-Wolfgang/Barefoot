@@ -20,12 +20,12 @@ public sealed class DatabaseReadinessSnapshotTests
 
 
     [Fact]
-    public async Task Snapshot_when_nothing_has_asked_is_Unknown_with_no_values_and_starts_no_probe()
+    public void Snapshot_when_nothing_has_asked_is_Unknown_with_no_values_and_starts_no_probe()
     {
         var readiness = Readiness(_ => Task.FromResult(Current));
 
         var before = readiness.Snapshot();
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        readiness.Check();
 
         Assert.Equal(new ReadinessSnapshot(ReadinessState.Unknown, 0, TimeSpan.Zero, null, null), before);
         Assert.Equal(1, readiness.Attempts);
@@ -34,10 +34,10 @@ public sealed class DatabaseReadinessSnapshotTests
 
 
     [Fact]
-    public async Task Snapshot_when_the_allowance_is_used_up_pairs_the_state_with_its_reset()
+    public void Snapshot_when_the_allowance_is_used_up_pairs_the_state_with_its_reset()
     {
         var readiness = Readiness(_ => Task.FromException<SchemaStatus>(new InvalidOperationException("monthly free allowance")));
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        readiness.Check();
 
         var snapshot = readiness.Snapshot();
 
@@ -68,13 +68,15 @@ public sealed class DatabaseReadinessSnapshotTests
 #pragma warning restore VSTHRD003
             }
         );
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        readiness.Check();
         _clock.SetUtcNow(readiness.Snapshot().ResetsAtUtc!.Value);
         readiness.Check();
 
         var during = readiness.Snapshot();
+        var ended = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        readiness.Changed += (_, _) => ended.TrySetResult();
         answer.SetResult(Current);
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        await ended.Task;
         var after = readiness.Snapshot();
 
         Assert.Equal(ReadinessState.Waking, during.State);
@@ -85,10 +87,10 @@ public sealed class DatabaseReadinessSnapshotTests
 
 
     [Fact]
-    public async Task Snapshot_when_a_migration_is_missing_pairs_the_state_with_the_schema()
+    public void Snapshot_when_a_migration_is_missing_pairs_the_state_with_the_schema()
     {
         var readiness = Readiness(_ => Task.FromResult(Behind));
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        readiness.Check();
 
         var snapshot = readiness.Snapshot();
 
@@ -99,7 +101,7 @@ public sealed class DatabaseReadinessSnapshotTests
 
 
     [Fact]
-    public async Task Snapshot_when_a_failure_follows_an_answer_keeps_the_schema_of_the_answer()
+    public void Snapshot_when_a_failure_follows_an_answer_keeps_the_schema_of_the_answer()
     {
         var first = true;
         var readiness = Readiness
@@ -116,9 +118,9 @@ public sealed class DatabaseReadinessSnapshotTests
                 return Task.FromException<SchemaStatus>(new InvalidOperationException("no route to host"));
             }
         );
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        readiness.Check();
         _clock.Advance(DatabaseReadiness.ReprobeInterval);
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        readiness.Check();
 
         var snapshot = readiness.Snapshot();
 

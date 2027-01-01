@@ -33,13 +33,13 @@ public sealed class ApiReadinessTests
 
 
     [Fact]
-    public async Task WaitUntilReadyAsync_when_SQL_Server_cannot_be_reached_is_Unavailable_with_its_error_numbers()
+    public async Task Check_when_SQL_Server_cannot_be_reached_becomes_Unavailable_with_its_error_numbers()
     {
         await using var app = ApiHost.Create(Unreachable);
         var readiness = app.Services.GetRequiredService<DatabaseReadiness>();
         var log = new RecordingLogger();
 
-        var state = await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        var state = await Readinesses.SettledAsync(readiness);
         ApiReadiness.Log(log, readiness, state);
 
         var failure = SqlServerFailureIn(readiness.LastError!);
@@ -60,7 +60,7 @@ public sealed class ApiReadinessTests
         var readiness = Readinesses.New(_ => Task.FromResult(Readinesses.Current), TestClock.Create());
 
         ApiReadiness.Watch(readiness, log);
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        await Readinesses.SettledAsync(readiness);
 
         Assert.Equal
         (

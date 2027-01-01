@@ -70,7 +70,7 @@ internal sealed class ContractHost : IAsyncDisposable
         await connection.OpenAsync();
 
         var clock = TestClock.At(Today);
-        var readiness = await ReadinessAsync(ready, clock);
+        var readiness = Readiness(ready, clock);
         var pickupFolder = Path.Combine(Path.GetTempPath(), "barefoot-contract-" + Guid.NewGuid().ToString("N"));
 
         var factory = new ApiTestHost()
@@ -158,7 +158,7 @@ internal sealed class ContractHost : IAsyncDisposable
 
 
 
-    private static async Task<DatabaseReadiness> ReadinessAsync(bool ready, TimeProvider clock)
+    private static DatabaseReadiness Readiness(bool ready, TimeProvider clock)
     {
         var current = SchemaProbe.Compare(["001_a"], ["001_a"]);
         var readiness = new DatabaseReadiness
@@ -170,7 +170,8 @@ internal sealed class ContractHost : IAsyncDisposable
 
         if (ready)
         {
-            await readiness.WaitUntilReadyAsync(CancellationToken.None);
+            // The probe answers at once, so the check that starts it leaves the readiness Ready.
+            readiness.Check();
         }
 
         return readiness;
