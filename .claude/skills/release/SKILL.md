@@ -89,11 +89,13 @@ Record each result in the release pull request.
 ## 6. The release pull request
 
 1. Steps 2 to 4 are one pull request into `develop`, branch `release/X.Y.Z`, title
-   `release: X.Y.Z`. It deletes fragments and changes `CHANGELOG.md`, so the changelog check
+   `release: X.Y.Z`. It adds the `## [X.Y.Z]` heading to `CHANGELOG.md`, so the changelog check
    exempts it. Do not add `no-changelog`.
 2. After it merges, open the pull request from `develop` into `main`, title `release: X.Y.Z`. The
    body holds the new changelog section, the "Upgrading" paragraph, the results of steps 1 and 5,
    and the list of pull requests it carries (`git log --oneline origin/main..origin/develop`).
+   It also adds the `## [X.Y.Z]` heading compared with `main`, so the changelog check exempts it
+   too. Do not add `no-changelog`.
 3. Wait for every check on its latest commit. The owner merges it. The ruleset allows squash or
    rebase only.
 4. After the merge, merge `main` into `develop` so the next cycle starts from the release commit.
