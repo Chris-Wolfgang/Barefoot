@@ -179,6 +179,10 @@ public sealed class CatalogStoreTests
         Assert.Equal("The snapshot names no airports. Nothing was changed.", row.RefusalReason);
         Assert.Equal(2, row.WarningCount);
         Assert.Equal(0, row.AddedCount);
+        Assert.Equal(0, row.UpdatedCount);
+        Assert.Equal(0, row.DeactivatedCount);
+        Assert.Equal("Alpha Field", alpha.Name);
+        Assert.True(alpha.IsDeparture);
         Assert.Equal(1, alpha.Version);
     }
 
