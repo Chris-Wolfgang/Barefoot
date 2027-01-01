@@ -7,8 +7,9 @@ using Wolfgang.Barefoot.TestKit;
 namespace Wolfgang.Barefoot.Business.Tests.Unit.Runs;
 
 /// <summary>
-/// The issue that says a search's one-time window passed stays open until the search runs again:
-/// it was given a window that has not passed and was activated (DESIGN §12; Barefoot#114).
+/// The run-start backstop for the issue that says a search's one-time window passed: a search that
+/// runs again puts it right, should activating it with a window that has not passed not have
+/// (DESIGN §12; Barefoot#114, Barefoot#938).
 /// </summary>
 public sealed class RunNoticesWindowResolveTests
 {

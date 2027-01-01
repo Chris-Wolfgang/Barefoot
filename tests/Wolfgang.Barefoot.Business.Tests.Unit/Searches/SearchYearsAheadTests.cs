@@ -147,7 +147,7 @@ public sealed class SearchYearsAheadTests
     [Fact]
     public void Constructor_when_the_clock_is_missing_throws()
     {
-        Assert.Throws<ArgumentNullException>("clock", () => new SearchLifecycle(_store, new InMemorySettings(), null!));
+        Assert.Throws<ArgumentNullException>("clock", () => new SearchLifecycle(_store, new InMemoryIssueStore(), new InMemorySettings(), null!));
     }
 
 
@@ -161,6 +161,6 @@ public sealed class SearchYearsAheadTests
 
     private SearchLifecycle Lifecycle()
     {
-        return new SearchLifecycle(_store, new InMemorySettings(), _clock);
+        return new SearchLifecycle(_store, new InMemoryIssueStore(), new InMemorySettings(), _clock);
     }
 }

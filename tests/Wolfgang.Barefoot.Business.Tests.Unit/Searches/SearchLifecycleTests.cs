@@ -1,4 +1,6 @@
+using Wolfgang.Barefoot.Business.Issues;
 using Wolfgang.Barefoot.Business.Searches;
+using Wolfgang.Barefoot.Contracts.Issues;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Concurrency;
@@ -27,6 +29,8 @@ public sealed class SearchLifecycleTests
 
     private readonly InMemorySettings _settings = new();
 
+    private readonly InMemoryIssueStore _issues = new();
+
     private readonly SearchLifecycle _lifecycle;
 
 
@@ -34,7 +38,7 @@ public sealed class SearchLifecycleTests
     public SearchLifecycleTests()
     {
         _store.HoldResort(Resort, "AAR", "Alpha Example Resort");
-        _lifecycle = new SearchLifecycle(_store, _settings, TestClock.Create());
+        _lifecycle = new SearchLifecycle(_store, _issues, _settings, TestClock.Create());
     }
 
 
@@ -247,10 +251,58 @@ public sealed class SearchLifecycleTests
 
 
     [Fact]
+    public async Task ActivateAsync_when_the_window_has_not_passed_puts_right_the_issue_that_said_it_had()
+    {
+        var inactive = await DeactivatedAsync(await ActivatedAsync(await AddAsync(Pat, "Winter")));
+        await _issues.RaiseAsync(RunIssues.WindowPassed(Pat, inactive.Id, "Winter", TestClock.DefaultStart), CancellationToken.None);
+
+        await _lifecycle.ActivateAsync(inactive.Id, inactive.Version, Mine, CancellationToken.None);
+
+        Assert.Empty(_issues.Open);
+    }
+
+
+
+    [Fact]
+    public async Task ActivateAsync_when_the_window_has_still_passed_leaves_the_issue_open()
+    {
+        // The window's last check-in, 20 January 2027, is within the minimum lead of four days.
+        var lifecycle = new SearchLifecycle(_store, _issues, _settings, TestClock.AtUtc(2027, 1, 18));
+        var inactive = await DeactivatedAsync(await ActivatedAsync(await AddAsync(Pat, "Winter")));
+        await _issues.RaiseAsync(RunIssues.WindowPassed(Pat, inactive.Id, "Winter", TestClock.DefaultStart), CancellationToken.None);
+
+        var active = await lifecycle.ActivateAsync(inactive.Id, inactive.Version, Mine, CancellationToken.None);
+
+        Assert.Equal(SearchStatus.Active, active.Status);
+        var open = Assert.Single(_issues.Open);
+        Assert.Equal((IssueKind.WindowPassed, inactive.Id), (open.Kind, open.TargetId));
+    }
+
+
+
+    [Fact]
+    public async Task ActivateAsync_when_the_search_has_no_window_issue_leaves_every_other_issue_as_it_was()
+    {
+        var draft = await AddAsync(Pat, "Winter");
+        var other = await AddAsync(Pat, "Summer");
+        await _issues.RaiseAsync(RunIssues.WindowPassed(Pat, other.Id, "Summer", TestClock.DefaultStart), CancellationToken.None);
+        await _issues.RaiseAsync(RunIssues.ResortOffline(Pat, Resort, "Alpha Example Resort", TestClock.DefaultStart), CancellationToken.None);
+
+        var active = await _lifecycle.ActivateAsync(draft.Id, draft.Version, Mine, CancellationToken.None);
+
+        Assert.Equal(SearchStatus.Active, active.Status);
+        Assert.Equal(2, _issues.Open.Count);
+        Assert.Equal(2, _issues.Raised.Count);
+    }
+
+
+
+    [Fact]
     public void Constructor_when_a_part_is_missing_throws()
     {
-        Assert.Throws<ArgumentNullException>("store", () => new SearchLifecycle(null!, _settings, TestClock.Create()));
-        Assert.Throws<ArgumentNullException>("settings", () => new SearchLifecycle(_store, null!, TestClock.Create()));
+        Assert.Throws<ArgumentNullException>("store", () => new SearchLifecycle(null!, _issues, _settings, TestClock.Create()));
+        Assert.Throws<ArgumentNullException>("issues", () => new SearchLifecycle(_store, null!, _settings, TestClock.Create()));
+        Assert.Throws<ArgumentNullException>("settings", () => new SearchLifecycle(_store, _issues, null!, TestClock.Create()));
     }
 
 

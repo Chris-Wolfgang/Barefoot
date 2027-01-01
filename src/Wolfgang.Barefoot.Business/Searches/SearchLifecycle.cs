@@ -1,6 +1,8 @@
+using Wolfgang.Barefoot.Contracts.Issues;
 using Wolfgang.Barefoot.Contracts.Searches;
 using Wolfgang.Barefoot.Core.Access;
 using Wolfgang.Barefoot.Core.Concurrency;
+using Wolfgang.Barefoot.Core.Issues;
 using Wolfgang.Barefoot.Core.Keys;
 using Wolfgang.Barefoot.Core.Searches;
 using Wolfgang.Barefoot.Core.Settings;
@@ -15,11 +17,14 @@ namespace Wolfgang.Barefoot.Business.Searches;
 /// <remarks>
 /// A search becomes Active from Draft or Inactive once its definition is complete and its owner has
 /// fewer Active searches than <see cref="RunSettings.MaxActiveSearchesPerUser"/>; it becomes Inactive
-/// only from Active. Asking for the status a search already has changes nothing.
+/// only from Active. Asking for the status a search already has changes nothing. A search made Active
+/// with a check-in window a run can still search puts right the issue that said its window had passed.
 /// </remarks>
 public sealed class SearchLifecycle
 {
     private readonly ISearchStore _store;
+
+    private readonly IIssueStore _issues;
 
     private readonly ISettings _settings;
 
@@ -31,20 +36,24 @@ public sealed class SearchLifecycle
     /// Makes the service.
     /// </summary>
     /// <param name="store">The stored searches.</param>
-    /// <param name="settings">The settings, for the limit of Active searches.</param>
+    /// <param name="issues">Where the issue that says a search's window passed is put right.</param>
+    /// <param name="settings">The settings, for the limit of Active searches and the minimum lead.</param>
     /// <param name="clock">The clock, for how far ahead a check-in may be.</param>
     public SearchLifecycle
     (
         ISearchStore store,
+        IIssueStore issues,
         ISettings settings,
         TimeProvider clock
     )
     {
         ArgumentNullException.ThrowIfNull(store);
+        ArgumentNullException.ThrowIfNull(issues);
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(clock);
 
         _store = store;
+        _issues = issues;
         _settings = settings;
         _clock = clock;
     }
@@ -52,7 +61,9 @@ public sealed class SearchLifecycle
 
 
     /// <summary>
-    /// Makes a Draft or Inactive search Active, so the next run includes it.
+    /// Makes a Draft or Inactive search Active, so the next run includes it. When a run can still search
+    /// its check-in window, its open issue that said the window had passed is put right at once
+    /// (DESIGN §12; Barefoot#938).
     /// </summary>
     /// <param name="searchId">The search.</param>
     /// <param name="version">The version the search was read at.</param>
@@ -78,7 +89,10 @@ public sealed class SearchLifecycle
             return current;
         }
 
-        SearchEntry.RequireComplete(current.Definition, DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime));
+        var now = _clock.GetUtcNow();
+        var today = DateOnly.FromDateTime(now.UtcDateTime);
+
+        SearchEntry.RequireComplete(current.Definition, today);
 
         var limit = await _settings
             .GetAsync(RunSettings.MaxActiveSearchesPerUser, cancellationToken)
@@ -90,7 +104,11 @@ public sealed class SearchLifecycle
             throw new ErrorCodeException(SearchStateErrors.ActiveLimitReached, limit);
         }
 
-        return await SetStatusAsync(current, SearchStatus.Active, visibility, cancellationToken).ConfigureAwait(false);
+        var activated = await SetStatusAsync(current, SearchStatus.Active, visibility, cancellationToken).ConfigureAwait(false);
+
+        await ResolveWindowPassedAsync(activated, today, now, cancellationToken).ConfigureAwait(false);
+
+        return activated;
     }
 
 
@@ -204,6 +222,37 @@ public sealed class SearchLifecycle
         }
 
         return current;
+    }
+
+
+
+    /// <summary>
+    /// Puts right the issue that said the search's one-time window had passed, when a run started
+    /// <paramref name="today"/> would search its window. A window that has still passed leaves the issue
+    /// open. The run-start sweep of <see cref="Runs.RunNotices"/> is the backstop: it puts the issue
+    /// right when the search runs, should this call not have.
+    /// </summary>
+    private async Task ResolveWindowPassedAsync
+    (
+        SearchResponse search,
+        DateOnly today,
+        DateTimeOffset now,
+        CancellationToken cancellationToken
+    )
+    {
+        var minimumLeadDays = await _settings
+            .GetAsync(RunSettings.MinLeadDays, cancellationToken)
+            .ConfigureAwait(false);
+        var window = SearchValidator.BuildWindow(search.Definition);
+
+        if (WindowResolver.Resolve(window, today, minimumLeadDays) is null)
+        {
+            return;
+        }
+
+        await _issues
+            .ResolveAsync(IssueKind.WindowPassed, search.Id, now, cancellationToken)
+            .ConfigureAwait(false);
     }
 
 

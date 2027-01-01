@@ -10,7 +10,8 @@ namespace Wolfgang.Barefoot.Business.Runs;
 /// one-time window has passed is taken out of the runs and its owner is told; the owner of a
 /// search with a resort the booking site does not list is told that the resort is skipped, until
 /// a later run finds the resort listed again. The owner of a search whose window passed is told
-/// until the search runs again: it was given a window that has not passed and was activated.
+/// until the search is activated with a window that has not passed (<see cref="Searches.SearchLifecycle"/>),
+/// or, as a backstop, until it runs again.
 /// </summary>
 public sealed class RunNotices
 {
@@ -134,9 +135,10 @@ public sealed class RunNotices
 
 
     /// <summary>
-    /// A search that is active again with a window that has not passed puts right the issue that said
-    /// its window had passed (DESIGN §12: it resolves when a new window is set). One call to the
-    /// issue store, however many searches there are.
+    /// The backstop for the issue that said a search's window had passed: activating the search with a
+    /// window that has not passed puts it right at once (<see cref="Searches.SearchLifecycle"/>;
+    /// Barefoot#938), and a search that runs puts right any that activation left open (DESIGN §12: it
+    /// resolves when a new window is set). One call to the issue store, however many searches there are.
     /// </summary>
     private Task<int> ResolveWindowsAsync
     (
