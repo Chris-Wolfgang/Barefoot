@@ -53,7 +53,12 @@ public sealed class ApiTransportTests
         using var handler = new RecordingHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.BadGateway) { Content = new StringContent("<html>Bad gateway</html>") });
         using var http = handler.Client(Root);
 
-        var failed = await Assert.ThrowsAsync<ApiCallException>(() => new ApiTransport(http, new FixedTokenProvider("token"), TestClock.Create()).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
+        var clock = TestClock.Create();
+
+        // A gateway answer is sent again until the budget is spent (#914); the clock moves each wait on.
+        var call = new ApiTransport(http, new FixedTokenProvider("token"), clock).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None);
+        await clock.AdvanceUntilCompletedAsync(call, RetryPolicy.MaxDelay);
+        var failed = await Assert.ThrowsAsync<ApiCallException>(() => call);
 
         Assert.Equal(HttpStatusCode.BadGateway, failed.Status);
         Assert.Null(failed.Problem);

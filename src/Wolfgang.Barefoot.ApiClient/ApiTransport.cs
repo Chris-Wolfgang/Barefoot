@@ -252,7 +252,10 @@ internal sealed class ApiTransport
             {
                 var problem = await ProblemOfAsync(response, cancellationToken).ConfigureAwait(false);
 
-                if (!more || !RetryPolicy.IsPassingReadiness(response.StatusCode, problem))
+                var passes = RetryPolicy.IsPassingReadiness(response.StatusCode, problem)
+                    || (repeatSafe && RetryPolicy.IsGatewayAnswer(response.StatusCode, problem));
+
+                if (!more || !passes)
                 {
                     throw new ApiCallException(response.StatusCode, problem, response.Headers.RetryAfter?.Date);
                 }

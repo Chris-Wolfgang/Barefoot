@@ -26,7 +26,8 @@ public static class ApiExitCodes
     /// <param name="failure">What a client call threw, after the retry budget was spent.</param>
     /// <returns>
     /// <see cref="ExitCode.VersionMismatch"/> for a contract mismatch;
-    /// <see cref="ExitCode.ApiUnavailable"/> when the API could not be reached or did not answer in time;
+    /// <see cref="ExitCode.ApiUnavailable"/> when the API could not be reached or did not answer in time,
+    /// or a gateway answered for it (a <c>502</c>, a <c>504</c>, or a <c>503</c> with no Barefoot problem);
     /// for a readiness <c>503</c>, <see cref="ExitCode.QuotaExhausted"/>,
     /// <see cref="ExitCode.MissingMigration"/>, <see cref="ExitCode.Refused"/> (a newer schema) or
     /// <see cref="ExitCode.DatabaseUnavailable"/>; otherwise <see langword="null"/>.
@@ -42,6 +43,7 @@ public static class ApiExitCodes
 
             // HttpClient's own timeout; a caller's cancellation has no TimeoutException inside.
             TaskCanceledException { InnerException: TimeoutException } => ExitCode.ApiUnavailable,
+            ApiCallException answer when RetryPolicy.IsGatewayAnswer(answer.Status, answer.Problem) => ExitCode.ApiUnavailable,
             ApiCallException { Status: HttpStatusCode.ServiceUnavailable } answer => OfReadiness(answer.Problem?.Code),
             _ => null,
         };

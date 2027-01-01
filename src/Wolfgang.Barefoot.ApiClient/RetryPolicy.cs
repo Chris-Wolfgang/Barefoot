@@ -21,6 +21,11 @@ namespace Wolfgang.Barefoot.ApiClient;
 /// (the allowance used up, a migration missing, a newer schema) last far longer than the budget, so
 /// the caller hears of them at once.
 /// </para>
+/// <para>
+/// A gateway answer (a <c>502</c>, a <c>504</c>, or a <c>503</c> whose body is not a Barefoot problem)
+/// is treated like a timeout: a proxy or gateway sent it, and the call may have reached the API. A call
+/// that is safe to repeat is sent again; any other call is not.
+/// </para>
 /// </remarks>
 internal static class RetryPolicy
 {
@@ -66,5 +71,23 @@ internal static class RetryPolicy
         return status == HttpStatusCode.ServiceUnavailable
             && (string.Equals(problem?.Code, DatabaseErrors.Waking.Name, StringComparison.Ordinal)
                 || string.Equals(problem?.Code, DatabaseErrors.Unavailable.Name, StringComparison.Ordinal));
+    }
+
+
+
+    /// <summary>
+    /// Whether an answer came from a proxy or a gateway in front of the API, not from the API: a
+    /// <c>502</c>, a <c>504</c>, or a <c>503</c> that carries no Barefoot problem code.
+    /// </summary>
+    /// <remarks>
+    /// The call may have reached the API: a <c>504</c> means the gateway gave up waiting for it, and a
+    /// <c>502</c> can follow a request the API dropped halfway through. So it is treated like a timeout.
+    /// </remarks>
+    /// <param name="status">The answer's status.</param>
+    /// <param name="problem">Its problem details, or <see langword="null"/>.</param>
+    internal static bool IsGatewayAnswer(HttpStatusCode status, ProblemResponse? problem)
+    {
+        return status is HttpStatusCode.BadGateway or HttpStatusCode.GatewayTimeout
+            || (status == HttpStatusCode.ServiceUnavailable && string.IsNullOrEmpty(problem?.Code));
     }
 }

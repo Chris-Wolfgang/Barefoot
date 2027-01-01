@@ -292,7 +292,7 @@ public sealed class SearchesActionsTests : ShellContext
     public void Deactivate_when_the_list_fails_after_it_says_what_was_done_and_shows_the_failed_state()
     {
         var page = Render<Searches>();
-        _list = _ => new HttpResponseMessage(HttpStatusCode.BadGateway);
+        _list = _ => new HttpResponseMessage(HttpStatusCode.InternalServerError);
 
         Action(page, "Deactivate Winter").Click();
 

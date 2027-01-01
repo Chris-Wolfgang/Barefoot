@@ -211,11 +211,11 @@ public sealed class SearchEditorTests : EditorContext
     {
         var page = RenderStored();
         await page.TypeAsync("Name", "Summer");
-        Override = _ => new HttpResponseMessage(HttpStatusCode.BadGateway);
+        Override = _ => new HttpResponseMessage(HttpStatusCode.InternalServerError);
 
         page.Button("Save as draft").Click();
 
-        Assert.Equal("The API answered 502.", page.Find("[role=alert] .editor-problem").TextContent);
+        Assert.Equal("The API answered 500.", page.Find("[role=alert] .editor-problem").TextContent);
         Assert.Empty(page.FindAll(".editor-trace"));
     }
 
