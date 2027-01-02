@@ -34,7 +34,8 @@ internal static class ProjectDependencyRules
     /// alone (ADR 0002 §4). <c>Data</c> and <c>Business</c> each implement the <c>Core</c> interfaces and
     /// neither knows the other: the API host is what puts them together. <c>Hosting</c> references no
     /// project, and <c>Maintenance</c> is <c>Data</c> and <c>Hosting</c> only (the project table of
-    /// DESIGN §2).
+    /// DESIGN §2). <c>Obe</c> references <c>Contracts</c> only and <c>ApiClient</c> <c>Core</c> only,
+    /// which is what each references today; letting either reference more is a change to this table.
     /// </summary>
     public static readonly IReadOnlyDictionary<string, IReadOnlyList<string>> OnlyAllowedProjects =
         new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal)
@@ -45,6 +46,8 @@ internal static class ProjectDependencyRules
             [Prefix + "Business"] = [Prefix + "Contracts", Prefix + "Core"],
             [Prefix + "Hosting"] = [],
             [Prefix + "Maintenance"] = [Prefix + "Data", Prefix + "Hosting"],
+            [Prefix + "Obe"] = [Prefix + "Contracts"],
+            [Prefix + "ApiClient"] = [Prefix + "Core"],
         };
 
 

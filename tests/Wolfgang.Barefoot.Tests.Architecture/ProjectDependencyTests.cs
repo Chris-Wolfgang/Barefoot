@@ -12,7 +12,8 @@ namespace Wolfgang.Barefoot.Tests.Architecture;
 /// that <c>Core</c> may hold <c>Wolfgang.AuditTrail.Abstractions</c> (ADR 0017 §8); <c>Contracts</c> references no
 /// project and <c>Core</c> only <c>Contracts</c>; <c>Data</c> and <c>Business</c> reference only
 /// <c>Core</c> and <c>Contracts</c>, so neither references the other; <c>Hosting</c> references no
-/// project; <c>Maintenance</c> references only <c>Data</c> and <c>Hosting</c>.
+/// project; <c>Maintenance</c> references only <c>Data</c> and <c>Hosting</c>; <c>Obe</c> references
+/// only <c>Contracts</c> and <c>ApiClient</c> only <c>Core</c>.
 /// </summary>
 public sealed class ProjectDependencyTests
 {
@@ -51,9 +52,9 @@ public sealed class ProjectDependencyTests
     {
         var projects = new[]
         {
-            Project("Wolfgang.Barefoot.Scraper", projects: ["Wolfgang.Barefoot.ApiClient"]),
-            Project("Wolfgang.Barefoot.ApiClient", projects: ["Wolfgang.Barefoot.Shared"]),
-            Project("Wolfgang.Barefoot.Shared", projects: ["Wolfgang.Barefoot.Data", "Wolfgang.Barefoot.ApiClient"]),
+            Project("Wolfgang.Barefoot.Scraper", projects: ["Wolfgang.Barefoot.Relay"]),
+            Project("Wolfgang.Barefoot.Relay", projects: ["Wolfgang.Barefoot.Shared"]),
+            Project("Wolfgang.Barefoot.Shared", projects: ["Wolfgang.Barefoot.Data", "Wolfgang.Barefoot.Relay"]),
             Project("Wolfgang.Barefoot.Data"),
         };
 
@@ -269,6 +270,51 @@ public sealed class ProjectDependencyTests
                 "Wolfgang.Barefoot.Maintenance: project Wolfgang.Barefoot.Business",
                 "Wolfgang.Barefoot.Maintenance: project Wolfgang.Barefoot.Core",
             ],
+            ProjectDependencyRules.ViolationsIn(projects)
+        );
+    }
+
+
+
+    [Fact]
+    public void ViolationsIn_when_Obe_references_a_project_other_than_Contracts_reports_the_project()
+    {
+        var projects = new[]
+        {
+            Project
+            (
+                "Wolfgang.Barefoot.Obe",
+                projects: ["Wolfgang.Barefoot.Contracts", "Wolfgang.Barefoot.Data"],
+                packages: ["Microsoft.EntityFrameworkCore.SqlServer"]
+            ),
+            Project("Wolfgang.Barefoot.Contracts"),
+            Project("Wolfgang.Barefoot.Data", projects: ["Wolfgang.Barefoot.Contracts", "Wolfgang.Barefoot.Core"]),
+            Project("Wolfgang.Barefoot.Core", projects: ["Wolfgang.Barefoot.Contracts"]),
+        };
+
+        Assert.Equal
+        (
+            ["Wolfgang.Barefoot.Obe: project Wolfgang.Barefoot.Data"],
+            ProjectDependencyRules.ViolationsIn(projects)
+        );
+    }
+
+
+
+    [Fact]
+    public void ViolationsIn_when_ApiClient_references_a_project_other_than_Core_reports_the_project()
+    {
+        var projects = new[]
+        {
+            Project("Wolfgang.Barefoot.ApiClient", projects: ["Wolfgang.Barefoot.Core", "Wolfgang.Barefoot.Data"]),
+            Project("Wolfgang.Barefoot.Core", projects: ["Wolfgang.Barefoot.Contracts"]),
+            Project("Wolfgang.Barefoot.Contracts"),
+            Project("Wolfgang.Barefoot.Data", projects: ["Wolfgang.Barefoot.Contracts", "Wolfgang.Barefoot.Core"]),
+        };
+
+        Assert.Equal
+        (
+            ["Wolfgang.Barefoot.ApiClient: project Wolfgang.Barefoot.Data"],
             ProjectDependencyRules.ViolationsIn(projects)
         );
     }
