@@ -56,8 +56,20 @@ public sealed class ApiExitCodesTests
 
 
     [Theory]
-    [InlineData(HttpStatusCode.ServiceUnavailable, "something.else")]
+    [InlineData(HttpStatusCode.BadGateway, null)]
+    [InlineData(HttpStatusCode.GatewayTimeout, null)]
     [InlineData(HttpStatusCode.ServiceUnavailable, null)]
+    [InlineData(HttpStatusCode.BadGateway, "database.waking")]
+    [InlineData(HttpStatusCode.GatewayTimeout, "something.else")]
+    public void Of_when_a_gateway_answered_for_the_API_is_ApiUnavailable(HttpStatusCode status, string? code)
+    {
+        Assert.Equal(ExitCode.ApiUnavailable, ApiExitCodes.Of(Answer(status, code)));
+    }
+
+
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "something.else")]
     [InlineData(HttpStatusCode.NotFound, "database.waking")]
     [InlineData(HttpStatusCode.PreconditionFailed, "precondition.failed")]
     public void Of_when_the_API_answered_another_failure_is_left_to_the_tool(HttpStatusCode status, string? code)

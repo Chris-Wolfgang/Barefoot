@@ -163,7 +163,7 @@ public sealed class SearchesFindTests : ShellContext
     public void Retry_when_a_narrowed_list_failed_asks_the_same_again()
     {
         var page = Render<Searches>();
-        _answer = () => new HttpResponseMessage(HttpStatusCode.BadGateway);
+        _answer = () => new HttpResponseMessage(HttpStatusCode.InternalServerError);
         Button(page, "Active").Click();
         Assert.NotEmpty(page.FindAll(".searches-failure"));
 

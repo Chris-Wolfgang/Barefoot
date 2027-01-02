@@ -138,11 +138,11 @@ public sealed class SearchesPageTests : ShellContext
     [Fact]
     public void Render_when_the_api_answers_without_a_problem_shows_the_status()
     {
-        _answers.Enqueue(new HttpResponseMessage(HttpStatusCode.BadGateway));
+        _answers.Enqueue(new HttpResponseMessage(HttpStatusCode.InternalServerError));
 
         var page = Render<Searches>();
 
-        Assert.Equal("The API answered 502.", page.Find(".searches-failure").TextContent);
+        Assert.Equal("The API answered 500.", page.Find(".searches-failure").TextContent);
         Assert.Empty(page.FindAll(".searches-trace"));
     }
 

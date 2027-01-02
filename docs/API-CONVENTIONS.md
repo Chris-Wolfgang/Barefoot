@@ -228,10 +228,17 @@ repeat is safe because of state the model already holds:
 
 | Call | Retried automatically on |
 |---|---|
-| `GET`; any call carrying `If-Match` or an `attempt` token; `complete`; `digests/send` | a connection failure, a timeout, or a readiness `503` |
+| `GET`; any call carrying `If-Match` or an `attempt` token; `complete`; `digests/send` | a connection failure, a timeout, a gateway answer, or a readiness `503` |
 | any other `POST` (`claim`, `POST /runs`, `abort`, `finish`, a create) | only when the request provably never reached the API: the connection could not be opened, or the answer was a readiness `503` |
 
-After a timeout or a dropped response the second group is **not** repeated; the caller gets the failure. A
+A **gateway answer** is a `502`, a `504`, or a `503` whose body is not a Barefoot problem: a proxy or
+gateway in front of the API sent it. It is treated like a timeout, because the request may have reached
+the API (a `504` means the gateway gave up waiting for it). When the budget runs out, or the call is not
+safe to repeat, the tool ends with `ApiUnavailable` (7). A `503` that carries a Barefoot problem code is a
+readiness answer, handled as above.
+
+After a timeout, a dropped response or a gateway answer the second group is **not** repeated; the caller
+gets the failure. A
 blind retry of `claim` would lease a second request and strand the first until its lease expired. The
 scraper recovers through the run: `POST /runs/resume`, then `claim` again. A create that did land answers
 the user's own retry with `409`.

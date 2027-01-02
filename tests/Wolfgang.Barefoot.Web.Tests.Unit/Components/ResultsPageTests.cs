@@ -162,11 +162,11 @@ public sealed class ResultsPageTests : ResultsContext
     [Fact]
     public void Open_when_the_api_answers_without_a_problem_shows_the_status()
     {
-        Answer = _ => new HttpResponseMessage(HttpStatusCode.BadGateway);
+        Answer = _ => new HttpResponseMessage(HttpStatusCode.InternalServerError);
 
         var page = Open(Spring);
 
-        Assert.Equal("The API answered 502.", page.Find(".results-failure").TextContent);
+        Assert.Equal("The API answered 500.", page.Find(".results-failure").TextContent);
         Assert.Empty(page.FindAll(".results-trace"));
     }
 

@@ -44,4 +44,22 @@ public sealed class RetryPolicyTests
 
         Assert.Equal(expected, RetryPolicy.IsPassingReadiness(status, problem));
     }
+
+
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadGateway, null, true)]
+    [InlineData(HttpStatusCode.GatewayTimeout, null, true)]
+    [InlineData(HttpStatusCode.BadGateway, "database.waking", true)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, null, true)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "", true)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "database.waking", false)]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "something.else", false)]
+    [InlineData(HttpStatusCode.InternalServerError, null, false)]
+    public void IsGatewayAnswer_when_given_an_answer_is_true_only_for_a_502_a_504_or_a_503_with_no_problem_code(HttpStatusCode status, string? code, bool expected)
+    {
+        var problem = code is null ? null : new ProblemResponse("t", (int)status, "d", code, "Warning", "x");
+
+        Assert.Equal(expected, RetryPolicy.IsGatewayAnswer(status, problem));
+    }
 }

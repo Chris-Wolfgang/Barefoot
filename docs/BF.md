@@ -126,7 +126,7 @@ After a `412`, run the command again to change the setting.
 | 2 | `Partial` | `send-digests` sent some digests and some failed |
 | 4 | `Usage` | bad arguments; `Api:BaseUrl` not valid, or not set for a verb that calls the API; a settings key the API does not know, or a value it refuses |
 | 5 | `VersionMismatch` | the API serves another contract revision |
-| 7 | `ApiUnavailable` | the API could not be reached, or did not answer in time, within the retry budget |
+| 7 | `ApiUnavailable` | the API could not be reached, or did not answer in time, within the retry budget; or a gateway answered for it: a `502`, a `504`, or a `503` with no Barefoot problem |
 | 8 | `DatabaseUnavailable` | the API answered `503`: the database is waking or cannot be reached |
 | 9 | `QuotaExhausted` | the API answered `503`: the monthly free database allowance is used up |
 | 10 | `Refused` | the API answered `503`: the database is newer than the API; or a setting was changed by someone else meanwhile |

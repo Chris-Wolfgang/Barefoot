@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using Wolfgang.Barefoot.Contracts;
+using Wolfgang.Barefoot.Core.Hosting;
 using Wolfgang.Barefoot.TestKit;
 
 namespace Wolfgang.Barefoot.ApiClient.Tests.Unit;
@@ -181,6 +182,108 @@ public sealed class ApiTransportRetryTests
 
 
 
+    [Theory]
+    [InlineData(HttpStatusCode.BadGateway, "<html>Bad gateway</html>")]
+    [InlineData(HttpStatusCode.GatewayTimeout, "<html>Gateway timeout</html>")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "<html>Service unavailable</html>")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "")]
+    public async Task GetAsync_when_a_gateway_answers_for_the_API_sends_again_until_it_answers(HttpStatusCode status, string body)
+    {
+        using var handler = Answers(Gateway(status, body), Gateway(status, body), Ok());
+        using var http = handler.Client(Root);
+
+        var version = await DriveAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
+
+        Assert.Equal(1, version.Revision);
+        Assert.Equal(3, handler.Requests.Count);
+    }
+
+
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadGateway)]
+    [InlineData(HttpStatusCode.GatewayTimeout)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task GetAsync_when_a_gateway_answers_every_send_ends_ApiUnavailable_after_one_send_and_eight_repeats(HttpStatusCode status)
+    {
+        using var handler = new RecordingHttpHandler(_ => Gateway(status, "<html>gateway</html>")());
+        using var http = handler.Client(Root);
+
+        var settled = await SettledAsync(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
+
+        var failed = Assert.IsType<ApiCallException>(Assert.IsType<AggregateException>(settled.Exception).InnerException);
+        Assert.Equal(status, failed.Status);
+        Assert.Equal(1 + RetryPolicy.MaxRetryCount, handler.Requests.Count);
+        Assert.Equal(ExitCode.ApiUnavailable, ApiExitCodes.Of(failed));
+    }
+
+
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadGateway)]
+    [InlineData(HttpStatusCode.GatewayTimeout)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task SendAsync_when_a_gateway_answers_for_a_change_that_names_its_version_sends_it_again(HttpStatusCode status)
+    {
+        using var handler = Answers(Gateway(status, "<html>gateway</html>"), () => new HttpResponseMessage(HttpStatusCode.NoContent));
+        using var http = handler.Client(Root);
+
+        await DriveAsync(() => Transport(http).SendAsync(HttpMethod.Delete, "searches/7", body: null, version: 3, CancellationToken.None));
+
+        Assert.Equal(2, handler.Requests.Count);
+    }
+
+
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadGateway)]
+    [InlineData(HttpStatusCode.GatewayTimeout)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task SendAsync_when_a_gateway_answers_for_digests_send_does_not_send_it_again_and_ends_ApiUnavailable(HttpStatusCode status)
+    {
+        using var handler = Answers(Gateway(status, "<html>gateway</html>"));
+        using var http = handler.Client(Root);
+
+        var failed = await Assert.ThrowsAsync<ApiCallException>(() => Transport(http).SendAsync(HttpMethod.Post, "runs/7/digests/send", body: null, version: null, ContractsJson.Default.VersionResponse, CancellationToken.None));
+
+        Assert.Single(handler.Requests);
+        Assert.Equal(ExitCode.ApiUnavailable, ApiExitCodes.Of(failed));
+    }
+
+
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadGateway)]
+    [InlineData(HttpStatusCode.GatewayTimeout)]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    public async Task SendOrNoneAsync_when_a_gateway_answers_for_a_claim_does_not_send_it_again_and_ends_ApiUnavailable(HttpStatusCode status)
+    {
+        using var handler = Answers(Gateway(status, "<html>gateway</html>"));
+        using var http = handler.Client(Root);
+
+        var failed = await Assert.ThrowsAsync<ApiCallException>(() => Transport(http).SendOrNoneAsync(HttpMethod.Post, "runs/7/requests/claim", body: null, ContractsJson.Default.VersionResponse, CancellationToken.None));
+
+        Assert.Single(handler.Requests);
+        Assert.Equal(ExitCode.ApiUnavailable, ApiExitCodes.Of(failed));
+    }
+
+
+
+    [Fact]
+    public async Task GetAsync_when_the_API_answers_503_with_a_problem_it_does_not_know_throws_at_once_and_leaves_the_exit_code_to_the_tool()
+    {
+        using var handler = Answers(Readiness("something.else"));
+        using var http = handler.Client(Root);
+
+        var failed = await Assert.ThrowsAsync<ApiCallException>(() => Transport(http).GetAsync("version", ContractsJson.Default.VersionResponse, signedIn: false, CancellationToken.None));
+
+        Assert.Single(handler.Requests);
+        Assert.Equal("something.else", failed.Problem!.Code);
+        Assert.Null(ApiExitCodes.Of(failed));
+    }
+
+
+
     private ApiTransport Transport(HttpClient http)
     {
         return new ApiTransport(http, _tokens, _clock);
@@ -270,6 +373,13 @@ public sealed class ApiTransportRetryTests
     private static Func<HttpResponseMessage> Ok()
     {
         return () => RecordingHttpHandler.Json(HttpStatusCode.OK, Version);
+    }
+
+
+
+    private static Func<HttpResponseMessage> Gateway(HttpStatusCode status, string body)
+    {
+        return () => new HttpResponseMessage(status) { Content = new StringContent(body) };
     }
 
 

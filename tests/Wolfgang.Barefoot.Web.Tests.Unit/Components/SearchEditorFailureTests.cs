@@ -93,7 +93,7 @@ public sealed class SearchEditorFailureTests : EditorContext
 
 
     [Theory]
-    [InlineData(HttpStatusCode.BadGateway, Unknown)]
+    [InlineData(HttpStatusCode.NotImplemented, Unknown)]
     [InlineData(HttpStatusCode.InternalServerError, Unknown)]
     [InlineData(HttpStatusCode.Forbidden, "The search was not saved.")]
     public async Task Save_when_something_else_answers_says_whether_it_can_have_been_saved(HttpStatusCode status, string title)
