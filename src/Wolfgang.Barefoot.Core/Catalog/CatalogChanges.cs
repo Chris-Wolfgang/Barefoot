@@ -2,7 +2,8 @@ namespace Wolfgang.Barefoot.Core.Catalog;
 
 /// <summary>
 /// What one snapshot changes in the catalog, and what is recorded about it (<see cref="ICatalogStore"/>;
-/// ADR 0017 §5). A refused snapshot has three empty lists and a <paramref name="RefusalReason"/>.
+/// ADR 0017 §5). A refused snapshot has three empty lists and a <paramref name="RefusalReason"/>: building
+/// one with a reason and any entry to add, update or deactivate throws (Barefoot#948).
 /// </summary>
 /// <typeparam name="T">The type of a snapshot entry.</typeparam>
 /// <param name="ReceivedUtc">When the snapshot was received.</param>
@@ -14,7 +15,13 @@ namespace Wolfgang.Barefoot.Core.Catalog;
 /// <param name="WarningCount">How many entries were left untouched with a warning.</param>
 /// <param name="RefusalReason">
 /// Why the whole snapshot was refused, in one sentence, or <see langword="null"/> when it is applied.
+/// When it is given, <paramref name="Added"/>, <paramref name="Updated"/> and <paramref name="Deactivated"/>
+/// must be empty.
 /// </param>
+/// <exception cref="ArgumentException">
+/// <paramref name="RefusalReason"/> is given and <paramref name="Added"/>, <paramref name="Updated"/> or
+/// <paramref name="Deactivated"/> holds an entry.
+/// </exception>
 public sealed record CatalogChanges<T>
 (
     DateTimeOffset ReceivedUtc,
@@ -24,4 +31,18 @@ public sealed record CatalogChanges<T>
     int WarningCount,
     string? RefusalReason
 )
-    where T : notnull;
+    where T : notnull
+{
+    /// <summary>
+    /// Why the whole snapshot was refused, in one sentence, or <see langword="null"/> when it is applied.
+    /// A refused snapshot changes nothing, so its three lists are empty.
+    /// </summary>
+    public string? RefusalReason { get; init; } =
+        RefusalReason is not null && (Added.Count > 0 || Updated.Count > 0 || Deactivated.Count > 0)
+            ? throw new ArgumentException
+            (
+                "A refused snapshot changes nothing: it cannot add, update or deactivate an entry.",
+                nameof(RefusalReason)
+            )
+            : RefusalReason;
+}
