@@ -47,20 +47,19 @@ public sealed class DatabaseReadinessTests
 
 
     [Fact]
-    public async Task WaitUntilReadyAsync_when_the_schema_is_current_is_Ready_and_times_the_probe()
+    public void Check_when_the_schema_is_current_is_Ready_and_times_the_probe()
     {
         var readiness = Readiness
         (
-            async _ =>
+            _ =>
             {
-                await Task.Yield();
                 _clock.Advance(TimeSpan.FromSeconds(5));
 
-                return Current;
+                return Task.FromResult(Current);
             }
         );
 
-        Assert.Equal(ReadinessState.Ready, await readiness.WaitUntilReadyAsync(CancellationToken.None));
+        Assert.Equal(ReadinessState.Ready, readiness.Check());
         Assert.Same(Current, readiness.Schema);
         Assert.Null(readiness.LastError);
         Assert.Equal(TimeSpan.FromSeconds(5), readiness.Elapsed);
@@ -69,33 +68,33 @@ public sealed class DatabaseReadinessTests
 
 
     [Fact]
-    public async Task WaitUntilReadyAsync_when_the_schema_is_behind_is_MissingMigration()
+    public void Check_when_the_schema_is_behind_is_MissingMigration()
     {
         var readiness = Readiness(_ => Task.FromResult(Behind));
 
-        Assert.Equal(ReadinessState.MissingMigration, await readiness.WaitUntilReadyAsync(CancellationToken.None));
+        Assert.Equal(ReadinessState.MissingMigration, readiness.Check());
         Assert.Equal(["002_b"], readiness.Schema!.Pending);
     }
 
 
 
     [Fact]
-    public async Task WaitUntilReadyAsync_when_the_schema_is_ahead_is_NewerSchema()
+    public void Check_when_the_schema_is_ahead_is_NewerSchema()
     {
         var readiness = Readiness(_ => Task.FromResult(Ahead));
 
-        Assert.Equal(ReadinessState.NewerSchema, await readiness.WaitUntilReadyAsync(CancellationToken.None));
+        Assert.Equal(ReadinessState.NewerSchema, readiness.Check());
     }
 
 
 
     [Fact]
-    public async Task WaitUntilReadyAsync_when_the_free_allowance_is_used_up_is_QuotaExhausted_until_the_next_month()
+    public void Check_when_the_free_allowance_is_used_up_is_QuotaExhausted_until_the_next_month()
     {
         var failure = new InvalidOperationException("The monthly free allowance is used up.");
         var readiness = Readiness(_ => Task.FromException<SchemaStatus>(failure));
 
-        Assert.Equal(ReadinessState.QuotaExhausted, await readiness.WaitUntilReadyAsync(CancellationToken.None));
+        Assert.Equal(ReadinessState.QuotaExhausted, readiness.Check());
         Assert.Same(failure, readiness.LastError);
         Assert.Equal(new DateTimeOffset(2026, 2, 1, 0, 0, 0, TimeSpan.Zero), readiness.ResetsAtUtc);
     }
@@ -103,14 +102,48 @@ public sealed class DatabaseReadinessTests
 
 
     [Fact]
-    public async Task WaitUntilReadyAsync_when_the_probe_fails_otherwise_is_Unavailable_with_the_error()
+    public void Check_when_the_probe_fails_otherwise_is_Unavailable_with_the_error()
     {
         var failure = new InvalidOperationException("The server was not found.");
         var readiness = Readiness(_ => Task.FromException<SchemaStatus>(failure));
 
-        Assert.Equal(ReadinessState.Unavailable, await readiness.WaitUntilReadyAsync(CancellationToken.None));
+        Assert.Equal(ReadinessState.Unavailable, readiness.Check());
         Assert.Same(failure, readiness.LastError);
         Assert.Null(readiness.ResetsAtUtc);
+    }
+
+
+
+    [Fact]
+    public async Task Check_when_a_probe_answers_later_becomes_its_state_then()
+    {
+        var answer = new TaskCompletionSource<SchemaStatus>();
+#pragma warning disable VSTHRD003 // The test owns this answer and completes it below; handing it out as the probe's result is how the probe is held in flight.
+        var readiness = Readiness(_ => answer.Task);
+#pragma warning restore VSTHRD003
+        var ended = new TaskCompletionSource<ReadinessState>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var waking = readiness.Check();
+        readiness.Changed += (_, changed) => ended.TrySetResult(changed.State);
+        answer.SetResult(Current);
+
+        Assert.Equal(ReadinessState.Waking, waking);
+        Assert.Equal(ReadinessState.Ready, await ended.Task);
+    }
+
+
+
+    [Fact]
+    public void Check_when_it_starts_a_probe_gives_it_a_token_no_request_can_cancel()
+    {
+        using var gate = new SemaphoreSlim(0);
+        var probeTokens = new List<CancellationToken>();
+        var readiness = Readiness(Held(gate, probeTokens));
+
+        readiness.Check();
+        gate.Release();
+
+        Assert.False(Assert.Single(probeTokens).CanBeCanceled);
     }
 
 
@@ -119,7 +152,7 @@ public sealed class DatabaseReadinessTests
     [InlineData("unavailable")]
     [InlineData("behind")]
     [InlineData("ahead")]
-    public async Task Check_when_a_state_is_probed_again_on_request_waits_the_interval_first(string outcome)
+    public void Check_when_a_state_is_probed_again_on_request_waits_the_interval_first(string outcome)
     {
         var readiness = Readiness
         (
@@ -130,7 +163,7 @@ public sealed class DatabaseReadinessTests
                 _ => Task.FromException<SchemaStatus>(new InvalidOperationException("down")),
             }
         );
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        readiness.Check();
 
         _clock.Advance(DatabaseReadiness.ReprobeInterval - TimeSpan.FromTicks(1));
         readiness.Check();
@@ -145,11 +178,11 @@ public sealed class DatabaseReadinessTests
 
 
     [Fact]
-    public async Task Check_when_the_allowance_is_used_up_probes_again_only_once_it_resets()
+    public void Check_when_the_allowance_is_used_up_probes_again_only_once_it_resets()
     {
         var failure = new InvalidOperationException("free limit reached");
         var readiness = Readiness(_ => _probes == 1 ? Task.FromException<SchemaStatus>(failure) : Task.FromResult(Current));
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        readiness.Check();
 
         var resetsAt = readiness.ResetsAtUtc!.Value;
         _clock.SetUtcNow(resetsAt - TimeSpan.FromTicks(1));
@@ -166,10 +199,10 @@ public sealed class DatabaseReadinessTests
 
 
     [Fact]
-    public async Task Check_when_Ready_probes_no_more()
+    public void Check_when_Ready_probes_no_more()
     {
         var readiness = Readiness(_ => Task.FromResult(Current));
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        readiness.Check();
 
         _clock.Advance(TimeSpan.FromHours(1));
 
@@ -180,10 +213,10 @@ public sealed class DatabaseReadinessTests
 
 
     [Fact]
-    public async Task ConnectionLost_when_Ready_probes_again_on_the_next_request()
+    public void ConnectionLost_when_Ready_probes_again_on_the_next_request()
     {
         var readiness = Readiness(_ => Task.FromResult(Current));
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        readiness.Check();
 
         readiness.ConnectionLost();
         var lost = readiness.State;
@@ -196,10 +229,10 @@ public sealed class DatabaseReadinessTests
 
 
     [Fact]
-    public async Task ConnectionLost_when_not_Ready_changes_nothing()
+    public void ConnectionLost_when_not_Ready_changes_nothing()
     {
         var readiness = Readiness(_ => Task.FromException<SchemaStatus>(new InvalidOperationException("down")));
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        readiness.Check();
 
         readiness.ConnectionLost();
 
@@ -209,50 +242,15 @@ public sealed class DatabaseReadinessTests
 
 
     [Fact]
-    public async Task Changed_when_a_probe_answers_is_raised_for_Waking_and_then_Ready()
+    public void Changed_when_a_probe_answers_is_raised_for_Waking_and_then_Ready()
     {
         var readiness = Readiness(_ => Task.FromResult(Current));
         var seen = new List<(object? Sender, ReadinessState State)>();
         readiness.Changed += (sender, changed) => seen.Add((sender, changed.State));
 
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        readiness.Check();
 
         Assert.Equal([(readiness, ReadinessState.Waking), (readiness, ReadinessState.Ready)], seen);
-    }
-
-
-
-    [Fact]
-    public async Task WaitUntilReadyAsync_when_a_probe_is_in_flight_waits_for_it()
-    {
-        using var gate = new SemaphoreSlim(0);
-        var readiness = Readiness(Held(gate));
-
-        var waiting = readiness.WaitUntilReadyAsync(CancellationToken.None);
-        var stillWaiting = waiting.IsCompleted;
-        gate.Release();
-
-        Assert.False(stillWaiting);
-        Assert.Equal(ReadinessState.Ready, await waiting);
-    }
-
-
-
-    [Fact]
-    public async Task WaitUntilReadyAsync_when_the_caller_gives_up_stops_waiting_but_not_the_probe()
-    {
-        using var gate = new SemaphoreSlim(0);
-        var probeTokens = new List<CancellationToken>();
-        var readiness = Readiness(Held(gate, probeTokens));
-        using var giveUp = new CancellationTokenSource();
-
-        readiness.Check();
-        await giveUp.CancelAsync();
-
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => readiness.WaitUntilReadyAsync(giveUp.Token));
-        Assert.False(Assert.Single(probeTokens).CanBeCanceled);
-        Assert.Equal(ReadinessState.Waking, readiness.State);
-        gate.Release();
     }
 
 

@@ -135,32 +135,6 @@ public sealed class DatabaseReadiness
 
 
     /// <summary>
-    /// Starts a probe when the state calls for one, waits for the probe in flight, if any, and
-    /// gives the state it left.
-    /// </summary>
-    public async Task<ReadinessState> WaitUntilReadyAsync(CancellationToken cancellationToken)
-    {
-        Task? inFlight;
-
-        lock (_gate)
-        {
-            Check();
-            inFlight = _inFlight;
-        }
-
-        if (inFlight is not null)
-        {
-            await inFlight
-                .WaitAsync(cancellationToken)
-                .ConfigureAwait(false);
-        }
-
-        return State;
-    }
-
-
-
-    /// <summary>
     /// Says a connection to the database was lost: a ready host probes again on the next request.
     /// </summary>
     public void ConnectionLost()

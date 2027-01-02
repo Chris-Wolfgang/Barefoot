@@ -27,7 +27,7 @@ public sealed class ApiReadinessWatchedTests
         app.Services.GetRequiredService<ILoggerFactory>().AddProvider(new Recording(log));
         var readiness = app.Services.GetRequiredService<DatabaseReadiness>();
 
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        await Readinesses.SettledAsync(readiness);
 
         Assert.Contains
         (

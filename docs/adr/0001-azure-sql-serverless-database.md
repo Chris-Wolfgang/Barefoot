@@ -160,3 +160,9 @@ hit; it is out of scope here.
   SQLite composition path is unchanged; the migrate tool runs in-process with injected writers.
 - **Known uncertainty:** the quota error number. It is configuration with a logged fallback, so a
   wrong guess costs one config change, not a release.
+
+## Notes
+
+- 2027-01-01: `DatabaseReadiness` no longer has `WaitUntilReadyAsync`, which §2 names; nothing called
+  it (Barefoot#911). A request's `Check` starts the probe and never waits for it, and the web host,
+  `bf` and the scraper wait on the API's readiness endpoint, never on the database (ADR 0002).

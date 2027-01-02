@@ -21,9 +21,41 @@ internal static class Readinesses
     {
         var readiness = New(probe, clock ?? TestClock.Create());
 
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        await SettledAsync(readiness);
 
         return readiness;
+    }
+
+
+
+    /// <summary>
+    /// Asks <paramref name="readiness"/> for its state, as a request does, when that starts a probe, and
+    /// gives the state the probe leaves it in once it has ended. A readiness that would not probe keeps it waiting.
+    /// </summary>
+    public static async Task<ReadinessState> SettledAsync(DatabaseReadiness readiness)
+    {
+        var settled = new TaskCompletionSource<ReadinessState>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        void OnChanged(object? sender, ReadinessChangedEventArgs changed)
+        {
+            if (changed.State != ReadinessState.Waking)
+            {
+                settled.TrySetResult(changed.State);
+            }
+        }
+
+        readiness.Changed += OnChanged;
+
+        try
+        {
+            readiness.Check();
+
+            return await settled.Task;
+        }
+        finally
+        {
+            readiness.Changed -= OnChanged;
+        }
     }
 
 

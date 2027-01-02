@@ -57,7 +57,7 @@ public sealed class SearchWriteEndpointsTests
     [Fact]
     public async Task Put_when_If_Match_is_missing_answers_428_precondition_required()
     {
-        await using var factory = await SignedInWithTheDatabaseReadyAsync();
+        await using var factory = SignedInWithTheDatabaseReady();
         using var client = factory.CreateClient();
 
         using var response = await client.PutAsync(new Uri($"{Collection}/{Guid.NewGuid()}", UriKind.Relative), Json(ValidBody));
@@ -79,7 +79,7 @@ public sealed class SearchWriteEndpointsTests
     /// A signed-in host whose database reads as ready, so the readiness gate lets a call through to
     /// the checks that come before the database is asked anything.
     /// </summary>
-    private static async Task<WebApplicationFactory<Program>> SignedInWithTheDatabaseReadyAsync()
+    private static WebApplicationFactory<Program> SignedInWithTheDatabaseReady()
     {
         var current = SchemaProbe.Compare(["001_a"], ["001_a"]);
         var readiness = new DatabaseReadiness
@@ -88,7 +88,7 @@ public sealed class SearchWriteEndpointsTests
             new FreeQuotaClassifier(FreeQuotaClassifier.DefaultErrorNumbers, FreeQuotaClassifier.DefaultMessagePattern, ApiReadiness.ErrorNumbersOf),
             TestClock.Create()
         );
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        readiness.Check();
 
         return SignedIn()
             .WithWebHostBuilder(builder => builder.ConfigureTestServices(services => services.AddSingleton(readiness)));

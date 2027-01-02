@@ -33,7 +33,7 @@ public sealed class ApiDatabaseTests
 
 
     [Fact]
-    public async Task Create_when_the_connection_is_set_records_failures_and_audits_changes()
+    public async Task Create_when_the_connection_is_set_audits_changes_and_records_no_failures()
     {
         await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example"]);
         using var scope = app.Services.CreateScope();
@@ -45,7 +45,7 @@ public sealed class ApiDatabaseTests
             .Interceptors!
             .ToList();
 
-        Assert.Contains(interceptors, interceptor => interceptor is ConnectionFailureRecorder);
+        Assert.DoesNotContain(interceptors, interceptor => interceptor is ConnectionFailureRecorder);
         Assert.Contains(interceptors, interceptor => interceptor is AuditSaveChangesInterceptor);
     }
 

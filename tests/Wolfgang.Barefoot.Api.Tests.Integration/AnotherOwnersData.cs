@@ -111,7 +111,7 @@ public sealed class AnotherOwnersData : IAsyncLifetime, IDisposable
             new FreeQuotaClassifier(FreeQuotaClassifier.DefaultErrorNumbers, FreeQuotaClassifier.DefaultMessagePattern, ApiReadiness.ErrorNumbersOf),
             clock
         );
-        await readiness.WaitUntilReadyAsync(CancellationToken.None);
+        readiness.Check();
 
         _factory = new ApiTestHost()
             .WithWebHostBuilder
