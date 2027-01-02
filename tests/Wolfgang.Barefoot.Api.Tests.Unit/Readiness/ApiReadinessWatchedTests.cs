@@ -23,33 +23,16 @@ public sealed class ApiReadinessWatchedTests
                 "--Database:MaxRetryCount=0",
             ]
         );
-        var log = new RecordingLogger();
-        app.Services.GetRequiredService<ILoggerFactory>().AddProvider(new Recording(log));
+        var provider = new RecordingLoggerProvider();
+        app.Services.GetRequiredService<ILoggerFactory>().AddProvider(provider);
         var readiness = app.Services.GetRequiredService<DatabaseReadiness>();
 
         await Readinesses.SettledAsync(readiness);
 
         Assert.Contains
         (
-            log.Entries,
+            provider.Logger.Entries,
             entry => entry.Level == LogLevel.Warning && entry.Message.StartsWith("Database readiness is Unavailable after 1 attempt(s)", StringComparison.Ordinal)
         );
-    }
-
-
-
-    /// <summary>Hands every category the one <see cref="RecordingLogger"/>.</summary>
-    private sealed class Recording(RecordingLogger log) : ILoggerProvider
-    {
-        public ILogger CreateLogger(string categoryName)
-        {
-            return log;
-        }
-
-
-
-        public void Dispose()
-        {
-        }
     }
 }

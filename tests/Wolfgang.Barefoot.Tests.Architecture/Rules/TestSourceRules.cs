@@ -37,14 +37,21 @@ internal static class TestSourceRules
 
 
     /// <summary>
-    /// Interfaces of a package that the production code implements and a test may need a double of.
-    /// A package's interface is not declared under <c>src/</c>, so it is named here:
-    /// <c>IAuditUserProvider</c> says who a change is made for (<c>Wolfgang.AuditTrail.Abstractions</c>),
-    /// and <c>Data</c> implements it twice.
+    /// Interfaces and base classes of a package that a test may need a double of. A package's type is
+    /// not declared under <c>src/</c>, so it is named here: <c>IAuditUserProvider</c> says who a change
+    /// is made for (<c>Wolfgang.AuditTrail.Abstractions</c>), and <c>Data</c> implements it twice; the
+    /// rest are the package types the test kit already doubles (<c>RecordingErrorBoundaryLogger</c>,
+    /// <c>RecordingHttpHandler</c>, <c>RecordingLogger</c>, <c>RecordingLoggerProvider</c> and
+    /// <c>RecordingTokenAcquisition</c>), so a second double of one is reported whatever it is called.
     /// </summary>
     public static readonly IReadOnlyList<string> PackagePorts =
     [
+        "HttpMessageHandler",
         "IAuditUserProvider",
+        "IErrorBoundaryLogger",
+        "ILogger",
+        "ILoggerProvider",
+        "ITokenAcquisition",
     ];
 
 

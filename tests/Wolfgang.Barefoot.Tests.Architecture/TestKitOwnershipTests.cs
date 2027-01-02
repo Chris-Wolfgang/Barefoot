@@ -118,8 +118,44 @@ public sealed class TestKitOwnershipTests
 
         Assert.Equal
         (
-            ["IAuditUserProvider", "ICaller", "IPage", "IRunStore"],
+            ["HttpMessageHandler", "IAuditUserProvider", "ICaller", "IErrorBoundaryLogger", "ILogger", "ILoggerProvider", "IPage", "IRunStore", "ITokenAcquisition"],
             TestSourceRules.PortsIn(sources)
+        );
+    }
+
+
+
+    [Fact]
+    public void DoublesOutsideTheKitIn_when_a_test_project_implements_a_package_port_reports_it_and_not_the_kit()
+    {
+        var sources = new[]
+        {
+            new SourceFile
+            (
+                "tests/Wolfgang.Barefoot.Api.Tests.Unit/Readiness/WatchedTests.cs",
+                """
+                public sealed class WatchedTests
+                {
+                    private sealed class Recording(RecordingLogger log) : Microsoft.Extensions.Logging.ILoggerProvider { }
+                }
+                """
+            ),
+            new SourceFile
+            (
+                "tests/Wolfgang.Barefoot.TestKit/RecordingLoggerProvider.cs",
+                "public sealed class RecordingLoggerProvider : ILoggerProvider { }"
+            ),
+            new SourceFile
+            (
+                "tests/Wolfgang.Barefoot.TestKit/RecordingHttpHandler.cs",
+                "public sealed class RecordingHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> answer) : HttpMessageHandler { }"
+            ),
+        };
+
+        Assert.Equal
+        (
+            ["tests/Wolfgang.Barefoot.Api.Tests.Unit/Readiness/WatchedTests.cs: Recording implements ILoggerProvider, which makes it a test double"],
+            TestSourceRules.DoublesOutsideTheKitIn(sources, TestSourceRules.PortsIn([]))
         );
     }
 
