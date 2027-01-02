@@ -211,7 +211,8 @@ the migrate-tool tests, run in-process with injected writers (phase 2); the mode
 which keeps `InitialCreate` in step with the conventions (phase 2); `InitialCreateTests`, which fail when the
 model holds a change the migration does not, and which read the SQL the migration renders for SQL Server
 without opening a connection. They also fail when a text column of a unique index or key lacks the binary
-collation, or when the list in `OrdinalCollation` misses such a column.
+collation, or when the list in `OrdinalCollation` misses such a column. On a live database, `bf-maint
+verify-schema` reports a column of that list that has lost the collation ([MIGRATE.md](MIGRATE.md)).
 
 ## Audit
 

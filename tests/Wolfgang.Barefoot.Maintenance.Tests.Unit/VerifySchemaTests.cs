@@ -63,6 +63,27 @@ public sealed class VerifySchemaTests
 
 
     [Fact]
+    public async Task RunAsync_when_a_column_has_lost_the_binary_collation_names_that_difference_and_exits_Failed()
+    {
+        await using var schema = await TestSchema.CreateModelAsync();
+        var lines = Expected(schema)
+            .Select(line => line.StartsWith("column airport.code|", StringComparison.Ordinal) ? "column airport.code|TEXT not null" : line)
+            .ToList();
+
+        var run = await RunAsync(schema, lines);
+
+        Assert.Equal(ExitCode.Failed, run.ExitCode);
+        Assert.Equal($"differences: 1{Environment.NewLine}", run.Output);
+        Assert.Equal
+        (
+            $"different: column airport.code is TEXT not null, expected TEXT collate Latin1_General_100_BIN2 not null{Environment.NewLine}",
+            run.Error
+        );
+    }
+
+
+
+    [Fact]
     public async Task RunAsync_when_the_database_writes_a_filter_its_own_way_reports_no_difference()
     {
         await using var schema = await TestSchema.CreateModelAsync();

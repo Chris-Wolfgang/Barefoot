@@ -117,11 +117,14 @@ The tool is **declarative**. You name a target, never a direction.
 - stdout carries one line, `differences: <n>`. Each difference is one line on stderr:
   `missing: <item>` for something the model has and the database lacks, `extra: <item>` for the
   reverse, and `different: <item> is <found>, expected <wanted>`. An item is a `table`, a `column`
-  (type and nullability), a `key` (primary or unique, with its columns), an `index` (unique or not, its
+  (type, nullability, and `collate Latin1_General_100_BIN2` for each column listed in
+  `Migrations/OrdinalCollation.cs`), a `key` (primary or unique, with its columns), an `index` (unique or not, its
   columns, its filter) or a `foreign key` (its columns, the table and columns it points at, its delete rule).
+- A column of that list that has lost the binary collation, as an `ALTER COLUMN` without `COLLATE`
+  leaves it, is reported as `different`. So is any other column that has it.
 - Not compared: default values, check constraints, the order of columns, included columns and sort
-  direction of an index, collations, and anything outside tables (views, procedures, users). The
-  migrations history table is left out.
+  direction of an index, any collation other than the binary one (the database default among them),
+  and anything outside tables (views, procedures, users). The migrations history table is left out.
 - `scripts/check-migration.sh` runs it on SQL Server: after a migration it must find nothing, and after
   changes made by hand it must name each one.
 

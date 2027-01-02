@@ -11,9 +11,10 @@ namespace Wolfgang.Barefoot.Data.Migrations;
 /// and the tests build the model on SQLite, whose default comparison is already binary.
 /// <c>dotnet ef migrations add</c> does not write it: after <c>InitialCreate</c> is replaced, add
 /// <c>collation: OrdinalCollation.Name</c> to each column of <see cref="Columns"/> again.
-/// <c>InitialCreateTests</c> fails until that is done.
+/// <c>InitialCreateTests</c> fails until that is done. The class is public so that
+/// <c>bf-maint verify-schema</c> can check the collation of the same columns on a live database.
 /// </remarks>
-internal static class OrdinalCollation
+public static class OrdinalCollation
 {
     /// <summary>
     /// Compares UTF-16 code units, as <see cref="StringComparison.Ordinal"/> does.

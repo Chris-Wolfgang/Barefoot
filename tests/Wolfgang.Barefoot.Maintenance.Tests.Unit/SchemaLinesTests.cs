@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Wolfgang.Barefoot.Data.Migrations;
 
 namespace Wolfgang.Barefoot.Maintenance.Tests.Unit;
 
@@ -44,6 +45,32 @@ public sealed class SchemaLinesTests
 
         Assert.Equal(items.Count, items.Distinct(StringComparer.Ordinal).Count());
         Assert.DoesNotContain(items, item => item.Contains("__EFMigrationsHistory", StringComparison.Ordinal));
+    }
+
+
+
+    [Fact]
+    public void Expected_when_given_a_context_names_the_binary_collation_of_each_ordinal_column_and_of_no_other()
+    {
+        using var context = SqlServerDatabase.Offline();
+
+        var collated = SchemaLines
+            .Expected(context)
+            .Where(line => line.Contains(SchemaLines.CollationMark, StringComparison.Ordinal))
+            .ToList();
+
+        Assert.Contains("column airport.code|nvarchar(3) collate Latin1_General_100_BIN2 not null", collated);
+        Assert.Equal
+        (
+            OrdinalCollation
+                .Columns
+                .Select(column => $"column {column.Table}.{column.Column}|")
+                .Order(StringComparer.Ordinal),
+            collated
+                .Select(line => line[..(line.IndexOf('|', StringComparison.Ordinal) + 1)])
+                .Order(StringComparer.Ordinal)
+        );
+        Assert.All(collated, line => Assert.EndsWith(" collate Latin1_General_100_BIN2 not null", line, StringComparison.Ordinal));
     }
 
 

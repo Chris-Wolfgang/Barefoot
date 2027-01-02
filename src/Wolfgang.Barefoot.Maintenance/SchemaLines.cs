@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
+using Wolfgang.Barefoot.Data.Migrations;
 
 namespace Wolfgang.Barefoot.Maintenance;
 
@@ -10,16 +11,23 @@ namespace Wolfgang.Barefoot.Maintenance;
 /// <list type="bullet">
 /// <item><description><c>table app_user|</c></description></item>
 /// <item><description><c>column app_user.email|nvarchar(320) null</c></description></item>
+/// <item><description><c>column airport.code|nvarchar(3) collate Latin1_General_100_BIN2 not null</c></description></item>
 /// <item><description><c>key app_user.pk_app_user|primary (oid)</c></description></item>
 /// <item><description><c>index run.ix_run_status|not unique (status) where status=0</c></description></item>
 /// <item><description><c>foreign key recipient.fk_recipient_owner_id|(owner_id) -&gt; app_user (oid) on delete NO_ACTION</c></description></item>
 /// </list>
 /// The query a database is read with gives the same lines; <see cref="Normalized"/> evens out how
-/// the two sides write an index filter.
+/// the two sides write an index filter. A column names its collation only when it is
+/// <see cref="OrdinalCollation.Name"/>: the columns of <see cref="OrdinalCollation.Columns"/> are expected
+/// to have it, and the collation is in the migration, not in the model. Other collations, the database
+/// default among them, are not compared.
 /// </summary>
 internal static class SchemaLines
 {
     private const string FilterMark = " where ";
+
+    /// <summary>What comes before the name of a column's collation in its line.</summary>
+    internal const string CollationMark = " collate ";
 
 
 
@@ -75,7 +83,7 @@ internal static class SchemaLines
 
         foreach (var column in table.Columns)
         {
-            yield return $"column {table.Name}.{column.Name}|{column.StoreType} {(column.IsNullable ? "null" : "not null")}";
+            yield return $"column {table.Name}.{column.Name}|{column.StoreType}{Collation(table, column)} {(column.IsNullable ? "null" : "not null")}";
         }
 
         foreach (var key in table.UniqueConstraints)
@@ -94,6 +102,19 @@ internal static class SchemaLines
         {
             yield return $"foreign key {table.Name}.{foreignKey.Name}|({Names(foreignKey.Columns)}) -> {foreignKey.PrincipalTable.Name} ({Names(foreignKey.PrincipalColumns)}) on delete {OnDelete(foreignKey.OnDeleteAction)}";
         }
+    }
+
+
+
+    /// <summary>
+    /// <c> collate </c> and <see cref="OrdinalCollation.Name"/> for a column of
+    /// <see cref="OrdinalCollation.Columns"/>; nothing for any other column.
+    /// </summary>
+    private static string Collation(ITable table, IColumn column)
+    {
+        return OrdinalCollation.Columns.Contains((table.Name, column.Name))
+            ? CollationMark + OrdinalCollation.Name
+            : string.Empty;
     }
 
 
