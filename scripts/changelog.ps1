@@ -9,7 +9,9 @@
     the remaining non-empty lines are a one-sentence user-facing description. See changelog/unreleased/README.md.
 
     check     Fail (exit 1) when files under src/ changed relative to -BaseRef and no fragment was added,
-              unless -Labels contains "no-changelog". Always validates every fragment's format.
+              unless -Labels contains "no-changelog" or the PR is a release: CHANGELOG.md gains a new
+              "## [x.y.z]" heading, or the PR deletes every fragment into CHANGELOG.md (the assembly).
+              Always validates every fragment's format.
     assemble  Insert a "## [<version>] - <date>" section under "## [Unreleased]" in CHANGELOG.md from the
               fragments, grouped by type, then delete the fragments. -Version defaults to the derived bump.
     bump      Print the derived next version (from the newest "## [x.y.z]" heading and the fragment types):
@@ -381,11 +383,31 @@ function Invoke-Check
     if ($changelogRel.StartsWith('./')) { $changelogRel = $changelogRel.Substring(2) }
     $assembled = ($changed -contains $changelogRel) -and $deletedFragments.Count -gt 0 -and $fragments.Count -eq 0
 
+    # A release is also any PR whose changelog gains a "## [x.y.z]" heading the base does not
+    # have. The assembly rule above sees only the PR that ran 'assemble' (release/X.Y.Z into
+    # develop); the develop -> main PR that follows carries the same new section but deletes a
+    # fragment only if main happened to hold one, so it failed the gate. Headings are compared
+    # with the merge base, the same point the three-dot diffs above measure from.
+    $newReleaseHeadings = @()
+    if ($changed -contains $changelogRel)
+    {
+        $mergeBase = (& git merge-base $BaseRef HEAD).Trim()
+        if ($LASTEXITCODE -ne 0 -or -not $mergeBase) { throw "git merge-base $BaseRef HEAD failed" }
+        $headingPattern = '^## \[(\d+\.\d+\.\d+[^\]]*)\]'
+        $baseText = & git show "${mergeBase}:$changelogRel" 2>$null
+        $baseHeadings = @(if ($LASTEXITCODE -eq 0) { $baseText | ForEach-Object { if ($_ -match $headingPattern) { $Matches[1] } } })
+        $headText = & git show "HEAD:$changelogRel" 2>$null
+        $headHeadings = @(if ($LASTEXITCODE -eq 0) { $headText | ForEach-Object { if ($_ -match $headingPattern) { $Matches[1] } } })
+        $newReleaseHeadings = @($headHeadings | Where-Object { $baseHeadings -notcontains $_ })
+    }
+    $isRelease = $assembled -or $newReleaseHeadings.Count -gt 0
+
     $srcConfigChanged = @($changed | Where-Object { $_ -match '^src/' -and $_ -match $configOnlyUnderSrc })
-    Write-Host "src/ files changed: $($srcChanged.Count) (plus $($srcConfigChanged.Count) analyzer-config/PublicAPI file(s), which never need a fragment); fragments added: $($addedFragments.Count); fragments deleted: $($deletedFragments.Count) (assembles $changelogRel : $assembled); no-changelog label: $waived"
+    $newHeadingText = if ($newReleaseHeadings.Count -gt 0) { $newReleaseHeadings -join ', ' } else { 'none' }
+    Write-Host "src/ files changed: $($srcChanged.Count) (plus $($srcConfigChanged.Count) analyzer-config/PublicAPI file(s), which never need a fragment); fragments added: $($addedFragments.Count); fragments deleted: $($deletedFragments.Count) (assembles $changelogRel : $assembled); new release heading(s) in $changelogRel : $newHeadingText; no-changelog label: $waived"
 
     $failed = $bad.Count -gt 0 -or $strays.Count -gt 0
-    if ($srcChanged.Count -gt 0 -and $addedFragments.Count -eq 0 -and -not $waived -and -not $assembled)
+    if ($srcChanged.Count -gt 0 -and $addedFragments.Count -eq 0 -and -not $waived -and -not $isRelease)
     {
         Write-Host "::error::This PR changes src/ but adds no changelog fragment. Add $FragmentDir/<change-name>.md (see $FragmentDir/README.md) or apply the 'no-changelog' label."
         $failed = $true
