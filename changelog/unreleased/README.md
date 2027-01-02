@@ -56,12 +56,17 @@ The CI check reads labels at the time the PR event fires, and **re-running the c
 original event payload** rather than reading current state. A label added after the check failed
 therefore never reaches it. Push a commit (or rebase) to fire a fresh event.
 
-**A release PR is exempt automatically.** `assemble` deletes every fragment and writes them into the
-changelog, and the same PR necessarily touches `src/` (the csproj `<Version>`) — so it changes `src/`
-and adds no fragment, which is exactly the shape the check rejects. When a PR deletes one or more
-fragments *and* changes the changelog file, the check treats it as the assembly and passes. Do **not**
-reach for `no-changelog` on a release: that label is for changes that never needed a note, not for the
-one PR that carries all of them. The changelog compared against is `-ChangelogPath` (default
+**Both release PRs are exempt automatically**: `release/X.Y.Z` into `develop`, and `develop` into
+`main`. A release touches `src/` (the csproj `<Version>`) and adds no fragment, which is exactly the
+shape the check rejects, so the check passes a PR that either:
+
+- adds a `## [x.y.z]` heading to the changelog that the base does not have (both release PRs do), or
+- deletes one or more fragments, changes the changelog file, and leaves no fragment behind (the PR
+  that ran `assemble`).
+
+Editing the changelog without a new version heading is not a release and still needs a fragment.
+Do **not** reach for `no-changelog` on a release: that label is for changes that never needed a note,
+not for the PR that carries all of them. The changelog compared against is `-ChangelogPath` (default
 `CHANGELOG.md`), so a repository that keeps its changelog elsewhere is exempt on the same terms.
 
 Some files under `src/` never need a fragment and the check ignores them, so no label is required:
@@ -78,7 +83,7 @@ does not need one.
 ## The check
 
 `scripts/changelog.ps1 check` fails a PR when files under `src/` changed and no fragment was added,
-unless the PR carries `no-changelog` **or the PR is the release that assembles the fragments**.
+unless the PR carries `no-changelog` **or the PR is a release** (see above).
 It also validates every fragment in this directory: a recognised `type:` on line 1 and a non-empty
 description.
 
