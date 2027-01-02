@@ -37,27 +37,12 @@ public sealed record CatalogChanges<T>
     /// Why the whole snapshot was refused, in one sentence, or <see langword="null"/> when it is applied.
     /// A refused snapshot changes nothing, so its three lists are empty.
     /// </summary>
-    public string? RefusalReason { get; init; } = Refusal(RefusalReason, Added, Updated, Deactivated);
-
-
-
-    private static string? Refusal
-    (
-        string? refusalReason,
-        IReadOnlyList<T> added,
-        IReadOnlyList<T> updated,
-        IReadOnlyList<string> deactivated
-    )
-    {
-        if (refusalReason is not null && (added.Count > 0 || updated.Count > 0 || deactivated.Count > 0))
-        {
-            throw new ArgumentException
+    public string? RefusalReason { get; init; } =
+        RefusalReason is not null && (Added.Count > 0 || Updated.Count > 0 || Deactivated.Count > 0)
+            ? throw new ArgumentException
             (
                 "A refused snapshot changes nothing: it cannot add, update or deactivate an entry.",
                 nameof(RefusalReason)
-            );
-        }
-
-        return refusalReason;
-    }
+            )
+            : RefusalReason;
 }
