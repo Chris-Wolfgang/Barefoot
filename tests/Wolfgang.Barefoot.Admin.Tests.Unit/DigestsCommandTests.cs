@@ -73,7 +73,7 @@ public sealed class DigestsCommandTests
         Assert.Equal
         (
             [
-                new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/version"), null),
+                new RecordedRequest(HttpMethod.Get, new Uri(Root, "version"), null),
                 new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/digests?size=200"), "Bearer"),
                 new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/digests?after=next&size=200"), "Bearer"),
             ],

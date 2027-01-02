@@ -10,8 +10,9 @@ namespace Wolfgang.Barefoot.Contracts;
 public static class ContractVersion
 {
     /// <summary>
-    /// The contract version, which is also the path segment every route lives under:
-    /// <c>/api/v0/…</c>. <c>v0</c> is unstable and may change with a breaking change.
+    /// The contract version, which is also the path segment every route lives under: <c>/api/v0/…</c>,
+    /// all but <c>/version</c> and <c>/readiness</c> (ADR 0017 §10). <c>v0</c> is unstable and may change
+    /// with a breaking change.
     /// </summary>
     public const string Name = "v0";
 
@@ -21,5 +22,5 @@ public static class ContractVersion
     /// The contract revision. Raise it by one with every breaking change to <c>v0</c>; the
     /// <c>openapi-diff</c> job fails a pull request whose change is breaking and leaves it as it was.
     /// </summary>
-    public const int Revision = 2;
+    public const int Revision = 3;
 }

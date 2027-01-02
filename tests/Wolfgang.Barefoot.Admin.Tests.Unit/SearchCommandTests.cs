@@ -70,7 +70,7 @@ public sealed class SearchCommandTests
         Assert.Equal
         (
             [
-                new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/version"), null),
+                new RecordedRequest(HttpMethod.Get, new Uri(Root, "version"), null),
                 new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/searches?size=200"), "Bearer"),
                 new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/searches?after=next&size=200"), "Bearer"),
             ],

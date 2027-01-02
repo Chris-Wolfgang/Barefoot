@@ -5,7 +5,7 @@
     "version": "v0"
   },
   "paths": {
-    "/api/v0/version": {
+    "/version": {
       "get": {
         "tags": [
           "Version"
@@ -25,7 +25,7 @@
         }
       }
     },
-    "/api/v0/readiness": {
+    "/readiness": {
       "get": {
         "tags": [
           "Readiness"
@@ -9803,5 +9803,5 @@
       "name": "Price history"
     }
   ],
-  "x-contract-revision": 2
+  "x-contract-revision": 3
 }

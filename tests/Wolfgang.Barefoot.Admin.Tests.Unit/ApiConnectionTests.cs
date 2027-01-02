@@ -38,7 +38,7 @@ public sealed class ApiConnectionTests
 
         Assert.Equal((int)ExitCode.Partial, exitCode);
         Assert.True(verbRan);
-        Assert.Equal(new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/version"), null), Assert.Single(handler.Requests));
+        Assert.Equal(new RecordedRequest(HttpMethod.Get, new Uri(Root, "version"), null), Assert.Single(handler.Requests));
         Assert.Empty(streams.Error.ToString());
     }
 

@@ -27,14 +27,36 @@ internal static class VersionEndpoint
 
 
     /// <summary>
-    /// Maps <c>GET /version</c>.
+    /// Maps <c>GET /version</c>, the operation of the contract. It is mapped at the root, outside the
+    /// version prefix (ADR 0017 §10), so a client of any contract version can ask it.
+    /// </summary>
+    /// <param name="routes">The routes at the root.</param>
+    public static RouteHandlerBuilder MapVersion(this IEndpointRouteBuilder routes)
+    {
+        return MapAnonymous(routes)
+            .WithName(OperationId);
+    }
+
+
+
+    /// <summary>
+    /// Maps the copy of <c>GET /version</c> under the version prefix, for the clients built before the
+    /// operation moved to the root (Barefoot#913). It is not in the OpenAPI document, and it goes with
+    /// <c>v0</c>.
     /// </summary>
     /// <param name="routes">The routes under the version prefix.</param>
-    public static RouteHandlerBuilder MapVersion(this IEndpointRouteBuilder routes)
+    public static RouteHandlerBuilder MapVersionCopy(this IEndpointRouteBuilder routes)
+    {
+        return MapAnonymous(routes)
+            .ExcludeFromDescription();
+    }
+
+
+
+    private static RouteHandlerBuilder MapAnonymous(IEndpointRouteBuilder routes)
     {
         return routes
             .MapGet("/version", () => TypedResults.Ok(Current))
-            .WithName(OperationId)
             .WithTags("Version")
             // Anonymous: a client asks which contract the API serves before it sends anything else, and
             // the answer holds nothing a caller may not know.

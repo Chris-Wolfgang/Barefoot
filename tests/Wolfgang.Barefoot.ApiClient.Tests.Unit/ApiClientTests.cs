@@ -44,7 +44,7 @@ public sealed class ApiClientTests
 
         await ApiClient.Create(http, new FixedTokenProvider("token"), TestClock.Create(), revision: 4).EnsureCompatibleAsync(CancellationToken.None);
 
-        Assert.Equal(new Uri(Root, "api/v0/version"), Assert.Single(handler.Requests).Uri);
+        Assert.Equal(new Uri(Root, "version"), Assert.Single(handler.Requests).Uri);
     }
 
 

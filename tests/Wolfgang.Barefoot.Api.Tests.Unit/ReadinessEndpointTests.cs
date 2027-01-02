@@ -18,13 +18,27 @@ public sealed class ReadinessEndpointTests
     {
         await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example"]);
 
-        var endpoint = ((IEndpointRouteBuilder)app)
-            .DataSources
-            .SelectMany(source => source.Endpoints)
-            .OfType<RouteEndpoint>()
-            .Single(candidate => string.Equals(candidate.RoutePattern.RawText, ApiHost.RoutePrefix + "/readiness", StringComparison.Ordinal));
+        var endpoint = RouteOf(app, ApiHost.RoutePrefix + "/readiness");
+
+        // The copy for the clients built before the route moved to the root (Barefoot#913): anonymous,
+        // and not in the document, whose operation is the root route.
+        Assert.NotNull(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
+        Assert.NotNull(endpoint.Metadata.GetMetadata<IExcludeFromDescriptionMetadata>());
+        Assert.Null(endpoint.Metadata.GetMetadata<IEndpointNameMetadata>());
+        Assert.Equal(["Readiness"], endpoint.Metadata.GetMetadata<ITagsMetadata>()!.Tags);
+    }
+
+
+
+    [Fact]
+    public async Task MapReadiness_when_the_api_is_built_maps_the_operation_at_the_root_for_anyone()
+    {
+        await using var app = ApiHost.Create(["--environment=Production", "--ConnectionStrings:Barefoot=Server=db.example"]);
+
+        var endpoint = RouteOf(app, "/readiness");
 
         Assert.NotNull(endpoint.Metadata.GetMetadata<IAllowAnonymous>());
+        Assert.Null(endpoint.Metadata.GetMetadata<IExcludeFromDescriptionMetadata>());
         Assert.Equal(ReadinessEndpoint.OperationId, endpoint.Metadata.GetMetadata<IEndpointNameMetadata>()!.EndpointName);
         Assert.Equal(["Readiness"], endpoint.Metadata.GetMetadata<ITagsMetadata>()!.Tags);
     }
@@ -51,6 +65,17 @@ public sealed class ReadinessEndpointTests
         Assert.Equal(1, readiness.Attempts);
         httpContext.Response.Body.Position = 0;
         Assert.Contains("\"code\":\"database.waking\"", await new StreamReader(httpContext.Response.Body).ReadToEndAsync(), StringComparison.Ordinal);
+    }
+
+
+
+    private static RouteEndpoint RouteOf(WebApplication app, string route)
+    {
+        return ((IEndpointRouteBuilder)app)
+            .DataSources
+            .SelectMany(source => source.Endpoints)
+            .OfType<RouteEndpoint>()
+            .Single(candidate => string.Equals(candidate.RoutePattern.RawText, route, StringComparison.Ordinal));
     }
 
 

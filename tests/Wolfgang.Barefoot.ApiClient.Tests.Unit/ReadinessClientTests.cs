@@ -25,7 +25,7 @@ public sealed class ReadinessClientTests
         var read = await Client(http).GetAsync(CancellationToken.None);
 
         Assert.Equal((ReadinessStatus.MissingMigration, "002_b"), (read.State, Assert.Single(read.PendingMigrations)));
-        Assert.Equal(new RecordedRequest(HttpMethod.Get, new Uri(Root, "api/v0/readiness"), Authorization: null), Assert.Single(handler.Requests));
+        Assert.Equal(new RecordedRequest(HttpMethod.Get, new Uri(Root, "readiness"), Authorization: null), Assert.Single(handler.Requests));
     }
 
 
